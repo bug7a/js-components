@@ -25,7 +25,7 @@ cd my-app
 cargo tauri dev
 ```
 
-Its documents: [basic.js for Tauri](https://bug7a.github.io/basicjs-tauri-template/).
+Its documents: [OzdenUI for Tauri](https://bug7a.github.io/ozdenui-tauri-template/).
 
 ## Tools in a project
 

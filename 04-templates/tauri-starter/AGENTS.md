@@ -1,0 +1,128 @@
+# Tauri Starter: rules for an AI assistant
+
+This project is a desktop app made with **Tauri 2**: the window is a page written with **basic.js** (plain
+JavaScript, no npm, no build step for the page), and the work is done in **Rust**. Do not guess from React, Vue,
+Vite or a web framework: there is no `package.json`, no bundler, no HTML markup to write and no CSS file. The page
+reaches Tauri through `window.__TAURI__` (`withGlobalTauri: true`), not through `import`.
+
+## Where the truth is
+
+- **The code of this project.** Read the file you change, and the one on the other side of the call: a page function
+  of `ui/backend.js` and its command in `src-tauri/src/`.
+- **basic.js** (the objects, the groups, the events): https://bug7a.github.io/basic.js/ and its handbook
+  https://bug7a.github.io/basic.js-handbook/. The library is `ui/basic/basic.min.js` (v26.11.10).
+- **The components** (`SmartButton`, `SmartTable`...): their sources and model pages are in
+  https://github.com/bug7a/js-components (folder `comp/`); the params of a component are in the header of its file.
+  Read it before you use a component for the first time; never invent a param.
+- **The handbook of this template** (11 chapters): `handbook/` here, or
+  https://bug7a.github.io/ozdenui-tauri-template/handbook/
+- **Tauri:** https://tauri.app/ (only version 2: the code of Tauri 1 does not work here).
+
+## The files
+
+```text
+ui/index.html            the page: the scripts in order (basic.js, the components, backend.js, app.js, sizes.js)
+ui/backend.js            the ONLY file that calls Rust; each function has a sample answer for a browser
+ui/app.js                the page (start() runs first); ui/sizes.js the second example
+ui/basic/, ui/comp/      the library and the components (minified copies: do not edit them)
+src-tauri/src/main.rs    the plugins, the state, the list of the commands (generate_handler!)
+src-tauri/src/files.rs   example 1: a command   |  sizes.rs: example 2, a job that sends events
+src-tauri/tauri.conf.json      the window, the security policy (CSP), the bundle
+src-tauri/capabilities/default.json   what the page may use: "core:default" and the permission of each plugin
+src-tauri/tests/project.rs     the tests that read the page and the Rust side together
+checks/window-check.js   the page played in its real window (src-tauri/src/check.rs runs it)
+```
+
+## The three patterns
+
+**1. A command: the page asks, Rust answers.** Write the function in `src-tauri/src/`, add it to
+`generate_handler!` in `main.rs`, then one function in `ui/backend.js`:
+
+```rust
+#[tauri::command]
+pub fn read_note(path: String) -> Result<String, String> {
+    std::fs::read_to_string(&path).map_err(|error| format!("{path}: {error}"))
+}
+```
+
+```js
+Backend.readNote = function (path) {
+    if (!Backend.isInApp()) return Promise.resolve("A sample note");
+    return window.__TAURI__.core.invoke("read_note", { path: path });
+};
+```
+
+- The arguments are an object whose keys are the names of the Rust arguments in camelCase (`show_hidden` is
+  `showHidden`). The answer is a promise; an `Err` of Rust rejects it with its text.
+- A command that may take time is `#[tauri::command(async)]`, so the window does not wait for it.
+- A struct sent to the page derives `Serialize`, with `#[serde(rename_all = "camelCase")]` for names of two words.
+
+**2. Events: a long job tells the page how it goes.** The command starts a thread and answers at once; the thread
+sends `app.emit("name", payload)`; the page listens once, at the start: `Backend.listen("name", handler)`. Shared
+state is a struct given to `.manage()` in `main.rs` and taken by a command as `State<MyState>`. Give every job a
+number from the page and send it back in every event, so the page drops the events of an old job (`sizes.rs`).
+
+**3. A plugin of Tauri.** In the project: `cargo tauri add <name>` (Ex: `cargo tauri add dialog`). It writes the line of
+`Cargo.toml`, the `.plugin(...)` line of `main.rs` and the permission in `capabilities/default.json` itself. The page
+calls it through `window.__TAURI__.<name>` in a function of `ui/backend.js` (`Backend.chooseFolder`). A plugin call
+without its permission fails in the app with "... not allowed" (a debug build also names the permissions that allow
+it).
+
+## The page (basic.js)
+
+- `start()` runs when the page is ready; the global `page` is the window. Objects are made in code:
+  `Box`, `Label`, `Button`, `Input`, `Icon`, with the params object last: `Label({ text: "Hi", fontSize: 16 })`.
+- `HGroup` / `VGroup` ... `endGroup()` and `startBox()` ... `endBox()`: the objects made between them go inside.
+  Every start needs its end. A group is 100% x 100% by default: inside another group give it `hug: 1` or a size.
+- **Only a Box or a group holds objects**: never put an object into a `Label` or a button.
+- **`text` is HTML.** A name of a file, a text typed by the user or anything that comes from Rust goes in with
+  `plainText` (`lblName.plainText = entry.name`). The window check opens a folder whose name is an HTML tag to prove it.
+- After an object is made, change it with its properties (`label.text = ...`) or the `set...()` functions of a
+  component (`button.setLabelText("Stop")`).
+- Events: `obj.on("click", fn)`, a component's `onClick` / `onChange` / `onSelect` param, `page.onResize(fn)`.
+- Colors and sizes are named constants at the top of the file (`PAGE_COLOR`, `ROW_HEIGHT`).
+- The components in `ui/comp/components.min.js`: `SmartButton`, `Breadcrumbs`, `CheckBox`, `SearchInput`,
+  `ContextMenu`, `SmartTable`, `Toast` (the list is `ui/comp/_sources.txt`). Another component: put its file from
+  `comp/` of js-components into `ui/comp/` and add its `<script>` after `components.min.js` in `ui/index.html`.
+- `page` never scrolls: content taller than the window goes into a box with `scrollY: 1`, or a table.
+
+## Mistakes to avoid
+
+1. A command written in Rust but not added to `generate_handler!`, or called from the page with another name:
+   `cargo test` (the project tests) names it. Arguments in snake_case from the page (`show_hidden`) fail only when
+   the call runs: the window check shows it.
+2. Calling `window.__TAURI__` outside `ui/backend.js`: the page then breaks in a browser, and the sample answers of
+   `Backend` are lost.
+3. A text from Rust or from the user written with `text` (HTML) instead of `plainText`.
+4. A slow job in a command that is not `async` and not in a thread: the window stops.
+5. Loosening the security policy (`csp` of `tauri.conf.json`: a script from the web, `'unsafe-eval'`,
+   `'unsafe-inline'` for scripts) or giving the page wide permissions to make an error go away. Find the one
+   permission it needs.
+6. A `<script>` with code or with a web address in `ui/index.html`: the security policy lets it run (Tauri adds
+   its hash or a nonce when it builds the app), so `cargo test` stops it. Code goes into a `.js` file of `ui/`; a
+   library from the web is saved into `ui/` and loaded from there.
+7. Code of Tauri 1 (`allowlist`, `@tauri-apps/api/tauri`, `tauri::api::...`): it does not exist in Tauri 2.
+8. An `npm install` or a bundler for the page: the page has none; the files of `ui/` are served as they are.
+9. Saying the app works without running the checks below.
+
+## Running and checking
+
+All in `src-tauri/` (`cargo tauri dev` and `cargo tauri build` in the root of the project):
+
+```sh
+cargo fmt --check                                            # the code is formatted (cargo fmt writes it)
+cargo clippy --all-targets --features window-check -- -D warnings
+cargo test                                                   # the Rust tests and the project tests
+cargo run --features window-check                            # the page in its real window: PASS / FAIL lines
+```
+
+- The window check opens the real window for a few seconds, plays the page, prints a line for every step and closes
+  the app; the last line is `WINDOW CHECK: ALL PASS` and the exit code is 0. A new feature gets a step in
+  `checks/window-check.js`: `await WindowCheck.until(() => ..., "what it waits for")`, then
+  `WindowCheck.expect(isTrue, "what it saw")`. A step must not open a dialog of the system: it waits for a person.
+- `cargo tauri dev` opens the app and keeps it open: a person closes it. An assistant that can not see the window
+  runs the window check instead.
+- The page can be opened in a browser through a web server (Ex: Live Server): `Backend` gives sample answers there,
+  so the look of the page can be checked without Rust. It is not a test of the Rust side.
+- The GitHub workflows: `.github/workflows/tests.yml` runs the four checks above on Linux, macOS and Windows at every
+  push; `build.yml` makes a draft release from a tag that is the version of `src-tauri/Cargo.toml` (`v0.1.0`).
