@@ -53,6 +53,29 @@ test("SmartTable: the numbers of the info line are in the language of the page, 
     table.remove();
 });
 
+test("SmartTable: a column with numberFormat shows its numbers formatted, and sorts them as numbers", async function () {
+    // WHY: a page that wrote "$1,200.00" itself got it sorted as text ("$1,200.00" before "$18.50"); the Python kit can pass no updateCellView
+    const table = SmartTable({
+        width: 500, itemLineCount: 3, locale: "en-US", sortByTitleIndex: 1, sortDirection: "A-Z",
+        titleDataList: [
+            { name: "TITLE", dataTitle: "title", sortable: 1 },
+            { name: "AMOUNT", dataTitle: "amount", sortable: 1, numberFormat: { style: "currency", currency: "USD" } },
+        ],
+        itemDataList: [{ title: "Rent", amount: 1200 }, { title: "Taxi", amount: 18.5 }, { title: "Lunch", amount: 12.9 }],
+    });
+    await wait(150);
+    const shownTexts = function () {
+        return table.itemLineList.slice(0, 3).map((line) => line.itemCell1.label.elem.textContent).join(" | ");
+    };
+    const englishTexts = shownTexts();
+    table.setLocale("tr-TR");
+    const turkishTexts = shownTexts();
+    check("SmartTable: a column with numberFormat shows its numbers formatted, and sorts them as numbers",
+        englishTexts === "$12.90 | $18.50 | $1,200.00" && turkishTexts.endsWith("1.200,00") && table.visibleItemDataList[2].amount === 1200,
+        englishTexts + " / " + turkishTexts);
+    table.remove();
+});
+
 test("SmartTable: a cut text shows all of it in a bubble over its cell; the bubble goes with the mouse and with the table", async function () {
     const longName = "Muhammed Abdurrahman Karaosmanoğlu Yılmazoğulları";
     const table = SmartTable({ itemLineCount: 3, itemDataList: [{ id: 1, name: longName, email: "", active: 1 }, { id: 2, name: "Ali", email: "", active: 1 }], style: { width: 600, height: "auto" } });
