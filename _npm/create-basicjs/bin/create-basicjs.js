@@ -4,6 +4,7 @@
 // npm create basicjs@latest my-app
 // npm create basicjs@latest my-app -- --template shop
 // npm create basicjs@latest my-app -- --template tauri   (a desktop app: a whole project of its own)
+// npm create basicjs@latest .        (here: an empty folder, or one with only a skill of an AI tool or .git)
 // npx create-basicjs@latest update      (in a project: replaces only _basic/)
 
 const crypto = require("crypto");
@@ -23,6 +24,7 @@ const HELP = `create-basicjs ${VERSION}
   npm create basicjs@latest my-app                   a new project
   npm create basicjs@latest my-app -- --template shop  a project from a template
   npm create basicjs@latest my-app -- --template tauri a desktop app (Tauri 2 and Rust)
+  npm create basicjs@latest .                        here (an empty folder, or only .git, .claude, .agents)
   npm create basicjs@latest -- --list                the templates
   npx create-basicjs@latest update                   in a project: replaces only _basic/
 `;
@@ -72,36 +74,53 @@ const addTemplate = function (target, name) {
     fs.cpSync(from, target, { recursive: true, force: true });
 };
 
+// The project in the folder of the terminal (npm create basicjs@latest .): no cd
+const cdLine = function (target, folder) {
+    return (target === process.cwd()) ? "" : "  cd " + folder + "\n";
+};
+
 // A whole project (Ex: tauri): its own files only, no starter under it
 const createProject = function (folder, target, name) {
-    fs.cpSync(path.join(PROJECTS, name), target, { recursive: true });
+    fs.cpSync(path.join(PROJECTS, name), target, { recursive: true, force: false }); // WHY force: false: its .github/ next to the user's folders
     // WHY: npm leaves a .gitignore out of a package
     ["gitignore", path.join("src-tauri", "gitignore")].forEach(function (fileName) {
         const file = path.join(target, fileName);
         if (fs.existsSync(file)) fs.renameSync(file, path.join(path.dirname(file), ".gitignore"));
     });
     console.log("Ready: " + folder + " (template: " + name + ")");
-    console.log("\n  cd " + folder + "\n  cargo tauri dev\n");
+    console.log("\n" + cdLine(target, folder) + "  cargo tauri dev\n");
     console.log("It needs Rust and the Tauri CLI once: README.md, \"What you need\". The rules for an AI coding tool: AGENTS.md");
+};
+
+// WHY: an AI coding tool's skill (npx skills add: .agents/, .claude/, skills-lock.json) or a git folder comes before
+//      the project; with them the project goes into the same folder. Only folders: a file of the user is never replaced.
+const isNotContent = function (entry) {
+    if (entry.isDirectory()) return entry.name.startsWith(".");
+    return entry.name === "skills-lock.json" || entry.name === ".DS_Store";
+};
+
+const isEmptyFolder = function (target) {
+    if (!fs.existsSync(target)) return true;
+    return fs.readdirSync(target, { withFileTypes: true }).every(isNotContent);
 };
 
 const create = function (options) {
     const folder = options.folder || DEFAULT_FOLDER;
     const target = path.resolve(folder);
-    if (fs.existsSync(target) && fs.readdirSync(target).length) stop(folder + " is not empty: choose another folder.");
+    if (!isEmptyFolder(target)) stop(folder + " is not empty: choose another folder.");
     if (options.template && fs.existsSync(path.join(PROJECTS, options.template))) {
         createProject(folder, target, options.template);
         return;
     }
 
-    fs.cpSync(STARTER, target, { recursive: true });
+    fs.cpSync(STARTER, target, { recursive: true, force: false });
     fs.renameSync(path.join(target, "gitignore"), path.join(target, ".gitignore")); // WHY: npm leaves a .gitignore out of a package
     fs.mkdirSync(path.join(target, "assets"), { recursive: true });
     if (options.template) addTemplate(target, options.template);
     useProjectName(target, path.basename(target));
 
     console.log("Ready: " + folder + (options.template ? " (template: " + options.template + ")" : ""));
-    console.log("\n  cd " + folder + "\n  npx serve\n");
+    console.log("\n" + cdLine(target, folder) + "  npx serve\n");
     console.log("Open the folder in an AI coding tool and describe your app. To publish: node _basic/tools/build.js");
 };
 

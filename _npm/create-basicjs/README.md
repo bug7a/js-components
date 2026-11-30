@@ -10,6 +10,8 @@ npx serve
 
 The project has everything in one folder: `index.htm`, your code in `app/`, and the library, components, examples and documents in `_basic/`. `AGENTS.md` and `CLAUDE.md` give the rules to AI coding tools, so you can open the folder in one and describe your app.
 
+In the folder you are in: `npm create basicjs@latest .` (it must be empty, or hold only `.git` or the skill of an AI tool: `.claude/`, `.agents/`, `skills-lock.json`).
+
 ## Templates
 
 ```sh
