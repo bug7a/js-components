@@ -38,9 +38,15 @@ fn project_folder() -> PathBuf {
 
 /// The texts of the files of a folder that end with the extension (not of the folders inside it)
 fn texts_of(folder: &Path, extension: &str) -> Vec<String> {
+    let mut paths: Vec<_> = fs::read_dir(folder)
+        .unwrap()
+        .flatten()
+        .map(|item| item.path())
+        .collect();
+    // WHY: read_dir has no order (Linux gives another one than macOS): the same text on every system
+    paths.sort();
     let mut texts = Vec::new();
-    for item in fs::read_dir(folder).unwrap().flatten() {
-        let path = item.path();
+    for path in paths {
         let is_wanted = path.extension().is_some_and(|found| found == extension);
         if path.is_file() && is_wanted {
             texts.push(fs::read_to_string(&path).unwrap());
@@ -77,8 +83,9 @@ fn without_comments(code: &str) -> String {
     kept
 }
 
+/// WHY without comments: "write it with #[tauri::command]" in a comment would take the next fn as a command
 fn rust_code() -> String {
-    texts_of(&project_folder().join("src"), "rs").join("\n")
+    without_comments(&texts_of(&project_folder().join("src"), "rs").join("\n"))
 }
 
 /// The words that come right after a text: words_after("a.b(\"x\") a.b(\"y\")", "a.b(\"") gives ["x", "y"]
