@@ -235,6 +235,8 @@ const findBrowser = function () {
         "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
         "/Applications/Chromium.app/Contents/MacOS/Chromium",
         "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/microsoft-edge",
+        "/usr/bin/microsoft-edge-stable",
+        "/snap/bin/chromium", // WHY: the Chromium of Ubuntu is a snap; it has no /usr/bin/chromium
     ];
     programs.forEach(function (folder) {
         places.push(path.join(folder, "Google", "Chrome", "Application", "chrome.exe"));
