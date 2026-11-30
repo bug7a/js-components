@@ -42,6 +42,7 @@ cd src-tauri && cargo fmt --check && cargo clippy --all-targets --features windo
 python3 _check-release.py                                   # all of it before a release (--quick: no Rust)
 ./_make-repo.sh --list                                      # what the public repository would get
 ./_make-repo.sh --with-site                                 # the repository and the site (docs/) in the clone
+./_make-repo.sh --with-site --push                          # then commit + push in the clone (the message: the last commit here)
 ./_make-standalone.sh 04-templates/tauri-starter/ui --in-place   # (repository root) basic/ and comp/ again
 ```
 
