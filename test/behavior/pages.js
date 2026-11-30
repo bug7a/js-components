@@ -675,7 +675,9 @@ test("ScrollArea: align, gap and padding are the ones of the content (not of the
     area.setGap(10);
     area.setPadding(4);
     area.setAlign("left top");
-    const changed = [content.rowGap, content.paddingTop, getComputedStyle(area.elem).paddingTop, area.padding, content.alignItems].join(",");
+    // WHY the replace: Chrome 158 gives the computed align-items "flex-start" as "flow-start" (the same place)
+    const alignItems = content.alignItems.replace("flow-start", "flex-start");
+    const changed = [content.rowGap, content.paddingTop, getComputedStyle(area.elem).paddingTop, area.padding, alignItems].join(",");
     check("ScrollArea: align, gap and padding are the ones of the content (not of the area); a short content in the middle, a tall one not cut",
         look === "center,center,6px,10px,8px,0px" && middle.split(",")[1] === "65" && tallTop.split(",")[1] === "8" && changed === "10px,4px,0px,4,flex-start",
         [look, middle, tallTop, changed].join(" | "));
