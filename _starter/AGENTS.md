@@ -28,6 +28,17 @@ Add a `<script>` line to `index.htm` for the component and for every file in its
 
 Pages load the source files (`name.js`). Components have no `.min.js` files.
 
+## A component that lacks something
+
+First look in the header of `_basic/comp/name.js`: a param, an event (Ex: `onCellCreate`) or a `style` key may do it already. When none does, make your own version of the component, and add the feature there:
+
+1. Copy `_basic/comp/tiny-table.js` to `app/comp/tiny-table-plus.js` (a name that says what it adds).
+2. In the copy, replace the name everywhere: `TinyTable` → `TinyTablePlus` (this also renames `TinyTableDefaults` and `TinyTable.styles`).
+3. In `index.htm`, load the copy instead of the original, after the files it needs.
+4. Change the copy, and use `TinyTablePlus` in the app.
+
+Never change the file in `_basic/`: an update replaces it. Your copy keeps working after an update, but it does not get its fixes: change only what the feature needs.
+
 ## Rules that are easy to miss
 
 - `const start = function () {}` is the entry point. basic.js creates the global `page` and then calls it. `loop()` runs every second when it exists.
