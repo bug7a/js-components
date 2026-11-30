@@ -44,7 +44,7 @@ When the page loads, basic.js creates the global `page` and calls `start()`. Eve
 
 ## What Is Inside
 
-Nearly 70 components. Every one has a live example with its code in the [component catalog](https://bug7a.github.io/js-components/).
+Nearly 90 components. Every one has a live example with its code in the [component catalog](https://bug7a.github.io/js-components/).
 
 | Group | Some of the components |
 | :--- | :--- |
@@ -61,7 +61,7 @@ Nearly 70 components. Every one has a live example with its code in the [compone
 ## Why OzdenUI?
 
 * **Readable code:** The code for a screen follows the layout of the screen, so you can understand it at a glance.
-* **Small learning curve:** If you know JavaScript, a handful of concepts are enough to start: `Box`, `Label`, `Button`, `AutoLayout` and `that`.
+* **Small learning curve:** If you know JavaScript, a handful of concepts are enough to start: `Box`, `Label`, `Button`, `HGroup` / `VGroup` and `that`.
 * **One place for everything:** You define layout, style and behavior together in JavaScript, so everything about a screen is in one place.
 * **Lightweight:** The library and the components have no dependencies, and they work directly on the DOM.
 * **Fast prototyping:** It suits solo developers and small teams who want to go from idea to working interface quickly.
@@ -73,14 +73,14 @@ Nearly 70 components. Every one has a live example with its code in the [compone
 ### Self-Contained Components
 Each component carries its own logic and styling. You create one with a single call and a props object, and change it later through explicit `setX()` methods.
 
-### AutoLayout
-AutoLayout wraps CSS flexbox in designer-friendly props such as `flow: "vertical"`, `align: "center top"`, `gap` and `padding`.
+### Groups
+`HGroup` and `VGroup` wrap CSS flexbox in designer-friendly props such as `align: "center top"`, `gap`, `padding`, `wrap: 1` and `hug: 1` (the group takes the size of its content).
 
 ### Simple Motion
 To animate an object, declare its transitions once with `obj.setMotion("left 0.3s, opacity 0.2s")` and then change its properties.
 
 ### Style Packages
-The newer components come with ready-made looks. Pick one with `styleName` (`Tabs({ styleName: "modern" })`; most have `classic`, `modern` and `dark`), and change single values with the `style` prop.
+The newer components come with ready-made looks. Pick one with `styleName` (`Tabs({ styleName: "dark" })`; most have `dark` next to their default look, and many also `minimal` and `minimalDark`), and change single values with the `style` prop.
 
 ### Theming (optional)
 `comp/ui-standards.js` adds the global `UI`: color and size tokens (`UI.COLOR_SURFACE`, `UI.COLOR_PRIMARY`, `UI.ROUND_*`…) that keep the same name in every theme, and `UI.setTheme("light" | "dark" | "auto")` to switch. The components don't need it; use it for the colors of your own pages.
