@@ -2,7 +2,7 @@
 
 2026-11-30 · **Yayında (v0.1.0):** https://github.com/bug7a/ozdenui-tauri-template (şablon repo, kopyayı
 `_make-repo.sh` yazar), site https://bug7a.github.io/ozdenui-tauri-template/, Release v0.1.0 (macOS, Windows, Linux).
-npm `create-basicjs` 0.1.6 (`--template tauri`) hazır, yayını npm girişini bekliyor. Kaynak bu klasör, js-components'ta
+npm `create-basicjs` 0.1.6 (`--template tauri`, 2026-11-30). Kaynak bu klasör, js-components'ta
 git'te. Genel plan: `__projects/basicjs-everywhere/plan.md` (3. bölüm). Kurallar ve komutlar: `CLAUDE.md`.
 
 ## Şimdiki durum
@@ -144,4 +144,5 @@ npm, ve Linux'un ilk sonucu (iş akışlarının ilk çalışması).
   - `v0.1.0` etiketi: dört derleme yeşil, Release'te 9 dosya (dmg x2, app.tar.gz x2, setup.exe, msi, AppImage, deb,
     rpm). `build.yml` taslak bırakır; sitenin indirme düğmesi `releases/latest`'e gittiği için taslak yayınlandı.
   - npm: `create-basicjs` 0.1.6, `_dist/create-basicjs/bin` ile boş bir klasörde `--template tauri` yazdı, içinde
-    `cargo tauri build` (app 3,42 MiB, dmg 1,62 MiB) ve 10 test geçti. `npm publish`: npm'de oturum yok (401), bekliyor.
+    `cargo tauri build` (app 3,42 MiB, dmg 1,62 MiB) ve 10 test geçti. `npm publish`: kullanıcı tarayıcıda onayladı, 0.1.6 yayında.
+  - `_make-repo.sh --push` (öneri 1): kopyayı yazdıktan sonra commit + push; mesaj klasörün son commit'i ya da `--message`.
