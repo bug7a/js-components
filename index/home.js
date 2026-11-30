@@ -634,10 +634,13 @@ HomeView.createEmptyState = function () {
 
 };
 
-// *** FAMILY: the logos of the family of OzdenUI side by side, each a link to its site (this site is not a link).
+// *** FAMILY: the logos of the family of OzdenUI in rows of three (two on a phone), each a link to its site (this site
+// is not a link). The sites of the family have the same strip (their js/sections/family.js).
 // WHY over the footer and not in it: the footer has its own words, and a line of links there left them no room.
-HomeView.FAMILY_HEIGHT = 46;
-HomeView.FAMILY_PHONE_HEIGHT = 38;
+HomeView.FAMILY_HEIGHT = 60;
+HomeView.FAMILY_PHONE_HEIGHT = 46;
+HomeView.FAMILY_PER_ROW = 3;
+HomeView.FAMILY_PHONE_PER_ROW = 2;
 HomeView.FAMILY_FADED = 0.72; // the other logos are a little softer until the mouse is on them
 
 // The width and the height are the viewBox of each drawing, so the logos keep their shape at one height
@@ -646,23 +649,30 @@ HomeView.FAMILY = [
     { key: "python", name: "OzdenUI for Python", file: "index/family/ozdenui-python.svg", width: 380, height: 130, url: "https://bug7a.github.io/ozdenui-python/" },
     { key: "go", name: "OzdenUI for Go", file: "index/family/ozdenui-go.svg", width: 375, height: 130, url: "https://bug7a.github.io/ozdenui-go/" },
     { key: "ruby", name: "OzdenUI for Ruby", file: "index/family/ozdenui-ruby.svg", width: 364, height: 130, url: "https://bug7a.github.io/ozdenui-ruby/" },
+    { key: "jupyter", name: "OzdenUI for Jupyter", file: "index/family/ozdenui-jupyter.svg", width: 366, height: 130, url: "https://bug7a.github.io/ozdenui-jupyter/" },
+    { key: "tauri", name: "OzdenUI for Tauri", file: "index/family/ozdenui-tauri.svg", width: 381, height: 130, url: "https://bug7a.github.io/ozdenui-tauri-template/" },
 ];
 
 HomeView.createFamily = function () {
 
     const mobile = SITE.L.mobile;
     const height = mobile ? HomeView.FAMILY_PHONE_HEIGHT : HomeView.FAMILY_HEIGHT;
+    const perRow = mobile ? HomeView.FAMILY_PHONE_PER_ROW : HomeView.FAMILY_PER_ROW;
 
-    VGroup({ width: "100%", height: "auto", align: "center top", gap: 0, padding: [SITE.L.gutter, mobile ? 28 : 40] });
+    VGroup({ width: "100%", height: "auto", align: "center top", gap: mobile ? 22 : 30, padding: [SITE.L.gutter, mobile ? 28 : 44] });
     that.elem.style.marginTop = "40px";
     that.elem.style.borderTop = "1px solid " + SITE.LINE;
+    that.clipContent = 0;
 
-        HGroup({ width: "100%", height: "auto", align: "center center", gap: mobile ? [28, 22] : 56, wrap: 1 });
-        that.clipContent = 0;
-            HomeView.FAMILY.forEach(function (member) {
-                HomeView.createFamilyLogo(member, height);
-            });
-        endGroup();
+        for (let first = 0; first < HomeView.FAMILY.length; first += perRow) {
+            // GROUP: One row (WHY wrap: a window just over the phone width may have no room for three)
+            HGroup({ width: "100%", height: "auto", align: "center center", gap: mobile ? [28, 22] : [56, 30], wrap: 1 });
+            that.clipContent = 0;
+                HomeView.FAMILY.slice(first, first + perRow).forEach(function (member) {
+                    HomeView.createFamilyLogo(member, height);
+                });
+            endGroup();
+        }
 
     endGroup();
 
