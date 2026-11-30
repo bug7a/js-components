@@ -5,7 +5,7 @@
 
 OzdenUI is built on [**basic.js**](https://bug7a.github.io/basic.js/), a small, dependency-free library that creates DOM objects directly from JavaScript. You add a `<script>` tag, write a few lines and open the page in a browser.
 
-**[Browse the components](https://bug7a.github.io/js-components/)** · **[Handbook](https://bug7a.github.io/basic.js-handbook/)** · **[basic.js](https://bug7a.github.io/basic.js/)**
+**[Browse the components](https://bug7a.github.io/js-components/)** · **[Handbook](https://bug7a.github.io/basic.js-handbook/)** · **[basic.js](https://bug7a.github.io/basic.js/)** · **[Use it with an AI coding tool](https://github.com/bug7a/ozdenui-skills)**
 
 [![The component catalog: a searchable grid of live component examples](index/readme-preview.jpg)](https://bug7a.github.io/js-components/)
 
@@ -93,6 +93,12 @@ A new project with basic.js and every OzdenUI component (`_basic/comp/`), ready 
 
 ```sh
 npm create basicjs@latest my-app
+```
+
+Or let your AI coding tool (Claude Code, Codex, Cursor...) start it: add the OzdenUI skill, then describe your app ([a demo: one request, an image archive](https://github.com/bug7a/ozdenui-skills)).
+
+```sh
+npx skills add bug7a/ozdenui-skills --skill ozdenui
 ```
 
 To work in this repository:
