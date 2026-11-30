@@ -86,7 +86,18 @@ const PAGE_CHECK = function () {
         return false;
     };
 
-    const checkCut = function (elem, rect) {
+    // WHY: an input is taller than its line of text, and a field moves it a few px to center the letters (SearchInput:
+    //      2 px up): the empty part above or under the text is not cut, the text is what must be seen.
+    const textLineOf = function (elem, rect) {
+        if (elem.tagName !== "INPUT") return rect;
+        const style = getComputedStyle(elem);
+        const lineHeight = Math.min(rect.height, parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.3);
+        const middle = rect.top + rect.height / 2;
+        return { left: rect.left, right: rect.right, top: middle - lineHeight / 2, bottom: middle + lineHeight / 2 };
+    };
+
+    const checkCut = function (elem, elemRect) {
+        const rect = textLineOf(elem, elemRect);
         const hasEllipsis = (getComputedStyle(elem).textOverflow === "ellipsis");
         for (let item = elem.parentElement; item && item !== document.documentElement; item = item.parentElement) {
             const style = getComputedStyle(item);
@@ -98,7 +109,7 @@ const PAGE_CHECK = function () {
             if (isOutside) return; // A closed part: a panel that slides, a tab that is not shown
             const isCut = (rect.left < box.left - 1 || rect.right > box.right + 1 || rect.top < box.top - 1 || rect.bottom > box.bottom + 1);
             if (isCut && !hasEllipsis) {
-                addOnce(report.cut, nameOf(elem) + " is " + Math.round(rect.width) + " x " + Math.round(rect.height) + ", its parent cuts it at " + Math.round(box.width) + " x " + Math.round(box.height));
+                addOnce(report.cut, nameOf(elem) + " is " + Math.round(elemRect.width) + " x " + Math.round(elemRect.height) + ", its parent cuts it at " + Math.round(box.width) + " x " + Math.round(box.height));
                 return;
             }
         }
