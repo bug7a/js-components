@@ -1100,6 +1100,25 @@ test("PhoneField: setCountryCode() keeps the number, a number filled without its
     filled.remove();
 });
 
+test("PhoneField: a key typed before the caret timer of the key before it keeps the digits in order (a slow computer)", async function () {
+    const phone = PhoneField({ styleName: "modern", width: 300, countryCode: "+1" });
+    const field = phone.input.inputElement;
+    field.focus();
+    const typeDigit = function (digit) {
+        const at = field.selectionStart;
+        field.value = field.value.slice(0, at) + digit + field.value.slice(at);
+        field.setSelectionRange(at + 1, at + 1);
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    typeDigit("5");
+    setTimeout(function () { typeDigit("7"); }, 0); // WHY here: it runs after the caret timer of "5", before the one of "6"
+    typeDigit("6");
+    await wait(30);
+    const value = phone.getValue();
+    phone.remove();
+    check("PhoneField: a key typed before the caret timer of the key before it keeps the digits in order (a slow computer)", value === "+1 (567) ___-____", value);
+});
+
 // *** LOG VIEW (comp/log-view.js)
 
 const logRows = function (log) {
