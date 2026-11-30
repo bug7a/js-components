@@ -1,15 +1,17 @@
 # Tauri Starter: plan
 
-2026-11-20 · İlk tam sürüm (0.1.0) hazır, yayınlanmadı. Klasör hâlâ `.gitignore`'da; yayın kararı kullanıcının
-(repo, Pages, npm). Genel plan: `__projects/basicjs-everywhere/plan.md` (3. bölüm). Kurallar ve komutlar: `CLAUDE.md`.
+2026-11-30 · **Yayında (v0.1.0):** https://github.com/bug7a/ozdenui-tauri-template (şablon repo, kopyayı
+`_make-repo.sh` yazar), site https://bug7a.github.io/ozdenui-tauri-template/, Release v0.1.0 (macOS, Windows, Linux).
+npm `create-basicjs` 0.1.6 (`--template tauri`) hazır, yayını npm girişini bekliyor. Kaynak bu klasör, js-components'ta
+git'te. Genel plan: `__projects/basicjs-everywhere/plan.md` (3. bölüm). Kurallar ve komutlar: `CLAUDE.md`.
 
 ## Şimdiki durum
 
 - Üç örnek = üç kalıp: klasör listesi (komut, `invoke`), "Sizes" (Rust'tan olaylar, durum), "Open..." (eklenti:
   `tauri-plugin-dialog`, Rust kodu yok).
 - macOS (Apple Silicon) ve Windows 11'de denendi (2026-11-20): `cargo fmt`, clippy (`-D warnings`), 9 test, pencere
-  denetimi (macOS 17, Windows 15 adım), sürüm derlemesi. 2026-11-27: 10 test (yeni proje testi, aşağıda). Linux yalnızca GitHub Actions'ta denenecek (iş akışları hiç
-  çalışmadı: repo yok).
+  denetimi (macOS 17, Windows 15 adım), sürüm derlemesi. 2026-11-27: 10 test (yeni proje testi, aşağıda). Linux: GitHub Actions'ta
+  (2026-11-30, ilk çalışma: testler + pencere denetimi 17 adım, derleme).
 - Belgeler: `README.md`, `AGENTS.md` (yapay zeka asistanı), `handbook/` (11 bölüm, İngilizce + `turkce/`),
   `LICENSE`, `NOTICE`; site ve el kitabı sayfası `__projects/basicjs-everywhere/webpage-tauri/`.
 - Araçlar: `_make-repo.sh` (genel repo, `--with-site`: `docs/` ve `llms.txt`), `_check-release.py` (yayın öncesi
@@ -133,3 +135,13 @@ npm, ve Linux'un ilk sonucu (iş akışlarının ilk çalışması).
 - 2026-11-30 (kullanıcı): projenin adı "OzdenUI for Tauri" oldu ("basic.js for Tauri" idi): NOTICE, README'nin başlığı ve
   girişi, CLAUDE.md, dosya başlıkları ve `_check-release.py` (`HEADER_NAME`). Uygulamanın adı "Tauri Starter" ve repo
   `bug7a/basicjs-tauri-template` aynı kaldı. Neden ve site: `__projects/basicjs-everywhere/webpage-tauri/plan.md`.
+- 2026-11-30 (kullanıcı: "yayınla", kararlar verilmiş): repo adı `bug7a/ozdenui-tauri-template` oldu (`basicjs-tauri-template`
+  hiç açılmadı; her yerde değişti, eski adlar yalnızca bu notlarda). Repo açık, "Use this template", Pages `main /docs`,
+  konu etiketleri. Kaynak js-components'ın `.gitignore`'undan çıktı (`src-tauri/target/` ve `gen/` dışarıda).
+  - CI'nin ilk çalışması: Linux'ta `every_command_of_rust_is_in_generate_handler` kırmızı. Neden: `read_dir`'in sırası
+    Linux'ta başka; `main.rs`'teki yorum ("write it with #[tauri::command]") sonraki dosyanın ilk `fn`'ini (`check.rs`'in
+    `add_to`'su) komut sandırıyordu. Düzeldi: dosyalar sıralı okunur, Rust kodu yorumsuz okunur. Sonra üç sistem yeşil.
+  - `v0.1.0` etiketi: dört derleme yeşil, Release'te 9 dosya (dmg x2, app.tar.gz x2, setup.exe, msi, AppImage, deb,
+    rpm). `build.yml` taslak bırakır; sitenin indirme düğmesi `releases/latest`'e gittiği için taslak yayınlandı.
+  - npm: `create-basicjs` 0.1.6, `_dist/create-basicjs/bin` ile boş bir klasörde `--template tauri` yazdı, içinde
+    `cargo tauri build` (app 3,42 MiB, dmg 1,62 MiB) ve 10 test geçti. `npm publish`: npm'de oturum yok (401), bekliyor.
