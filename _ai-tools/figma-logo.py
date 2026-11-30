@@ -183,15 +183,26 @@ def seen_pixels_box(png_bytes):
 
 
 def image_box(image, x, y, width, height):
-    """The box of the seen pixels of an <image> drawn in x, y, width, height (stretched: preserveAspectRatio none)."""
-    if image.get("preserveAspectRatio", "xMidYMid") != "none":
-        stop("a picture that keeps its aspect (preserveAspectRatio): not measured")
+    """The box of the seen pixels of an <image> drawn in x, y, width, height: stretched (preserveAspectRatio none) or
+    fitted in its middle (the default, xMidYMid meet: an <image> not written by Figma)."""
+    aspect = (image.get("preserveAspectRatio") or "xMidYMid meet").split()
+    is_stretched = (aspect == ["none"])
+    if not is_stretched and aspect not in (["xMidYMid"], ["xMidYMid", "meet"]):
+        stop("a picture placed by preserveAspectRatio " + " ".join(aspect) + ": not measured")
     match = PNG_DATA.match(image.get(XLINK_HREF) or image.get("href") or "")
     if not match:
         stop("a picture that is not a PNG inside the SVG: not measured")
-    part = seen_pixels_box(base64.b64decode(match.group(1)))
+    png_bytes = base64.b64decode(match.group(1))
+    part = seen_pixels_box(png_bytes)
     if part is None:
         return []
+    if not is_stretched:
+        picture_width, picture_height = Image.open(io.BytesIO(png_bytes)).size
+        scale = min(width / picture_width, height / picture_height)
+        x += (width - picture_width * scale) / 2
+        y += (height - picture_height * scale) / 2
+        width = picture_width * scale
+        height = picture_height * scale
     return [(x + part[0] * width, y + part[1] * height), (x + part[2] * width, y + part[3] * height)]
 
 
@@ -259,7 +270,8 @@ def drawing_points(root, elem, inherited):
             stop("a <text>: export the logo from Figma with \"Outline text\" on")
         shape = shape_points(root, child, name)
         reach = stroke_reach(style)
-        if style.get("fill") == "none" and reach == 0:
+        # WHY not for an <image>: fill does not paint it (fill="none" of the <svg> is inherited by everything)
+        if name != "image" and style.get("fill") == "none" and reach == 0:
             continue
         points.extend(shape)
         if reach:
