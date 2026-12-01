@@ -66,8 +66,12 @@ Making objects is the slow part of a page; showing and hiding them is fast.
 
 - **Views behind tabs are made once.** Put them in a `PageControl`, one page for each tab (`startPage(key)` ... `endPage()`), and let the tab open its page (`pages.open(key)`; the pages slide, `transition: "none"`: at once). In a `ScrollArea` with the tabs over it, give it `height: "auto"`: it is as high as its open page and the whole window scrolls. Never remove a view and make it again when the tab changes. A heavy view that few visits open is made the first time it opens, in `onChange`.
 - **A search or a filter never makes the objects again.** Make every item once, then hide the ones that do not match: `ItemList.search(text)` and `ItemList.setItemFilter(fn)` (a scope, a status), `visible` on your own cards and groups, a new count in the text of its label. Not `setItems()`, `setRows()` or a loop that removes and creates on every key.
-- **A button repeated hundreds of times** (in every row or tile of a long list): not a `SmartButton` (one costs about five plain objects), but an `Icon` / `Label` in a group with `on("click")`, or the click of the list itself (`ItemList` `onItemClick`, `SmartTable` `onSelect`).
+- **A button repeated many times** (in every card or row of a long list): not a `SmartButton` (one copies its style package, paints its states with code and listens to seven events), but a light object of your own in `app/`: an `HGroup` with an `Icon` and a `Label`, `clickable: 1`, `cursor: "pointer"`, `role: "button"`, `tabIndex: 0`, one `on("click")` and Enter / Space in `on("keydown")`. Its look under the mouse, its press and its focus ring are one CSS rule for all of them: `basic.addCss("my-chip-css", ".my-chip:hover {...} .my-chip:active { transform: scale(0.94); } .my-chip:focus-visible {...}")` and `chip.elem.classList.add("my-chip")` (a color given with `color` needs `!important` in `:hover`). Or the click of the list itself (`ItemList` `onItemClick`, `SmartTable` `onSelect`). A single button stays a `SmartButton`.
 - **Hundreds of rows with pictures:** `SmartTable` (only the rows that are seen exist; `setItemDataList(list)` shows a filtered list), not a table that makes every row.
+
+## The page answers the mouse
+
+- Tiles and cards that open something show it under the mouse and while pressed, small and short (about 0.2 s, a few percent of their size). `ItemList` tiles: `style.tile.hoverIconScale: 1.08`, `tile.pressedIconScale: 0.92`, a color in `tile.hover` (a tile takes `style.tile.hover`, not `style.hover`) and `style.row.round` for its corners. Your own objects: the CSS rule of the light button above.
 
 ## Default components
 
