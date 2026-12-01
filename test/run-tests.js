@@ -16,7 +16,7 @@ RUN TESTS: the self-checking test pages from the terminal, one after the other.
 
 It prints the title of every page ("... - ALL PASS" or "... - 2 FAILED") and the lines of what failed or warned, and
 the errors of the page that no check of it saw (PAGE ERROR: an exception; ERROR EVENT: an error event of the window,
-as a ResizeObserver loop).
+as a ResizeObserver loop): such an error fails the run too, also under "ALL PASS".
 Then the catalog (not with --commit): every sample of 02-comp-examples is a sample in index/catalog.js, every
 sample named there is a file, and every key of its FEATURED list (the first cards of the home page) is a component.
 The exit code is 1 when a page failed or did not finish, 2 when the tool itself could not run.
@@ -82,7 +82,8 @@ const runPage = async function (browser, url) {
         await page.waitForFunction("/ALL PASS| FAILED/.test(document.title)", { timeout: FINISH_TIMEOUT, polling: LOOK_INTERVAL });
         const title = await page.title();
         const problems = await page.evaluate(readProblemLines, PROBLEM_LINE.source);
-        return { title: title, isPassed: !/ FAILED/.test(title), lines: problems.concat(withoutRepeats(errors)) };
+        // WHY the errors too: a ResizeObserver loop was printed under "ALL PASS" at every run, and nobody saw it as a failure
+        return { title: title, isPassed: !/ FAILED/.test(title) && !errors.length, lines: problems.concat(withoutRepeats(errors)) };
     } catch (error) {
         return { title: "did not finish: " + error.message.split("\n")[0], isPassed: false, lines: withoutRepeats(errors) };
     } finally {

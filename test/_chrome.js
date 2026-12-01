@@ -228,8 +228,8 @@ const blockOuterLinks = function () {
 // WHY: "ResizeObserver loop completed with undelivered notifications" is such an event: puppeteer gives no "pageerror"
 //      for it and the console does not show it, so no tool saw it. An exception is not written again (its "pageerror"
 //      says it); a message once in a page (a loop says it at every frame). console.info, not error: the test pages
-//      count a console.error as an error of a component, and components-test leaves the loop out on purpose (a
-//      notice of the browser). It runs in the page, before its scripts.
+//      count a console.error as an error of a component (they see the loop themselves, as an error event). It runs in
+//      the page, before its scripts.
 const reportErrorEvents = function () {
     const reported = new Set();
     window.addEventListener("error", function (event) {

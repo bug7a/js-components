@@ -185,8 +185,12 @@
             const shortFile = function (url) { return String(url || "").split("/").slice(-2).join("/"); };
 
             window.addEventListener("error", function (e) {
-                // Browser notice, not an error of the code: a resize callback changed the layout again.
-                if (/ResizeObserver loop/.test(e.message)) return;
+                // WHY an error too: the page of a user writes it at every load (and an error tracker counts it); a size
+                //     set in the callback of a resize makes it, a frame later (requestAnimationFrame) does not.
+                if (/ResizeObserver loop/.test(e.message)) {
+                    probe.errors.push(e.message + " (a size set in the callback of a resize: set it a frame later)");
+                    return;
+                }
                 probe.errors.push(e.message + (e.filename ? " (" + shortFile(e.filename) + ":" + e.lineno + ")" : ""));
             });
             window.addEventListener("unhandledrejection", function (e) {
