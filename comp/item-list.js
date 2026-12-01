@@ -595,6 +595,8 @@ const ItemList = function (params = {}) {
         row.position = "relative";
         row.shrink = 0;
         row.role = "presentation";
+        // WHY: the tiles of fitRow stand in the cells of a CSS grid; a title takes the whole line, not one cell.
+        if (isFitRowGrid()) row.css = { gridColumn: "1 / -1" };
         setStartMotion(row, entry);
 
             if (typeof box.createSectionView === "function") {

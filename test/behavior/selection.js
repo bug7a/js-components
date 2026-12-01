@@ -48,6 +48,24 @@ test("Toggle: setValue() calls onChange, setValue(value, 1) does not; nothing at
 
 // *** ITEM LIST (comp/item-list.js)
 
+test("ItemList: a section of a grid with tile.fitRow takes the whole line, not one cell", async function () {
+    const list = ItemList({
+        width: 600,
+        height: "auto",
+        layout: "grid",
+        items: [{ type: "section", text: "FRUITS" }, "Apple", "Banana", "Cherry"],
+        style: { tile: { width: 120, fitRow: 1 } },
+    });
+    await wait(30);
+    const title = findByText("FRUITS");
+    const firstTile = findByText("Apple");
+    const titleWidth = title.getBoundingClientRect().width;
+    const isTileUnder = firstTile.getBoundingClientRect().top >= title.getBoundingClientRect().bottom - 1;
+    check("ItemList: a section of a grid with tile.fitRow takes the whole line, not one cell", titleWidth > 400 && isTileUnder,
+        "title width " + Math.round(titleWidth) + ", first tile under the title: " + isTileUnder);
+    list.remove();
+});
+
 test("ItemList: style.hover {} means no look under the mouse, the default stays without it", async function () {
     const listWithoutHover = ItemList({ width: 200, height: 100, items: ["A"], style: { hover: {} } });
     const lightWithoutHover = ItemList({ width: 200, height: 100, items: ["A"], styleName: "light", style: { hover: {} } });
