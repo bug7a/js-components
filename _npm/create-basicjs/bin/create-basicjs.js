@@ -126,7 +126,7 @@ const create = function (options) {
     console.log("Open the folder in an AI coding tool and describe your app. To publish: node _basic/tools/build.js");
 };
 
-// The AGENTS.md of the published versions (0.1.1 - 0.1.7), as a new project got it (sha256).
+// The AGENTS.md of the published versions (0.1.1 - 0.1.10), as a new project got it (sha256).
 // WHY: an update replaced only _basic/, so an AGENTS.md nobody changed kept the names of an older kit
 //      (styleName: "primary", ozdenType1, AutoLayout) next to a _basic/ that has them no more.
 const OLD_AGENTS_HASHES = [
@@ -134,6 +134,7 @@ const OLD_AGENTS_HASHES = [
     "ad7764b34b6f3e8d33fd89b2b0238102ff78e5613916e2fe1e3d999efd64c6e0",
     "3092379ec5e7219f20dc64b6a69ac688c06b79d8c46d966977a2706d637b6811",
     "95a7df2cb361b96743b0817cd27024b6a7bc04f32c74e2ccc39da8ddd3370d56", // 0.1.5 - 0.1.7
+    "7ed338b3badbfcfecd3a0fddb3508eec1d9d06d7e9d4fda5117edb51f68d6794", // 0.1.8 - 0.1.10
 ];
 
 const hashOf = function (text) {

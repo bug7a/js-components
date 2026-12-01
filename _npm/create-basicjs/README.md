@@ -12,6 +12,8 @@ The project has everything in one folder: `index.htm`, your code in `app/`, and 
 
 In the folder you are in: `npm create basicjs@latest .` (it must be empty, or hold only `.git` or the skill of an AI tool: `.claude/`, `.agents/`, `skills-lock.json`).
 
+Or let your AI coding tool start it: the [OzdenUI skill](https://github.com/bug7a/ozdenui-skills) (`npx skills add bug7a/ozdenui-skills --skill ozdenui`) runs this command, asks a few questions and builds what you describe.
+
 ## Templates
 
 ```sh
