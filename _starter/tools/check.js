@@ -60,8 +60,11 @@ const PAGE_CHECK = function () {
         return text ? '"' + text.slice(0, 24) + '"' : "<" + elem.tagName.toLowerCase() + ">";
     };
 
+    // WHY inert: a closed part the page keeps out of the keys and the screen readers (a page of a PageControl that is
+    //     not open, beside the window) is not a thing that left the screen
     const isSeen = function (elem, rect) {
         if (rect.width < 1 || rect.height < 1) return false;
+        if (elem.closest("[inert]")) return false;
         for (let item = elem; item && item.nodeType === 1; item = item.parentElement) {
             const style = getComputedStyle(item);
             if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) < 0.05) return false;
@@ -135,6 +138,17 @@ const PAGE_CHECK = function () {
         }
     };
 
+    // WHY: Chrome takes the picture in its virtual time, where a slide (the pages of a PageControl) had moved only a
+    //      few px: a motion that still runs is put at its end, so the check and the picture see where things stop.
+    const finishMotions = function () {
+        if (!document.getAnimations) return;
+        document.getAnimations().forEach(function (animation) {
+            try {
+                animation.finish();
+            } catch (error) { } // (an endless one, a turning clock, has no end)
+        });
+    };
+
     const checkLayout = function () {
         const screenWidth = window.innerWidth;
         const screenHeight = window.innerHeight;
@@ -166,6 +180,7 @@ const PAGE_CHECK = function () {
                 addOnce(report.errors, "Error in checkViews." + viewName + ": " + error.message);
             }
             setTimeout(function () {
+                finishMotions();
                 checkLayout();
                 send();
             }, 900);
