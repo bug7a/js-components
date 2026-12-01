@@ -74,6 +74,21 @@ test("SmartTable: a finger drag moves the rows, its click is not a press; the sc
     table.remove();
 });
 
+test("SmartTable: wheelScroll moves the rows, and at the last row the wheel goes on to the page", async function () {
+    const records = [];
+    for (let i = 1; i <= 8; i++) records.push({ id: i, name: "Row " + i, email: "", active: 1 });
+    const table = SmartTable({ width: 500, height: 300, itemLineCount: 5, wheelScroll: 1, itemDataList: records });
+    await wait(120);
+    const wheel = function () {
+        const event = new WheelEvent("wheel", { deltaY: 100, bubbles: true, cancelable: true });
+        table.elem.dispatchEvent(event);
+        return (event.defaultPrevented ? "kept" : "page") + table.startedItemIndexForScrolling;
+    };
+    const result = [wheel(), wheel(), wheel(), wheel()].join(" | ");
+    check("SmartTable: wheelScroll moves the rows, and at the last row the wheel goes on to the page", result === "kept1 | kept2 | kept3 | page3", result);
+    table.remove();
+});
+
 test("SmartTable: the numbers of the info line are in the language of the page, not always Turkish (locale)", async function () {
     const records = [];
     for (let i = 1; i <= 12499; i++) records.push({ id: i, name: "N", email: "", active: 1 });

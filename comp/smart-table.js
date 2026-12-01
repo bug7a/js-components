@@ -900,11 +900,12 @@ const SmartTable = function (params = {}) {
             // WHY: A mostly horizontal move is left to the browser (the horizontal scroll of the columns).
             if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
 
-            event.preventDefault();
-
             const step = event.deltaY > 0 ? 1 : -1;
             const newIndex = clampScrollIndex(box.startedItemIndexForScrolling + step);
+            // WHY after the check: at the first or the last row the wheel goes on to the page around it (it scrolls),
+            //     as in a list of the browser; the table stopped the page there
             if (newIndex === box.startedItemIndexForScrolling) return;
+            event.preventDefault();
 
             box.startedItemIndexForScrolling = newIndex;
             box.syncScrollPosition();
