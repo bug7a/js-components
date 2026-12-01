@@ -12,6 +12,9 @@ UI COMPONENT TEMPLATE
   (its old content is removed): in onChange, a page that is new at every open (USAGE).
 - Transitions: "slide" (horizontal, default), "slide-vertical", "fade", "none". The move is done with CSS transforms.
 - The pages always have the size of the box: width: "100%" and window resizes need no code. (No setSizes())
+- height: "auto": the box is as high as its open page, and it follows the page when its content grows or a filter hides
+  a part of it. In a ScrollArea the whole window scrolls (the title and the tabs over the pages go up with it), not the
+  pages. Fill the pages with startPage() ... endPage(). (slide, fade, none; slide-vertical keeps a height of its own)
 - Swipe with a finger or a mouse drag (swipe: 1), keyboard arrows when the box has the focus (keyboard: 1).
 - Dots (dots: 1) and arrow buttons (arrows: 1) drawn with code, loop: 1 (after the last page comes the first),
   autoPlay: seconds (carousel; it pauses while the mouse is over the box).
@@ -30,6 +33,7 @@ pages.addPage("details");
 pages.open("details");            // Slides to the page. onChange is called.
 pages.next(); pages.previous();
 PageControl({ transition: "fade", autoPlay: 4, loop: 1, pages: ["a", "b", "c"] });
+PageControl({ width: "100%", height: "auto", pages: ["list", "map"] }); // in a ScrollArea: the window scrolls
 
 // A page built again at every open (the others stay as they were built):
 const shop = PageControl({ pages: ["list", "cart"], onChange: function (self) {
@@ -56,7 +60,7 @@ SPDX-License-Identifier: Apache-2.0
 const PageControlDefaults = {
     key: "0",
     width: 600,
-    height: 400,
+    height: 400, // "auto": as high as the open page (the page around it scrolls)
     pages: [], // Keys of the pages to create at start. Ex: ["welcome", "details"]
     value: null, // Key of the open page. null: the first page
     transition: "slide", // "slide", "slide-vertical", "fade", "none" (Only at create time)
@@ -129,6 +133,7 @@ const PageControl = function (params = {}) {
     const startValue = params.value;
     params.pages = [];
     params.value = null;
+    const isAutoHeight = (String(params.height) === "auto"); // (read here: box.height gives the measured number)
 
     // BOX: Component container
     let box = startObject(params);
@@ -138,6 +143,8 @@ const PageControl = function (params = {}) {
     const isVertical = (box.transition === "slide-vertical");
     const isFade = (box.transition === "fade");
     const isSlide = (box.transition === "slide" || isVertical);
+    // WHY not slide-vertical: its pages stand under each other, each as high as the box
+    const fitsOpenPage = isAutoHeight && !isVertical;
     let items = []; // [{ key, page }]
     let dotList = [];
     let panelStack = [];
@@ -223,6 +230,14 @@ const PageControl = function (params = {}) {
         hideInactivePages(index);
         updateDots();
         updateArrows();
+        fitToOpenPage();
+    };
+
+    // height "auto": the box takes the height of the open page (at once: a longer page is not cut while it slides in)
+    const fitToOpenPage = function () {
+        if (!fitsOpenPage) return;
+        const item = findItem(box.value);
+        if (item) box.height = item.page.elem.offsetHeight;
     };
 
     const updateDots = function () {
@@ -457,7 +472,7 @@ const PageControl = function (params = {}) {
         // WHY: createIn() restores the container, so objects created after addPage() stay where they were.
         let page = null;
         createIn(box.track, function () {
-            page = Box({ width: "100%", height: "100%", color: _s.page.color });
+            page = Box({ width: "100%", height: fitsOpenPage ? "auto" : "100%", color: _s.page.color });
         });
         page.css = {
             position: (isSlide) ? "relative" : "absolute",
@@ -469,7 +484,14 @@ const PageControl = function (params = {}) {
         page.role = "group";
         page.aria = { label: String(key) };
         page.pageKey = key;
-        if (box.pageScroll == 1) page.scrollY = 1;
+        if (box.pageScroll == 1 && !fitsOpenPage) page.scrollY = 1;
+        if (fitsOpenPage) {
+            // WHY flex-start: a page stretched to the row of the pages would have the height of the box, not its own
+            page.css.alignSelf = "flex-start";
+            page.onResize(function () {
+                if (page.pageKey === box.value) fitToOpenPage();
+            });
+        }
         if (!isSlide) page.css.opacity = "0";
 
         const item = { key: key, page: page };
@@ -498,7 +520,7 @@ const PageControl = function (params = {}) {
         // WHY: pageScroll: height "auto" + min-height 100%, so a long content can scroll. Otherwise 100%, so groups with height "100%" fill the page.
         page.wrapper = VGroup({
             width: "100%",
-            height: (box.pageScroll == 1) ? "auto" : "100%",
+            height: (box.pageScroll == 1 || fitsOpenPage) ? "auto" : "100%",
             align: "left top",
             gap: 0,
             position: "relative",
@@ -513,6 +535,7 @@ const PageControl = function (params = {}) {
         endGroup();
         const previous = panelStack.pop();
         if (previous) setDefaultContainerBox(previous);
+        fitToOpenPage(); // (now: the resize of the page comes a frame later)
     };
 
     box.getPage = function (key = box.value) {

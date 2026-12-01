@@ -443,6 +443,26 @@ test("PageControl: a disabled control does not change the page from its dots", a
     pages.remove();
 });
 
+test("PageControl: height auto is as high as the open page, and follows it when its content grows", async function () {
+    const pages = PageControl({ width: 300, height: "auto", pages: ["short", "long"] });
+    pages.startPage("short");
+        Box({ width: 100, height: 50 });
+    pages.endPage();
+    pages.startPage("long");
+        Box({ width: 100, height: 300 });
+    pages.endPage();
+    const shortHeight = pages.height;
+    pages.open("long");
+    const longHeight = pages.height;
+    createIn(pages.getPage("long").wrapper, function () { Box({ width: 100, height: 100 }); });
+    await wait(80); // (the resize of a page comes a frame later)
+    const grownHeight = pages.height;
+    pages.open("short");
+    const result = [shortHeight, longHeight, grownHeight, pages.height].join(" | ");
+    check("PageControl: height auto is as high as the open page, and follows it when its content grows", result === "50 | 300 | 400 | 50", result);
+    pages.remove();
+});
+
 test("UrlField: the value it gives can be put back, also as the start value", async function () {
     const url = UrlField({ styleName: "modern", width: 360 });
     url.setValue("https://www.example.com/news");
