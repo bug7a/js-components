@@ -263,6 +263,27 @@ test("SidePanel: with a zoomed page (page.fit) it is sized in the px of the page
     check("SidePanel: with a zoomed page (page.fit) it is sized in the px of the page", Math.abs(width - expectedWidth) < 1, "width: " + width + ", expected: " + expectedWidth);
 });
 
+test("SidePanel: a tall body shows the scroll bar of the kit, and a short one hides it", async function () {
+    const OPEN_WAIT = 450; // ms: the slide of the panel (300) and some room
+    const panel = SidePanel({ side: "right", panelSize: 300, titleText: "Details" });
+    panel.startBody();
+        const tall = Box({ width: "100%", height: 2000, position: "relative" });
+    panel.endBody();
+    panel.open();
+    await wait(OPEN_WAIT);
+    const bar = panel.scrollBar;
+    const isShownWhenTall = Boolean(bar) && bar.boxScrollBarTop.visible == 1;
+    tall.remove();
+    panel.startBody();
+        Box({ width: "100%", height: 40, position: "relative" });
+    panel.endBody();
+    await wait(60);
+    const isHiddenWhenShort = Boolean(bar) && bar.boxScrollBarTop.visible != 1;
+    panel.remove();
+    check("SidePanel: a tall body shows the scroll bar of the kit, and a short one hides it",
+        isShownWhenTall && isHiddenWhenShort, "a bar: " + Boolean(bar) + ", shown when tall: " + isShownWhenTall + ", hidden when short: " + isHiddenWhenShort);
+});
+
 test("SidePanel: a panel opened right after it is made still slides in", async function () {
     const SLIDE_WAIT = 600; // ms: the duration of the panel and some room
     const panel = SidePanel({ side: "right", panelSize: 300, duration: 400 });
