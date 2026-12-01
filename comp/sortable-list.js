@@ -258,7 +258,8 @@ const SortableList = function (params = {}) {
         if (!row) return;
         const isGrabbed = (grab && grab.entry === entry);
         const isDragged = (drag && drag.active && drag.entry === entry) || isGrabbed;
-        const isFocused = (document.activeElement === row.elem);
+        // WHY :focus-visible: the ring is for the keyboard (a click on a row focused it and showed the ring too)
+        const isFocused = row.elem.matches(":focus-visible");
         let color = entry.locked ? _s.rowLocked.color : _s.row.color;
         if (entry.isHover && !entry.locked && box.enabled == 1) color = _s.row.hoverColor;
         if (isDragged) color = _s.rowDragging.color;
