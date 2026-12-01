@@ -66,6 +66,35 @@ test("ItemList: a section of a grid with tile.fitRow takes the whole line, not o
     list.remove();
 });
 
+test("ItemList: setItemFilter hides the rows it does not accept, with the search, and makes no row again", async function () {
+    const list = ItemList({
+        width: 300,
+        height: "auto",
+        items: [
+            { type: "section", text: "GAME" },
+            { key: "cable", text: "Cable", isPlanned: false },
+            { key: "bolt", text: "Bolt", isPlanned: false },
+            { type: "section", text: "PLAN" },
+            { key: "drill", text: "Drill", isPlanned: true },
+            { key: "cord", text: "Cord", isPlanned: true },
+        ],
+    });
+    const rowsBefore = ["cable", "bolt", "drill", "cord"].map(key => list.getRow(key));
+    const shownKeys = () => ["cable", "bolt", "drill", "cord"].filter(key => list.getRow(key).visible == 1).join(",");
+    const isShown = (text) => findByText(text) !== null; // (it finds only a seen element)
+    const plannedCount = list.setItemFilter(item => item.isPlanned);
+    const planned = shownKeys() + " / GAME shown: " + isShown("GAME");
+    const bothCount = list.search("c"); // the filter stays: Cable and Cord match, only Cord is planned
+    const both = shownKeys();
+    list.search("");
+    const noneCount = list.setItemFilter(null);
+    const isSameRows = rowsBefore.every((row, i) => row === list.getRow(["cable", "bolt", "drill", "cord"][i]));
+    const result = [plannedCount, planned, bothCount, both, noneCount, isSameRows].join(" | ");
+    check("ItemList: setItemFilter hides the rows it does not accept, with the search, and makes no row again",
+        result === "2 | drill,cord / GAME shown: false | 1 | cord | 4 | true", result);
+    list.remove();
+});
+
 test("ItemList: style.hover {} means no look under the mouse, the default stays without it", async function () {
     const listWithoutHover = ItemList({ width: 200, height: 100, items: ["A"], style: { hover: {} } });
     const lightWithoutHover = ItemList({ width: 200, height: 100, items: ["A"], styleName: "light", style: { hover: {} } });

@@ -21,6 +21,9 @@ UI COMPONENT TEMPLATE
   its look is style.search, more params in searchParams (Ex: the icon paths for your page). box.searchInput.
 - Search: search(text) shows only the matching items (text, description and searchText; Turkish letters are
   matched without their marks: "isik" finds "Işık"). It returns the count of the shown items.
+- A filter of the page (a scope, a tab, a status): setItemFilter(fn) shows only the items fn(item) accepts, together
+  with search(text). Both hide the rows that do not match and show them again: no row is made again (setItems()
+  makes all of them), so a search and a filter stay fast. It returns the count of the shown items. null: no filter.
 - Keyboard (a listbox): the arrow keys move the focus (Up / Down in a list, Left / Right in a row, all four in a
   grid), Home / End, PageUp / PageDown (a page of rows), letters (type-ahead: the next item whose text starts with
   them). Enter or Space is a click (onItemClick and the selection). Only one row is in the Tab order: the focused
@@ -65,6 +68,7 @@ const list = ItemList({
     onChange: function (self, selectedItems) { println(self.getSelectedKeys()); },
 });
 list.search("fruit");                       // 1 (the count of the shown items)
+list.setItemFilter(function (item) { return item.description === "Fruit"; }); // with the search; null: all
 list.setSelected(["broccoli"], 1);          // silent: onChange is not called
 list.addItem({ key: "tomato", text: "Tomato", description: "Vegetable" });
 list.updateItem("tomato", { description: "Fruit, really" });
@@ -110,6 +114,7 @@ const ItemListDefaults = {
     animated: 0, // 1: addItem / removeItem move the rows (a new row fades in, a removed one fades out). setAnimated(0/1)
     showSearch: 0, // 1: a search box over the list (comp/search-input.js SearchInput must be loaded)
     searchParams: {}, // More params of the SearchInput. Ex: { placeholder: "Ara", searchIconFile: "../comp/search-input/search.svg" }
+    itemFilter: null, // function (item) { return true; } Only the items it accepts are shown (with the search). setItemFilter()
     emptyText: "No items",
     noResultText: "No results",
     enabled: 1,
@@ -353,6 +358,7 @@ const ItemList = function (params = {}) {
     };
 
     const isMatch = function (entry) {
+        if (typeof box.itemFilter === "function" && !box.itemFilter(entry.item)) return 0;
         if (!searchText) return 1;
         return getSearchableText(entry).includes(searchText) ? 1 : 0;
     };
@@ -1398,6 +1404,14 @@ const ItemList = function (params = {}) {
         return getShownEntries().length;
     };
     // USAGE: searchInput.onChange = function (self) { list.search(self.getSearchText()); };
+
+    // Shows only the items fn(item) accepts, with the search. Returns the count of the shown items. null: no filter.
+    box.setItemFilter = function (fn) {
+        box.itemFilter = (typeof fn === "function") ? fn : null;
+        applySearch();
+        return getShownEntries().length;
+    };
+    // USAGE: list.setItemFilter(function (item) { return item.isPlanned; })
 
     box.setLayout = function (layout) {
         box.layout = normalizeLayout(layout);
