@@ -52,6 +52,8 @@ const readArguments = function () {
         else if (arg === "--list") options.command = "list";
         else if (arg === "--template" || arg === "-t") options.template = args[++index] || "";
         else if (arg === "update" && !options.folder) options.command = "update";
+        // WHY: AI tools add it by habit (as for npm init); this tool asks nothing, so there is nothing to say yes to
+        else if (arg === "--yes" || arg === "-y") continue;
         else if (arg.startsWith("-")) stop("Unknown option: " + arg + "\n\n" + HELP);
         else options.folder = arg;
     }
