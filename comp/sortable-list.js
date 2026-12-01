@@ -204,6 +204,8 @@ const SortableList = function (params = {}) {
     // *** PUBLIC VARIABLES:
     // NOTE: Default values are also public variables. (box.items is the current order, the same as getItems())
 
+    let scrollBarWatch = null; // ScrollBar.whenNeeded(): the bar is made the first time the box scrolls
+
     // *** PRIVATE FUNCTIONS:
 
     // "Sales" or { key, text, description, locked } -> entry
@@ -292,6 +294,7 @@ const SortableList = function (params = {}) {
         box.lblEmpty.visible = (entries.length == 0) ? 1 : 0;
         syncItems();
         if (box.scrollBar) box.scrollBar.refreshScroll();
+        else if (scrollBarWatch) scrollBarWatch.check();
     };
 
     // Changes the order of the data and the DOM. (No onChange)
@@ -1072,8 +1075,13 @@ const SortableList = function (params = {}) {
     box.lblLive.aria = { live: "polite" };
     box.lblLive.css.overflow = "hidden";
 
+    // SCROLL BAR: over the list.
+    // WHY made the first time it scrolls: made up front, it was most of the making of a short one (+40 - 180 %).
     if (!isAutoHeight && box.useScrollBar == 1 && typeof ScrollBar !== "undefined") {
-        box.scrollBar = ScrollBar(Object.assign({ scrollableBox: box.scrollBox, neverHide: 0, showDots: 0 }, _s.scrollBar));
+        const barParams = Object.assign({ neverHide: 0, showDots: 0 }, _s.scrollBar);
+        const keepBar = function (bar) { box.scrollBar = bar; };
+        if (ScrollBar.whenNeeded) scrollBarWatch = ScrollBar.whenNeeded(box.scrollBox, { params: barParams, onCreate: keepBar });
+        else keepBar(ScrollBar(Object.assign({ scrollableBox: box.scrollBox }, barParams))); // (an older scroll-bar.js)
     }
 
     // *** OBJECT INIT CODE:

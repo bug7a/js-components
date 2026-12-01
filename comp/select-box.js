@@ -357,6 +357,8 @@ const SelectBox = function (params = {}) {
     // [var] Single: value or null. Multiple: array
     box.value = null;
 
+    let scrollBarWatch = null; // ScrollBar.whenNeeded(): the bar is made the first time the box scrolls
+
     // *** PRIVATE FUNCTIONS:
 
     const isMultiple = function () {
@@ -593,6 +595,7 @@ const SelectBox = function (params = {}) {
 
     const refreshScrollBar = function () {
         if (box.scrollBar) box.scrollBar.refreshScroll();
+        else if (scrollBarWatch) scrollBarWatch.check();
     };
 
     // *** THE ITEMLIST OF createItemView
@@ -1457,9 +1460,13 @@ const SelectBox = function (params = {}) {
 
     // SCROLL BAR: on the list. It moves itself into the panel (the parent of the list) and sits over the list.
     // WHY: Created here, not in the panel: an object created in the panel (a group) would be a part of its layout.
+    // WHY made the first time it scrolls: made up front, it was most of the making of a short one (+40 - 180 %).
+    // WHY scale 1: style.scrollBar is scaled already (with the style of SelectBox).
     if (box.useScrollBar == 1 && typeof ScrollBar !== "undefined") {
-        // WHY scale 1: style.scrollBar is scaled already (with the style of SelectBox).
-        box.scrollBar = ScrollBar(Object.assign({ scrollableBox: box.list, scale: 1 }, _s.scrollBar));
+        const barParams = Object.assign({ scale: 1 }, _s.scrollBar);
+        const keepBar = function (bar) { box.scrollBar = bar; };
+        if (ScrollBar.whenNeeded) scrollBarWatch = ScrollBar.whenNeeded(box.list, { params: barParams, onCreate: keepBar });
+        else keepBar(ScrollBar(Object.assign({ scrollableBox: box.list }, barParams))); // (an older scroll-bar.js)
     }
 
     // *** OBJECT INIT CODE:

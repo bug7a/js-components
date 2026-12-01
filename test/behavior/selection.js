@@ -48,6 +48,38 @@ test("Toggle: setValue() calls onChange, setValue(value, 1) does not; nothing at
 
 // *** ITEM LIST (comp/item-list.js)
 
+test("A short list, table, dropdown or result list makes no scroll bar; a long one makes it when it scrolls", async function () {
+    const names = function (count) {
+        const list = [];
+        for (let n = 1; n <= count; n++) list.push("Item " + n);
+        return list;
+    };
+    const itemsOf = function (count) { return names(count).map(function (text, n) { return { key: "k" + n, text: text }; }); };
+    const rowsOf = function (count) { return names(count).map(function (text) { return [text]; }); };
+    const COLUMNS = [{ key: "n", title: "Name", valueIndex: 0 }];
+    const made = {
+        shortList: ItemList({ width: 300, height: 300, items: itemsOf(3) }),
+        shortTable: DataTable({ width: 300, height: 300, columns: COLUMNS, rows: rowsOf(3) }),
+        shortSortable: SortableList({ width: 300, height: 300, items: names(3) }),
+        shortSelect: SelectBox({ width: 200, options: names(3) }),
+        longList: ItemList({ width: 300, height: 200, items: itemsOf(60) }),
+        longTable: DataTable({ width: 300, height: 200, columns: COLUMNS, rows: rowsOf(80) }),
+        longSelect: SelectBox({ width: 200, options: names(60) }),
+    };
+    made.shortSelect.open();
+    await wait(80);
+    made.shortSelect.close();
+    made.longSelect.open();
+    await wait(80);
+    const isShown = function (obj) { return Boolean(obj.scrollBar) && obj.scrollBar.boxScrollBarTop.visible == 1; };
+    const shortWithBar = ["shortList", "shortTable", "shortSortable", "shortSelect"].filter(function (key) { return made[key].scrollBar; });
+    const longWithoutBar = ["longList", "longTable", "longSelect"].filter(function (key) { return !isShown(made[key]); });
+    made.longSelect.close();
+    Object.keys(made).forEach(function (key) { made[key].remove(); });
+    check("A short list, table, dropdown or result list makes no scroll bar; a long one makes it when it scrolls",
+        shortWithBar.length === 0 && longWithoutBar.length === 0, "short with a bar: " + shortWithBar.join(", ") + "; long without a bar: " + longWithoutBar.join(", "));
+});
+
 test("ItemList: a section of a grid with tile.fitRow takes the whole line, not one cell", async function () {
     const list = ItemList({
         width: 600,

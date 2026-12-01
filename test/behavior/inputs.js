@@ -659,6 +659,23 @@ test("PasswordField: the eye of light and dark is 24 px, the others by the heigh
 
 // *** TEXT AREA FIELD (comp/text-area-field.js)
 
+test("TextAreaField: a page without basic/scroll-bar.js makes it with no error", async function () {
+    const LOAD_WAIT = 3000; // ms at most
+    const frame = document.createElement("iframe");
+    frame.style.cssText = "position: absolute; left: -2000px; width: 400px; height: 300px;";
+    frame.srcdoc = "<script src='../basic/basic.js'><\/script><script src='../comp/tooltip.js'><\/script>"
+        + "<script src='../comp/text-field.js'><\/script><script src='../comp/text-area-field.js'><\/script>"
+        + "<script>window.errors = []; window.addEventListener('error', function (e) { window.errors.push(e.message); });"
+        + "function start() { const field = TextAreaField({ width: 300 }); field.setValue('A\\nB\\nC'); setTimeout(function () { window.done = 1; }, 100); }<\/script>";
+    document.body.appendChild(frame);
+    const startTime = performance.now();
+    while (!(frame.contentWindow && frame.contentWindow.done) && performance.now() - startTime < LOAD_WAIT) await wait(30);
+    const errors = (frame.contentWindow && frame.contentWindow.errors) ? frame.contentWindow.errors : ["no page"];
+    const isDone = Boolean(frame.contentWindow && frame.contentWindow.done);
+    frame.remove();
+    check("TextAreaField: a page without basic/scroll-bar.js makes it with no error", isDone && errors.length === 0, "done: " + isDone + ", errors: " + errors.join(" | "));
+});
+
 test("TextAreaField: setPlaceholder and setMaxLength change its textarea", async function () {
     const area = TextAreaField({ styleName: "modern", titleText: "Note" });
     let error = "";

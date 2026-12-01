@@ -108,7 +108,7 @@ const TextAreaField = function(params = {}) {
         if (elem.scrollHeight === 0) return;
         elem.style.height = elem.scrollHeight + "px";
         // WHY: After the browser drew the new height.
-        box.after(0, () => box.inputBox.scrollBar.refreshScroll());
+        box.after(0, function () { if (box.inputBox.scrollBar) box.inputBox.scrollBar.refreshScroll(); });
     };
 
     // *** PUBLIC FUNCTIONS:
@@ -186,8 +186,11 @@ const TextAreaField = function(params = {}) {
         textareaElem.value = box.value;
         box.inputBox.scrollY = 1;
 
-        // SCROLL BAR:
-        box.inputBox.scrollBar = ScrollBar(Object.assign({ scrollableBox: box.inputBox }, box.scrollBarStyle));
+        // SCROLL BAR: made with the field (a page may color it at once: 04-templates/web-forms/dark-contact-form.htm)
+        // WHY the check: a page without basic/scroll-bar.js threw a ReferenceError here.
+        if (typeof ScrollBar !== "undefined") {
+            box.inputBox.scrollBar = ScrollBar(Object.assign({ scrollableBox: box.inputBox }, box.scrollBarStyle));
+        }
         
 
     // *** OBJECT INIT CODE:

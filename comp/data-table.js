@@ -190,6 +190,8 @@ const DataTable = function (params = {}) {
     box.titleCells = []; // The title cells, in the order of the columns
     // NOTE: Default values are also public variables. (box.columns, box.sortKey, box.sortDirection...)
 
+    let scrollBarWatch = null; // ScrollBar.whenNeeded(): the bar is made the first time the box scrolls
+
     // *** PRIVATE FUNCTIONS:
 
     const getRowId = function (data) {
@@ -1009,8 +1011,13 @@ const DataTable = function (params = {}) {
         visible: 0,
     });
 
+    // SCROLL BAR: over the rows.
+    // WHY made the first time it scrolls: made up front, it was most of the making of a short one (+40 - 180 %).
     if (box.useScrollBar == 1 && typeof ScrollBar !== "undefined") {
-        box.scrollBar = ScrollBar(Object.assign({ scrollableBox: box.scrollBox }, _s.scrollBar));
+        const barParams = _s.scrollBar;
+        const keepBar = function (bar) { box.scrollBar = bar; };
+        if (ScrollBar.whenNeeded) scrollBarWatch = ScrollBar.whenNeeded(box.scrollBox, { params: barParams, contentBox: box.rowsGroup, onCreate: keepBar });
+        else keepBar(ScrollBar(Object.assign({ scrollableBox: box.scrollBox }, barParams))); // (an older scroll-bar.js)
     }
 
     // *** OBJECT INIT CODE:

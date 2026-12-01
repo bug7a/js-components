@@ -275,6 +275,8 @@ const ItemList = function (params = {}) {
     // *** PUBLIC VARIABLES:
     // NOTE: Default values are also public variables. (box.layout, box.selection, box.enabled...)
 
+    let scrollBarWatch = null; // ScrollBar.whenNeeded(): the bar is made the first time the box scrolls
+
     // *** PRIVATE FUNCTIONS:
 
     const LAYOUTS = ["vertical", "horizontal", "grid"];
@@ -708,6 +710,7 @@ const ItemList = function (params = {}) {
 
     const refreshScrollBar = function () {
         if (box.scrollBar) box.scrollBar.refreshScroll();
+        else if (scrollBarWatch) scrollBarWatch.check();
     };
 
     // Shows "No items" / "No results" when no item is shown. (The sections are not counted.)
@@ -1540,8 +1543,13 @@ const ItemList = function (params = {}) {
     if (isAutoHeight) box.lblEmpty.position = "relative";
     else box.lblEmpty.top = searchHeight + EMPTY_TEXT_TOP;
 
+    // SCROLL BAR: over the list.
+    // WHY made the first time it scrolls: made up front, it was most of the making of a short one (+40 - 180 %).
     if (!isAutoHeight && box.useScrollBar == 1 && typeof ScrollBar !== "undefined") {
-        box.scrollBar = ScrollBar(Object.assign({ scrollableBox: box.scrollBox }, _s.scrollBar));
+        const barParams = _s.scrollBar;
+        const keepBar = function (bar) { box.scrollBar = bar; };
+        if (ScrollBar.whenNeeded) scrollBarWatch = ScrollBar.whenNeeded(box.scrollBox, { params: barParams, onCreate: keepBar });
+        else keepBar(ScrollBar(Object.assign({ scrollableBox: box.scrollBox }, barParams))); // (an older scroll-bar.js)
     }
 
     // *** OBJECT INIT CODE:
