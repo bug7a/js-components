@@ -42,6 +42,8 @@ UI COMPONENT TEMPLATE
   ItemList draws it, also with createItemView: createItemView gets only the items (a function written for your
   items does not break on a title). Your own section row: createSectionView(item, row, self).
   getItems() and forEach() give the sections too (item.type === "section").
+- Tiles under the mouse and pressed: style.tile.hoverIconScale (Ex: 1.08) and pressedIconScale (Ex: 0.92) change the
+  size of the icon, with tile.iconMotion (1: no change, the default).
 - Pressed: style.pressed.color (null: none). A click, Enter or Space paints the row in this color at once, then
   the row fades back to its look with the row motion (style.row.motion).
 - animated: 1 -> addItem() and removeItem() move the other rows to their new places (FLIP: transform), a new row
@@ -172,6 +174,8 @@ const ItemListDefaults = {
             selectedIconScale: 1.5,
             selectedIconFilter: "grayscale(30%)",
             selectedFontFamily: "opensans-bold", // "": the font does not change
+            hoverIconScale: 1, // The icon under the mouse (Ex: 1.08). 1: it does not change
+            pressedIconScale: 1, // The icon while the mouse or a finger presses the tile (Ex: 0.92). 1: it does not change
         },
         // A section: an item { type: "section", text: "VIEWS" }, a title between the items
         section: {
@@ -413,7 +417,7 @@ const ItemList = function (params = {}) {
 
         if (row.lblTitle) row.lblTitle.textColor = (isOn && _s.title.selectedTextColor) ? _s.title.selectedTextColor : _s.title.textColor;
         if (row.check) paintCheck(row.check, isOn);
-        if (row.isTile) paintTile(row, isOn);
+        if (row.isTile) paintTile(entry, isOn);
     };
 
     // The lines at the top and at the bottom of a row (look.lineColor): inset shadows, so no row moves.
@@ -430,13 +434,24 @@ const ItemList = function (params = {}) {
         row.boxShadow = shadows.join(", ");
     };
 
+    // The size of the icon of a tile: selected, pressed, under the mouse (tile.selectedIconScale, pressedIconScale,
+    // hoverIconScale), or its own.
+    const getIconScale = function (entry, isOn) {
+        const tile = _s.tile;
+        if (isOn) return tile.selectedIconScale;
+        if (entry.isDown) return tile.pressedIconScale;
+        if (entry.isHover) return tile.hoverIconScale;
+        return 1;
+    };
+
     // The effects of a selected tile: the circle goes, the icon grows and gets its colors, the title is bold.
-    const paintTile = function (row, isOn) {
+    const paintTile = function (entry, isOn) {
+        const row = entry.row;
         const tile = _s.tile;
         if (row.iconFrame) row.iconFrame.color = isOn ? tile.selectedFrameColor : tile.frameColor;
         if (row.icon) {
             row.icon.css.filter = (isOn ? tile.selectedIconFilter : tile.iconFilter) || "none";
-            row.icon.css.transform = "scale(" + (isOn ? tile.selectedIconScale : 1) + ")";
+            row.icon.css.transform = "scale(" + getIconScale(entry, isOn) + ")";
         }
         if (row.lblTitle && tile.selectedFontFamily) {
             row.lblTitle.fontFamily = isOn ? tile.selectedFontFamily : (_s.title.fontFamily || "opensans");
@@ -652,6 +667,26 @@ const ItemList = function (params = {}) {
         row.on("keydown", function (self, event) {
             onRowKeyDown(entry, event);
         });
+        if (row.isTile && _s.tile.pressedIconScale != 1) bindPressEvents(entry);
+    };
+
+    // tile.pressedIconScale: the icon of a tile is smaller while the mouse button or a finger is down on it.
+    // (Only then: a list without it has no more events.)
+    const bindPressEvents = function (entry) {
+        const row = entry.row;
+        const release = function () {
+            if (!entry.isDown) return;
+            entry.isDown = 0;
+            paintRow(entry);
+        };
+        row.on("pointerdown", function (self, event) {
+            if (event.button !== 0 || !isEntryChoosable(entry)) return;
+            entry.isDown = 1;
+            paintRow(entry);
+        });
+        row.on("pointerup", release);
+        row.on("pointerleave", release);
+        row.on("pointercancel", release);
     };
 
     const createListGroup = function () {

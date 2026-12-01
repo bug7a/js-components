@@ -95,6 +95,39 @@ test("ItemList: setItemFilter hides the rows it does not accept, with the search
     list.remove();
 });
 
+test("ItemList: a tile's icon grows under the mouse and shrinks while pressed (hoverIconScale, pressedIconScale)", async function () {
+    const DOT_ICON = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>');
+    const list = ItemList({
+        width: 400,
+        height: "auto",
+        layout: "grid",
+        selection: "none",
+        items: [{ key: "a", text: "A", iconFile: DOT_ICON }, { key: "b", text: "B", iconFile: DOT_ICON }],
+        style: { tile: { hoverIconScale: 1.1, pressedIconScale: 0.9, iconMotion: "" } },
+    });
+    const plainList = ItemList({ width: 400, height: "auto", layout: "grid", selection: "none", items: [{ key: "c", text: "C", iconFile: DOT_ICON }] });
+    const row = list.getRow("a");
+    const iconOf = (tile) => tile.icon.elem.style.transform;
+    const steps = [];
+    row.elem.dispatchEvent(new MouseEvent("mouseenter"));
+    steps.push(iconOf(row));
+    pointer(row.elem, "pointerdown", 10, 10, "mouse");
+    steps.push(iconOf(row));
+    pointer(row.elem, "pointerup", 10, 10, "mouse");
+    steps.push(iconOf(row));
+    row.elem.dispatchEvent(new MouseEvent("mouseleave"));
+    steps.push(iconOf(row));
+    const plainRow = plainList.getRow("c");
+    plainRow.elem.dispatchEvent(new MouseEvent("mouseenter"));
+    pointer(plainRow.elem, "pointerdown", 10, 10, "mouse");
+    steps.push(iconOf(plainRow));
+    const result = steps.join(" | ");
+    check("ItemList: a tile's icon grows under the mouse and shrinks while pressed (hoverIconScale, pressedIconScale)",
+        result === "scale(1.1) | scale(0.9) | scale(1.1) | scale(1) | scale(1)", result);
+    list.remove();
+    plainList.remove();
+});
+
 test("ItemList: style.hover {} means no look under the mouse, the default stays without it", async function () {
     const listWithoutHover = ItemList({ width: 200, height: 100, items: ["A"], style: { hover: {} } });
     const lightWithoutHover = ItemList({ width: 200, height: 100, items: ["A"], styleName: "light", style: { hover: {} } });
