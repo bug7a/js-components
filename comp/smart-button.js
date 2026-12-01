@@ -4,7 +4,8 @@
 
 Smart Button - v26.11
 
-THE DEFAULT BUTTON of new pages and projects.
+THE DEFAULT BUTTON of new pages and projects. The same button many times (in every card or row of a long list):
+comp/light-button.js (LightButton: its looks and tones, without the parts that cost).
 
 THE MODEL PAGE: 02-comp-examples/smart-button.htm: new pages and projects take their buttons from it.
 The other samples: smart-button-alternatif.htm (pill and outlined with the colors of the page), smart-button-3-ozden.htm

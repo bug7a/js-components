@@ -475,6 +475,13 @@ CATALOG.COMPONENTS = [
         tr: "Varsayılan düğme: ikon ve yazı (ya da biri; boş bir metin ikon düğmesi yapar). Görünüş üç adımda: styleName (kalıp: ozden ... ozden4, pill, outlined, ozdenDark-4Dark, minimal, minimalDark), tone (white, cyan, orange, yellow, green, blue ve koyu sayfa için blueDark...) ve style (kendi renklerin: renk ve fare üzerindeyken renk; basınca kendiliğinden koyulaşır). Bir iş sürerken bekleme saati ya da noktaları ve balonlu iki tıklamalı onay.",
     },
     {
+        key: "light-button", name: "LightButton", cat: "actions",
+        source: "comp/light-button.js",
+        samples: [{ file: "02-comp-examples/light-button.htm", title: "The model page" }],
+        en: "A light button for the things that are many: a button in every card or row of a long list. It looks like SmartButton and takes its tones (white, cyan, orange... and the dark ones), but it is only a group with an icon and a label: its hover, its press and its keyboard ring are one CSS rule for the page, and a look is made once and shared. 150 are made in about 8 ms (150 SmartButtons: 13.5 ms). Style packages: light and dark. A single button stays a SmartButton.",
+        tr: "Çok sayıda olan şeyler için hafif düğme: uzun bir listenin her kartında ya da satırında bir düğme. SmartButton gibi görünür ve onun tonlarını alır (white, cyan, orange... ve koyuları), ama yalnız bir ikon ve bir yazı olan bir gruptur: fare üzerindeki, basılı ve klavye halkası görünüşü sayfa için tek bir CSS kuralıdır, bir görünüş bir kez yapılıp paylaşılır. 150 tanesi yaklaşık 8 ms'de yapılır (150 SmartButton: 13,5 ms). Stil paketleri: light ve dark. Tek bir düğme SmartButton olarak kalır.",
+    },
+    {
         key: "smart-table", name: "SmartTable", cat: "data",
         source: "comp/smart-table.js", deps: ["comp/search-input.js", "comp/context-menu.js", "comp/tooltip.js"],
         samples: [

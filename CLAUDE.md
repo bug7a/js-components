@@ -117,6 +117,7 @@ Existing pages are switched only when asked. Each choice is also noted in the he
 | Need | Component | Light page | Dark page | Model page / note |
 |---|---|---|---|---|
 | A button | `comp/smart-button.js` (`SmartButton`) | `styleName` template (`ozden` default ... `ozden4`, `pill`, `outlined`), `tone` (`cyan` main action, `orange` delete, `yellow`, `green`, `blue`, `white`), `style` the page's own keys | `ozdenDark`..., `cyanDark`... | `02-comp-examples/smart-button.htm`; 44 px high; `labelText: ""` is an icon button; an ordinary button takes a line icon (`lineIcon()`); the circle mark / two-tone icons of `smart-button-alternatif.htm` only for `pill` / `outlined` status buttons, that page only when asked; `ripple` 0 |
+| The same button many times (a list, cards) | `comp/light-button.js` (`LightButton`) | `light`, `tone` as SmartButton | `dark`, `cyanDark`... | `02-comp-examples/light-button.htm`; a single button stays a SmartButton |
 | A search box | `comp/search-input.js` (`SearchInput`) | `ozden` | `ozdenDark` | `02-comp-examples/search-input.htm`; a result list under it: `comp/search-results.js` |
 | A check box, a radio button | `comp/check-box.js`, `comp/radio-button.js` | `light` | `dark` | `modern` only when asked |
 | A text field | `comp/text-field.js` (`TextField`, `EmailField`, `PhoneField`, `PasswordField`, `UrlField`, `NumberField`, `CurrencyField`, `TextAreaField`) | `light` | `dark` | `02-comp-examples/text-field-8-light-dark.htm` (the look of the kit; `ozden` (`text-field.htm`) only when asked; older pages name `modern`, the first look) |
@@ -131,7 +132,7 @@ Existing pages are switched only when asked. Each choice is also noted in the he
 | A page or a part that scrolls | `comp/scroll-area.js` (`ScrollArea`) | `light` | `dark` | `02-comp-examples/scroll-area.htm`; `ScrollArea({ gap, padding })` ... `endGroup()`: the window on a page, the room the others leave in a group; the ScrollBar comes with it |
 
 - **The newest component is the default:** when two do the same job, new pages use the newest. The old file has a `NOT FOR NEW PROJECTS` note at the top of its header naming the new one (`grep -l "NOT FOR NEW PROJECTS" comp/*.js`), and its catalog entries say "Not for new pages: use X" (`index/catalog.js` en / tr and the `<noscript>` list of `index.htm`). A new component that replaces an old one gets the same three steps.
-- **Parallel designs are kept on purpose** (do not merge or retire them without asking): `tiny-select` / `select-box`, `full-screen-select` / `select-box` (`fullHeightList`), `slider` / `slider-field`, `line-progress-bar` / `progress-bar`, `smart-table` (very many rows) / `data-table`, `mini-graph-box` / `spark-line-box`, `toast` / `notice`.
+- **Parallel designs are kept on purpose** (do not merge or retire them without asking): `tiny-select` / `select-box`, `full-screen-select` / `select-box` (`fullHeightList`), `slider` / `slider-field`, `line-progress-bar` / `progress-bar`, `smart-table` (very many rows) / `data-table`, `light-button` (many) / `smart-button`, `mini-graph-box` / `spark-line-box`, `toast` / `notice`.
 
 ## Conventions and gotchas
 

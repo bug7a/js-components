@@ -1424,3 +1424,56 @@ test("ToolBar: its bubble has no edge, and it follows the theme", async function
         [light, dark, back].join(" | "));
     bar.remove();
 });
+
+// *** LIGHT BUTTON (comp/light-button.js)
+
+test("LightButton: a click and Enter / Space press it; disabled, it is out of the Tab order and does nothing", async function () {
+    let pressCount = 0;
+    const button = LightButton({ labelText: "Cable", onClick: function () { pressCount++; } });
+    const keyDown = (name) => key(button.elem, "keydown", name);
+    button.elem.click();
+    keyDown("Enter");
+    keyDown(" ");
+    const pressedWhenOn = pressCount;
+    button.setEnabled(0);
+    button.elem.click();
+    keyDown("Enter");
+    const result = [pressedWhenOn, pressCount, button.elem.tabIndex, button.elem.getAttribute("aria-disabled"), button.label.text].join(" | ");
+    check("LightButton: a click and Enter / Space press it; disabled, it is out of the Tab order and does nothing",
+        result === "3 | 3 | -1 | true | Cable", result);
+    button.remove();
+});
+
+test("LightButton: the buttons of one look share it, a tone gives its colors, the hover color is a CSS variable of the button", async function () {
+    const first = LightButton({ labelText: "A", tone: "cyan" });
+    const second = LightButton({ labelText: "B", tone: "cyan" });
+    const own = LightButton({ labelText: "C", tone: "cyan", style: { fontSize: 15 } });
+    const dark = LightButton({ labelText: "D", styleName: "dark", tone: "cyanDark" });
+    const hoverOf = (button) => button.elem.style.getPropertyValue("--light-button-hover");
+    const result = [
+        first.style === second.style,
+        own.style !== first.style && own.style.fontSize === 15 && own.style.color === first.style.color,
+        first.elem.style.backgroundColor,
+        hoverOf(first),
+        dark.style.iconFilter,
+        "that: " + (that === dark),
+    ].join(" | ");
+    check("LightButton: the buttons of one look share it, a tone gives its colors, the hover color is a CSS variable of the button",
+        result === "true | true | rgb(91, 186, 193) | #50AEB5 | brightness(0) invert(1) | that: true", result);
+    [first, second, own, dark].forEach((button) => button.remove());
+});
+
+test("LightButton: setLabelText, setIconFile and setTone change it after create (an icon button gets a label, the icon comes first)", async function () {
+    const ICON = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>');
+    const button = LightButton({ labelText: "", ariaLabel: "Add" });
+    const startWidth = button.elem.offsetWidth;
+    button.setLabelText("<b>Add</b>");
+    button.setIconFile(ICON);
+    button.setTone("green");
+    const firstChild = button.elem.firstElementChild === button.icon.elem;
+    const isWider = button.elem.offsetWidth > startWidth + 20;
+    const result = [startWidth, isWider, button.label.elem.textContent, button.elem.querySelectorAll("b").length, firstChild, button.elem.style.backgroundColor].join(" | ");
+    check("LightButton: setLabelText, setIconFile and setTone change it after create (an icon button gets a label, the icon comes first)",
+        result === "44 | true | <b>Add</b> | 0 | true | rgb(123, 195, 98)", result);
+    button.remove();
+});
