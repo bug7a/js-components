@@ -39,6 +39,41 @@ test("SmartTable: a value is written as text, not as HTML", async function () {
     table.remove();
 });
 
+test("SmartTable: a finger drag moves the rows, its click is not a press; the scroll button follows a finger", async function () {
+    // WHY: a phone has no wheel, and the scroll button took only mousedown: the rows of a table could not be moved there
+    const records = [];
+    for (let i = 1; i <= 50; i++) records.push({ id: i, name: "Row " + i, email: "", active: 1 });
+    let pressCount = 0;
+    const table = SmartTable({ width: 500, height: 300, itemLineCount: 5, itemDataList: records, onSelect: function () { pressCount++; } });
+    await wait(120);
+    const rowsGroup = table.boxItemLineGroup.elem;
+    const cell = table.itemLineList[0].itemCell1.elem;
+    const touchAction = getComputedStyle(rowsGroup).touchAction;
+    const threeRows = table.itemHeight * 3;
+    pointer(cell, "pointerdown", 100, 250, "touch");
+    pointer(cell, "pointermove", 100, 250 - threeRows, "touch");
+    pointer(cell, "pointerup", 100, 250 - threeRows, "touch");
+    const afterFinger = table.startedItemIndexForScrolling;
+    cell.dispatchEvent(new MouseEvent("click", { bubbles: true })); // (a browser may send it after the drag)
+    pointer(cell, "pointerdown", 100, 250, "mouse");
+    pointer(cell, "pointermove", 100, 50, "mouse");
+    pointer(cell, "pointerup", 100, 50, "mouse");
+    const afterMouse = table.startedItemIndexForScrolling;
+    const button = table.btnScrollCenter.elem;
+    pointer(button, "pointerdown", 0, 100, "touch");
+    pointer(button, "pointermove", 0, 600, "touch");
+    pointer(button, "pointerup", 0, 600, "touch");
+    const afterButton = table.startedItemIndexForScrolling;
+    table.setItemDataList(records.slice(0, 3));
+    await wait(120);
+    // (all the rows seen: the touch-action of a box of the page, as the title line has)
+    const isDefaultAllSeen = getComputedStyle(rowsGroup).touchAction === getComputedStyle(table.boxTitleLine.elem).touchAction;
+    const result = [touchAction, afterFinger, pressCount, afterMouse, afterButton, isDefaultAllSeen].join(" | ");
+    check("SmartTable: a finger drag moves the rows, its click is not a press; the scroll button follows a finger",
+        result === "pan-x | 3 | 0 | 3 | 45 | true", result);
+    table.remove();
+});
+
 test("SmartTable: the numbers of the info line are in the language of the page, not always Turkish (locale)", async function () {
     const records = [];
     for (let i = 1; i <= 12499; i++) records.push({ id: i, name: "N", email: "", active: 1 });
