@@ -145,6 +145,7 @@ const PageControl = function (params = {}) {
     const isSlide = (box.transition === "slide" || isVertical);
     // WHY not slide-vertical: its pages stand under each other, each as high as the box
     const fitsOpenPage = isAutoHeight && !isVertical;
+    let isFitQueued = 0;
     let items = []; // [{ key, page }]
     let dotList = [];
     let panelStack = [];
@@ -231,6 +232,18 @@ const PageControl = function (params = {}) {
         updateDots();
         updateArrows();
         fitToOpenPage();
+    };
+
+    // A page that grew: the box follows it a frame later
+    // WHY not in the callback of the resize: a size changed there made the browser warn of a ResizeObserver loop
+    const queueFit = function () {
+        if (isFitQueued) return;
+        isFitQueued = 1;
+        requestAnimationFrame(function () {
+            isFitQueued = 0;
+            if (!box || box._isRemoved) return;
+            fitToOpenPage();
+        });
     };
 
     // height "auto": the box takes the height of the open page (at once: a longer page is not cut while it slides in)
@@ -489,7 +502,7 @@ const PageControl = function (params = {}) {
             // WHY flex-start: a page stretched to the row of the pages would have the height of the box, not its own
             page.css.alignSelf = "flex-start";
             page.onResize(function () {
-                if (page.pageKey === box.value) fitToOpenPage();
+                if (page.pageKey === box.value) queueFit();
             });
         }
         if (!isSlide) page.css.opacity = "0";
