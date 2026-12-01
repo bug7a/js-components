@@ -2858,6 +2858,22 @@ test("DataTable: the sort, the search, the End key and select() reach the rows t
     table.remove();
 });
 
+test("DataTable: setRowFilter shows the rows its function accepts, together with the search; null shows them all", async function () {
+    const table = createBigDataTable(10000);
+    await wait(30);
+    const evenCount = table.setRowFilter(function (data) { return data[0] % 2 == 0; });
+    const firstEven = dataTableNameAt(table, 0);
+    const oddSearch = table.search("name 7777");
+    const isNoResult = table.lblEmpty.visible == 1 && table.lblEmpty.text === table.noResultText;
+    const evenSearch = table.search("name 7778");
+    const searchOnly = table.setRowFilter(null);
+    const all = table.search("");
+    const result = [evenCount, firstEven, oddSearch, isNoResult, evenSearch, searchOnly, all].join(" | ");
+    check("DataTable: setRowFilter shows the rows its function accepts, together with the search; null shows them all",
+        result === "5000 | Name 2 | 0 | true | 1 | 1 | 10000", result);
+    table.remove();
+});
+
 test("DataTable: in a table narrower than its columns an \"auto\" column keeps its minWidth; the rows scroll to the side and the titles go with them", async function () {
     const columns = [
         { key: "id", title: "#", width: 60 },

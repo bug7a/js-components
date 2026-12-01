@@ -15,6 +15,8 @@ inside a text: comp/tiny-table.js (TinyTable).
 - Sorting: a click on a sortable title (again: the other direction), the keyboard (Enter / Space on a title), sortBy().
 - Search: showSearch: 1 puts a SearchInput (comp/search-input.js, load it first) in the header; search(). Escape
   clears it (searchParams: { clearOnEscape: 0 } turns it off).
+- A filter of the page (a scope, a status): setRowFilter(fn) shows only the rows whose data fn(data) accepts, together
+  with the search. The data stays as it is (no updateRows), and only the rows near the scroll are made. null: no filter.
 - Selection: a click, the arrow keys (Home / End), Enter runs onRowClick. select(id), getSelectedData().
 - updateRows() adds, changes and removes rows by their id: the sorting, the search and the selection stay.
 - Your own cell: column.createView(cell, value, row, self) makes objects in the cell (a chart, a button). It runs
@@ -70,6 +72,7 @@ const table = DataTable({
 table.updateRows(newRows);
 table.sortBy("id", "desc");
 table.search("paris");
+table.setRowFilter(function (data) { return data[2] == "Paris"; }); // with the search; null: all
 table.select(2);
 DataTable({ styleName: "dark", ... });
 
@@ -99,6 +102,7 @@ const DataTableDefaults = {
     titleText: "", // "": no title in the header
     showSearch: 0, // 1: a search box in the header (comp/search-input.js SearchInput must be loaded)
     searchParams: {}, // More params of the SearchInput. Ex: { placeholder: "Ara" }
+    rowFilter: null, // function (data) { return true; } Only the rows it accepts are seen (with the search). setRowFilter()
     emptyText: "There are no records.",
     noResultText: "No records found.",
     sortIconFile: "data:image/svg+xml;utf8," + encodeURIComponent('<?xml version="1.0" encoding="UTF-8"?> <svg xmlns="http://www.w3.org/2000/svg" id="Outline" viewBox="0 0 24 24" width="512" height="512"><path d="M17.71,9.88l-4.3-4.29a2,2,0,0,0-2.82,0L6.29,9.88a1,1,0,0,0,0,1.41,1,1,0,0,0,1.42,0L11,8V19a1,1,0,0,0,2,0V8l3.29,3.29a1,1,0,1,0,1.42-1.41Z"/></svg>'),
@@ -497,6 +501,7 @@ const DataTable = function (params = {}) {
     };
 
     const isItemMatching = function (item) {
+        if (typeof box.rowFilter === "function" && !box.rowFilter(item.data)) return false;
         if (searchText == "") return true;
         return box.columns.some(function (column) {
             if (searchKey && searchKey != column.key) return false;
@@ -898,6 +903,15 @@ const DataTable = function (params = {}) {
         return shownRowCount;
     };
     // USAGE: table.search("paris") / table.search("") // all
+
+    // Shows only the rows whose data fn(data) accepts, with the search. Returns the count of the rows seen. null: all.
+    box.setRowFilter = function (fn) {
+        box.rowFilter = (typeof fn === "function") ? fn : null;
+        box.scrollBox.elem.scrollTop = 0;
+        showRows();
+        return shownRowCount;
+    };
+    // USAGE: table.setRowFilter(function (data) { return data.status == "open"; })
 
     // silent: 1 -> onSelect is not called.
     box.select = function (id, silent = 0) {
