@@ -608,6 +608,29 @@ test("PageControl: a mouse press released outside does not make a later mouse mo
     pages.remove();
 });
 
+test("PageControl: mouseSwipe: 0 leaves the mouse to the content, a finger still swipes the pages", async function () {
+    // A drag from the right to the left: the next page, when the drag is taken
+    const dragLeft = function (pages, pointerType) {
+        const rect = pages.elem.getBoundingClientRect();
+        const send = function (type, x) {
+            const buttons = (type === "pointerup") ? 0 : 1;
+            pages.elem.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: rect.left + x, clientY: rect.top + 100, pointerId: 9, pointerType: pointerType, isPrimary: true, button: 0, buttons: buttons }));
+        };
+        send("pointerdown", 250);
+        send("pointermove", 200);
+        send("pointermove", 60);
+        send("pointerup", 60);
+        return pages.value;
+    };
+    const mouseOff = PageControl({ width: 300, height: 200, pages: ["a", "b"], mouseSwipe: 0, motion: 0 });
+    const mouseOn = PageControl({ width: 300, height: 200, top: 220, pages: ["a", "b"], motion: 0 });
+    await wait(30);
+    const result = [dragLeft(mouseOff, "mouse"), dragLeft(mouseOn, "mouse"), dragLeft(mouseOff, "touch")].join(" | ");
+    check("PageControl: mouseSwipe: 0 leaves the mouse to the content, a finger still swipes the pages", result === "a | b | b", result);
+    mouseOff.remove();
+    mouseOn.remove();
+});
+
 test("WebView: an existing page of the same site calls onLoad, a removed box calls nothing after the answer", async function () {
     const calls = [];
     const view = WebView({ width: 300, height: 200, url: "components-test.htm", onLoad: function () { calls.push("onLoad"); }, onError: function () { calls.push("onError"); } });

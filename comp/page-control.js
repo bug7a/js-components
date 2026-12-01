@@ -16,6 +16,7 @@ UI COMPONENT TEMPLATE
   a part of it. In a ScrollArea the whole window scrolls (the title and the tabs over the pages go up with it), not the
   pages. Fill the pages with startPage() ... endPage(). (slide, fade, none; slide-vertical keeps a height of its own)
 - Swipe with a finger or a mouse drag (swipe: 1), keyboard arrows when the box has the focus (keyboard: 1).
+  mouseSwipe: 0: only a finger swipes (the mouse is left to the content: a text to select, a list to drag in).
 - Dots (dots: 1) and arrow buttons (arrows: 1) drawn with code, loop: 1 (after the last page comes the first),
   autoPlay: seconds (carousel; it pauses while the mouse is over the box).
 - Inactive pages are hidden from the keyboard and screen readers (inert, aria-hidden).
@@ -68,6 +69,7 @@ const PageControlDefaults = {
     easing: "cubic-bezier(0.2, 0, 0, 1)",
     loop: 0, // 1: next() after the last page opens the first page.
     swipe: 1, // 1: Drag with a finger or the mouse to change the page. (slide transitions)
+    mouseSwipe: 1, // 0: Only a finger drags the pages, not the mouse (with swipe: 1)
     swipeThreshold: 0.2, // Part of the box size (0.2: 20%) to change the page. A fast flick also changes it.
     keyboard: 1, // 1: Arrow keys (when the box has the focus), Home / End
     dots: 0, // 1: Page dots at the bottom
@@ -342,7 +344,7 @@ const PageControl = function (params = {}) {
 
     const onPointerDown = function (self, event) {
         if (box.swipe != 1 || !isSlide || box.enabled != 1 || items.length < 2) return;
-        if (event.pointerType === "mouse" && event.button !== 0) return;
+        if (event.pointerType === "mouse" && (event.button !== 0 || box.mouseSwipe != 1)) return;
         drag = {
             startX: event.clientX,
             startY: event.clientY,
