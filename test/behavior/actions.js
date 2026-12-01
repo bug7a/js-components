@@ -1447,12 +1447,14 @@ test("LightButton: a click and Enter / Space press it; disabled, it is out of th
 test("LightButton: the buttons of one look share it, a tone gives its colors, the hover color is a CSS variable of the button", async function () {
     const first = LightButton({ labelText: "A", tone: "cyan" });
     const second = LightButton({ labelText: "B", tone: "cyan" });
-    const own = LightButton({ labelText: "C", tone: "cyan", style: { fontSize: 15 } });
+    const SMALL = { fontSize: 15 };
+    const own = LightButton({ labelText: "C", tone: "cyan", style: SMALL });
+    const ownToo = LightButton({ labelText: "E", tone: "cyan", style: SMALL });
     const dark = LightButton({ labelText: "D", styleName: "dark", tone: "cyanDark" });
     const hoverOf = (button) => button.elem.style.getPropertyValue("--light-button-hover");
     const result = [
         first.style === second.style,
-        own.style !== first.style && own.style.fontSize === 15 && own.style.color === first.style.color,
+        own.style !== first.style && own.style.fontSize === 15 && own.style.color === first.style.color && own.style === ownToo.style,
         first.elem.style.backgroundColor,
         hoverOf(first),
         dark.style.iconFilter,
@@ -1460,7 +1462,7 @@ test("LightButton: the buttons of one look share it, a tone gives its colors, th
     ].join(" | ");
     check("LightButton: the buttons of one look share it, a tone gives its colors, the hover color is a CSS variable of the button",
         result === "true | true | rgb(91, 186, 193) | #50AEB5 | brightness(0) invert(1) | that: true", result);
-    [first, second, own, dark].forEach((button) => button.remove());
+    [first, second, own, ownToo, dark].forEach((button) => button.remove());
 });
 
 test("LightButton: setLabelText, setIconFile and setTone change it after create (an icon button gets a label, the icon comes first)", async function () {

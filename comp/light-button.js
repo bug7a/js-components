@@ -9,7 +9,8 @@ recipes, the tags of a hundred products). It looks like SmartButton (comp/smart-
 the line at the bottom, the same tones), but it is only a group with an icon and a label:
 - Its look under the mouse, its press and its keyboard ring are one CSS rule for all the light buttons of the page
   (the colors of a button are CSS variables on it), so it listens only to its click and its keys.
-- A look (styleName + tone) is made once and shared by every button that uses it: nothing is copied for each one.
+- A look (styleName + tone) is made once and shared by every button that uses it: nothing is copied for each one
+  (the same style object, a constant of the page, is shared too).
 - 150 of them were made in 8 ms, 150 SmartButtons in 13.5 ms (the item atlas of Rust & Riddle); 3 elements and 2
   listeners each, against 4 and 7.
 - WHEN: a button repeated many times. A single button (Save, a toolbar, a dialog) stays a SmartButton: it has the
@@ -221,8 +222,10 @@ LightButton.addCss = function () {
         "@media (prefers-reduced-motion: reduce) { .light-button { transition: none; } .light-button:active { transform: none; } }");
 };
 
-// One look for a styleName and a tone, made once and shared; your own style keys make a look of their own.
+// One look for a styleName and a tone, made once and shared. Your own style keys make a look of their own, shared
+// too by the buttons that get the same style object (a constant of the page: const SMALL = { fontSize: 15 }).
 LightButton.looks = {};
+LightButton.ownLooks = new WeakMap(); // your style object -> { "light|cyan": its look }
 LightButton.getLook = function (styleName, tone, ownStyle = {}) {
     const name = LightButton.styles[styleName] ? styleName : "light";
     const lookKey = name + "|" + (tone || "");
@@ -231,7 +234,10 @@ LightButton.getLook = function (styleName, tone, ownStyle = {}) {
     }
     const hasOwnStyle = ownStyle && Object.keys(ownStyle).length > 0;
     if (!hasOwnStyle) return LightButton.looks[lookKey];
-    return Object.assign({}, LightButton.looks[lookKey], ownStyle);
+    const ownLooks = LightButton.ownLooks.get(ownStyle) || {};
+    if (!ownLooks[lookKey]) ownLooks[lookKey] = Object.assign({}, LightButton.looks[lookKey], ownStyle);
+    LightButton.ownLooks.set(ownStyle, ownLooks);
+    return ownLooks[lookKey];
 };
 
 // The keys of a tone: its colors; a dark tone has a light text and a white icon.
