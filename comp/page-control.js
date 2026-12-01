@@ -8,6 +8,8 @@ UI COMPONENT TEMPLATE
 - A box that holds pages side by side and shows one of them. The pages slide (or fade) when another one is opened.
   (Wizards, onboarding screens, carousels, mobile app screens...)
 - Pages are created with addPage(key) and filled with startPage(key) ... endPage(), or with getPage(key).
+  Every page is built once; opening it only moves or shows it. startPage(key) on a filled page builds it again
+  (its old content is removed): in onChange, a page that is new at every open (USAGE).
 - Transitions: "slide" (horizontal, default), "slide-vertical", "fade", "none". The move is done with CSS transforms.
 - The pages always have the size of the box: width: "100%" and window resizes need no code. (No setSizes())
 - Swipe with a finger or a mouse drag (swipe: 1), keyboard arrows when the box has the focus (keyboard: 1).
@@ -28,6 +30,16 @@ pages.addPage("details");
 pages.open("details");            // Slides to the page. onChange is called.
 pages.next(); pages.previous();
 PageControl({ transition: "fade", autoPlay: 4, loop: 1, pages: ["a", "b", "c"] });
+
+// A page built again at every open (the others stay as they were built):
+const shop = PageControl({ pages: ["list", "cart"], onChange: function (self) {
+    if (self.value === "cart") fillCart(); // (not called at create and with silent: 1: call it yourself there)
+} });
+const fillCart = function () {
+    shop.startPage("cart"); // its old content is removed
+        Label({ text: "Items: " + cart.length });
+    shop.endPage();
+};
 
 Started Date: September 2026
 Webpage: https://bug7a.github.io/js-components/
@@ -477,7 +489,7 @@ const PageControl = function (params = {}) {
     };
     // USAGE: const page = pages.addPage("welcome") // A Box. Fill it with startPage() / endPage() or setDefaultContainerBox(page).
 
-    // Objects created between startPage(key) and endPage() go into the page.
+    // Objects created between startPage(key) and endPage() go into the page. A filled page loses its old content first.
     box.startPage = function (key) {
         const page = box.getPage(key) || box.addPage(key);
         panelStack.push(getDefaultContainerBox());
