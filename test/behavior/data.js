@@ -262,6 +262,21 @@ const graphBoxMoveMouse = function (chart, x, y) {
     pointer(chart.plot.elem, "pointermove", point.x, point.y, "mouse");
 };
 
+test("GraphBox: the table of many values shows the scroll bar of the kit, in the muted color of the theme", async function () {
+    const labels = [];
+    const values = [];
+    for (let n = 1; n <= 60; n++) { labels.push("Day " + n); values.push(n * 3); }
+    const chart = GraphBox({ width: 400, height: 260, theme: "dark", labels: labels, values: values, tableView: 1 });
+    await wait(80);
+    const bar = chart.tableScrollBar;
+    const isShown = Boolean(bar) && bar.boxScrollBarTop.visible == 1;
+    const color = (bar) ? bar.boxScrollBarTop.elem.style.backgroundColor : "";
+    const isMuted = color !== "rgb(55, 56, 54)"; // (not the default dark bar of ScrollBar, unseen on a dark chart)
+    chart.remove();
+    check("GraphBox: the table of many values shows the scroll bar of the kit, in the muted color of the theme",
+        isShown && isMuted, "a bar: " + Boolean(bar) + ", shown: " + isShown + ", color: " + color);
+});
+
 test("GraphBox: the axis gets clean numbers", async function () {
     const cases = [
         [0, 94000, 4, "0,20000,40000,60000,80000,100000"],

@@ -2,7 +2,7 @@
 
 /*
 
-Dialog - v26.10
+Dialog - v26.12
 
 A dialog window over the page: a title, a message, your fields (inputs) or any content, and buttons. The page under
 it waits (a modal dialog: a dark cover, the keyboard stays in the dialog).
@@ -20,6 +20,8 @@ NOTE: still in development: more style packages come; their buttons may be anima
   fields (comp/text-field.js, load it with comp/tooltip.js; without it a plain Input). A "primary" button checks
   them first: an error is written under the message and the field gets the focus. getValues() -> { key: value }.
 - content(dialog): any objects in the body (under the message).
+- A long body scrolls, with the bar of basic/scroll-bar.js (v26.12) when it is loaded before, made the first time it
+  scrolls (useScrollBar: 0 -> no bar).
 - setStatus(text, type): a line under the content: "error" (red), "success" (green) or "info" (gray).
 - Closes with a button, Escape, a click on the cover (closeOnCover) or close(). onClose(self, reason, buttonKey).
 - Keyboard: Tab stays in the dialog; the first field (else the primary button) gets the focus; the focus goes back to
@@ -85,6 +87,7 @@ const DialogDefaults = {
     closeOnEscape: 1,
     autoOpen: 1,
     removeOnClose: 1, // 0: close() only hides it; open() shows it again
+    useScrollBar: 1, // basic/scroll-bar.js on a long body (when it is loaded before). 0: no bar (basic.css hides the bar of the browser).
     ariaLabel: "", // when there is no title
     variant: "", // "": the buttons in a row at the bottom; "centered": the texts in the middle, the buttons one under the other
     topIconFile: "", // "centered": the icon at the top (a file, or an "<svg" text drawn with currentColor or LIGHT / STRONG)
@@ -144,6 +147,7 @@ const DialogDefaults = {
                 },
             },
         },
+        scrollBar: {}, // The params of ScrollBar (basic/scroll-bar.js). {}: its own look, the bar of the pages of the kit.
         // A button that asks again (ask): its red look and its bubble (comp/tooltip.js) are the style.ask of
         // SmartButton (its default). A page or a package may give its own here:
         // ask: { button: { color, border, borderColor, boxShadow, textColor, iconFilter }, bubble, time }
@@ -207,12 +211,18 @@ const Dialog = function (params = {}) {
     let busyRun = 0; // WHY: a Promise of a closed dialog must not close it after it is opened again
     let isCoverPressed = 0; // the mouse went down on the cover (not in the card)
     let openerElement = null; // the focus goes back here
+    let scrollBarWatch = null; // ScrollBar.whenNeeded() of the body
 
     // *** PUBLIC VARIABLES:
     box.buttonList = []; // { data, button } (button: the SmartButton)
     box.fieldList = []; // { data, input } (input: TextField or Input)
+    box.scrollBar = null; // The ScrollBar of the body, made the first time it scrolls (null before, or useScrollBar: 0)
 
     // *** PRIVATE FUNCTIONS:
+
+    const refreshScrollBar = function () {
+        if (box && scrollBarWatch) scrollBarWatch.check();
+    };
 
     const isReducedMotion = function () {
         return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -523,6 +533,7 @@ const Dialog = function (params = {}) {
         box.lblStatus.plainText = text || "";
         box.lblStatus.textColor = colors[type] || _s.status.infoColor;
         box.lblStatus.visible = text ? 1 : 0;
+        refreshScrollBar();
     };
     // USAGE: dialog.setStatus("Could not save.", "error") / dialog.setStatus("The title is saved.", "success")
 
@@ -530,6 +541,7 @@ const Dialog = function (params = {}) {
         box.titleText = text;
         setText(box.lblTitle, text);
         box.lblTitle.visible = text ? 1 : 0;
+        refreshScrollBar();
         box.card.aria = { labelledby: text ? box.lblTitle.elem.id : null, label: text ? null : (box.ariaLabel || null) };
     };
 
@@ -537,6 +549,7 @@ const Dialog = function (params = {}) {
         box.messageText = text;
         setText(box.lblMessage, text);
         box.lblMessage.visible = text ? 1 : 0;
+        refreshScrollBar();
         box.card.aria = { describedby: text ? box.lblMessage.elem.id : null };
     };
 
@@ -706,6 +719,13 @@ const Dialog = function (params = {}) {
         endGroup();
 
     endGroup();
+
+    // SCROLL BAR: made the first time the body scrolls (most dialogs never do). It sits over the body, in the card.
+    // WHY: basic.css hides the bar of the browser, so a long body gave no sign that it scrolls.
+    if (box.useScrollBar == 1 && typeof ScrollBar !== "undefined" && ScrollBar.whenNeeded) {
+        const keepBar = function (bar) { box.scrollBar = bar; };
+        scrollBarWatch = ScrollBar.whenNeeded(box.body, { params: _s.scrollBar, onCreate: keepBar });
+    }
 
     // *** OBJECT INIT CODE:
 
@@ -922,6 +942,7 @@ Dialog.styles = {
         // WHY these colors: the errorColor and successColor of ozden are deepened for white; on this card they are too dark.
         status: { errorColor: "#FF9F93", infoColor: White(0.6), successColor: "#7FE3B5" },
         footer: { color: "#1C1C1B", lineColor: White(0.1) },
+        scrollBar: { bar_color: "#CFCFCD", bar_mouseOverColor: "#CFCFCD" },
         fieldStyleName: "ozdenDark",
         centered: {
             iconArea: { color: "#232322" },
@@ -961,6 +982,7 @@ Dialog.createMinimalStyle = function (colors) {
         status: { fontSize: 12, errorColor: colors.danger, infoColor: colors.softText, successColor: colors.success },
         footer: { color: "transparent", lineColor: "transparent", padding: [16, 14], gap: 8, buttonHeight: 28, iconButtonWidth: 28 },
         fieldStyleName: colors.fieldName,
+        scrollBar: { bar_color: colors.text, bar_mouseOverColor: colors.text, bar_width: 3, bar_mouseOverWidth: 4, showDots: 0 },
         centered: {
             iconArea: { height: 76, color: colors.ground, round: 4 },
             iconCircle: { size: 56, color: colors.iconCircle },

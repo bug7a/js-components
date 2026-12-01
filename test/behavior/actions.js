@@ -426,6 +426,28 @@ test("GraphBox minimal: the theme gives its shapes, a style of the page wins ove
     [minimal, ownRound, plain].forEach(function (chart) { chart.remove(); });
 });
 
+test("TagInput: a long suggestion list shows the scroll bar of the kit, a short one makes none", async function () {
+    const suggestions = [];
+    for (let n = 1; n <= 40; n++) suggestions.push("tag " + n);
+    const tags = TagInput({ suggestions: suggestions });
+    await basic.nextFrame();
+    tags.input.inputElement.value = "tag";
+    tags.input.inputElement.dispatchEvent(new Event("input", { bubbles: true }));
+    await wait(80);
+    const bar = tags.scrollBar;
+    const isShown = Boolean(bar) && bar.boxScrollBarTop.visible == 1;
+    tags.remove();
+    const shortTags = TagInput({ suggestions: ["tag 1", "tag 2"] });
+    await basic.nextFrame();
+    shortTags.input.inputElement.value = "tag";
+    shortTags.input.inputElement.dispatchEvent(new Event("input", { bubbles: true }));
+    await wait(80);
+    const hasNoBarWhenShort = (shortTags.scrollBar === null);
+    shortTags.remove();
+    check("TagInput: a long suggestion list shows the scroll bar of the kit, a short one makes none",
+        isShown && hasNoBarWhenShort, "shown when long: " + isShown + ", no bar when short: " + hasNoBarWhenShort);
+});
+
 test("TagInput minimal: the typed part of a suggestion is bold with no fill", async function () {
     const tags = TagInput({ styleName: "minimal", suggestions: ["fitness", "film"] });
     await basic.nextFrame();

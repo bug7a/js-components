@@ -20,7 +20,7 @@ UI COMPONENT
 - style.panel.round: the corners that face the page are round (a right panel: its left corners,
   a bottom sheet: its top corners).
 - The content goes into the body with startBody() ... endBody(). The body scrolls when it is tall, with the bar of
-  basic/scroll-bar.js when it is loaded before (useScrollBar: 0 -> no bar).
+  basic/scroll-bar.js (v26.12) when it is loaded before, made the first time it scrolls (useScrollBar: 0 -> no bar).
 - onBeforeClose can stop the closing. (Ex: unsaved changes.)
 - Everything is drawn with code (no image files needed). Accessibility: role="dialog", aria-modal.
 - Style packages: "light" (default; the old name "classic" works too), "modern", "dark", "minimal", "minimalDark".
@@ -161,12 +161,13 @@ const SidePanel = function (params = {}) {
     let cancelClose = null;         // (box.after: stopped by remove())
     const bodyStack = [];           // For startBody() / endBody()
     const MIN_PANEL_SIZE = 120;
+    let scrollBarWatch = null;      // ScrollBar.whenNeeded() of the body
     const OPEN_TRANSFORM = "translate(0px, 0px)";
 
     // *** PRIVATE FUNCTIONS:
 
     const refreshScrollBar = function () {
-        if (box && box.scrollBar) box.scrollBar.refreshScroll();
+        if (box && scrollBarWatch) scrollBarWatch.check();
     };
 
     const setText = function (label, text) {
@@ -280,7 +281,7 @@ const SidePanel = function (params = {}) {
     // 1 while the panel is open. [var]
     box.isOpened = 0;
 
-    // The ScrollBar of the body, or null (useScrollBar: 0, or no basic/scroll-bar.js). [var]
+    // The ScrollBar of the body, made the first time it scrolls. null before (or useScrollBar: 0, or no basic/scroll-bar.js). [var]
     box.scrollBar = null;
 
     // *** PUBLIC FUNCTIONS:
@@ -516,11 +517,11 @@ const SidePanel = function (params = {}) {
 
     endGroup();
 
-    // SCROLL BAR: on the body. It places itself over the body, in the group of the panel.
+    // SCROLL BAR: made the first time the body scrolls (most panels never do). It sits over the body, in the panel.
     // WHY: basic.css hides the bar of the browser, so a tall body gave no sign that it scrolls.
-    if (box.useScrollBar == 1 && typeof ScrollBar !== "undefined") {
-        box.scrollBar = ScrollBar(Object.assign({ scrollableBox: box.bodyBox }, _s.scrollBar));
-        box.body.onResize(refreshScrollBar); // the content grew or shrank, the box of the body did not
+    if (box.useScrollBar == 1 && typeof ScrollBar !== "undefined" && ScrollBar.whenNeeded) {
+        const keepBar = function (bar) { box.scrollBar = bar; };
+        scrollBarWatch = ScrollBar.whenNeeded(box.bodyBox, { contentBox: box.body, params: _s.scrollBar, onCreate: keepBar });
     }
 
     // *** OBJECT INIT CODE:

@@ -2,7 +2,7 @@
 
 /*
 
-PageControl - v26.09
+PageControl - v26.12
 
 UI COMPONENT TEMPLATE
 - A box that holds pages side by side and shows one of them. The pages slide (or fade) when another one is opened.
@@ -20,6 +20,8 @@ UI COMPONENT TEMPLATE
 - Dots (dots: 1) and arrow buttons (arrows: 1) drawn with code, loop: 1 (after the last page comes the first),
   autoPlay: seconds (carousel; it pauses while the mouse is over the box).
 - Inactive pages are hidden from the keyboard and screen readers (inert, aria-hidden).
+- pageScroll: 1: every page scrolls its own content, with the bar of basic/scroll-bar.js (v26.12) when it is loaded
+  before, made the first time the page scrolls (useScrollBar: 0 -> no bar).
 - Events: onBeforeChange(self, fromKey, toKey) can return false to stop the change (Ex: form validation),
   onChange(self) when the new page is opened, onClose(self, key) when the old page is out of the view (after the motion).
 - onChange is NOT called when the component is created or when a page is opened with silent: 1.
@@ -76,6 +78,7 @@ const PageControlDefaults = {
     arrows: 0, // 1: Previous / next buttons at the sides
     autoPlay: 0, // Seconds. 0: Off. Ex: 4 -> next page every 4 seconds (loop is used)
     pageScroll: 0, // 1: Every page scrolls its own content (scrollY)
+    useScrollBar: 1, // pageScroll: 1: basic/scroll-bar.js on a page taller than the box (when it is loaded before). 0: no bar.
     enabled: 1,
     ariaLabel: "Pages",
     onBeforeChange: function (self, fromKey, toKey) { }, // Return false to stop the change.
@@ -91,6 +94,7 @@ const PageControlDefaults = {
         page: {
             color: "transparent",
         },
+        scrollBar: {}, // The params of ScrollBar (basic/scroll-bar.js) on a page (pageScroll: 1). {}: its own look. Dark: { bar_color: "#CFCFCD", bar_mouseOverColor: "#CFCFCD" }
         dots: {
             size: 8,
             gap: 8,
@@ -223,7 +227,25 @@ const PageControl = function (params = {}) {
                 item.page.elem.setAttribute("inert", "");
             }
             item.page.css.pointerEvents = (isActive) ? "" : "none";
+            if (item.page.scrollBar) item.page.scrollBar.visible = (isActive) ? 1 : 0;
         });
+    };
+
+    // SCROLL BAR: made the first time a page scrolls (page.scrollBar), over it in the track (a sibling of the page: it
+    // slides with it; shown only with the open page).
+    // WHY: basic.css hides the bar of the browser, so a page taller than the box gave no sign that it scrolls.
+    const createPageScrollBar = function (page) {
+        if (box.useScrollBar != 1 || typeof ScrollBar === "undefined" || !ScrollBar.whenNeeded) return;
+        const keepBar = function (bar) {
+            page.scrollBar = bar;
+            bar.visible = (page.pageKey === box.value) ? 1 : 0;
+        };
+        page.scrollBarWatch = ScrollBar.whenNeeded(page, { params: _s.scrollBar, onCreate: keepBar });
+    };
+
+    const removePageObjects = function (page) {
+        if (page.scrollBar) page.scrollBar.remove();
+        page.remove();
     };
 
     // Shows the open page: its place, the other pages, the dots, the arrows.
@@ -499,7 +521,10 @@ const PageControl = function (params = {}) {
         page.role = "group";
         page.aria = { label: String(key) };
         page.pageKey = key;
-        if (box.pageScroll == 1 && !fitsOpenPage) page.scrollY = 1;
+        if (box.pageScroll == 1 && !fitsOpenPage) {
+            page.scrollY = 1;
+            createPageScrollBar(page);
+        }
         if (fitsOpenPage) {
             // WHY flex-start: a page stretched to the row of the pages would have the height of the box, not its own
             page.css.alignSelf = "flex-start";
@@ -541,6 +566,8 @@ const PageControl = function (params = {}) {
             position: "relative",
         });
         page.wrapper.css = { alignItems: "stretch", minHeight: "100%" };
+        // the content grew or shrank, the box of the page did not
+        if (page.scrollBarWatch) page.wrapper.onResize(page.scrollBarWatch.check);
         return page.wrapper;
     };
     // USAGE: pages.startPage("welcome"); Label({ text: "Hi" }); pages.endPage();
@@ -631,7 +658,7 @@ const PageControl = function (params = {}) {
         const index = getIndex(key);
         if (index < 0) return 0;
         const wasOpen = (box.value === key);
-        items[index].page.remove();
+        removePageObjects(items[index].page);
         items.splice(index, 1);
         box.pages = box.getKeys();
         if (wasOpen) {
@@ -647,7 +674,7 @@ const PageControl = function (params = {}) {
     };
 
     box.clear = function () {
-        items.forEach(function (item) { item.page.remove(); });
+        items.forEach(function (item) { removePageObjects(item.page); });
         items = [];
         box.pages = [];
         box.value = null;

@@ -19,6 +19,19 @@ SPDX-License-Identifier: Apache-2.0
 
 // *** DIALOG (comp/dialog.js)
 
+test("Dialog: a short body makes no scroll bar; made long later, it shows the bar of the kit", async function () {
+    const dialog = Dialog({ titleText: "Terms", messageText: "Short.", buttons: [{ text: "OK", type: "primary" }] });
+    await wait(400);
+    const hasNoBarWhenShort = (dialog.scrollBar === null);
+    dialog.setMessageText("A long text of terms. ".repeat(400));
+    await wait(80);
+    const bar = dialog.scrollBar;
+    const isShownWhenLong = Boolean(bar) && bar.boxScrollBarTop.visible == 1;
+    dialog.remove();
+    check("Dialog: a short body makes no scroll bar; made long later, it shows the bar of the kit",
+        hasNoBarWhenShort && isShownWhenLong, "no bar when short: " + hasNoBarWhenShort + ", shown when long: " + isShownWhenLong);
+});
+
 test("Dialog: onClick that closes the dialog does not crash", async function () {
     const dialog = Dialog({ removeOnClose: 1, buttons: [{ key: "a", text: "A", type: "primary", onClick: function (d) { d.close(); } }] });
     dialog.getButton("a").elem.click();

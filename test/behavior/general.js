@@ -585,6 +585,55 @@ test("SearchResults: matchAnchorWidth: 1 opens the list as wide as its field", a
     field.remove();
 });
 
+test("TinySelect: a list made shorter to fit the page shows the scroll bar of the kit", async function () {
+    const items = [];
+    for (let n = 1; n <= 80; n++) items.push({ value: String(n), label: "Item " + n });
+    const select = TinySelect({ left: 100, top: Math.round(page.height / 2), list: items });
+    TinySelect.createList(select);
+    await wait(60);
+    const bar = select.listScrollBar;
+    const isShown = Boolean(bar) && bar.boxScrollBarTop.visible == 1;
+    if (select.closeListBox) select.closeListBox();
+    select.remove();
+    check("TinySelect: a list made shorter to fit the page shows the scroll bar of the kit", isShown, "a bar: " + Boolean(bar) + ", shown: " + isShown);
+});
+
+test("Tabs: a panel taller than panelHeight shows the scroll bar of the kit, only while its tab is open", async function () {
+    const tabs = Tabs({ width: 300, panels: 1, panelHeight: 120, tabs: ["A", "B"] });
+    tabs.startPanel("A");
+        Box({ width: "100%", height: 600, position: "relative" });
+    tabs.endPanel();
+    await wait(80);
+    const barA = tabs.getPanel("A").scrollBar;
+    const barB = tabs.getPanel("B").scrollBar;
+    const isShownOnA = Boolean(barA) && barA.visible == 1 && barA.boxScrollBarTop.visible == 1 && !barB; // (B is short: no bar)
+    tabs.setValue("B");
+    await wait(60);
+    const isHiddenOnB = Boolean(barA) && barA.visible != 1;
+    tabs.remove();
+    check("Tabs: a panel taller than panelHeight shows the scroll bar of the kit, only while its tab is open",
+        isShownOnA && isHiddenOnB, "a bar: " + Boolean(barA) + ", shown on A: " + isShownOnA + ", hidden on B: " + isHiddenOnB);
+});
+
+test("PageControl: pageScroll: a page taller than the box shows the scroll bar of the kit, only while it is open", async function () {
+    const pages = PageControl({ width: 300, height: 200, pages: ["a", "b"], pageScroll: 1 });
+    pages.startPage("a");
+        Box({ width: "100%", height: 900, position: "relative" });
+    pages.endPage();
+    await wait(80);
+    const barA = pages.getPage("a").scrollBar;
+    const barB = pages.getPage("b").scrollBar;
+    const isShownOnA = Boolean(barA) && barA.visible == 1 && barA.boxScrollBarTop.visible == 1 && !barB; // (b is short: no bar)
+    pages.open("b", 1);
+    await wait(60);
+    const isHiddenOnB = Boolean(barA) && barA.visible != 1;
+    pages.removePage("a", 1);
+    const isRemovedWithPage = Boolean(barA) && !barA.elem.isConnected;
+    pages.remove();
+    check("PageControl: pageScroll: a page taller than the box shows the scroll bar of the kit, only while it is open",
+        isShownOnA && isHiddenOnB && isRemovedWithPage, "a bar: " + Boolean(barA) + ", shown on a: " + isShownOnA + ", hidden on b: " + isHiddenOnB + ", removed with its page: " + isRemovedWithPage);
+});
+
 test("TinySelect: the list of a field near the bottom of the page is on the page", async function () {
     const select = TinySelect({ left: 100, top: page.height - 50, list: [1, 2, 3, 4, 5].map(function (n) { return { value: String(n), label: "Item " + n }; }) });
     TinySelect.createList(select);

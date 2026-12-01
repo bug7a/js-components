@@ -2,10 +2,12 @@
 
 /*
 
-Scroll Bar - v26.09
+Scroll Bar - v26.12
 
 UI COMPONENT TEMPLATE
 - You can customize, this template code as you need:
+- ScrollBar.whenNeeded(box, { contentBox, params, onCreate }): the bar is made only when the box first scrolls.
+  For a box that rarely scrolls (the body of a dialog, a list of suggestions): nothing is made before.
 
 
 Webpage: https://bug7a.github.io/js-components/
@@ -535,4 +537,48 @@ const ScrollBar = function (params = {}) {
 
     makeBasicObject(box);
     return box;
+};
+
+// The bar is made the first time the box scrolls, a frame after a change of its size or of the size of its content
+// (or after check()); then the bar follows the box by itself. Before that only a watcher of the size is there.
+// WHY: a component that scrolls only now and then (a dialog, a side panel, a legend) made a bar for every one of
+//     them: 0.1 - 0.3 ms and 6 elements each, three times the making of a small dialog.
+// WHY a frame later: a bar made in the callback of a resize made the browser warn of a ResizeObserver loop.
+// options: contentBox (a box in it that grows with the content), params (of ScrollBar), onCreate(bar).
+// USAGE: const watch = ScrollBar.whenNeeded(box.list, { params: { bar_color: "#CFCFCD" }, onCreate: (bar) => { box.scrollBar = bar; } });
+//        watch.check(); // after a change of the content that the watchers do not see
+ScrollBar.whenNeeded = function (scrollableBox, options = {}) {
+
+    const watch = { bar: null };
+    let isQueued = false;
+
+    const scrolls = function () {
+        const elem = scrollableBox.elem;
+        return (elem.scrollHeight > elem.clientHeight + 1) || (elem.scrollWidth > elem.clientWidth + 1);
+    };
+
+    const look = function () {
+        isQueued = false;
+        if (!scrollableBox.elem.isConnected) return; // (removed, or not on the page yet)
+        if (watch.bar) {
+            watch.bar.refreshScroll();
+            return;
+        }
+        if (!scrolls()) return;
+        watch.bar = createIn(scrollableBox.containerBox, function () {
+            return ScrollBar(Object.assign({ scrollableBox: scrollableBox }, options.params));
+        });
+        if (options.onCreate) options.onCreate(watch.bar);
+    };
+
+    watch.check = function () {
+        if (isQueued) return;
+        isQueued = true;
+        requestAnimationFrame(look);
+    };
+
+    scrollableBox.onResize(watch.check);
+    if (options.contentBox) options.contentBox.onResize(watch.check);
+    watch.check();
+    return watch;
 };

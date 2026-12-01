@@ -2,7 +2,7 @@
 
 /*
 
-Tabs - v26.10
+Tabs - v26.12
 
 UI COMPONENT TEMPLATE
 - THE CONTENT OF THE TABS (new pages): Tabs is the bar; the pages under it are a PageControl (comp/page-control.js),
@@ -22,6 +22,8 @@ UI COMPONENT TEMPLATE
 - vertical: 1 -> the tabs are stacked (Ex: settings sections). The indicator is on the left side.
 - panels: 1 -> a content Box for every tab under the bar. Only the active one is shown. (New pages: a PageControl, above.)
   Fill a panel with setPanelContent(key, fn) or startPanel(key) ... endPanel(), or get it with getPanel(key).
+  A panel of a fixed panelHeight scrolls, with the bar of basic/scroll-bar.js (v26.12) when it is loaded before, made the
+  first time it scrolls (useScrollBar).
 - Keyboard: ArrowLeft / ArrowRight (ArrowUp / ArrowDown when vertical), Home, End move between the tabs. Enter / Space
   activates, Delete closes a closable tab. Tab key moves the focus out of the bar (roving tabindex).
 - Accessibility: tablist / tab / tabpanel roles, aria-selected, aria-controls.
@@ -88,6 +90,7 @@ const TabsDefaults = {
     showArrows: "auto", // "auto": Arrow buttons when the tabs do not fit. 0: Never.
     panels: 0, // 1: A content Box for every tab. (Only at create time)
     panelHeight: "auto", // Height of the panels area. Ex: 300 or "auto" (grows with the content)
+    useScrollBar: 1, // panelHeight a number: basic/scroll-bar.js on a taller panel (when it is loaded before). 0: no bar.
     barWidth: 200, // vertical + panels: Width of the tab bar. (The panels take the rest.)
     scale: null, // Multiplies every size. null: basic.uiScale (1, or 1 / page.zoom on a fitted page). (Only at create time)
     enabled: 1,
@@ -196,6 +199,7 @@ const TabsDefaults = {
             border: 0,
             borderColor: "transparent",
         },
+        scrollBar: {}, // The params of ScrollBar (basic/scroll-bar.js) on a panel. {}: its own look.
         disabled: {
             opacity: 0.5,
         },
@@ -419,7 +423,20 @@ const Tabs = function (params = {}) {
         if (!hasPanels) return;
         items.forEach(function (item) {
             item.panel.visible = (item.tab.key === box.value) ? 1 : 0;
+            if (item.panel.scrollBar) item.panel.scrollBar.visible = item.panel.visible;
         });
+    };
+
+    // SCROLL BAR: made the first time a panel scrolls (panel.scrollBar), over it in the box of the panels (a sibling of
+    // the panel: shown, hidden and removed with it).
+    // WHY: basic.css hides the bar of the browser, so a panel taller than panelHeight gave no sign that it scrolls.
+    const createPanelScrollBar = function (panel) {
+        if (box.useScrollBar != 1 || typeof ScrollBar === "undefined" || !ScrollBar.whenNeeded) return;
+        const keepBar = function (bar) {
+            panel.scrollBar = bar;
+            bar.visible = panel.visible;
+        };
+        panel.scrollBarWatch = ScrollBar.whenNeeded(panel, { params: _s.scrollBar, onCreate: keepBar });
     };
 
     // Roving tabindex: only one tab is in the Tab order (the active one, or the one the arrow keys moved to).
@@ -741,6 +758,7 @@ const Tabs = function (params = {}) {
             panel.css = { position: "absolute", left: "0px", top: "0px" };
             panel.scrollX = 1;
             panel.scrollY = 1;
+            createPanelScrollBar(panel);
         }
 
     };
@@ -771,6 +789,7 @@ const Tabs = function (params = {}) {
 
     const removeTabObjects = function (item) {
         item.group.remove();
+        if (item.panel && item.panel.scrollBar) item.panel.scrollBar.remove();
         if (item.panel) item.panel.remove();
     };
 
@@ -969,6 +988,8 @@ const Tabs = function (params = {}) {
             position: "relative",
             css: { alignItems: "stretch" },
         });
+        // the content grew or shrank, the box of the panel did not
+        if (panel.scrollBarWatch) panel.wrapper.onResize(panel.scrollBarWatch.check);
         return panel.wrapper;
     };
     // USAGE: tabs.startPanel("Details"); Label({ text: "..." }); tabs.endPanel();
@@ -1330,6 +1351,7 @@ Tabs.styles = {
         arrow: { color: "rgba(255, 255, 255, 0.6)", background: "#232322", size: 16 },
         focus: { outlineColor: White(0) },
         panel: { color: "transparent", padding: [0, 16], round: 0, border: 0, borderColor: "transparent" },
+        scrollBar: { bar_color: "#CFCFCD", bar_mouseOverColor: "#CFCFCD" },
         disabled: { opacity: 0.4 },
     },
 
@@ -1357,6 +1379,7 @@ Tabs.createMinimalStyle = function (colors) {
         arrow: { color: colors.softText, background: colors.ground, size: 14 },
         focus: { outlineColor: colors.focus },
         panel: { color: "transparent", padding: [0, 12], round: 0, border: 0, borderColor: "transparent" },
+        scrollBar: { bar_color: colors.text, bar_mouseOverColor: colors.text, bar_width: 3, bar_mouseOverWidth: 4, showDots: 0 },
         disabled: { opacity: 0.4 },
     };
 };
