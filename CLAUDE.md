@@ -123,7 +123,7 @@ Existing pages are switched only when asked. Each choice is also noted in the he
 | A text field | `comp/text-field.js` (`TextField`, `EmailField`, `PhoneField`, `PasswordField`, `UrlField`, `NumberField`, `CurrencyField`, `TextAreaField`) | `light` | `dark` | `02-comp-examples/text-field-8-light-dark.htm` (the look of the kit; `ozden` (`text-field.htm`) only when asked; older pages name `modern`, the first look) |
 | A list | `comp/item-list.js` (`ItemList`) | `ozden` (its default) | `ozdenDark` | `02-comp-examples/item-list.htm` |
 | A dropdown | `comp/select-box.js` (`SelectBox`) | `light` | `dark` | `02-comp-examples/select-box.htm`; `ozden` only when asked |
-| A big table | `comp/smart-table.js` (`SmartTable`) | `light` | `dark` | `02-comp-examples/smart-table.htm`; `green` only for pages made over it (`ozden-panel`) |
+| A table | `comp/data-table.js` (`DataTable`) | `light` | `dark` | `02-comp-examples/data-table.htm`; only the rows near the scroll are made (a long list is fast), rows of any height. Millions of rows or very many columns: `comp/smart-table.js` (`SmartTable`, `light` / `dark`; `green` only for pages made over it, `ozden-panel`) |
 | A chart | `comp/graph-box.js` (`GraphBox`) | default | `theme: "dark"` | `02-comp-examples/graph-box.htm`; a number with a small graph: `MiniGraphBox` / `SparkLineBox`; `Alpha()` replaces `ChartBox.alpha()` |
 | A slider | `comp/slider.js` (`Slider`) | `round` | `roundDark` | `02-comp-examples/slider.htm`; its own range `minValue` / `maxValue` / `step`; `SliderField` only when a page asks for that shape |
 | A bubble, a popover | `comp/tooltip.js` (`Tooltip`, `Tooltip.show()`, `Tooltip.openPopover()`) | | | `tooltip-2.htm`, `tooltip-3.htm`; never a hand-made one |

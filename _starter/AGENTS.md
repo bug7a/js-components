@@ -67,7 +67,7 @@ Making objects is the slow part of a page; showing and hiding them is fast.
 - **Views behind tabs are made once.** Put them in a `PageControl`, one page for each tab (`startPage(key)` ... `endPage()`), and let the tab open its page (`pages.open(key)`; the pages slide, `transition: "none"`: at once). In a `ScrollArea` with the tabs over it, give it `height: "auto"`: it is as high as its open page and the whole window scrolls. Never remove a view and make it again when the tab changes. A heavy view that few visits open is made the first time it opens, in `onChange`.
 - **A search or a filter never makes the objects again.** Make every item once, then hide the ones that do not match: `ItemList.search(text)` and `ItemList.setItemFilter(fn)` (a scope, a status), `visible` on your own cards and groups, a new count in the text of its label. Not `setItems()`, `setRows()` or a loop that removes and creates on every key.
 - **A button repeated many times** (in every card or row of a long list): `LightButton`, not `SmartButton`. It has the looks and the tones of SmartButton (`tone: "cyan"`, `styleName: "dark"`), but it is only a group with an icon and a label: its hover, its press and its keyboard ring are one CSS rule for the page, and a look is made once and shared (150 in 8 ms, 150 SmartButtons in 13.5 ms). Smaller, for a list: `style: { fontSize: 15, iconSize: 30, padding: 10 }`. Or the click of the list itself (`ItemList` `onItemClick`, `SmartTable` `onSelect`). A single button stays a `SmartButton`.
-- **A long list of rows:** `DataTable` (rows of any height, the better look) and `SmartTable` (millions of rows, very many columns) make only the rows near the scroll, so 10 000 rows cost what 30 do. A filter of your own: `updateRows(list)` / `setItemDataList(list)` with the matching records; a text: `search(text)`.
+- **A long list of rows:** `DataTable` (rows of any height, the better look) and `SmartTable` (millions of rows, very many columns) make only the rows near the scroll, so 10 000 rows cost what 30 do. A filter of the page (a scope, a status): `DataTable.setRowFilter(fn)` (with `search(text)`), `SmartTable.setItemDataList(list)` with the matching records.
 
 ## The page answers the mouse
 
@@ -80,6 +80,7 @@ Making objects is the slow part of a page; showing and hiding them is fast.
   - A quiet button in a list or a toolbar: `styleName: "ozden4"`. On a dark page: `ozdenDark` ... `ozden4Dark`, with the dark tones (`cyanDark`, `orangeDark`...).
   - `pill` and `outlined` are for status labels and for a design the user asks for, not for ordinary buttons. Their color comes from `tone` too.
   - The same button many times (a list, cards): `LightButton`, with the same `tone` and `styleName: "dark"` (Speed, above).
+- A table: `DataTable` with its default look (`styleName: "light"`), or `"dark"` on a dark page: rows of any height, only the rows near the scroll are made. Millions of rows or very many columns: `SmartTable`.
 - A dialog: `Dialog` (`Dialog.confirm`, `Dialog.alert`, `Dialog.prompt`).
 - A bubble or popover: `Tooltip`.
 - A search box: `SearchInput` with `styleName: "ozden"`, or `"ozdenDark"` on a dark page.
