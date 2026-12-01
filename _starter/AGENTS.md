@@ -60,6 +60,14 @@ Never change the file in `_basic/`: an update replaces it. Your copy keeps worki
 
 - Write the texts of the app in the language of the user, also the texts a component shows by default. Ex: `Dialog.confirm` takes `confirmText` and `cancelText`.
 
+## Speed: make once, then hide and show
+
+Making objects is the slow part of a page; showing and hiding them is fast.
+
+- **Views behind tabs are made once.** Put them in a `PageControl`, one page for each tab (`startPage(key)` ... `endPage()`), and let the tab open its page (`pages.open(key)`; the pages slide, `transition: "none"`: at once). Never remove a view and make it again when the tab changes. A heavy view that few visits open is made the first time it opens, in `onChange`.
+- **A search or a filter never makes the objects again.** Make every item once, then hide the ones that do not match: `ItemList.search(text)` and `ItemList.setItemFilter(fn)` (a scope, a status), `visible` on your own cards and groups, a new count in the text of its label. Not `setItems()`, `setRows()` or a loop that removes and creates on every key.
+- **Hundreds of rows with pictures:** `SmartTable` (only the rows that are seen exist; `setItemDataList(list)` shows a filtered list), not a table that makes every row.
+
 ## Default components
 
 - A button: `SmartButton`. **Use the default look: give no `styleName`** (it is `ozden`: a gray surface, a thin edge, a darker line at the bottom).
