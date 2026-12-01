@@ -48,6 +48,26 @@ test("SearchResults: the arrows choose a row and Escape keeps the list closed", 
 
 // *** LEFT MENU (comp/left-menu.js)
 
+test("LeftMenu: no ResizeObserver loop warning; the scrolling items get the room the bottom leaves, at once and after a resize", async function () {
+    const warnings = [];
+    const onError = function (event) { if (String(event.message).includes("ResizeObserver")) warnings.push(event.message); };
+    window.addEventListener("error", onError);
+    const menu = LeftMenu({ items: [{ key: "a", type: "button", text: "A", iconFile: "" }] });
+    const bottomItem = menu.addItemToBottom({ key: "s", type: "button", text: "Settings", iconFile: "" });
+    const roomAtOnce = menu.scrollableBox.height + menu.bottomBox.height;
+    const scrollingAtOnce = menu.scrollableBox.height;
+    await wait(60);
+    bottomItem.height = bottomItem.height + 50; // (the bottom grows: its resize gives the room again)
+    await wait(80);
+    const roomAfter = menu.scrollableBox.height + menu.bottomBox.height;
+    const shrink = scrollingAtOnce - menu.scrollableBox.height;
+    window.removeEventListener("error", onError);
+    menu.remove();
+    const result = [warnings.length, roomAtOnce === roomAfter, shrink].join(" | ");
+    check("LeftMenu: no ResizeObserver loop warning; the scrolling items get the room the bottom leaves, at once and after a resize",
+        result === "0 | true | 50", result);
+});
+
 test("LeftMenu: a tap opens it first; direct selects at once", async function () {
     const clicked = [];
     const items = [{ key: "a", type: "button", text: "A", iconFile: "" }];
