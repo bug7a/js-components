@@ -12,8 +12,8 @@ This is a web app made with **basic.js**: the whole interface is built in plain 
 ## Before you write code
 
 1. Read `_basic/docs/basic-js-core.md` and `_basic/docs/basic-js-code-rules.md`.
-2. Look for a ready component in `_basic/docs/component-index.md`. Use it instead of drawing your own.
-3. Open the example it lists in `_basic/examples/` and copy the usage. Examples use the same paths as `index.htm`, so their code works in this project as it is.
+2. **A component for a control, plain objects for the view.** A control with behavior that is hard to get right (a field, a choice, a dialog, a bubble, tabs, a table, a list with selection and keys, a picker, a page that scrolls): find its ready component in `_basic/docs/component-index.md`; its keys, focus and states are done and tested. The rest (the layout, cards, headers, texts, pictures, a view of the project's own, things repeated many times): plain basic.js objects, `Box`, `Label`, `Icon`, `HGroup` / `VGroup`. They are lighter and take any look. A component that needs many `style` keys to look as the page wants is the wrong piece: draw that part with plain objects. A plain object that can be pressed: `clickable: 1`, `cursor: "pointer"`, `role: "button"`, `tabIndex: 0`, Enter / Space in `on("keydown")`, and a look under the mouse (or a `LightButton`).
+3. For a component: open the example it lists in `_basic/examples/` and copy the usage. Examples use the same paths as `index.htm`, so their code works in this project as it is.
 
 More: `_basic/docs/basic-js-components.md` (how a component is made), `_basic/docs/component-template.js` (a starting point), `_basic/docs/handbook/` (every object and property), `_basic/docs/what-is-new.md`.
 
@@ -30,7 +30,7 @@ Pages load the source files (`name.js`). Components have no `.min.js` files.
 
 ## A component that lacks something
 
-First look in the header of `_basic/comp/name.js`: a param, an event (Ex: `onCellCreate`) or a `style` key may do it already. When none does, make your own version of the component, and add the feature there:
+First look in the header of `_basic/comp/name.js`: a param, an event (Ex: `onCellCreate`) or a `style` key may do it already. When the part is a view, not a control, it is often simpler to draw it with plain objects. When it is a control and none of them does it, make your own version of the component, and add the feature there:
 
 1. Copy `_basic/comp/tiny-table.js` to `app/comp/tiny-table-plus.js` (a name that says what it adds).
 2. In the copy, replace the name everywhere: `TinyTable` → `TinyTablePlus` (this also renames `TinyTableDefaults` and `TinyTable.styles`).
