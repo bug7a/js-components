@@ -368,8 +368,8 @@ CATALOG.COMPONENTS = [
             { file: "02-comp-examples/data-table-5.htm", title: "Custom cells" },
             { file: "02-comp-examples/minimal-theme.htm", title: "Minimal theme (minimal, minimalDark)" },
         ],
-        en: "A table for lists up to about 2,000 rows: sorting, search, keyboard selection, your own cells and row updates by id. For more rows: SmartTable.",
-        tr: "Yaklaşık 2.000 satıra kadar listeler için tablo: sıralama, arama, klavyeyle seçim, kendi hücreleriniz ve id ile satır güncelleme. Daha fazla satır için: SmartTable.",
+        en: "A table for lists of any length: only the rows near the scroll are made (10,000 or 50,000 rows on the screen in about 10 ms), rows of any height, sorting, search, keyboard selection, your own cells and row updates by id. Millions of rows or very many columns: SmartTable.",
+        tr: "Her uzunlukta liste için tablo: yalnız kaydırmanın yakınındaki satırlar yapılır (10.000 ya da 50.000 satır yaklaşık 10 ms'de ekranda), her yükseklikte satır, sıralama, arama, klavyeyle seçim, kendi hücreleriniz ve id ile satır güncelleme. Milyonlarca satır ya da çok sayıda sütun için: SmartTable.",
     },
     {
         key: "accordion", name: "Accordion", cat: "pages",

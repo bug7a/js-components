@@ -2792,6 +2792,72 @@ test("Canvas: setTheme(\"dark\") changes the ground and the pen of a line with n
         ground === "rgb(26, 26, 25)" && pen === "230,230,228,255" && round === "2px", [ground, pen, round].join(" | "));
 });
 
+// The made row of a DataTable at a place of its scroll (the top of the rows: 0), and its name
+const dataTableRowAt = function (table, y) {
+    return table.rowList.find(function (row) {
+        const top = row.elem.offsetTop + table.rowsGroup.elem.offsetTop;
+        return row.visible == 1 && top <= y && y < top + row.elem.offsetHeight;
+    }) || null;
+};
+const dataTableNameAt = function (table, y) {
+    const row = dataTableRowAt(table, y);
+    return row ? row.cells[1].label.text : "(none)";
+};
+const createBigDataTable = function (count) {
+    const rows = [];
+    for (let i = 1; i <= count; i++) rows.push([i, "Name " + i]);
+    const columns = [{ key: "id", title: "#", type: "number", width: 80, sortable: 1 }, { key: "name", title: "Name", sortable: 1 }];
+    return DataTable({ left: 0, top: 0, width: 400, height: 300, columns: columns, rows: rows });
+};
+
+test("DataTable: of 10 000 rows only the rows near the scroll are made, the scroll is as long as all of them, the far ones go", async function () {
+    const table = createBigDataTable(10000);
+    await wait(30);
+    const area = table.scrollBox.elem;
+    const madeAtStart = table.rowList.length;
+    const rowHeight = table.rowList[0].elem.getBoundingClientRect().height;
+    const isFullLength = Math.abs(area.scrollHeight - rowHeight * 10000) < rowHeight * 10;
+    const scrollTo = async function (y) {
+        area.scrollTop = y;
+        area.dispatchEvent(new Event("scroll"));
+        await wait(40);
+    };
+    await scrollTo(rowHeight * 5000);
+    const middleName = dataTableNameAt(table, area.scrollTop);
+    for (let step = 1; step <= 40; step++) await scrollTo(rowHeight * 200 * step);
+    const madeAfterScroll = table.rowList.length;
+    await scrollTo(area.scrollHeight);
+    const lastName = dataTableNameAt(table, area.scrollTop + area.clientHeight - 2);
+    const result = [madeAtStart < 60, isFullLength, middleName, madeAfterScroll <= 460, lastName].join(" | ");
+    check("DataTable: of 10 000 rows only the rows near the scroll are made, the scroll is as long as all of them, the far ones go",
+        result === "true | true | Name 5001 | true | Name 10000", result + " (made at the start " + madeAtStart + ", after the scroll " + madeAfterScroll + ", row " + rowHeight + " px, scroll " + area.scrollHeight + " px)");
+    table.remove();
+});
+
+test("DataTable: the sort, the search, the End key and select() reach the rows that are not made yet", async function () {
+    const table = createBigDataTable(10000);
+    await wait(30);
+    const area = table.scrollBox.elem;
+    table.sortBy("id", "desc");
+    const firstAfterSort = dataTableNameAt(table, 0);
+    table.search("name 7777");
+    const searchCount = table.shownRows.length;
+    const foundName = dataTableNameAt(table, 0);
+    table.search("");
+    table.sortBy("id", "asc");
+    key(table.elem, "keydown", "End");
+    const endRow = table.selectedRow;
+    const endTop = endRow.elem.offsetTop + table.rowsGroup.elem.offsetTop;
+    const isEndSeen = endTop >= area.scrollTop && endTop + endRow.elem.offsetHeight <= area.scrollTop + area.clientHeight + 1;
+    table.select(4321);
+    const picked = table.getSelectedData();
+    const pickedRow = table.getRow(4321);
+    const result = [firstAfterSort, searchCount, foundName, endRow.id, isEndSeen, picked[1], pickedRow && pickedRow.visible == 1].join(" | ");
+    check("DataTable: the sort, the search, the End key and select() reach the rows that are not made yet",
+        result === "Name 10000 | 1 | Name 7777 | 10000 | true | Name 4321 | true", result);
+    table.remove();
+});
+
 test("DataTable: in a table narrower than its columns an \"auto\" column keeps its minWidth; the rows scroll to the side and the titles go with them", async function () {
     const columns = [
         { key: "id", title: "#", width: 60 },

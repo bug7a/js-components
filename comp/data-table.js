@@ -2,15 +2,15 @@
 
 /*
 
-Data Table - v26.10
+Data Table - v26.12
 
 A table made from data: the columns from a list of objects, the rows from a list of arrays (or objects).
 WHEN TO USE IT: the better looking table (style packages, sorting, search, selection, your own
-cells), but the data it can hold has a limit: every row is a basic.js object (about 9 DOM nodes), all made at once.
-Measured (headless Chrome, Apple M1, 4 columns), the time to the screen: 200 rows 0.07 s, 1 000 rows
-0.13 s, 2 000 rows 0.27 s, 5 000 rows 0.65 s, 10 000 rows 1.4 s (a phone is slower). Up to about 2 000 rows. Very big
-data (tens of thousands of rows, very many columns): comp/smart-table.js (SmartTable: it makes only the rows that are
-seen; 100 000 rows in about 0.1 s in the Tauri template). A few rows inside a text: comp/tiny-table.js (TinyTable).
+cells, rows of any height). Only the rows near the scroll are made (THE WINDOW, below), so a long list costs as much as
+a short one. Measured (headless Chrome, Apple M1, 4 columns), the time to the screen: 2 000, 10 000 or 50 000 rows
+about 10 ms (before the window: 0.25 s, 1.2 s, 7.9 s); 50 000 rows: a sort 120 ms, a search 205 ms. Millions of rows,
+very many columns: comp/smart-table.js (SmartTable: rows of one height, it scrolls sideways by columns). A few rows
+inside a text: comp/tiny-table.js (TinyTable).
 - Samples: 02-comp-examples/data-table.htm, data-table-2.htm ... data-table-5.htm (data: assets/data-table/).
 - Sorting: a click on a sortable title (again: the other direction), the keyboard (Enter / Space on a title), sortBy().
 - Search: showSearch: 1 puts a SearchInput (comp/search-input.js, load it first) in the header; search(). Escape
@@ -22,8 +22,15 @@ seen; 100 000 rows in about 0.1 s in the Tauri template). A few rows inside a te
 - The rows scroll with the ScrollBar of basic.js (basic/scroll-bar.js, load it first; useScrollBar: 0 turns it off).
 - A table narrower than its columns (a phone): the rows scroll to the side and the titles go with them; an "auto"
   column is never narrower than its minWidth.
-- The rows off the screen are not laid out or drawn (CSS content-visibility: auto): 10 000 rows came on the
-  screen in 2.2 s before, 1.4 s now, a sort took 315 ms, now 210 ms.
+- THE WINDOW: up to 300 rows seen, all of them are made (their heights are real, the scroll bar is exact). More: only
+  the rows of the screen and half a screen above and under it are made; the others are the empty room of the scroll
+  (their measured height, or the mean of the measured rows), so the scroll bar is as long as all the rows. A scroll
+  makes the rows that come; past 400 made rows the farthest ones are removed (made again when they come back). The
+  sort and the search work on the data, not on the rows; the keys, select() and a sort reach a row not made yet.
+  A row is measured again when the font comes, when the width changes and when a row of the screen grows (a picture
+  of createView). 10 000 rows: about 200 DOM nodes instead of 90 000; the scroll stays at 60 frames a second.
+- box.rowList: the rows that are made now; box.shownRows: the records that are seen ({ id, data, row }: row is null
+  while it is not made); getRow(id): the row object or null. The data of every row: getRows(), getSelectedData().
 - The values are shown as plain text (a value can not inject HTML).
 - Style packages: "light" (default; the old name "classic" works too), "plain" (white, lines only), "dark",
   "minimal", "minimalDark" (the minimal theme, _designs/minimal-theme.htm: as SmartTable "minimal"). (DataTable.styles)
@@ -155,13 +162,26 @@ const DataTable = function (params = {}) {
     const _s = box.style;
     const ARROW_DOWN = 180; // deg: the sort icon of "desc"
     const ROW_LINE_HEIGHT = 1.4; // the line of a text in a row, x its font size (only a guess: guessRowHeight)
+    // THE WINDOW: only the rows near the scroll are made (WINDOW_MARGIN of a screen above and under it)
+    const WINDOW_MARGIN = 0.5;
+    const MIN_MARGIN = 200; // px: the least room made above and under the screen
+    const MAX_MADE_ROWS = 400; // more made rows than this: the farthest ones are removed (made again when they come back)
+    const MAX_WINDOW_PASSES = 3; // a row measured higher or lower than its guess moves the others: the window again
+    // Up to this many rows seen, all of them are made: their heights are real, so the scroll bar is exact (rows of
+    // other heights, as the wrapped texts of a phone, made the guess of the rows not made yet too long or too short)
+    const ALL_ROWS_LIMIT = 300;
     let searchText = "";
     let searchKey = "";
     let shownRowCount = 0;
+    let items = []; // one for each record, in the order of the data: { id, data, row (its object, or null), height, shownIndex }
+    let measuredSum = 0; // the heights of the measured rows (their mean is the guess of a row not made yet)
+    let measuredCount = 0;
+    let isWindowQueued = 0;
+    let lastWidth = 0;
 
     // *** PUBLIC VARIABLES:
-    box.rowList = []; // The row objects, in the order of the data. (row.data, row.id, row.cells)
-    box.shownRows = []; // The rows that are seen, in the order on the screen
+    box.rowList = []; // The row objects that are made now: the rows near the scroll (row.data, row.id, row.cells)
+    box.shownRows = []; // The records that are seen (the search), in the order on the screen: { id, data, row }
     box.selectedRow = null;
     box.titleCells = []; // The title cells, in the order of the columns
     // NOTE: Default values are also public variables. (box.columns, box.sortKey, box.sortDirection...)
@@ -189,8 +209,8 @@ const DataTable = function (params = {}) {
         }, 0);
     };
 
-    const findRow = function (id) {
-        return box.rowList.find(function (row) { return row.id == id; }) || null;
+    const findItem = function (id) {
+        return items.find(function (item) { return item.id == id; }) || null;
     };
 
     // The flex size of a column: a number is fixed, "auto" shares the free width, not under its minWidth.
@@ -302,8 +322,7 @@ const DataTable = function (params = {}) {
 
     // *** THE ROWS:
 
-    // A row: a group of cells. Its container must be set (createIn).
-    // The height of a row before the browser draws it (content-visibility). "auto" rows: one line of text.
+    // The height of a row before it is made and measured. "auto" rows: one line of text.
     const guessRowHeight = function () {
         if (typeof box.rowHeight === "number") return box.rowHeight;
         const padding = _s.row.padding;
@@ -311,12 +330,10 @@ const DataTable = function (params = {}) {
         return Math.round(_s.row.fontSize * ROW_LINE_HEIGHT + paddingY * 2 + 1);
     };
 
-    const createRow = function (data) {
+    // A row: a group of cells. Its container must be set (createIn).
+    const createRow = function (item) {
 
         // GROUP: Row
-        // WHY content-visibility: the browser does not lay out and draw the rows off the screen. Measured
-        //     with 10 000 rows: on the screen 2.2 s -> 1.5 s, a sort 315 -> 151 ms. Every row is still made (most of
-        //     the time); the "auto" of contain-intrinsic-size keeps the real height of a row once it was drawn.
         const row = HGroup({
             width: "100%",
             height: box.rowHeight,
@@ -328,12 +345,11 @@ const DataTable = function (params = {}) {
             css: {
                 borderBottom: "1px solid " + _s.row.lineColor,
                 flex: "0 0 auto",
-                contentVisibility: "auto",
-                containIntrinsicSize: "auto " + guessRowHeight() + "px",
             },
         });
-        row.data = data;
-        row.id = getRowId(data);
+        row.item = item;
+        row.data = item.data;
+        row.id = item.id;
         row.isHover = 0;
         row.cells = [];
 
@@ -411,23 +427,42 @@ const DataTable = function (params = {}) {
 
     };
 
-    // A row that exists already gets its new data (its objects stay).
-    const refreshRow = function (row, data) {
+    // A record gets its new data; its row, when it is made, keeps its objects and is measured again.
+    const refreshItem = function (item, data) {
+        item.data = data;
+        const row = item.row;
+        if (!row) return;
         row.data = data;
         row.cells.forEach(function (cell) {
             applyCellValue(cell, row);
         });
+        forgetHeight(item);
     };
 
-    const addRowObject = function (data) {
-        const row = createIn(box.rowsGroup, function () { return createRow(data); });
-        box.rowList.push(row);
-        return row;
+    const addItem = function (data) {
+        const item = { id: getRowId(data), data: data, row: null, height: 0, shownIndex: -1 };
+        items.push(item);
+        return item;
     };
 
-    const removeRowObject = function (row) {
+    // The row of a record is made (in the window) or removed (far from it, or the record is gone).
+    const makeRow = function (item) {
+        item.row = createIn(box.rowsGroup, function () { return createRow(item); });
+        box.rowList.push(item.row);
+    };
+
+    const removeRow = function (item) {
+        const row = item.row;
+        if (!row) return;
         if (row == box.selectedRow) box.selectedRow = null;
+        box.rowList.splice(box.rowList.indexOf(row), 1);
+        item.row = null;
         row.remove();
+    };
+
+    const removeItem = function (item) {
+        removeRow(item);
+        forgetHeight(item);
     };
 
     // The color of a row: selected > under the mouse > odd / even.
@@ -452,45 +487,188 @@ const DataTable = function (params = {}) {
         return DataTable.toText(a).localeCompare(DataTable.toText(b), undefined, { numeric: true, sensitivity: "base" });
     };
 
-    const getSortedRows = function () {
+    const getSortedItems = function () {
         const column = findColumn(box.sortKey);
-        if (!column) return box.rowList.slice();
+        if (!column) return items.slice();
         const direction = (box.sortDirection == "desc") ? -1 : 1;
-        return box.rowList.slice().sort(function (rowA, rowB) {
-            return compareRows(rowA, rowB, column) * direction;
+        return items.slice().sort(function (itemA, itemB) {
+            return compareRows(itemA, itemB, column) * direction;
         });
     };
 
-    const isRowMatching = function (row) {
+    const isItemMatching = function (item) {
         if (searchText == "") return true;
         return box.columns.some(function (column) {
             if (searchKey && searchKey != column.key) return false;
-            return DataTable.toSearchText(getValue(row.data, column)).includes(searchText);
+            return DataTable.toSearchText(getValue(item.data, column)).includes(searchText);
         });
     };
 
-    // WHY the CSS order: the rows are flex items; sorting moves no object and makes nothing again.
+    // The records that are seen, in their order: only data, no object is made here (the window makes the rows)
     const showRows = function () {
 
-        box.shownRows = [];
-
-        getSortedRows().forEach(function (row, order) {
-            row.css = { order: String(order) };
-            row.visible = isRowMatching(row) ? 1 : 0;
-            if (!row.visible) return;
-            row.isEven = (box.shownRows.length % 2 == 1);
-            box.shownRows.push(row);
-        });
+        items.forEach(function (item) { item.shownIndex = -1; });
+        box.shownRows = getSortedItems().filter(isItemMatching);
+        box.shownRows.forEach(function (item, index) { item.shownIndex = index; });
         shownRowCount = box.shownRows.length;
 
-        box.rowList.forEach(paintRow);
+        placeRows();
         paintSortIcons();
         showEmptyText();
 
     };
 
+    // *** THE WINDOW: the rows near the scroll are made, the others are the empty room above and under them
+    // (the padding of the group of the rows), so the scroll bar is as long as all the rows
+
+    const setItemHeight = function (item, height) {
+        if (!item.height) measuredCount++;
+        measuredSum += height - item.height;
+        item.height = height;
+    };
+
+    const forgetHeight = function (item) {
+        if (!item.height) return;
+        measuredCount--;
+        measuredSum -= item.height;
+        item.height = 0;
+    };
+
+    const getItemHeight = function (item) {
+        if (item.height) return item.height;
+        return measuredCount ? measuredSum / measuredCount : guessRowHeight();
+    };
+
+    // The rows of the screen, a margin above and under it: their first and last index in box.shownRows, the room above
+    // the first one and the room under the last one.
+    const findWindow = function () {
+        const shownCount = box.shownRows.length;
+        if (shownCount <= ALL_ROWS_LIMIT) return { first: shownCount ? 0 : -1, last: shownCount - 1, roomAbove: 0, roomUnder: 0 };
+        const area = box.scrollBox.elem;
+        const margin = Math.max(MIN_MARGIN, area.clientHeight * WINDOW_MARGIN);
+        const fromY = area.scrollTop - margin;
+        const toY = area.scrollTop + area.clientHeight + margin;
+        const shown = box.shownRows;
+        const range = { first: -1, last: -1, roomAbove: 0, roomUnder: 0 };
+        let y = 0;
+        for (let i = 0; i < shown.length; i++) {
+            const height = getItemHeight(shown[i]);
+            if (range.first == -1 && y + height > fromY) {
+                range.first = i;
+                range.roomAbove = y;
+            }
+            if (range.first != -1 && y < toY) range.last = i;
+            y += height;
+        }
+        // WHY: a scroll beyond the rows (they became fewer: a search) shows the last one; the scroll comes back by itself
+        if (range.first == -1 && shown.length) {
+            range.first = shown.length - 1;
+            range.last = range.first;
+            range.roomAbove = y - getItemHeight(shown[range.first]);
+        }
+        let heightToLast = range.roomAbove;
+        for (let i = range.first; i <= range.last && i >= 0; i++) heightToLast += getItemHeight(shown[i]);
+        range.roomUnder = Math.max(0, y - heightToLast);
+        return range;
+    };
+
+    // WHY the CSS order: the rows are flex items made in any order; their order on the screen is their place in the list
+    const showWindow = function (range) {
+        const shown = box.shownRows;
+        const windowRows = new Set();
+        for (let i = range.first; i <= range.last && i >= 0; i++) {
+            const item = shown[i];
+            if (!item.row) makeRow(item);
+            const row = item.row;
+            row.css = { order: String(i) };
+            row.isEven = (i % 2 == 1);
+            row.visible = 1;
+            paintRow(row);
+            windowRows.add(row);
+        }
+        box.rowList.forEach(function (row) {
+            if (!windowRows.has(row)) row.visible = 0;
+        });
+        box.rowsGroup.css = { paddingTop: Math.round(range.roomAbove) + "px", paddingBottom: Math.round(range.roomUnder) + "px" };
+    };
+
+    // The real heights of the rows of the window. Returns 1 when one of them was not what the window counted with.
+    const measureWindow = function (range) {
+        const shown = box.shownRows;
+        let isChanged = 0;
+        for (let i = range.first; i <= range.last && i >= 0; i++) {
+            const item = shown[i];
+            // WHY not offsetHeight: a row of 41.33 px counted as 41 put the rows thousands of px away in a long list
+            const height = item.row.elem.getBoundingClientRect().height;
+            if (!height || Math.abs(height - item.height) < 0.01) continue;
+            setItemHeight(item, height);
+            isChanged = 1;
+        }
+        return isChanged;
+    };
+
+    // More made rows than MAX_MADE_ROWS: the ones farthest from the window go (not the selected one).
+    const forgetFarRows = function (range) {
+        const extraCount = box.rowList.length - MAX_MADE_ROWS;
+        if (extraCount <= 0) return;
+        const distanceOf = function (row) {
+            const index = row.item.shownIndex;
+            if (index == -1) return Infinity;
+            if (index < range.first) return range.first - index;
+            return index - range.last;
+        };
+        const farRows = box.rowList.filter(function (row) { return row.visible != 1 && row != box.selectedRow; });
+        farRows.sort(function (rowA, rowB) { return distanceOf(rowB) - distanceOf(rowA); });
+        farRows.slice(0, extraCount).forEach(function (row) { removeRow(row.item); });
+    };
+
+    const placeRows = function () {
+        if (!box.scrollBox) return;
+        let range = null;
+        for (let pass = 0; pass < MAX_WINDOW_PASSES; pass++) {
+            range = findWindow();
+            showWindow(range);
+            if (!measureWindow(range)) break;
+        }
+        forgetFarRows(range);
+    };
+
+    // One window for a frame of the scroll
+    const queueWindow = function () {
+        if (isWindowQueued) return;
+        isWindowQueued = 1;
+        requestAnimationFrame(function () {
+            isWindowQueued = 0;
+            if (!box || box._isRemoved) return;
+            placeRows();
+        });
+    };
+
+    // A font that came after the rows were measured (the text was in another font): every height is measured again
+    const onFontsLoaded = function () {
+        items.forEach(forgetHeight);
+        queueWindow();
+    };
+
+    // A new width: the text of an "auto" row may take more or fewer lines, so every height is measured again
+    const onRowsResize = function () {
+        const width = box.scrollBox.elem.clientWidth;
+        if (width != lastWidth && box.rowHeight == "auto") {
+            items.forEach(forgetHeight);
+        }
+        lastWidth = width;
+        queueWindow();
+    };
+
+    // The top of a record in the rows (the heights of the records before it)
+    const getItemTop = function (item) {
+        let top = 0;
+        for (let i = 0; i < item.shownIndex; i++) top += getItemHeight(box.shownRows[i]);
+        return top;
+    };
+
     const showEmptyText = function () {
-        box.lblEmpty.plainText = (box.rowList.length == 0) ? box.emptyText : box.noResultText;
+        box.lblEmpty.plainText = (items.length == 0) ? box.emptyText : box.noResultText;
         box.lblEmpty.visible = (shownRowCount == 0) ? 1 : 0;
     };
 
@@ -510,23 +688,31 @@ const DataTable = function (params = {}) {
         box.onRowClick(box, row);
     };
 
-    // The arrow keys move the selection over the rows that are seen.
+    // The arrow keys move the selection over the rows that are seen (a row far away is made first).
     const moveSelection = function (step) {
         if (box.shownRows.length == 0) return;
-        let index = box.shownRows.indexOf(box.selectedRow);
+        const selectedItem = box.selectedRow ? box.selectedRow.item : null;
+        let index = selectedItem ? selectedItem.shownIndex : -1;
         // Nothing selected: a step down (Home) starts before the first row, a step up (End) after the last one
         if (index == -1) index = (step > 0) ? -1 : box.shownRows.length;
         const next = Math.max(0, Math.min(box.shownRows.length - 1, index + step));
-        setSelectedRow(box.shownRows[next], 0);
-        scrollToRow(box.shownRows[next]);
+        const nextItem = box.shownRows[next];
+        scrollToItem(nextItem);
+        setSelectedRow(nextItem.row, 0);
     };
 
-    // Scrolls only the rows (not the page around the table) to show a row.
+    // Scrolls only the rows (not the page around the table) to show a record; its row is made when it is not.
     // WHY not elem.scrollIntoView(): it scrolls every box around the row too; a table half out of a scrolling page
     //     moved the page at a selection (the same fault was found in FullScreenSelect and ItemList).
     // NOTE: offsetTop is the place on the screen, also after a sort (the rows are ordered with their CSS order).
-    const scrollToRow = function (row) {
+    const scrollToItem = function (item) {
         const area = box.scrollBox.elem;
+        if (item.shownIndex == -1) return;
+        if (!item.row || item.row.visible != 1) {
+            area.scrollTop = getItemTop(item);
+            placeRows();
+        }
+        const row = item.row;
         const rowTop = row.elem.offsetTop + box.rowsGroup.elem.offsetTop;
         const rowBottom = rowTop + row.elem.offsetHeight;
         if (rowTop < area.scrollTop) area.scrollTop = rowTop;
@@ -605,7 +791,7 @@ const DataTable = function (params = {}) {
     box.setRows = function (rows) {
         box.clearRows();
         box.rows = Array.isArray(rows) ? rows.slice() : [];
-        box.rows.forEach(addRowObject);
+        box.rows.forEach(addItem);
         showRows();
     };
     // USAGE: table.setRows([[1, "John"], [2, "Jane"]])
@@ -616,28 +802,28 @@ const DataTable = function (params = {}) {
         // WHY a list for each id: rows with the same id (object rows with no id, a first column that repeats) kept
         //     only the last one in the map. The others stayed on the screen out of box.rowList, so clearRows() and
         //     setRows() could not remove them either ("ghost" rows).
-        const oldRows = new Map();
-        box.rowList.forEach(function (row) {
-            if (!oldRows.has(row.id)) oldRows.set(row.id, []);
-            oldRows.get(row.id).push(row);
+        const oldItems = new Map();
+        items.forEach(function (item) {
+            if (!oldItems.has(item.id)) oldItems.set(item.id, []);
+            oldItems.get(item.id).push(item);
         });
 
         box.rows = Array.isArray(rows) ? rows.slice() : [];
-        box.rowList = [];
+        items = [];
 
         box.rows.forEach(function (data) {
-            const sameId = oldRows.get(getRowId(data));
-            const row = (sameId && sameId.length) ? sameId.shift() : null;
-            if (!row) {
-                addRowObject(data);
+            const sameId = oldItems.get(getRowId(data));
+            const item = (sameId && sameId.length) ? sameId.shift() : null;
+            if (!item) {
+                addItem(data);
                 return;
             }
-            refreshRow(row, data);
-            box.rowList.push(row);
+            refreshItem(item, data);
+            items.push(item);
         });
 
         const hadSelection = !!box.selectedRow;
-        oldRows.forEach(function (list) { list.forEach(function (row) { removeRowObject(row); }); });
+        oldItems.forEach(function (list) { list.forEach(removeItem); });
         showRows();
         if (hadSelection && !box.selectedRow) box.onSelect(box, null);
 
@@ -646,35 +832,35 @@ const DataTable = function (params = {}) {
 
     box.addRow = function (data) {
         box.rows.push(data);
-        addRowObject(data);
+        addItem(data);
         showRows();
     };
 
     // A row with this id gets the new data (its objects stay).
     box.updateRow = function (data) {
-        const row = findRow(getRowId(data));
-        if (!row) return;
-        box.rows[box.rowList.indexOf(row)] = data;
-        refreshRow(row, data);
+        const item = findItem(getRowId(data));
+        if (!item) return;
+        box.rows[items.indexOf(item)] = data;
+        refreshItem(item, data);
         showRows();
     };
 
     box.removeRow = function (id) {
-        const row = findRow(id);
-        if (!row) return;
-        const index = box.rowList.indexOf(row);
-        const wasSelected = (row == box.selectedRow);
+        const item = findItem(id);
+        if (!item) return;
+        const index = items.indexOf(item);
+        const wasSelected = !!item.row && (item.row == box.selectedRow);
         box.rows.splice(index, 1);
-        box.rowList.splice(index, 1);
-        removeRowObject(row);
+        items.splice(index, 1);
+        removeItem(item);
         showRows();
         if (wasSelected) box.onSelect(box, null);
     };
     // USAGE: table.removeRow(5)
 
     box.clearRows = function () {
-        box.rowList.forEach(removeRowObject);
-        box.rowList = [];
+        items.forEach(removeItem);
+        items = [];
         box.rows = [];
         showRows();
     };
@@ -684,8 +870,10 @@ const DataTable = function (params = {}) {
         return box.rows.slice();
     };
 
+    // The row object of a record: null while it is not made (far from the scroll). Its data: getRows().
     box.getRow = function (id) {
-        return findRow(id);
+        const item = findItem(id);
+        return item ? item.row : null;
     };
 
     // key: the key of a column ("": the order of the data); direction: "asc" or "desc"
@@ -714,10 +902,10 @@ const DataTable = function (params = {}) {
     // silent: 1 -> onSelect is not called.
     box.select = function (id, silent = 0) {
         if (!box.canSelect) return 0;
-        const row = findRow(id);
-        if (!row) return 0;
-        setSelectedRow(row, silent);
-        scrollToRow(row);
+        const item = findItem(id);
+        if (!item || item.shownIndex == -1) return 0;
+        scrollToItem(item);
+        setSelectedRow(item.row, silent);
         return 1;
     };
 
@@ -789,7 +977,12 @@ const DataTable = function (params = {}) {
     // WHY: the titles are not in the box that scrolls (they stay at the top); they go to the side with the rows.
     box.scrollBox.on("scroll", function () {
         box.titleRow.elem.scrollLeft = box.scrollBox.elem.scrollLeft;
+        queueWindow();
     });
+    box.scrollBox.onResize(onRowsResize);
+    // WHY: a row of the window that grows (a picture of createView came) moves the rows under it: they are measured again
+    box.rowsGroup.onResize(queueWindow);
+    if (document.fonts) box.listenTo(document.fonts, "loadingdone", onFontsLoaded);
 
     // LABEL: No rows / no result
     box.lblEmpty = Label({

@@ -5,8 +5,8 @@
 SmartTable - v26.11 - "Optimized for big data"
 
 WHEN TO USE IT: to show very big data well, in both directions: very many rows (only the rows
-that are seen are made) and very many columns (it scrolls sideways). A table that looks better for data that is not so
-big: comp/data-table.js (DataTable). A few rows inside a text: comp/tiny-table.js (TinyTable).
+that are seen are made) and very many columns (it scrolls sideways). A table that looks better, with rows of any height
+(it makes only the rows near the scroll too): comp/data-table.js (DataTable). A few rows inside a text: comp/tiny-table.js (TinyTable).
 
 STYLE PACKAGES: "light" (default; the old name "classic" works too) and "dark" are the looks of DataTable (comp/data-table.js);
 "minimal" / "minimalDark": the minimal theme (_designs/minimal-theme.htm);
