@@ -89,6 +89,25 @@ test("Dialog.prompt and Dialog.alert use the style they are given", async functi
     check("Dialog.prompt and Dialog.alert use the style they are given", promptOk && alertOk, "prompt " + promptOk + ", alert " + alertOk);
 });
 
+test("Dialog: a long content scrolls, the title and the message keep their height", async function () {
+    const dialog = Dialog({
+        removeOnClose: 1,
+        titleText: "Title",
+        messageText: "A message",
+        content: function () {
+            for (let i = 0; i < 30; i++) Box({ width: "100%", height: 60, position: "relative" });
+        },
+    });
+    await wait(30);
+    const titleHeight = dialog.lblTitle.elem.getBoundingClientRect().height;
+    const messageHeight = dialog.lblMessage.elem.getBoundingClientRect().height;
+    const scrolls = dialog.body.elem.scrollHeight > dialog.body.elem.clientHeight;
+    dialog.close();
+    await wait(300);
+    check("Dialog: a long content scrolls, the title and the message keep their height", titleHeight > 10 && messageHeight > 10 && scrolls,
+        "title " + titleHeight + ", message " + messageHeight + ", scrolls " + scrolls);
+});
+
 // *** TOOLTIP (comp/tooltip.js)
 
 test("Tooltip: Escape closes the popover once, and its window events go with it", async function () {

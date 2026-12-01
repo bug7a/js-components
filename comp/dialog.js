@@ -666,15 +666,17 @@ const Dialog = function (params = {}) {
             box.body = VGroup({ width: "100%", height: "auto", align: "left top", gap: _s.card.gap, padding: _s.card.padding, clipContent: 0 });
             box.body.css = { alignItems: "stretch", flex: "1 1 auto", minHeight: "0px", overflowX: "hidden" };
             box.body.scrollY = 1;
+            // WHY flexShrink 0 on every part of the body: it is a flex column that scrolls; a long content made the
+            //     title and the message shrink to 0 px (hidden) instead of scrolling.
 
                 if (isCentered && box.topIconFile) createTopIcon();
 
                 // LABEL: Title
-                box.lblTitle = Label({ ..._s.title, width: "100%", textAlign: textAlign, css: { overflowWrap: "anywhere" } });
+                box.lblTitle = Label({ ..._s.title, width: "100%", textAlign: textAlign, css: { overflowWrap: "anywhere", flexShrink: "0" } });
                 box.lblTitle.elem.id = id + "-title";
 
                 // LABEL: Message
-                box.lblMessage = Label({ fontSize: _s.message.fontSize, textColor: _s.message.textColor, width: "100%", textAlign: textAlign, css: { whiteSpace: "normal", lineHeight: String(_s.message.lineHeight), textWrap: "balance", overflowWrap: "anywhere" } });
+                box.lblMessage = Label({ fontSize: _s.message.fontSize, textColor: _s.message.textColor, width: "100%", textAlign: textAlign, css: { whiteSpace: "normal", lineHeight: String(_s.message.lineHeight), textWrap: "balance", overflowWrap: "anywhere", flexShrink: "0" } });
                 box.lblMessage.elem.id = id + "-message";
 
                 // GROUP: Fields and content
@@ -687,7 +689,7 @@ const Dialog = function (params = {}) {
                 }
 
                 // LABEL: Status (an error of a field, a message of the page)
-                box.lblStatus = Label({ fontSize: _s.status.fontSize, bold: 1, width: "100%", textAlign: textAlign, css: { whiteSpace: "normal", minHeight: STATUS_MIN_HEIGHT + "px" } });
+                box.lblStatus = Label({ fontSize: _s.status.fontSize, bold: 1, width: "100%", textAlign: textAlign, css: { whiteSpace: "normal", minHeight: STATUS_MIN_HEIGHT + "px", flexShrink: "0" } });
                 box.lblStatus.role = "status";
 
             endGroup();
