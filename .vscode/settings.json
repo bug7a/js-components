@@ -8,5 +8,13 @@
         "**/_manager/**",
         "**/src-tauri/target/**",
         "**/src-tauri/gen/**"
+    ],
+    "python.analysis.exclude": [
+        "**/__projects",
+        "**/__video",
+        "**/__archive",
+        "**/node_modules",
+        "**/__pycache__",
+        "**/.*"
     ]
 }
