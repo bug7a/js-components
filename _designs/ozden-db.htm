@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <title>Ozden DB draft</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- LIBRARY FILES (a draft: no component, only basic.js objects) -->
+    <link rel="preload" href="../basic/font/open-sans/OpenSans-Regular.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+    <link rel="preload" href="../basic/font/open-sans/OpenSans-Bold.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+    <link rel="stylesheet" type="text/css" href="../basic/basic.css">
+    <script src="../basic/basic.js" type="text/javascript" charset="utf-8"></script>
+
+    <script>
+
+        /* Bismillah */
+
+        // DRAFT DESIGN of the main window of Ozden DB (__projects/ozden-db: a MySQL editor, Tauri, the minimal theme).
+        // A screen of the app per row, the two packages (minimal, minimalDark) in the columns. Drawn with plain
+        // basic.js objects (no component here): the window will be made of ToolBar, TreeView, Tabs, DataTable,
+        // CodeEditor, Dialog and StatusBar in their minimal packages, so the values below are copies of
+        // _designs/minimal-theme.htm; the tokens of the app itself (an unsaved change, a good result, the frame of
+        // the window) are added at the end of each theme.
+        // http://127.0.0.1:5505/_basic-designer/index.htm?page=_designs/ozden-db.htm
+
+        // *** THE TWO PACKAGES (copies of MINIMAL and MINIMAL_DARK of _designs/minimal-theme.htm)
+
+        const MINIMAL = {
+            name: "minimal",
+            ground: "#FFFFFF",
+            text: Black(0.85),
+            softText: Black(0.55),
+            faintText: Black(0.54),
+            line: Black(0.2),
+            lineHover: Black(0.45),
+            edge: Black(0.45),
+            ink: "#1F1F1F",
+            onInk: "#FFFFFF",
+            track: Black(0.12),
+            danger: "#C24A36",
+            focus: "#3D8BD9",
+            hover: Black(0.05),
+            grid: Black(0.08),
+            cover: Black(0.3),
+            // The app's own
+            frame: Black(0.25), // the edge of the window (only in the draft)
+            titleBar: "#EFEFEE", // the title bar of the system (only in the draft)
+            changed: "rgba(241, 199, 74, 0.28)", // a cell changed and not saved yet
+            changedDot: "#E0A800",
+            ok: "#2E9E74", // connected, a test that passed
+            // The colors of the code (CodeEditor.styles.light kinds)
+            code: { keyword: "#8A2F8E", string: "#1F7A3D", number: "#A85A00", comment: "#7A7F87", builtin: "#00717A" },
+        };
+
+        const MINIMAL_DARK = {
+            name: "minimalDark",
+            ground: "#1A1A19",
+            text: White(0.88),
+            softText: White(0.55),
+            faintText: White(0.48),
+            line: White(0.18),
+            lineHover: White(0.42),
+            edge: White(0.42),
+            ink: "#EDEDEB",
+            onInk: "#1A1A19",
+            track: White(0.14),
+            danger: "#FF9F93",
+            focus: "#7FB6DE",
+            hover: White(0.07),
+            grid: White(0.07),
+            cover: Black(0.6),
+            frame: White(0.2),
+            titleBar: "#2B2B29",
+            changed: "rgba(241, 199, 74, 0.2)",
+            changedDot: "#F1C74A",
+            ok: "#7FE3B5",
+            code: { keyword: "#D7A2E8", string: "#8FD694", number: "#F0B56A", comment: "#8D939B", builtin: "#6FC6CD" },
+        };
+
+        const THEMES = [MINIMAL, MINIMAL_DARK];
+
+        // *** THE SIZES (SIZE, BUTTON, FIELD of the minimal draft; the window's own below them)
+
+        const FONT = { regular: "opensans", bold: "opensans-bold", code: 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace' };
+
+        const SIZE = { control: 28, round: 4, line: 1, text: 13, small: 12, caption: 11, icon: 14 };
+        const BUTTON = { padding: [10, 0], gap: 6 };
+        const FIELD = { padding: [8, 0], titleGap: 4, caretHeight: 14 };
+
+        const WINDOW = { width: 900, height: 560, round: 10, titleHeight: 28, toolHeight: 40, statusHeight: 24, lightSize: 12, lightGap: 8 };
+        const TOOL = { padding: [8, 0], gap: 4, separatorHeight: 16, connectionWidth: 230 };
+        const SIDE = { width: 220, padding: 8, gap: 6, indent: 16, chevronSize: 12, rowRound: 3 };
+        const TABS = { height: 34, padding: [10, 0], gap: 4, closeSize: 12 };
+        const GRID = { rowHeight: 28, cellPadding: [8, 0], keySize: 11 };
+        const FILTER = { height: 40, padding: [10, 6] };
+        const FOOTER = { height: 40, padding: [10, 0], gap: 8, dotSize: 7 };
+        const EDITOR = { height: 176, fontSize: 13, lineHeight: 20, gutterWidth: 36, paddingX: 10, paddingY: 8 };
+        const RESULT = { headHeight: 30 };
+        const DIALOG = { width: 380, round: 6, padding: 16, gap: 12, titleSize: 14, portWidth: 80 };
+        const EMPTY = { width: 380, height: 210, iconSize: 28, gap: 10 };
+
+        const PAGE_COLOR = "#EDEDEB";
+        const GRID_GAP = 28;
+        const STATE_WIDTH = 150;
+        const CAPTION_COLOR = Black(0.45);
+        const LIGHT_COLORS = ["#FF5F57", "#FEBC2E", "#28C840"]; // the three buttons of a macOS window
+
+        // *** THE ICONS (24 x 24 lines; the color is in the drawing)
+
+        const ICON_PATHS = {
+            database: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+            table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/>',
+            query: '<path d="m8 8-4 4 4 4M16 8l4 4-4 4"/>',
+            refresh: '<path d="M21 12a9 9 0 1 1-9-9c2.5 0 4.9 1 6.7 2.7L21 8"/><path d="M21 3v5h-5"/>',
+            play: '<path d="M7 5v14l11-7z"/>',
+            key: '<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.2-8.2M17 6l3 3M15 8l2 2"/>',
+            search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+            chevronDown: '<path d="m6 9 6 6 6-6"/>',
+            chevronLeft: '<path d="m15 6-6 6 6 6"/>',
+            chevronRight: '<path d="m9 6 6 6-6 6"/>',
+            close: '<path d="M6 6l12 12M18 6 6 18"/>',
+            check: '<path d="m5 12 5 5 9-10"/>',
+            plus: '<path d="M12 5v14M5 12h14"/>',
+            eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+            alert: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/>',
+            done: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+        };
+
+        const svgIcon = function (color, paths, strokeWidth = 2) {
+            return "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="' + strokeWidth + '" stroke-linecap="round" stroke-linejoin="round">' + paths + "<\/svg>");
+        };
+
+        // *** THE DATA OF THE SCREENS
+
+        const TREE_ROWS = [
+            { title: "shop", level: 0, isOpen: 1, icon: "database" },
+            { title: "customers", level: 1, icon: "table", selected: 1 },
+            { title: "order_items", level: 1, icon: "table" },
+            { title: "orders", level: 1, icon: "table" },
+            { title: "products", level: 1, icon: "table" },
+            { title: "sakila", level: 0, isOpen: 0, icon: "database" },
+            { title: "world", level: 0, isOpen: 0, icon: "database" },
+        ];
+
+        // A column: its title, its width (or grow), a number is at the right, the primary key has a key
+        const CUSTOMER_COLUMNS = [
+            { title: "id", width: 64, isNumber: 1, isKey: 1 },
+            { title: "name", width: 140 },
+            { title: "email", width: 190 },
+            { title: "city", width: 110 },
+            { title: "created_at", grow: 1 },
+        ];
+
+        const CUSTOMER_ROWS = [
+            [1, "Ayşe Yılmaz", "ayse@example.com", "İstanbul", "2026-11-02 09:14:00"],
+            [2, "John Smith", "john@example.com", "London", "2026-11-02 10:40:12"],
+            [3, "Elif Kaya", null, "İzmir", "2026-11-03 08:05:41"],
+            [4, "Marco Rossi", "marco@example.com", "Roma", "2026-11-04 16:22:09"],
+            [5, "Zeynep Demir", "zeynep@exam", "Bursa", "2026-11-05 11:03:30"],
+            [6, "Lena Fischer", "lena@example.com", "Berlin", "2026-11-05 19:47:55"],
+            [7, "Mehmet Öz", "mehmet@example.com", "Ankara", "2026-11-06 07:30:18"],
+            [8, "Sofia García", null, "Madrid", "2026-11-06 14:12:02"],
+            [9, "Can Arslan", "can@example.com", "Antalya", "2026-11-07 09:58:44"],
+            [10, "Emma Brown", "emma@example.com", "Leeds", "2026-11-07 21:16:37"],
+            [11, "Deniz Şahin", "deniz@example.com", "Eskişehir", "2026-11-08 12:00:05"],
+        ];
+
+        // The cells of the table screen: "row:column" (from 0)
+        const HOVER_ROW = 1;
+        const CHANGED_CELLS = ["2:3", "6:1"];
+        const EDITING_CELL = "4:2";
+
+        // The SQL of the query screens: a line is a list of [kind, text] ("" is plain)
+        const QUERY_LINES = [
+            [["comment", "-- Customers by city since November"]],
+            [["keyword", "SELECT"], ["", " city, "], ["builtin", "COUNT"], ["", "(*) "], ["keyword", "AS"], ["", " customers"]],
+            [["keyword", "FROM"], ["", " customers"]],
+            [["keyword", "WHERE"], ["", " created_at >= "], ["string", "'2026-11-01'"]],
+            [["keyword", "GROUP BY"], ["", " city"]],
+            [["keyword", "ORDER BY"], ["", " customers "], ["keyword", "DESC"]],
+            [["keyword", "LIMIT"], ["", " "], ["number", "5"], ["", ";"]],
+        ];
+        const ERROR_LINES = [
+            [["keyword", "SELECT"], ["", " name, "], ["error", "emial"]],
+            [["keyword", "FROM"], ["", " customers;"]],
+        ];
+        const ACTIVE_LINE = 3; // the line of the cursor (from 0)
+
+        const RESULT_COLUMNS = [{ title: "city", width: 160 }, { title: "customers", width: 110, isNumber: 1 }, { title: "", grow: 1 }];
+        const RESULT_ROWS = [["İstanbul", 412, ""], ["Ankara", 268, ""], ["İzmir", 197, ""], ["London", 88, ""], ["Roma", 41, ""]];
+
+        // THE SCREENS (a row of the grid each)
+        const SCREENS = [
+            { name: "Table: the rows of a table, a row under the mouse, a cell being written, two changes not saved", tab: "table" },
+            { name: "SQL: a query and its result (Run, ⌘↵)", tab: "query" },
+            { name: "SQL: an error of the server", tab: "query", isError: 1 },
+            { name: "New connection: a dialog over the window, the test passed", tab: "table", isDialog: 1 },
+            { name: "First start: no connection yet", isEmpty: 1 },
+        ];
+
+        const start = function () {
+
+            page.color = PAGE_COLOR;
+
+            // BOX: Scrolling page
+            startBox(0, 0, "100%", "100%", { color: "transparent", scrollY: 1, scrollX: 1 });
+
+                VGroup({ width: "max-content", height: "auto", align: "left top", gap: GRID_GAP, padding: 40, clipContent: 0 });
+
+                    Label({ text: "Ozden DB · draft of the main window (minimal theme)", fontSize: 20, fontFamily: FONT.bold, textColor: Black(0.8) });
+
+                    // GROUP: The names of the packages over their column
+                    HGroup({ width: "auto", height: "auto", align: "left top", gap: GRID_GAP });
+                        Label({ width: STATE_WIDTH, text: "screen", fontSize: 12, textColor: CAPTION_COLOR });
+                        THEMES.forEach(function (theme) {
+                            Label({ width: WINDOW.width, text: theme.name, fontSize: 13, fontFamily: FONT.bold, textColor: Black(0.6) });
+                        });
+                    endGroup();
+
+                    SCREENS.forEach(function (screen) {
+                        // GROUP: A screen in both packages
+                        HGroup({ width: "auto", height: "auto", align: "left top", gap: GRID_GAP, clipContent: 0 });
+                            Label({ width: STATE_WIDTH, text: screen.name, fontSize: 12, textColor: CAPTION_COLOR, lineHeight: "1.45" });
+                            THEMES.forEach(function (theme) {
+                                drawWindow(screen, theme);
+                            });
+                        endGroup();
+                    });
+
+                endGroup();
+
+            endBox();
+
+        };
+
+        // *** SMALL PARTS
+
+        // ICON: A line icon in one color
+        const drawIcon = function (name, color, size = SIZE.icon, strokeWidth = 2) {
+            const icon = Icon({ width: size, height: size });
+            icon.load(svgIcon(color, ICON_PATHS[name], strokeWidth));
+            return icon;
+        };
+
+        // BOX: A round dot (a status, an unsaved change)
+        const drawDot = function (color, size) {
+            return Box({ width: size, height: size, color: color, round: size / 2, position: "relative" });
+        };
+
+        // BOX: The room that pushes the next objects to the right
+        const drawSpace = function () {
+            return Box({ width: 1, height: 1, color: "transparent", position: "relative", grow: 1 });
+        };
+
+        // A line at one side of a group, as the bars of the minimal theme
+        const lineAt = function (side, theme) {
+            const css = {};
+            css["border" + side] = SIZE.line + "px solid " + theme.line;
+            return css;
+        };
+
+        // GROUP: A button of the minimal theme: "line", "primary", "quiet"; no text: an icon button
+        const drawButton = function (kind, text, iconName, theme) {
+            const isIconOnly = (text == "");
+            const isPrimary = (kind == "primary");
+            const button = HGroup({
+                width: isIconOnly ? SIZE.control : "auto",
+                height: SIZE.control,
+                align: "center center",
+                gap: BUTTON.gap,
+                padding: isIconOnly ? 0 : BUTTON.padding,
+                color: isPrimary ? theme.ink : "transparent",
+                round: SIZE.round,
+                border: SIZE.line,
+                borderColor: getButtonLine(kind, theme),
+            });
+                const textColor = isPrimary ? theme.onInk : theme.text;
+                if (iconName) drawIcon(iconName, textColor);
+                if (!isIconOnly) Label({ text: text, fontSize: SIZE.text, textColor: textColor, css: { whiteSpace: "nowrap" } });
+            endGroup();
+            return button;
+        };
+
+        const getButtonLine = function (kind, theme) {
+            if (kind == "primary") return theme.ink;
+            if (kind == "quiet") return "transparent";
+            return theme.line;
+        };
+
+        // LABEL: The faint shortcut after the text of a button
+        const drawShortcut = function (text, color) {
+            return Label({ text: text, fontSize: SIZE.small, textColor: color, opacity: 0.6 });
+        };
+
+        // *** THE WINDOW
+
+        // BOX: The window of the app: the title bar of the system, the tool bar, the side, the main part, the status
+        const drawWindow = function (screen, theme) {
+            const frame = startBox({ width: WINDOW.width, height: WINDOW.height, color: theme.ground, round: WINDOW.round, border: SIZE.line, borderColor: theme.frame, position: "relative" });
+            frame.boxShadow = "0 10px 30px rgba(0, 0, 0, 0.12)";
+
+                const bodyHeight = WINDOW.height - WINDOW.titleHeight - WINDOW.toolHeight - WINDOW.statusHeight - 2 * SIZE.line;
+
+                VGroup({ left: 0, top: 0, width: "100%", height: "100%", align: "left top", gap: 0 });
+                    drawTitleBar(theme);
+                    drawToolBar(screen, theme);
+                    HGroup({ width: "100%", height: bodyHeight, align: "left top", gap: 0 });
+                        drawSide(screen, theme, bodyHeight);
+                        if (screen.isEmpty) drawFirstStart(theme, bodyHeight);
+                        if (!screen.isEmpty) drawMain(screen, theme, bodyHeight);
+                    endGroup();
+                    drawStatusBar(screen, theme);
+                endGroup();
+
+                if (screen.isDialog) drawConnectionDialog(theme);
+
+            endBox();
+            return frame;
+        };
+
+        // GROUP: The title bar of macOS (the system draws it; here only to see the window whole)
+        const drawTitleBar = function (theme) {
+            const bar = HGroup({ width: "100%", height: WINDOW.titleHeight, align: "left center", gap: WINDOW.lightGap, padding: [12, 0], color: theme.titleBar });
+            bar.css = lineAt("Bottom", theme);
+                LIGHT_COLORS.forEach(function (color) {
+                    drawDot(color, WINDOW.lightSize);
+                });
+                Label({ text: "Ozden DB", fontSize: SIZE.small, fontFamily: FONT.bold, textColor: theme.softText, grow: 1, textAlign: "center" });
+                Box({ width: 3 * WINDOW.lightSize + 2 * WINDOW.lightGap, height: 1, color: "transparent", position: "relative" });
+            endGroup();
+            return bar;
+        };
+
+        // GROUP: The connection, refresh, a new query; Run at the right on a query
+        const drawToolBar = function (screen, theme) {
+            const bar = HGroup({ width: "100%", height: WINDOW.toolHeight, align: "left center", gap: TOOL.gap, padding: TOOL.padding });
+            bar.css = lineAt("Bottom", theme);
+                drawConnectionField(screen, theme);
+                drawToolSeparator(theme);
+                drawButton("quiet", "", "refresh", theme).opacity = screen.isEmpty ? 0.4 : 1;
+                drawButton("quiet", "New query", "query", theme).opacity = screen.isEmpty ? 0.4 : 1;
+                drawSpace();
+                if (screen.tab == "query") drawRunButton(theme);
+            endGroup();
+            return bar;
+        };
+
+        // GROUP: The field of SelectBox minimal: the dot of the connection, its name, the server, a chevron
+        const drawConnectionField = function (screen, theme) {
+            const field = HGroup({ width: TOOL.connectionWidth, height: SIZE.control, align: "left center", gap: BUTTON.gap, padding: BUTTON.padding, color: "transparent", round: SIZE.round, border: SIZE.line, borderColor: theme.edge });
+                if (screen.isEmpty) {
+                    Label({ text: "No connection", fontSize: SIZE.text, textColor: theme.faintText, grow: 1 });
+                } else {
+                    drawDot(theme.ok, FOOTER.dotSize);
+                    Label({ text: "local", fontSize: SIZE.text, textColor: theme.text });
+                    Label({ text: "root@127.0.0.1", fontSize: SIZE.small, textColor: theme.softText, grow: 1, ellipsis: 1, css: { minWidth: "0" } });
+                }
+                drawIcon("chevronDown", theme.softText);
+            endGroup();
+            return field;
+        };
+
+        const drawToolSeparator = function (theme) {
+            const line = Box({ width: SIZE.line, height: TOOL.separatorHeight, color: theme.line, position: "relative" });
+            line.css = { margin: "0 6px" };
+            return line;
+        };
+
+        // GROUP: Run, the primary button, with its shortcut
+        const drawRunButton = function (theme) {
+            const button = drawButton("primary", "Run", "play", theme);
+            createIn(button, function () {
+                drawShortcut("⌘↵", theme.onInk);
+            });
+            return button;
+        };
+
+        // GROUP: The status of the connection at the left, the numbers of the last job at the right
+        const drawStatusBar = function (screen, theme) {
+            const bar = HGroup({ width: "100%", height: WINDOW.statusHeight, align: "left center", gap: 16, padding: [10, 0] });
+            bar.css = lineAt("Top", theme);
+                Label({ text: getStatusText(screen), fontSize: SIZE.small, textColor: theme.softText, grow: 1 });
+                Label({ text: getStatusNumbers(screen), fontSize: SIZE.small, textColor: theme.softText });
+            endGroup();
+            return bar;
+        };
+
+        const getStatusText = function (screen) {
+            if (screen.isEmpty) return "Not connected";
+            return "Connected · MySQL 8.4.3 · root@127.0.0.1:3306";
+        };
+
+        const getStatusNumbers = function (screen) {
+            if (screen.isEmpty) return "";
+            if (screen.isError) return "Error 1054";
+            if (screen.tab == "query") return "5 rows · 4 ms";
+            return "customers · 1,284 rows · 8 ms";
+        };
+
+        // *** THE SIDE: the tables of the connection
+
+        // GROUP: A filter field over the tree of the databases (TreeView minimal)
+        const drawSide = function (screen, theme, height) {
+            const side = VGroup({ width: SIDE.width, height: height, align: "left top", gap: SIDE.gap, padding: SIDE.padding });
+            side.css = lineAt("Right", theme);
+                if (screen.isEmpty) {
+                    drawCaption("CONNECTIONS", theme);
+                    Label({ text: "None yet", fontSize: SIZE.text, textColor: theme.faintText, padding: [8, 0] });
+                } else {
+                    drawFilterField("Filter tables", theme);
+                    VGroup({ width: "100%", height: "auto", align: "left top", gap: 0 });
+                        TREE_ROWS.forEach(function (row) {
+                            drawTreeRow(row, theme);
+                        });
+                    endGroup();
+                }
+            endGroup();
+            return side;
+        };
+
+        // LABEL: A small caption over a part
+        const drawCaption = function (text, theme) {
+            return Label({ text: text, fontSize: SIZE.caption, fontFamily: FONT.bold, textColor: theme.softText, padding: [8, 4], css: { letterSpacing: "0.3px" } });
+        };
+
+        // GROUP: SearchInput minimal: a search icon and the placeholder
+        const drawFilterField = function (placeholder, theme) {
+            const field = HGroup({ width: "100%", height: SIZE.control, align: "left center", gap: BUTTON.gap, padding: FIELD.padding, color: "transparent", round: SIZE.round, border: SIZE.line, borderColor: theme.edge });
+                drawIcon("search", theme.softText);
+                Label({ text: placeholder, fontSize: SIZE.text, textColor: theme.faintText });
+            endGroup();
+            return field;
+        };
+
+        // GROUP: A row of the tree: a chevron (a database) or its room (a table), the icon, the name
+        const drawTreeRow = function (row, theme) {
+            const isFolder = (row.isOpen !== undefined);
+            const group = HGroup({ width: "100%", height: SIZE.control, align: "left center", gap: 4, padding: [8 + row.level * SIDE.indent, 0, 8, 0], color: "transparent", round: SIDE.rowRound, border: SIZE.line, borderColor: row.selected ? theme.ink : "transparent" });
+                const chevron = drawIcon("chevronDown", isFolder ? theme.softText : "transparent", SIDE.chevronSize);
+                if (isFolder && !row.isOpen) chevron.css = { transform: "rotate(-90deg)" };
+                drawIcon(row.icon, row.selected ? theme.ink : theme.softText);
+                Label({ text: row.title, fontSize: SIZE.text, textColor: row.selected ? theme.ink : theme.text, grow: 1, padding: [4, 0, 0, 0] });
+            endGroup();
+            return group;
+        };
+
+        // *** THE MAIN PART: the tabs and the open one
+
+        const drawMain = function (screen, theme, height) {
+            const contentHeight = height - TABS.height;
+            const main = VGroup({ width: WINDOW.width - SIDE.width - 2 * SIZE.line, height: height, align: "left top", gap: 0 });
+                drawTabs(screen, theme);
+                if (screen.tab == "table") drawTableView(theme, contentHeight);
+                if (screen.tab == "query") drawQueryView(screen, theme, contentHeight);
+            endGroup();
+            return main;
+        };
+
+        // GROUP: Tabs minimal: the open tables and queries, an ink line under the selected one, a close icon
+        const drawTabs = function (screen, theme) {
+            const bar = HGroup({ width: "100%", height: TABS.height, align: "left bottom", gap: 0, padding: [6, 0] });
+            bar.css = lineAt("Bottom", theme);
+                drawTab("table", "customers", (screen.tab == "table"), theme);
+                drawTab("query", "Query 1", (screen.tab == "query"), theme);
+            endGroup();
+            return bar;
+        };
+
+        const drawTab = function (iconName, text, isSelected, theme) {
+            const tab = VGroup({ hug: 1, align: "left top", gap: 0 });
+                HGroup({ hug: 1, align: "left center", gap: TABS.gap, padding: [TABS.padding[0], 7] });
+                    const color = isSelected ? theme.ink : theme.softText;
+                    drawIcon(iconName, color);
+                    Label({ text: text, fontSize: SIZE.text, textColor: color });
+                    drawIcon("close", isSelected ? theme.softText : "transparent", TABS.closeSize);
+                endGroup();
+                Box({ width: "100%", height: 2, color: isSelected ? theme.ink : "transparent", position: "relative" });
+            endGroup();
+            return tab;
+        };
+
+        // *** THE TABLE VIEW: a filter, the rows (DataTable minimal), the changes and the pages
+
+        const drawTableView = function (theme, height) {
+            const tableHeight = height - FILTER.height - FOOTER.height;
+            const view = VGroup({ width: "100%", height: height, align: "left top", gap: 0 });
+                drawWhereBar(theme);
+                drawGrid(CUSTOMER_COLUMNS, CUSTOMER_ROWS, theme, tableHeight, 1);
+                drawTableFooter(theme);
+            endGroup();
+            return view;
+        };
+
+        // GROUP: WHERE and a field of code: the condition of the rows (Enter applies it)
+        const drawWhereBar = function (theme) {
+            const bar = HGroup({ width: "100%", height: FILTER.height, align: "left center", gap: 8, padding: FILTER.padding });
+            bar.css = lineAt("Bottom", theme);
+                Label({ text: "WHERE", fontSize: SIZE.small, fontFamily: FONT.code, textColor: theme.code.keyword });
+                const field = HGroup({ width: "auto", height: SIZE.control, align: "left center", gap: 0, padding: FIELD.padding, color: "transparent", round: SIZE.round, border: SIZE.line, borderColor: theme.edge, grow: 1 });
+                    Label({ text: "city = 'İzmir' AND email IS NOT NULL", fontSize: SIZE.small, fontFamily: FONT.code, textColor: theme.faintText });
+                endGroup();
+            endGroup();
+            return bar;
+        };
+
+        // GROUP: The titles and the rows; canEdit: the changed cells and the one being written are drawn
+        const drawGrid = function (columns, rows, theme, height, canEdit) {
+            const grid = VGroup({ width: "100%", height: height, align: "left top", gap: 0 });
+                drawGridHead(columns, theme);
+                rows.forEach(function (cells, rowIndex) {
+                    drawGridRow(columns, cells, rowIndex, theme, canEdit);
+                });
+            endGroup();
+            return grid;
+        };
+
+        const drawGridHead = function (columns, theme) {
+            const head = HGroup({ width: "100%", height: GRID.rowHeight, align: "left center", gap: 0 });
+            head.css = lineAt("Bottom", theme);
+                columns.forEach(function (column) {
+                    const title = HGroup({ width: column.width || "auto", height: "100%", align: column.isNumber ? "right center" : "left center", gap: 4, padding: GRID.cellPadding, grow: column.grow || 0 });
+                    title.css = { borderRight: SIZE.line + "px solid " + theme.grid };
+                        if (column.isKey) drawIcon("key", theme.softText, GRID.keySize);
+                        Label({ text: column.title, fontSize: SIZE.small, fontFamily: FONT.bold, textColor: theme.softText });
+                    endGroup();
+                });
+            endGroup();
+            return head;
+        };
+
+        // GROUP: A row: a faint fill under the mouse, a thin line under it
+        const drawGridRow = function (columns, cells, rowIndex, theme, canEdit) {
+            const isHover = canEdit && (rowIndex == HOVER_ROW);
+            const row = HGroup({ width: "100%", height: GRID.rowHeight, align: "left center", gap: 0, color: isHover ? theme.hover : "transparent" });
+            row.css = { borderBottom: SIZE.line + "px solid " + theme.track };
+                cells.forEach(function (value, columnIndex) {
+                    const cellKey = rowIndex + ":" + columnIndex;
+                    const cellState = {
+                        isChanged: canEdit && CHANGED_CELLS.includes(cellKey),
+                        isEditing: canEdit && (cellKey == EDITING_CELL),
+                    };
+                    drawGridCell(columns[columnIndex], value, cellState, theme);
+                });
+            endGroup();
+            return row;
+        };
+
+        // GROUP: A cell: NULL faint and slanted, a changed one on the yellow of a change, the written one in a field
+        const drawGridCell = function (column, value, cellState, theme) {
+            const cell = HGroup({ width: column.width || "auto", height: "100%", align: column.isNumber ? "right center" : "left center", gap: 0, padding: GRID.cellPadding, grow: column.grow || 0, color: cellState.isChanged ? theme.changed : "transparent" });
+            cell.css = { borderRight: SIZE.line + "px solid " + theme.grid, minWidth: "0" };
+            if (cellState.isEditing) cell.props({ border: SIZE.line, borderColor: theme.ink, round: 2 });
+                drawCellValue(value, theme);
+                if (cellState.isEditing) drawCaret(theme);
+            endGroup();
+            return cell;
+        };
+
+        const drawCellValue = function (value, theme) {
+            if (value === null) return Label({ text: "NULL", fontSize: SIZE.small, textColor: theme.faintText, css: { fontStyle: "italic" } });
+            return Label({ text: String(value), fontSize: SIZE.text, textColor: theme.text, ellipsis: 1, css: { minWidth: "0" } });
+        };
+
+        // BOX: The text cursor right after the text
+        const drawCaret = function (theme) {
+            const caret = Box({ width: 1, height: FIELD.caretHeight, color: theme.ink, position: "relative" });
+            caret.css = { marginLeft: "1px" };
+            return caret;
+        };
+
+        // GROUP: The unsaved changes and their buttons at the left, the pages at the right
+        const drawTableFooter = function (theme) {
+            const footer = HGroup({ width: "100%", height: FOOTER.height, align: "left center", gap: FOOTER.gap, padding: FOOTER.padding });
+            footer.css = lineAt("Top", theme);
+                drawDot(theme.changedDot, FOOTER.dotSize);
+                Label({ text: "2 changes", fontSize: SIZE.text, textColor: theme.text });
+                drawButton("quiet", "Discard", "", theme);
+                drawButton("primary", "Save", "", theme);
+                drawSpace();
+                drawButton("quiet", "", "chevronLeft", theme).opacity = 0.4;
+                Label({ text: "1–100 of 1,284", fontSize: SIZE.small, textColor: theme.softText });
+                drawButton("quiet", "", "chevronRight", theme);
+            endGroup();
+            return footer;
+        };
+
+        // *** THE QUERY VIEW: the editor (CodeEditor minimal), the line of the splitter, the result
+
+        const drawQueryView = function (screen, theme, height) {
+            const resultHeight = height - EDITOR.height - SIZE.line;
+            const view = VGroup({ width: "100%", height: height, align: "left top", gap: 0 });
+                drawEditor(screen.isError ? ERROR_LINES : QUERY_LINES, theme, screen.isError);
+                Box({ width: "100%", height: SIZE.line, color: theme.line, position: "relative" });
+                if (screen.isError) drawQueryError(theme, resultHeight);
+                if (!screen.isError) drawQueryResult(theme, resultHeight);
+            endGroup();
+            return view;
+        };
+
+        // GROUP: The numbers of the lines on the ground of the window, a line after them, the colored code
+        const drawEditor = function (lines, theme, isError) {
+            const editor = HGroup({ width: "100%", height: EDITOR.height, align: "left top", gap: 0 });
+                const gutter = VGroup({ width: EDITOR.gutterWidth, height: "100%", align: "right top", gap: 0, padding: [6, EDITOR.paddingY] });
+                gutter.css = { borderRight: SIZE.line + "px solid " + theme.grid };
+                    lines.forEach(function (parts, index) {
+                        const isActive = !isError && (index == ACTIVE_LINE);
+                        Label({ height: EDITOR.lineHeight, text: String(index + 1), fontSize: SIZE.small, fontFamily: FONT.code, textColor: isActive ? theme.text : theme.faintText, lineHeight: EDITOR.lineHeight + "px" });
+                    });
+                endGroup();
+                const code = VGroup({ width: "auto", height: "100%", align: "left top", gap: 0, padding: [0, EDITOR.paddingY], grow: 1 });
+                    lines.forEach(function (parts, index) {
+                        const isActive = !isError && (index == ACTIVE_LINE);
+                        drawCodeLine(parts, isActive, theme);
+                    });
+                endGroup();
+            endGroup();
+            return editor;
+        };
+
+        // LABEL: A line of code, its parts in their colors; the line of the cursor on a faint fill
+        const drawCodeLine = function (parts, isActive, theme) {
+            const html = parts.map(function (part) {
+                return getCodeSpan(part[0], part[1], theme);
+            }).join("");
+            const line = Label({ width: "100%", height: EDITOR.lineHeight, text: html, fontSize: EDITOR.fontSize, fontFamily: FONT.code, textColor: theme.text, lineHeight: EDITOR.lineHeight + "px", padding: [EDITOR.paddingX, 0], color: isActive ? theme.hover : "transparent" });
+            line.css = { whiteSpace: "pre" };
+            return line;
+        };
+
+        const getCodeSpan = function (kind, text, theme) {
+            if (kind == "") return text;
+            if (kind == "error") return '<span style="text-decoration: underline wavy ' + theme.danger + '; text-underline-offset: 3px">' + text + "<\/span>";
+            return '<span style="color: ' + theme.code[kind] + '">' + text + "<\/span>";
+        };
+
+        // GROUP: The numbers of the result over its rows
+        const drawQueryResult = function (theme, height) {
+            const result = VGroup({ width: "100%", height: height, align: "left top", gap: 0 });
+                const head = HGroup({ width: "100%", height: RESULT.headHeight, align: "left center", gap: 8, padding: [10, 0] });
+                head.css = lineAt("Bottom", theme);
+                    drawIcon("done", theme.ok);
+                    Label({ text: "5 rows", fontSize: SIZE.small, fontFamily: FONT.bold, textColor: theme.text });
+                    Label({ text: "4 ms", fontSize: SIZE.small, textColor: theme.softText });
+                endGroup();
+                drawGrid(RESULT_COLUMNS, RESULT_ROWS, theme, height - RESULT.headHeight, 0);
+            endGroup();
+            return result;
+        };
+
+        // GROUP: The error of the server in the danger color, its code and its text
+        const drawQueryError = function (theme, height) {
+            const result = VGroup({ width: "100%", height: height, align: "left top", gap: 6, padding: [14, 12] });
+                HGroup({ hug: 1, align: "left center", gap: 8 });
+                    drawIcon("alert", theme.danger);
+                    Label({ text: "Error 1054 (42S22)", fontSize: SIZE.text, fontFamily: FONT.bold, textColor: theme.danger });
+                endGroup();
+                Label({ text: "Unknown column 'emial' in 'field list'", fontSize: SIZE.small, fontFamily: FONT.code, textColor: theme.text, padding: [22, 0, 0, 0] });
+            endGroup();
+            return result;
+        };
+
+        // *** NEW CONNECTION: a dialog over the window (Dialog minimal)
+
+        // BOX: The cover over the window and the card in its middle
+        const drawConnectionDialog = function (theme) {
+            const cover = startBox(0, 0, "100%", "100%", { color: theme.cover, round: WINDOW.round });
+                VGroup({ left: 0, top: 0, width: "100%", height: "100%", align: "center center", gap: 0 });
+                    drawDialogCard(theme);
+                endGroup();
+            endBox();
+            return cover;
+        };
+
+        const drawDialogCard = function (theme) {
+            const card = VGroup({ width: DIALOG.width, height: "auto", align: "left top", gap: DIALOG.gap, padding: DIALOG.padding, color: theme.ground, round: DIALOG.round, border: SIZE.line, borderColor: theme.lineHover });
+                Label({ text: "New connection", fontSize: DIALOG.titleSize, fontFamily: FONT.bold, textColor: theme.text });
+                drawField("Name", "local", "", theme);
+                HGroup({ width: "100%", height: "auto", align: "left top", gap: 8 });
+                    drawField("Host", "127.0.0.1", "", theme).props({ width: "auto", grow: 1 });
+                    drawField("Port", "3306", "", theme).props({ width: DIALOG.portWidth, shrink: 0 });
+                endGroup();
+                drawField("User", "root", "", theme);
+                drawField("Password", "••••••••", "eye", theme);
+                drawField("Database", "", "", theme, "All databases");
+                drawCheck("Keep the password in the Keychain", theme);
+                drawDialogFooter(theme);
+            endGroup();
+            return card;
+        };
+
+        // GROUP: TextField minimal: the title over the line around the value
+        const drawField = function (title, value, iconName, theme, placeholder = "") {
+            const field = VGroup({ width: "100%", height: "auto", align: "left top", gap: FIELD.titleGap });
+                Label({ text: title, fontSize: SIZE.small, textColor: theme.softText });
+                HGroup({ width: "100%", height: SIZE.control, align: "left center", gap: BUTTON.gap, padding: FIELD.padding, color: "transparent", round: SIZE.round, border: SIZE.line, borderColor: theme.edge });
+                    const hasValue = (value != "");
+                    Label({ text: hasValue ? value : placeholder, fontSize: SIZE.text, textColor: hasValue ? theme.text : theme.faintText, grow: 1 });
+                    if (iconName) drawIcon(iconName, theme.softText);
+                endGroup();
+            endGroup();
+            return field;
+        };
+
+        // GROUP: CheckBox minimal, checked: an ink square with a white tick
+        const drawCheck = function (text, theme) {
+            const check = HGroup({ hug: 1, align: "left center", gap: 8 });
+                HGroup({ width: 14, height: 14, align: "center center", color: theme.ink, round: 3 });
+                    drawIcon("check", theme.onInk, 10, 3);
+                endGroup();
+                Label({ text: text, fontSize: SIZE.text, textColor: theme.text });
+            endGroup();
+            return check;
+        };
+
+        // GROUP: Test and its result at the left, Cancel and Save at the right
+        const drawDialogFooter = function (theme) {
+            const footer = HGroup({ width: "100%", height: "auto", align: "left center", gap: 8 });
+            footer.css = { marginTop: "6px" };
+                drawButton("line", "Test", "", theme);
+                drawIcon("done", theme.ok);
+                Label({ text: "MySQL 8.4.3", fontSize: SIZE.small, textColor: theme.softText });
+                drawSpace();
+                drawButton("quiet", "Cancel", "", theme);
+                drawButton("primary", "Save", "", theme);
+            endGroup();
+            return footer;
+        };
+
+        // *** FIRST START: no connection yet
+
+        // GROUP: The empty state in the middle: a dashed frame, an icon, two lines, New connection
+        const drawFirstStart = function (theme, height) {
+            const main = VGroup({ width: WINDOW.width - SIDE.width - 2 * SIZE.line, height: height, align: "center center", gap: 0 });
+                const frame = VGroup({ width: EMPTY.width, height: EMPTY.height, align: "center center", gap: EMPTY.gap, round: 8, border: SIZE.line, borderColor: theme.line });
+                frame.css = { borderStyle: "dashed" };
+                    drawIcon("database", theme.softText, EMPTY.iconSize, 1.5);
+                    Label({ text: "Connect to a MySQL server", fontSize: DIALOG.titleSize, fontFamily: FONT.bold, textColor: theme.text });
+                    Label({ width: EMPTY.width - 60, text: "The connections are kept on this computer, the passwords in the Keychain.", fontSize: SIZE.text, textColor: theme.softText, textAlign: "center", lineHeight: "1.45" });
+                    drawButton("primary", "New connection", "plus", theme).css = { marginTop: "6px" };
+                endGroup();
+            endGroup();
+            return main;
+        };
+
+    </script>
+
+</head>
+
+<body>
+</body>
+
+</html>
