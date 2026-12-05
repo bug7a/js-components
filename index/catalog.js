@@ -400,11 +400,12 @@ CATALOG.COMPONENTS = [
         source: "comp/code-editor.js", samples: [
             { file: "02-comp-examples/code-editor.htm", title: "Basic" },
             { file: "02-comp-examples/code-editor-2.htm", title: "A small code editor: MenuBar, Splitter, TreeView, CodeEditor, LogView and StatusBar" },
+            { file: "02-comp-examples/code-editor-3-sql-completion.htm", title: "SQL completion: tables, their columns after a dot, keywords (minimal)" },
             { file: "02-comp-examples/minimal-theme.htm", title: "Minimal theme (minimal, minimalDark)" },
             { file: "02-comp-examples/gallery-styled.htm", title: "Gallery" },
         ],
-        en: "A text editor for code: line numbers, colors for Python, JavaScript, Go, Ruby, JSON, HTML, CSS, SQL and Bash, indent keys, and a file of 100000 lines stays fast. Light, dark and minimal themes.",
-        tr: "Kod için metin düzenleyici: satır numaraları; Python, JavaScript, Go, Ruby, JSON, HTML, CSS, SQL ve Bash için renkler; girinti tuşları; 100000 satırlık dosyada bile hızlı. Aydınlık, karanlık ve minimal tema.",
+        en: "A text editor for code: line numbers, colors for Python, JavaScript, Go, Ruby, JSON, HTML, CSS, SQL and Bash, indent keys, code completion (your items, the columns of a table after a dot, the keywords), and a file of 100000 lines stays fast. Light, dark and minimal themes.",
+        tr: "Kod için metin düzenleyici: satır numaraları; Python, JavaScript, Go, Ruby, JSON, HTML, CSS, SQL ve Bash için renkler; girinti tuşları; kod tamamlama (kendi öğeleriniz, noktadan sonra bir tablonun sütunları, anahtar kelimeler); 100000 satırlık dosyada bile hızlı. Aydınlık, karanlık ve minimal tema.",
     },
     {
         key: "image-view", name: "ImageView", cat: "pages",
