@@ -1698,6 +1698,225 @@ test("CodeEditor: minimal and minimalDark are lines with no fill; the code keeps
     editor.remove();
 });
 
+// Typing as a person: one letter at a time (an input event of "insertText" for each)
+const typeInEditor = function (text) {
+    for (const letter of text) document.execCommand("insertText", false, letter);
+};
+
+// The texts of the rows of the completion list, or "" when it is closed
+const completionTextsOf = function (editor) {
+    if (!editor.isCompletionOpen()) return "";
+    const rows = [...editor.completionRows.elem.children];
+    return rows.map(function (row) { return row.querySelector(".code-editor-completion-text").textContent; }).join(",");
+};
+
+const pressCtrlSpace = function (editor) {
+    return editorKey(editor, " ", { ctrlKey: true, code: "Space" });
+};
+
+test("CodeEditor completion: Ctrl + Space opens the list of the word; the typed letters narrow it (the items that start with them first); Enter puts the item in place of the whole word, in its case; one undo takes it back", async function () {
+    const changes = [];
+    const items = ["customers", { text: "Customer_Notes", kind: "table" }, { text: "my_customers", kind: "view" }, "orders"];
+    const editor = makeEditor({ language: "sql", completeKeywords: 0, value: "SELECT * FROM cuxyz WHERE 1", completionItems: items, onChange: function (self) { changes.push(self.value); } });
+    const area = editor.textareaElem;
+    area.focus();
+    area.setSelectionRange(16, 16); // after "cu"
+    const shortcut = pressCtrlSpace(editor);
+    const rowsAtFirst = completionTextsOf(editor);
+    const firstRow = editor.completionRows.elem.children[0];
+    const opened = shortcut.defaultPrevented && rowsAtFirst === "customers,Customer_Notes,my_customers";
+    const hasAria = area.getAttribute("aria-expanded") === "true" && area.getAttribute("aria-activedescendant") === firstRow.id &&
+        area.getAttribute("aria-controls") === editor.completionRows.elem.id && editor.completionRows.elem.getAttribute("role") === "listbox" &&
+        firstRow.getAttribute("role") === "option" && firstRow.getAttribute("aria-selected") === "true" && document.activeElement === area;
+    const isMarked = firstRow.querySelector(".code-editor-completion-match").textContent === "cu";
+    typeInEditor("s");
+    const rowsWithS = completionTextsOf(editor);
+    typeInEditor("tomer_");
+    const narrowed = rowsWithS === "customers,Customer_Notes,my_customers" && completionTextsOf(editor) === "Customer_Notes";
+    const changesBefore = changes.length;
+    const enterEvent = editorKey(editor, "Enter");
+    const accepted = area.value === "SELECT * FROM Customer_Notes WHERE 1" && enterEvent.defaultPrevented && !editor.isCompletionOpen() &&
+        area.selectionStart === 28 && editor.value === area.value && changes.length === changesBefore + 1;
+    document.execCommand("undo");
+    const undone = area.value === "SELECT * FROM customer_xyz WHERE 1" && !editor.isCompletionOpen();
+    check("CodeEditor completion: Ctrl + Space opens the list of the word; the typed letters narrow it (the items that start with them first); Enter puts the item in place of the whole word, in its case; one undo takes it back",
+        opened && hasAria && isMarked && narrowed && accepted && undone,
+        [opened, rowsAtFirst, hasAria, isMarked, narrowed, rowsWithS, accepted, undone, JSON.stringify(area.value)].join(" | "));
+    editor.remove();
+});
+
+test("CodeEditor completion: after \"parent.\" only its items, opened by the dot; a plain word never gets them; the keywords come after the items, in the case of the typed letters", async function () {
+    const items = [
+        { text: "customers", kind: "table" },
+        { text: "email", kind: "column", description: "varchar(120)", parent: "customers" },
+        { text: "name", kind: "column", parent: "Customers" },
+        { text: "total", kind: "column", parent: "orders" },
+        { text: "selected_rows", kind: "table" },
+    ];
+    const editor = makeEditor({ language: "sql", value: "", completionItems: items });
+    const area = editor.textareaElem;
+    area.focus();
+    typeInEditor("SELECT customers.");
+    const afterDot = completionTextsOf(editor);
+    const firstRowText = editor.isCompletionOpen() ? editor.completionRows.elem.children[0].textContent : "";
+    typeInEditor("na");
+    const narrowed = completionTextsOf(editor);
+    editorKey(editor, "Enter");
+    const accepted = area.value === "SELECT customers.name";
+    typeInEditor(" FROM na");
+    const plainWord = completionTextsOf(editor); // no item, no keyword holds "na", and the columns are not for a plain word
+    editor.setValue("", 1);
+    area.focus();
+    typeInEditor("SEL");
+    const upperCase = completionTextsOf(editor);
+    editor.setValue("", 1);
+    area.focus();
+    typeInEditor("sel");
+    const lowerCase = completionTextsOf(editor);
+    const isRight = afterDot === "email,name" && firstRowText === "emailvarchar(120)column" && narrowed === "name" && accepted &&
+        plainWord === "" && upperCase === "selected_rows,SELECT" && lowerCase === "selected_rows,select";
+    check("CodeEditor completion: after \"parent.\" only its items, opened by the dot; a plain word never gets them; the keywords come after the items, in the case of the typed letters",
+        isRight, [afterDot, firstRowText, narrowed, accepted, plainWord, upperCase, lowerCase, JSON.stringify(area.value)].join(" | "));
+    editor.remove();
+});
+
+test("CodeEditor completion: Up and Down choose, Tab and a click put the item in; Escape closes only the list (the next Tab indents); on an item that is already the word, and with the list closed, Enter and Tab do their own work", async function () {
+    const editor = makeEditor({ language: "python", value: "", completionItems: ["print_all", "printer", "pr_value"] });
+    const area = editor.textareaElem;
+    const activeIndex = function () {
+        const rows = [...editor.completionRows.elem.children];
+        return rows.findIndex(function (row) { return row.id === area.getAttribute("aria-activedescendant"); });
+    };
+    area.focus();
+    typeInEditor("pri");
+    const opened = completionTextsOf(editor) === "print_all,printer";
+    editorKey(editor, "ArrowDown");
+    const down = activeIndex();
+    editorKey(editor, "ArrowDown");
+    const wrapsDown = activeIndex();
+    editorKey(editor, "ArrowUp");
+    const wrapsUp = activeIndex();
+    const tabEvent = editorKey(editor, "Tab");
+    const tabAccepts = area.value === "printer" && tabEvent.defaultPrevented && !editor.isCompletionOpen();
+
+    typeInEditor("\npr");
+    const escapeEvent = editorKey(editor, "Escape");
+    const escapeCloses = escapeEvent.defaultPrevented && !editor.isCompletionOpen();
+    const tabAfterEscape = editorKey(editor, "Tab");
+    const tabIndents = tabAfterEscape.defaultPrevented && area.value === "printer\npr  ";
+
+    typeInEditor("\nprinter");
+    const sameWordOpen = completionTextsOf(editor) === "printer";
+    const enterOnWord = editorKey(editor, "Enter");
+    const enterIsNewLine = enterOnWord.defaultPrevented && area.value === "printer\npr  \nprinter\n" && !editor.isCompletionOpen();
+
+    typeInEditor("pr");
+    editor.completionRows.elem.children[2].click();
+    const clickAccepts = area.value === "printer\npr  \nprinter\npr_value" && !editor.isCompletionOpen() && document.activeElement === area;
+
+    editor.setValue("def f():", 1);
+    area.focus();
+    area.setSelectionRange(8, 8);
+    editorKey(editor, "Enter");
+    editorKey(editor, "Tab");
+    const closedKeys = area.value === "def f():\n        " && !editor.isCompletionOpen();
+    check("CodeEditor completion: Up and Down choose, Tab and a click put the item in; Escape closes only the list (the next Tab indents); on an item that is already the word, and with the list closed, Enter and Tab do their own work",
+        opened && down === 1 && wrapsDown === 0 && wrapsUp === 1 && tabAccepts && escapeCloses && tabIndents && sameWordOpen && enterIsNewLine && clickAccepts && closedKeys,
+        [opened, down, wrapsDown, wrapsUp, tabAccepts, escapeCloses, tabIndents, sameWordOpen, enterIsNewLine, clickAccepts, closedKeys, JSON.stringify(area.value)].join(" | "));
+    editor.remove();
+});
+
+test("CodeEditor completion: it opens while typing after minCompletionLetters (completeWhileTyping: 0: only Ctrl + Space), never in read only; the caret out of the word, a click outside, the wheel, blur and setValue close it; remove() takes it away", async function () {
+    const FIRST_LINE = "SELECT 1;\n";
+    const WORD_END = FIRST_LINE.length + 3; // after "cus"
+    const editor = makeEditor({ language: "sql", value: FIRST_LINE, completionItems: ["customers", "cupboards"], minCompletionLetters: 3 });
+    const area = editor.textareaElem;
+    area.focus();
+    area.setSelectionRange(FIRST_LINE.length, FIRST_LINE.length);
+    typeInEditor("cu");
+    const notYet = !editor.isCompletionOpen();
+    typeInEditor("s");
+    const opensAtThree = completionTextsOf(editor) === "customers";
+    const listRect = editor.completionList.elem.getBoundingClientRect();
+    const areaRect = area.getBoundingClientRect();
+    const textRect = editor.completionRows.elem.querySelector(".code-editor-completion-text").getBoundingClientRect();
+    const lineBottom = areaRect.top + editor.style.text.paddingY + 2 * editor.style.text.lineHeight; // the second line
+    const isUnderTheWord = Math.abs(listRect.top - lineBottom - 2) < 1 && Math.abs(textRect.left - areaRect.left - editor.style.text.paddingX) < 1;
+
+    area.setSelectionRange(0, 0); // in "SELECT"
+    await wait(30); // WHY: selectionchange comes after the change of the caret
+    const caretOut = !editor.isCompletionOpen();
+
+    const reopen = function () {
+        area.focus();
+        area.setSelectionRange(WORD_END, WORD_END);
+        pressCtrlSpace(editor);
+        return editor.isCompletionOpen();
+    };
+    const opensAgain = reopen();
+    pointer(document.body, "pointerdown", 1, 1, "mouse");
+    const clickOutside = !editor.isCompletionOpen();
+    reopen();
+    area.dispatchEvent(new WheelEvent("wheel", { deltaY: 40, bubbles: true }));
+    const wheel = !editor.isCompletionOpen();
+    reopen();
+    area.blur();
+    const blur = !editor.isCompletionOpen();
+    reopen();
+    editor.setValue("SELECT 2;\ncus", 1);
+    const setValue = !editor.isCompletionOpen();
+
+    editor.setReadOnly(1);
+    const readOnlyByKey = !reopen();
+    editor.openCompletion();
+    const readOnlyNever = readOnlyByKey && !editor.isCompletionOpen();
+    editor.setReadOnly(0);
+
+    const quiet = makeEditor({ language: "sql", value: "", completionItems: ["customers"], completeWhileTyping: 0 });
+    quiet.textareaElem.focus();
+    typeInEditor("cust");
+    const quietWhileTyping = !quiet.isCompletionOpen();
+    pressCtrlSpace(quiet);
+    const quietByShortcut = completionTextsOf(quiet) === "customers";
+    quiet.remove();
+
+    const wasOpen = reopen();
+    const listElem = editor.completionList.elem;
+    editor.remove();
+    const removed = wasOpen && !listElem.isConnected;
+    check("CodeEditor completion: it opens while typing after minCompletionLetters (completeWhileTyping: 0: only Ctrl + Space), never in read only; the caret out of the word, a click outside, the wheel, blur and setValue close it; remove() takes it away",
+        notYet && opensAtThree && isUnderTheWord && caretOut && opensAgain && clickOutside && wheel && blur && setValue && readOnlyNever && quietWhileTyping && quietByShortcut && removed,
+        [notYet, opensAtThree, isUnderTheWord, caretOut, opensAgain, clickOutside, wheel, blur, setValue, readOnlyNever, quietWhileTyping, quietByShortcut, removed, listRect.top, lineBottom, textRect.left, areaRect.left].join(" "));
+});
+
+test("CodeEditor completion: the list has the look of the package (minimal: a line and no shadow, 28 px rows of 13 px, a line around the chosen row, the typed letters bold in the ink); setTheme makes it again; MinimalAccent gives the letters its color", async function () {
+    const editor = makeEditor({ styleName: "minimal", language: "sql", value: "cu", completionItems: ["customers", "cups"] });
+    const area = editor.textareaElem;
+    const openAndRead = function () {
+        area.focus();
+        area.setSelectionRange(2, 2);
+        editor.openCompletion();
+        const row = editor.completionRows.elem.children[0];
+        const listCss = getComputedStyle(editor.completionList.elem);
+        const rowCss = getComputedStyle(row);
+        const matchCss = getComputedStyle(row.querySelector(".code-editor-completion-match"));
+        return [listCss.backgroundColor, listCss.borderTopWidth, listCss.borderTopLeftRadius, listCss.boxShadow, row.offsetHeight, rowCss.fontSize, rowCss.borderTopColor, matchCss.color, matchCss.fontWeight].join(" ");
+    };
+    const minimal = openAndRead();
+    const isMinimal = minimal === "rgb(255, 255, 255) 1px 4px none 28 13px rgba(0, 0, 0, 0.45) rgb(31, 31, 31) 700";
+    editor.setTheme("dark");
+    const isListRemoved = editor.completionList === null;
+    const dark = openAndRead();
+    const isDark = dark.startsWith("rgb(35, 35, 34) 1px 8px") && dark.includes("rgb(111, 198, 205) 700");
+    MinimalAccent.addPackages("minimalTestCompletion", "#2A78D6");
+    editor.setTheme("minimalTestCompletion");
+    const accent = openAndRead();
+    const isAccent = accent.endsWith("rgb(42, 120, 214) 700");
+    check("CodeEditor completion: the list has the look of the package (minimal: a line and no shadow, 28 px rows of 13 px, a line around the chosen row, the typed letters bold in the ink); setTheme makes it again; MinimalAccent gives the letters its color",
+        isMinimal && isListRemoved && isDark && isAccent, [minimal, isListRemoved, dark, accent].join(" || "));
+    editor.remove();
+});
+
 test("setTheme: LogView, ImageView, MenuBar and StatusBar change their package in place; the style of the page and the content stay", async function () {
     const groundOf = function (obj) { return getComputedStyle(obj.elem).backgroundColor; };
     const isDark = function (color) {
