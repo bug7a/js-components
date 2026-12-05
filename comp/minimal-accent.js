@@ -45,10 +45,11 @@ const MinimalAccent = {};
 
 // The components that have minimal packages, by name: one that is not loaded is skipped.
 MinimalAccent.COMPONENTS = [
-    "Accordion", "ChatView", "CheckBox", "ContextMenu", "DataTable", "Dialog", "TextField", "ItemList", "JsonEditor", "LoadingScreen",
-    "MenuBar", "ProgressBar", "RadioButton", "RangeSlider", "ScrollArea", "SearchInput", "SelectBox", "ColorPicker",
-    "DatePicker", "FilePicker", "TimePicker", "SidePanel", "Slider", "SliderField", "SmartTable", "Splitter", "StatusBar",
-    "StepBar", "Stepper", "Tabs", "TagInput", "TimeLine", "Toggle", "ToolBar", "TreeView",
+    "Accordion", "ChatView", "CheckBox", "CodeEditor", "ContextMenu", "DataTable", "Dialog", "TextField", "ItemList",
+    "JsonEditor", "LoadingScreen", "MenuBar", "ProgressBar", "RadioButton", "RangeSlider", "ScrollArea", "SearchInput",
+    "SelectBox", "ColorPicker", "DatePicker", "FilePicker", "TimePicker", "SidePanel", "Slider", "SliderField",
+    "SmartTable", "Splitter", "StatusBar", "StepBar", "Stepper", "Tabs", "TagInput", "TimeLine", "Toggle", "ToolBar",
+    "TreeView",
 ];
 MinimalAccent.WHITE = "#FFFFFF";
 MinimalAccent.DARK_GROUND = "#1A1A19"; // the ground of a dark minimal window, and the dark text on a light color

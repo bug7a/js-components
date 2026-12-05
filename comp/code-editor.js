@@ -16,7 +16,8 @@ UI COMPONENT
   after "{", "[" or "(" in the others), Backspace in the indent goes back one level, Ctrl (or Cmd) + / comments the
   lines out. Undo takes all of them back. Escape, then Tab leaves the editor (for a keyboard user).
 - changeDelay (ms): onChange waits for the typing to rest (for a big text sent to another place).
-- Style packages: "light" (default), "dark". Select with styleName (CodeEditor.styles), or later with setTheme().
+- Style packages: "light" (default), "dark", "minimal", "minimalDark" (the minimal theme, _designs/minimal-theme.htm).
+  Select with styleName (CodeEditor.styles), or later with setTheme().
 
 USAGE:
 const editor = CodeEditor({
@@ -76,7 +77,7 @@ const CodeEditorDefaults = {
     ariaLabel: "Code",
     onChange: function (self) { }, // self.value changed. (Not at create time, not with silent: 1)
     onCursorChange: function (self) { }, // self.cursorLine, self.cursorColumn (from 1)
-    styleName: "light", // "light", "dark" or a name added to CodeEditor.styles
+    styleName: "light", // "light", "dark", "minimal", "minimalDark" or a name added to CodeEditor.styles
     style: { // Light style package (default)
         box: { color: "white", border: 1, borderColor: Black(0.14), round: 8 },
         text: {
@@ -1169,3 +1170,35 @@ CodeEditor.styles = {
     },
 
 };
+
+// The minimal theme (_designs/minimal-theme.htm): on the ground of the window with a thin line around it; the numbers
+// with no fill of their own, after a thin line, the number of the cursor's line in the color of the text; a faint fill
+// for the line of the cursor, the selection a soft tint of the focus color, the caret in the ink, a thin bar.
+// The code keeps the colors of light (minimal: a darker comment) and dark (minimalDark). minimalDark: the same on a dark
+// window.
+CodeEditor.MINIMAL_SELECTION_ALPHA = 0.28; // WHY: the selection is drawn over the code: the code stays readable under it
+CodeEditor.MINIMAL_SCROLL_BAR_SIZE = 8; // a thumb of 4 px (2 px of room at each side)
+CodeEditor.createMinimalStyle = function (colors) {
+    return {
+        box: { color: "transparent", border: 1, borderColor: colors.line, round: 4 },
+        text: { color: colors.text, caretColor: colors.ink },
+        gutter: { color: "transparent", lineColor: colors.line, textColor: colors.faintText, activeTextColor: colors.text },
+        activeLine: { color: colors.hover },
+        selection: { color: Alpha(colors.focus, CodeEditor.MINIMAL_SELECTION_ALPHA) },
+        placeholder: { color: colors.faintText },
+        scrollBar: { color: colors.scrollBar, hoverColor: colors.scrollBarHover, size: CodeEditor.MINIMAL_SCROLL_BAR_SIZE },
+        kinds: colors.kinds,
+    };
+};
+CodeEditor.MINIMAL_COLORS = {
+    text: Black(0.85), faintText: Black(0.54), line: Black(0.2), hover: Black(0.05), ink: "#1F1F1F", focus: "#3D8BD9",
+    scrollBar: Black(0.2), scrollBarHover: Black(0.35),
+    kinds: { comment: "#686D75" }, // WHY: the comment of light is 4.0:1 on white; this one is 4.5:1 on the line of the cursor too
+};
+CodeEditor.styles.minimal = CodeEditor.createMinimalStyle(CodeEditor.MINIMAL_COLORS);
+CodeEditor.MINIMAL_DARK_COLORS = {
+    text: White(0.88), faintText: White(0.48), line: White(0.18), hover: White(0.07), ink: "#EDEDEB", focus: "#7FB6DE",
+    scrollBar: White(0.22), scrollBarHover: White(0.35),
+    kinds: CodeEditor.styles.dark.kinds,
+};
+CodeEditor.styles.minimalDark = CodeEditor.createMinimalStyle(CodeEditor.MINIMAL_DARK_COLORS);

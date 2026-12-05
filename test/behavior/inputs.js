@@ -1674,6 +1674,30 @@ test("CodeEditor: setLanguage and setTheme change the colors; the text, the undo
     editor.remove();
 });
 
+test("CodeEditor: minimal and minimalDark are lines with no fill; the code keeps its colors; setTheme goes back to light; MinimalAccent gives the caret its color", async function () {
+    const editor = makeEditor({ styleName: "minimal", language: "sql", value: "-- the best\nSELECT name FROM people" });
+    const groundOf = function (obj) { return getComputedStyle(obj.elem).backgroundColor; };
+    const colorOf = function (kind) { return getComputedStyle(editor.codeLayer.elem.querySelector(".code-editor-" + kind)).color; };
+    const lookOf = function () {
+        const boxCss = getComputedStyle(editor.elem);
+        return [groundOf(editor), groundOf(editor.gutter), boxCss.borderTopWidth, boxCss.borderTopLeftRadius].join(" ");
+    };
+    const NO_FILL = "rgba(0, 0, 0, 0)";
+    const isMinimalLines = lookOf() === [NO_FILL, NO_FILL, "1px", "4px"].join(" ");
+    const isReadableComment = colorOf("comment") === "rgb(104, 109, 117)" && colorOf("keyword") === "rgb(138, 47, 142)";
+    editor.setTheme("minimalDark");
+    const isDarkLines = lookOf() === [NO_FILL, NO_FILL, "1px", "4px"].join(" ") && colorOf("keyword") === "rgb(215, 162, 232)";
+    editor.setTheme("light");
+    const isLightBack = lookOf() === ["rgb(255, 255, 255)", "rgb(246, 246, 244)", "1px", "8px"].join(" ") && colorOf("comment") === "rgb(122, 127, 135)";
+    MinimalAccent.addPackages("minimalTestCode", "#2A78D6");
+    editor.setTheme("minimalTestCode");
+    const caretColor = getComputedStyle(editor.textareaElem).caretColor;
+    check("CodeEditor: minimal and minimalDark are lines with no fill; the code keeps its colors; setTheme goes back to light; MinimalAccent gives the caret its color",
+        isMinimalLines && isReadableComment && isDarkLines && isLightBack && caretColor === "rgb(42, 120, 214)",
+        [isMinimalLines, isReadableComment, isDarkLines, isLightBack, caretColor, lookOf()].join(" "));
+    editor.remove();
+});
+
 test("setTheme: LogView, ImageView, MenuBar and StatusBar change their package in place; the style of the page and the content stay", async function () {
     const groundOf = function (obj) { return getComputedStyle(obj.elem).backgroundColor; };
     const isDark = function (color) {
