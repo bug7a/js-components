@@ -12,6 +12,8 @@
 #       --dir 'C:\Users\Gaming\claude\ozdenui-ruby' --exe 'C:\Ruby40-x64\bin\ruby.exe' --args '-Ilib examples\counter.rb'
 #   --title   a part of the title of the window to find (the program sets it)
 #   --wait    seconds after the window is found, before the picture (default 2.5)
+#   --exit-wait  seconds after the picture that the program has to close itself before it is stopped (default 30;
+#             a check that plays a window for a minute: --exit-wait 120). What it printed comes back at the end.
 #   --env     NAME=value for the program (more than one: --env twice)
 #   --keys    keys typed into the window before the picture (SendKeys: {ENTER}, {TAB}, ^a = Ctrl+A; + ^ % ~ ( ) { }
 #             are special: {+}). --keys-after: after the picture (Ex: {ENTER} that closes a dialog).
@@ -29,7 +31,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 set -e
-TITLE=""; OUT=""; DIR=""; EXE=""; ARGS=""; WAIT="2.5"; ENVS=""; HIDE="1"; KEYS=""; KEYS_AFTER=""
+TITLE=""; OUT=""; DIR=""; EXE=""; ARGS=""; WAIT="2.5"; EXIT_WAIT="30"; ENVS=""; HIDE="1"; KEYS=""; KEYS_AFTER=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --title) TITLE="$2"; shift 2 ;;
@@ -38,6 +40,7 @@ while [ $# -gt 0 ]; do
         --exe) EXE="$2"; shift 2 ;;
         --args) ARGS="$2"; shift 2 ;;
         --wait) WAIT="$2"; shift 2 ;;
+        --exit-wait) EXIT_WAIT="$2"; shift 2 ;;
         --env) ENVS="$ENVS$2"$'\n'; shift 2 ;;
         --no-hide) HIDE="0"; shift ;;
         --keys) KEYS="$2"; shift 2 ;;
@@ -50,13 +53,15 @@ if [ -z "$TITLE" ] || [ -z "$OUT" ] || [ -z "$DIR" ] || [ -z "$EXE" ]; then
     exit 2
 fi
 
+# Seconds the Mac waits for the end: 20 to find the window, the two waits, a margin
+LIMIT=$(awk -v w="$WAIT" -v e="$EXIT_WAIT" 'BEGIN { printf "%d", 20 + w + e + 30 }')
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 REMOTE='claude\winpc-window'
 
 # The settings of this run, read by the script on winpc
 {
-    echo "title=$TITLE"; echo "dir=$DIR"; echo "exe=$EXE"; echo "args=$ARGS"; echo "wait=$WAIT"; echo "hide=$HIDE"; echo "keys=$KEYS"; echo "keysafter=$KEYS_AFTER"
+    echo "title=$TITLE"; echo "dir=$DIR"; echo "exe=$EXE"; echo "args=$ARGS"; echo "wait=$WAIT"; echo "exitwait=$EXIT_WAIT"; echo "hide=$HIDE"; echo "keys=$KEYS"; echo "keysafter=$KEYS_AFTER"
     printf '%s' "$ENVS" | sed '/^$/d; s/^/env=/'
 } > "$WORK/settings.txt"
 
@@ -100,9 +105,12 @@ public class WinpcWindow { [DllImport("user32.dll")] public static extern bool S
 $startArgs = @{ FilePath = $settings.exe; WorkingDirectory = $settings.dir; PassThru = $true; WindowStyle = "Hidden";
     RedirectStandardOutput = "$here\out.txt"; RedirectStandardError = "$here\err.txt" }
 if ($settings.args) { $startArgs.ArgumentList = $settings.args }
-if ($settings.hide -eq "0") { $startArgs.Remove("WindowStyle") }
+# WHY NoNewWindow: a console program (a debug build) shares the console of this script, which has no window, instead
+# of a terminal window of its own; a program with a window of its own does not change
+if ($settings.hide -eq "0") { $startArgs.Remove("WindowStyle"); $startArgs.NoNewWindow = $true }
 $consoleQuery = { [WinpcWindow]::Consoles() }
-$consolesBefore = & $consoleQuery  # WHY: the console of this script itself (Windows Terminal ignores -WindowStyle Hidden)
+$consolesBefore = & $consoleQuery  # WHY: a console that was on the screen before (0: this script shows none)
+"consoles on the screen before the program: $consolesBefore" | Out-File $log -Append -Encoding utf8
 $program = Start-Process @startArgs
 $handle = [IntPtr]::Zero
 for ($i = 0; $i -lt 80 -and $handle -eq [IntPtr]::Zero; $i++) {
@@ -134,7 +142,7 @@ if ($handle -eq [IntPtr]::Zero) { "no window with the title '$($settings.title)'
         [System.Windows.Forms.SendKeys]::SendWait($settings.keysafter); "keys after the picture sent" | Out-File $log -Append -Encoding utf8
     }
 }
-$program.WaitForExit(30000) | Out-Null
+$program.WaitForExit([int]([double]$settings.exitwait * 1000)) | Out-Null
 "program ended: $($program.HasExited)" | Out-File $log -Append -Encoding utf8
 # WHY: a program that did not close itself (a dialog waits for a person) must not stay on the screen of the user
 if (-not $program.HasExited) { taskkill /T /F /PID $program.Id | Out-Null; "program and its children stopped" | Out-File $log -Append -Encoding utf8 }
@@ -147,16 +155,20 @@ ssh -o BatchMode=yes winpc "New-Item -ItemType Directory -Force -Path \"\$env:US
 scp -q "$WORK/window.ps1" "$WORK/settings.txt" "winpc:$(echo "$REMOTE" | tr '\\' '/')/"
 # WHY Interactive: the task runs in the session of the user that is open on the screen, so the window is seen
 ssh -o BatchMode=yes winpc '
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
 $d = "$env:USERPROFILE\'"$REMOTE"'"
-$action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$d\window.ps1`""
+# WHY conhost --headless: Windows Terminal, the terminal of Windows 11, ignores -WindowStyle Hidden, so a terminal
+# window was seen on the screen before the program (the user took it for a console of the program)
+$action = New-ScheduledTaskAction -Execute "conhost.exe" -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$d\window.ps1`""
 $user = (Get-CimInstance Win32_ComputerSystem).UserName
 if (-not $user) { "nobody is signed in on the screen of winpc: no window can be seen"; exit 1 }
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive
 Register-ScheduledTask -TaskName "ClaudeWindow" -Action $action -Principal $principal -Force | Out-Null
 Start-ScheduledTask -TaskName "ClaudeWindow"
-for ($i = 0; $i -lt 90; $i++) { Start-Sleep 1; if ((Test-Path "$d\window.log") -and (Select-String -Path "$d\window.log" -Pattern "^done" -Quiet)) { break } }
+for ($i = 0; $i -lt '"$LIMIT"'; $i++) { Start-Sleep 1; if ((Test-Path "$d\window.log") -and (Select-String -Path "$d\window.log" -Pattern "^done" -Quiet)) { break } }
 Unregister-ScheduledTask -TaskName "ClaudeWindow" -Confirm:$false
 Get-Content "$d\window.log"
+if ((Test-Path "$d\out.txt") -and (Get-Item "$d\out.txt").Length -gt 0) { "--- what the program printed:"; Get-Content "$d\out.txt" -Encoding UTF8 | Select-Object -Last 60 }
 if ((Test-Path "$d\err.txt") -and (Get-Item "$d\err.txt").Length -gt 0) { "--- the errors of the program:"; Get-Content "$d\err.txt" | Select-Object -Last 15 }
 ' 2>&1 | grep -v '^\*\*'
 if scp -q "winpc:$(echo "$REMOTE" | tr '\\' '/')/window.png" "$OUT" 2>/dev/null; then echo "picture: $OUT"; else echo "no picture"; fi
