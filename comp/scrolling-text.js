@@ -2,7 +2,7 @@
 
 /*
 
-Scrolling Text - v26.10
+Scrolling Text - v26.12
 
 A one line text that slides to show its end when it does not fit in its box (a long name, a title, a cell).
 The text waits at its start, slides to its end, waits, and goes back.
@@ -258,7 +258,9 @@ const ScrollingText = function (params = {}) {
 
     // BOX: The place of the text (it cuts the sliding text; the padding of the box stays empty)
     box.viewport = startBox({ width: "100%", height: "auto", color: "transparent", position: "relative", clipContent: 1 });
-    box.viewport.css = { transition: "--scrolling-text-right " + EDGE_TIME + "ms" };
+    // WHY fontSize 0: the label is inline-block, so its line had the 16 px of basic.css too, and a smaller text sat at
+    // the top of a higher box (the label has its own fontSize)
+    box.viewport.css = { transition: "--scrolling-text-right " + EDGE_TIME + "ms", fontSize: "0px" };
 
         // LABEL: Text
         box.label = Label({

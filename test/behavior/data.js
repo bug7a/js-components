@@ -29,6 +29,17 @@ test("MiniGraphBox: made in a hidden group, it keeps its values", async function
     group.remove();
 });
 
+// *** SCROLLING TEXT (comp/scrolling-text.js)
+
+test("ScrollingText: a small text makes a box as high as the text, not as a line of 16 px", async function () {
+    const text = ScrollingText({ left: 0, top: 0, width: 160, labelText: "A short text", style: { label: { fontSize: 12 } } });
+    await wait(50);
+    const boxHeight = text.elem.getBoundingClientRect().height;
+    const textHeight = text.label.elem.getBoundingClientRect().height;
+    check("ScrollingText: a small text makes a box as high as the text, not as a line of 16 px", Math.abs(boxHeight - textHeight) < 1, "box: " + boxHeight + " px, text: " + textHeight + " px");
+    text.remove();
+});
+
 // *** SMART TABLE (comp/smart-table.js)
 
 test("SmartTable: a value is written as text, not as HTML", async function () {
