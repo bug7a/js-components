@@ -691,6 +691,43 @@ test("TextAreaField: setPlaceholder and setMaxLength change its textarea", async
     area.remove();
 });
 
+test("TextAreaField: maxLength 0 is no limit, also by setMaxLength(0)", async function () {
+    const LONG_TEXT = "x".repeat(300); // longer than the default limit (255)
+    const area = TextAreaField({ titleText: "", maxLength: 0, value: LONG_TEXT });
+    const el = area.textareaElem;
+    const isOpen = !el.hasAttribute("maxlength") && area.getValue() === LONG_TEXT;
+    area.setMaxLength(10);
+    const isLimited = (el.maxLength === 10);
+    area.setMaxLength(0);
+    const isOpenAgain = !el.hasAttribute("maxlength");
+    check("TextAreaField: maxLength 0 is no limit, also by setMaxLength(0)", isOpen && isLimited && isOpenAgain,
+        "open: " + isOpen + ", 10: " + isLimited + ", open again: " + isOpenAgain);
+    area.remove();
+});
+
+test("TextAreaField: a field with nothing around it has only its text and its scroll bar", async function () {
+    const LINE_COUNT = 12; // more lines than its 120 px hold
+    const text = Array.from({ length: LINE_COUNT }, function (item, index) { return "Line " + (index + 1); }).join("\n");
+    const area = TextAreaField({ left: 0, top: 0, styleName: "minimal", titleText: "", titlePosition: "above", placeholder: "", required: 0, minCharCount: 0, showCount: 0, maxLength: 0, width: 360, height: 120, value: text });
+    await wait(50);
+    const fieldTop = area.inputBox.elem.getBoundingClientRect().top - area.elem.getBoundingClientRect().top;
+    const hasTitle = Boolean(area.title && area.title.elem.offsetHeight > 0);
+    const hasCount = Boolean(area.unit && area.unit.visible == 1);
+    const bar = area.inputBox.scrollBar;
+    const isScrolled = Boolean(bar) && area.inputBox.elem.scrollHeight > area.inputBox.elem.clientHeight + 1;
+    // WHY the statuses: no minimum and not required, a short or an empty text shows no warning
+    const statuses = [area.status];
+    area.setValue("a");
+    statuses.push(area.status);
+    area.setValue("");
+    statuses.push(area.status);
+    area.remove();
+    const isBarRemoved = Boolean(bar && bar._isRemoved);
+    check("TextAreaField: a field with nothing around it has only its text and its scroll bar",
+        fieldTop === 0 && !hasTitle && !hasCount && isScrolled && statuses.join() === "0,0,0" && isBarRemoved,
+        "top: " + fieldTop + ", title: " + hasTitle + ", count: " + hasCount + ", scrolls: " + isScrolled + ", statuses: " + statuses.join() + ", bar removed: " + isBarRemoved);
+});
+
 // *** SLIDER FIELD (comp/slider-field.js)
 
 test("SliderField: a click at 80 % gives the same value in a scaled box (a transform)", async function () {
