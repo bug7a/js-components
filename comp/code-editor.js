@@ -1723,7 +1723,7 @@ CodeEditor.languages = {
         blockComment: ["/*", "*/"],
         strings: ["'", '"'],
         ignoreCase: 1,
-        keywords: ["add", "all", "alter", "and", "as", "asc", "between", "by", "case", "create", "delete", "desc", "distinct", "drop", "else", "end", "exists", "from", "group", "having", "in", "index", "inner", "insert", "into", "is", "join", "key", "left", "like", "limit", "not", "null", "offset", "on", "or", "order", "outer", "primary", "right", "select", "set", "table", "then", "union", "unique", "update", "values", "view", "when", "where"],
+        keywords: ["add", "all", "alter", "and", "as", "asc", "begin", "between", "by", "case", "commit", "create", "delete", "desc", "distinct", "drop", "else", "end", "exists", "from", "group", "having", "in", "index", "inner", "insert", "into", "is", "join", "key", "left", "like", "limit", "not", "null", "offset", "on", "or", "order", "outer", "primary", "right", "rollback", "select", "set", "start", "table", "then", "transaction", "union", "unique", "update", "values", "view", "when", "where"],
         builtins: ["avg", "count", "max", "min", "sum", "coalesce", "lower", "upper", "integer", "text", "real", "varchar", "boolean", "date"],
         callWords: 1,
         indentAfter: "(",

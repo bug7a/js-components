@@ -1540,6 +1540,12 @@ test("CodeEditor: the colors of a line by its language; a string or a comment of
         [isPython, python, isUnicode, words, isMultiLine, isJs, isJson, json, isSql, sql, isCss, css, isHtml, htmlKinds, isText, isBash, bash].join(" | "));
 });
 
+test("CodeEditor: the words of a transaction are keywords of SQL (START TRANSACTION, BEGIN, COMMIT, ROLLBACK)", async function () {
+    const kinds = kindsOf("sql", "START TRANSACTION; BEGIN; UPDATE t SET a = 1; COMMIT; ROLLBACK;");
+    const expected = "keyword:START keyword:TRANSACTION keyword:BEGIN keyword:UPDATE keyword:SET number:1 keyword:COMMIT keyword:ROLLBACK";
+    check("CodeEditor: the words of a transaction are keywords of SQL (START TRANSACTION, BEGIN, COMMIT, ROLLBACK)", kinds === expected, kinds);
+});
+
 test("CodeEditor: the text stays text; the drawn text lies exactly under the text of the textarea", async function () {
     const editor = makeEditor({ value: "<b>not bold</b>\n\tx = 'şğü'  # " + "long ".repeat(60) });
     await wait(30);
