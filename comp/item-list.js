@@ -2,7 +2,7 @@
 
 /*
 
-ItemList - v26.11
+ItemList - v26.12
 
 UI COMPONENT TEMPLATE
 - NEW PROJECTS: use styleName "ozden" on a light page (the default: rows that are white with a thin line above
@@ -249,7 +249,7 @@ const ItemList = function (params = {}) {
 
     // *** PRIVATE VARIABLES:
     const _s = box.style;
-    let entries = []; // { key, item, data, row, isShown, isHover, isSection, isPressed, isLeaving }
+    let entries = []; // { key, item, data, row, isShown, isHover, isSection, isPressed, isLeaving, isComing }
     let removedEntries = []; // animated: the removed items whose rows still fade out (they leave after the motion)
     let selectedKeys = []; // Strings, in the order they were selected
     let focusedKey = null;
@@ -804,12 +804,12 @@ const ItemList = function (params = {}) {
     };
 
     // The transition of a row: the motion of its look (style.row.motion) and, when animated, its fade and its move.
-    // mode: "rest" (all of them), "placing" (no move: the row jumps to its start place), "still" (no fade, no move).
+    // mode: "rest" (all of them), "placing" (no move: the row jumps to its start place, a fade goes on).
     // WHY: A pressed row has no motion of its look: the pressed color comes at once.
     const getRowMotion = function (entry, mode) {
         const parts = [];
         if (_s.row.motion && !entry.isSection && !entry.isPressed) parts.push(_s.row.motion);
-        if (isMotionOn() && mode !== "still") parts.push(FADE_MOTION);
+        if (isMotionOn()) parts.push(FADE_MOTION);
         if (isMotionOn() && mode === "rest") parts.push(MOVE_MOTION);
         return parts.join(", ");
     };
@@ -846,11 +846,16 @@ const ItemList = function (params = {}) {
         return "translate(" + x + "px, " + y + "px)";
     };
 
-    // The rows on the screen: the shown ones and the ones that still fade out.
-    const getDisplayedEntries = function () {
+    // The rows of the list: the rows of the items and the ones that still fade out.
+    const getLiveEntries = function () {
         return entries.concat(removedEntries).filter(function (e) {
-            return e.row && !e.row.isRemoved && e.row.visible == 1;
+            return e.row && !e.row.isRemoved;
         });
+    };
+
+    // The rows on the screen
+    const getDisplayedEntries = function () {
+        return getLiveEntries().filter(function (e) { return e.row.visible == 1; });
     };
 
     // FLIP, first: where every row on the screen is seen before a change. null: no motion.
@@ -867,8 +872,10 @@ const ItemList = function (params = {}) {
         paintRow(entry);
     };
 
-    // FLIP, after a change: every row jumps back to where it was seen (no motion), then moves to its new place.
+    // FLIP, after a change: every row jumps back to where it was seen (no move), then moves to its new place.
     // A row that was not on the screen comes: it fades in from a little higher.
+    // WHY "placing" and not dontMotion() for the rows that move: a row that fades (a removed row fades out in its
+    //     place) must go on fading; dontMotion() would end its fade at once.
     const playRowMoves = function (firstPlaces) {
         if (!firstPlaces) return;
         const displayed = getDisplayedEntries();
@@ -881,18 +888,25 @@ const ItemList = function (params = {}) {
             e.row.css.transform = getMoveBack(firstPlaces.get(e), lastPlaces[i]);
         });
         coming.forEach(function (e) {
-            setRowMotion(e, "still");
+            e.isComing = 1;
+            e.row.dontMotion();
             e.row.css.opacity = "0";
             e.row.css.transform = "translateY(" + (-COMING_ROW_SHIFT) + "px)";
         });
+        box.wrapper.withMotion(playRowEnds);
+    };
 
-        void box.wrapper.elem.offsetWidth; // WHY: The start places are drawn first, so the moves start from them.
-
-        displayed.forEach(function (e) {
+    // FLIP, last (the start places are drawn): the rows move to their places, a row that came fades in.
+    // WHY every row, not the rows of one change: the one withMotion() of the wrapper is taken by a change in its wait,
+    //     so the rows of both changes end here (and a row hidden in the wait gets its place and its look back too).
+    const playRowEnds = function () {
+        getLiveEntries().forEach(function (e) {
             setRowMotion(e, "rest");
             e.row.css.transform = "";
+            if (!e.isComing) return;
+            e.isComing = 0;
+            if (!e.isLeaving) showRowLook(e);
         });
-        coming.forEach(showRowLook);
     };
 
     // FLIP: change() moves rows in the layout; the rows on the screen move there from where they were seen.

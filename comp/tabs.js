@@ -380,6 +380,7 @@ const Tabs = function (params = {}) {
     // WHY not from its first place: the tab of the login pages grew with a motion when the
     //     page opened: the first size was measured before the fonts and the page were ready, and the motion that was
     //     on followed the right size. Its first place and the sizes before the first change are drawn at once.
+    // WHY setMotionNow(), not setMotion(): the move comes in the same moment (setMotion() waits 40 ms).
     const startIndicatorMotion = function () {
         if (isIndicatorMoving || !isFirstViewDone) return;
         isIndicatorMoving = 1;
@@ -464,7 +465,8 @@ const Tabs = function (params = {}) {
         showActiveTab();
     };
 
-    // WHY: New tabs: the indicator jumps to its first place, it does not fly from the old one.
+    // WHY: New tabs: the indicator jumps to its first place, it does not fly from the old one. Off until the next
+    //     change of the tab (setMotionNow(): setMotion("") turns it off 40 ms later, also after a change in that time).
     const resetIndicator = function () {
         isIndicatorMoving = 0;
         box.indicator.setMotionNow("none");
@@ -604,12 +606,12 @@ const Tabs = function (params = {}) {
                 shrink: 0,
                 css: {
                     minHeight: _s.tab.minHeight + "px",
-                    transition: "background-color " + FADE_TIME,
                     outline: "none",
                     boxSizing: "border-box",
                     whiteSpace: "nowrap",
                 },
             });
+            item.group.setMotion("background-color " + FADE_TIME);
             item.group.elem.id = id + "-tab-" + Tabs.toId(tab.key);
             item.group.role = "tab";
             if (hasPanels) item.group.aria = { controls: id + "-panel-" + Tabs.toId(tab.key) };
@@ -622,8 +624,8 @@ const Tabs = function (params = {}) {
                         height: _s.icon.size,
                         alt: "",
                         shrink: 0,
-                        css: { transition: "opacity " + FADE_TIME },
                     });
+                    item.icon.setMotion("opacity " + FADE_TIME);
                     item.icon.aria = { hidden: true };
                     // WHY: The selected icon is loaded before the first click, so it does not flash in.
                     if (tab.selectedIconFile) (new Image()).src = tab.selectedIconFile;
@@ -634,8 +636,9 @@ const Tabs = function (params = {}) {
                     fontSize: _s.tab.fontSize,
                     textColor: _s.tab.textColor,
                     ellipsis: 1,
-                    css: { transition: "color " + FADE_TIME, minWidth: "0" },
+                    css: { minWidth: "0" },
                 });
+                item.label.setMotion("color " + FADE_TIME);
                 if (isVertical) item.label.css.flex = "1 1 auto";
 
                 // LABEL: Count
@@ -647,9 +650,9 @@ const Tabs = function (params = {}) {
                     padding: _s.count.padding,
                     lineHeight: "1.4",
                     shrink: 0,
-                    css: { transition: "background-color " + FADE_TIME + ", color " + FADE_TIME },
                     visible: 0,
                 });
+                item.countLabel.setMotion("background-color " + FADE_TIME + ", color " + FADE_TIME);
 
                 // BOX: Badge dot
                 item.badgeDot = Box({
@@ -1153,10 +1156,8 @@ const Tabs = function (params = {}) {
                 color: _s.addButton.color,
                 ariaLabel: "Add",
             });
-            box.addTabButton.css = {
-                marginLeft: (isVertical) ? "0px" : ADD_BUTTON_SPACE + "px",
-                transition: "background-color " + FADE_TIME,
-            };
+            box.addTabButton.css = { marginLeft: (isVertical) ? "0px" : ADD_BUTTON_SPACE + "px" };
+            box.addTabButton.setMotion("background-color " + FADE_TIME);
             box.addTabButton.role = "button";
             box.addTabButton.tabIndex = 0;
 

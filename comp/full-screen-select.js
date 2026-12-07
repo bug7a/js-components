@@ -2,7 +2,7 @@
 
 /*
 
-Full Screen Select - v26.11
+Full Screen Select - v26.12
 
 A select field that opens its list on the whole screen: a search box at the top, a close button, the items under it
 (a phone app, a long list).
@@ -152,32 +152,30 @@ const FullScreenSelect = function (params = {}) {
         return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     };
 
-    // The list comes in from below with a fade (0.2 s, at once: no timer of basic.js); it goes out at once.
+    // The list comes in from below with a fade (0.2 s: setMotion() when it is made); it goes out at once.
     const showPanel = function (isShown) {
 
         const panel = box.panel;
-        panel.setMotionNow("");
-
         if (!isShown) {
             panel.visible = 0;
             return;
         }
 
-        panel.opacity = 0;
-        panel.css = { transform: "translateY(" + _s.panel.slide + "px)" };
+        panel.dontMotion();
         panel.visible = 1;
         if (isReducedMotion()) {
-            panel.opacity = 1;
-            panel.css = { transform: "none" };
+            showOpenLook(panel);
             return;
         }
+        panel.opacity = 0;
+        panel.css = { transform: "translateY(" + _s.panel.slide + "px)" };
+        panel.withMotion(showOpenLook);
 
-        // WHY: the start look must be drawn before the motion is turned on, or the browser shows the end at once
-        void panel.elem.offsetHeight;
-        panel.setMotionNow(PANEL_MOTION);
+    };
+
+    const showOpenLook = function (panel) {
         panel.opacity = 1;
         panel.css = { transform: "none" };
-
     };
 
     // Only the list scrolls to the row: "center" (in the middle) or "nearest" (just into sight).
@@ -249,6 +247,7 @@ const FullScreenSelect = function (params = {}) {
 
         box.own(box.panel);
         box.panel.visible = 0;
+        box.panel.setMotion(PANEL_MOTION);
         box.panel.listenTo(window, "keydown", onPanelKeyDown);
 
     };

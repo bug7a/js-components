@@ -2,7 +2,7 @@
 
 /*
 
-Filters - v26.11
+Filters - v26.12
 
 UI COMPONENT
 - A filter menu: a "Filters" button, and under it a panel with a search field, groups of options with check
@@ -134,6 +134,10 @@ const Filters = function (params = {}) {
     const SPRING_EASE = "cubic-bezier(0.34, 1.56, 0.64, 1)";
     const ARROW_MOTION = "transform " + SPRING_TIME + " " + SPRING_EASE;
     const CLOSE_TIME = 150; // ms: a panel goes faster than it comes
+    const COME_MOTION = "opacity " + MOTION_TIME + " " + MOTION_EASE + ", transform " + MOTION_TIME + " " + MOTION_EASE;
+    const GO_MOTION = "opacity " + CLOSE_TIME + "ms " + MOTION_EASE + ", transform " + CLOSE_TIME + "ms " + MOTION_EASE;
+    const WITH_MOTION_WAIT = 50; // ms: withMotion() of basic.js runs its change this much later
+    const GO_WAIT = WITH_MOTION_WAIT + CLOSE_TIME; // WHY: a go starts in withMotion() (goOut)
     const OPEN_MOVE = 6; // px: a panel and the options of an opened section come from here
     const hasSearchInput = (typeof SearchInput !== "undefined");
     const hasCheckBox = (typeof CheckBox !== "undefined");
@@ -186,28 +190,40 @@ const Filters = function (params = {}) {
     };
 
     // An object comes: from a fade and a short slide (move px) to its place
+    // WHY setMotion() at each come and go: each has its own time (a go is faster)
     const comeIn = function (obj, move) {
-        obj.setMotionNow("none");
+        obj.setMotion(COME_MOTION);
+        obj.dontMotion();
         obj.opacity = 0;
         obj.css = { transform: "translateY(" + move + "px)" };
-        void obj.elem.offsetHeight; // WHY: the start look must be drawn before the motion is turned on
-        obj.setMotionNow("opacity " + MOTION_TIME + " " + MOTION_EASE + ", transform " + MOTION_TIME + " " + MOTION_EASE);
-        obj.opacity = 1;
-        obj.css = { transform: "none" };
+        obj.withMotion(paintStillLook);
     };
 
-    // An object goes, faster: it fades and slides away (the caller hides it after CLOSE_TIME)
+    // An object goes, faster: it fades and slides away (the caller hides it after GO_WAIT)
+    // WHY withMotion(): an object has one, so a come that has not started yet does not come after the go
     const goOut = function (obj, move) {
-        obj.setMotionNow("opacity " + CLOSE_TIME + "ms " + MOTION_EASE + ", transform " + CLOSE_TIME + "ms " + MOTION_EASE);
-        obj.opacity = 0;
-        obj.css = { transform: "translateY(" + move + "px)" };
+        obj.setMotion(GO_MOTION);
+        obj.withMotion(function (self) {
+            self.opacity = 0;
+            self.css = { transform: "translateY(" + move + "px)" };
+        });
     };
 
-    // The still look (a hidden object comes in again from it)
-    const stopMotion = function (obj) {
-        obj.setMotionNow("none");
+    const paintStillLook = function (obj) {
         obj.opacity = 1;
         obj.css = { transform: "none" };
+    };
+
+    // The still look at once (a hidden object comes in again from it)
+    const showStillLook = function (obj) {
+        obj.dontMotion();
+        paintStillLook(obj);
+    };
+
+    // The motion off for good (setAnimated(0)), with the still look
+    const stopMotion = function (obj) {
+        obj.setMotion("");
+        showStillLook(obj);
     };
 
     // The arrows turn with a spring. (setMotion waits a moment: the first paint does not move.)
@@ -442,10 +458,10 @@ const Filters = function (params = {}) {
         view.isClosing = 1;
         paint();
         goOut(view.body, -OPEN_MOVE);
-        view.cancelClose = view.body.after(CLOSE_TIME, function () {
+        view.cancelClose = view.body.after(GO_WAIT, function () {
             view.cancelClose = null;
             view.isClosing = 0;
-            stopMotion(view.body);
+            showStillLook(view.body);
             paint();
         });
     };
@@ -562,10 +578,10 @@ const Filters = function (params = {}) {
             return;
         }
         goOut(box.panel, getPanelMove());
-        cancelPanelHide = box.panel.after(CLOSE_TIME, function () {
+        cancelPanelHide = box.panel.after(GO_WAIT, function () {
             cancelPanelHide = null;
             box.panel.visible = 0;
-            stopMotion(box.panel);
+            showStillLook(box.panel);
         });
     };
 

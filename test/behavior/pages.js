@@ -871,6 +871,20 @@ test("Accordion: animated: the arrow turns and the objects fade; animated: 0 wri
     moving.remove();
 });
 
+test("Accordion: animated: a section opened right after it is made does not move; later a close moves, in its shorter time", async function () {
+    const accordion = Accordion({ left: 0, top: 0, width: 300, sections: ["A"], animated: 1 });
+    const content = accordion.getContent("A").elem;
+    accordion.open("A");
+    const isStillAtFirst = !content.style.transition.includes("opacity");
+    await wait(300);
+    accordion.close("A");
+    const closesWithMotion = content.style.transition.includes("0.15s");
+    const isRight = isStillAtFirst && closesWithMotion;
+    check("Accordion: animated: a section opened right after it is made does not move; later a close moves, in its shorter time", isRight,
+        "transition after open(): \"" + (isStillAtFirst ? "" : "has opacity") + "\" | after close(): " + content.style.transition);
+    accordion.remove();
+});
+
 test("Accordion: height \"auto\" grows with its sections; a fixed height scrolls them inside", async function () {
     const sections = ["A", "B", "C", "D", "E", "F"];
     const auto = Accordion({ left: 0, top: 0, width: 300, sections: sections });

@@ -2,7 +2,7 @@
 
 /*
 
-PeriodBar - v26.11
+PeriodBar - v26.12
 
 UI COMPONENT
 - A month switcher: a white capsule with the selected month in its middle (a small title over a big name) and a
@@ -151,9 +151,9 @@ const PeriodBar = function (params = {}) {
         return !reduceMotion;
     };
 
-    // The CSS transition of a motion: "none" when it is off.
-    const getTransition = function (seconds) {
-        if (!(seconds > 0) || !isMotionOn()) return "none";
+    // The motion of a month (itemTime) or of the bar (showTime): setMotion() when they are made. "": no motion
+    const getMotionString = function (seconds) {
+        if (!(seconds > 0)) return "";
         const timing = seconds + "s " + _s.motion.ease;
         return "transform " + timing + ", opacity " + timing;
     };
@@ -166,9 +166,8 @@ const PeriodBar = function (params = {}) {
         return "translateX(" + side + ") scale(" + _s.motion.itemScale + ")";
     };
 
-    const placeItem = function (item, place, transition) {
+    const placeItem = function (item, place) {
         const isShown = (place === "center");
-        item.setMotionNow(transition);
         item.css.transform = getItemTransform(place);
         item.opacity = (isShown) ? 1 : 0;
         item.aria = { hidden: !isShown };
@@ -182,6 +181,7 @@ const PeriodBar = function (params = {}) {
             // LABEL: Name ("October")
             item.lblName = Label({ ..._s.name, left: 0, width: "100%", textAlign: "center", plainText: period.nameText });
         endBox();
+        item.setMotion(getMotionString(_s.motion.itemTime));
         return item;
     };
 
@@ -191,19 +191,37 @@ const PeriodBar = function (params = {}) {
             return createIn(box.itemsBox, function () { return createItem(period); });
         });
         itemList.forEach(function (item, index) {
-            placeItem(item, (index === box.value) ? "center" : "left", "none");
+            placeItem(item, (index === box.value) ? "center" : "left");
         });
     };
 
     // The new month comes in from the side it goes to (a later month from the right), the old one leaves to the other side.
     const moveItems = function (oldIndex, newIndex) {
-        const transition = getTransition(_s.motion.itemTime);
         const isLater = (newIndex > oldIndex);
         const newItem = itemList[newIndex];
-        placeItem(newItem, (isLater) ? "right" : "left", "none");
-        newItem.elem.offsetWidth; // WHY: A reflow: the browser takes the start place first, so the motion starts from it.
-        placeItem(newItem, "center", transition);
-        placeItem(itemList[oldIndex], (isLater) ? "left" : "right", transition);
+        const oldItem = itemList[oldIndex];
+        const oldPlace = (isLater) ? "left" : "right";
+        if (!isMotionOn() || !(_s.motion.itemTime > 0)) {
+            jumpItem(newItem, "center");
+            jumpItem(oldItem, oldPlace);
+            return;
+        }
+        jumpItem(newItem, (isLater) ? "right" : "left");
+        slideItem(newItem, "center");
+        slideItem(oldItem, oldPlace);
+    };
+
+    // A place without motion (the start place of a month that comes)
+    const jumpItem = function (item, place) {
+        item.dontMotion();
+        placeItem(item, place);
+    };
+
+    // A place with motion, after the start place is drawn.
+    // WHY withMotion() for both months: a month has one, so in a quick next change the move of a month that was about
+    //     to come is taken by its move out (two months are never left in the middle).
+    const slideItem = function (item, place) {
+        item.withMotion(function (self) { placeItem(self, place); });
     };
 
     const paintButton = function (button, canGo) {
@@ -219,7 +237,7 @@ const PeriodBar = function (params = {}) {
 
     // The bar drops in from above / goes up, with a fade. A hidden bar can not be clicked or focused (inert).
     const showVisibility = function () {
-        box.setMotionNow(getTransition(_s.motion.showTime));
+        if (!isMotionOn()) box.dontMotion();
         box.css.transform = (box.isVisible) ? "translateY(0px)" : "translateY(-100%)";
         box.opacity = (box.isVisible) ? 1 : 0;
         box.elem.inert = !box.isVisible;
@@ -354,6 +372,7 @@ const PeriodBar = function (params = {}) {
     box.btnNext.on("click", function () { box.selectNext(); });
     box.on("keydown", onKeyDown);
     box.clickable = 0; // WHY: on() made the box clickable; its transparent sides must let the clicks go to the page.
+    box.setMotion(getMotionString(_s.motion.showTime));
 
     box.value = toIndex(box.value); // WHY: null (or a number out of the list) becomes a month of the list.
     createItems();

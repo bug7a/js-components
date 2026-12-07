@@ -191,25 +191,29 @@ const PageControl = function (params = {}) {
         return "translate(calc(" + (-index * 100) + "% + " + offsetPx + "px), 0)";
     };
 
-    const setTrackMotion = function (enabled) {
-        const seconds = (enabled) ? getMotion() : 0;
-        box.track.css.transition = (seconds > 0) ? "transform " + seconds + "s " + box.easing : "none";
+    // The motion of the track (slide) and of a page (fade): setMotion() when they are made. "": no motion
+    const getTrackMotion = function () {
+        if (!isSlide || getMotion() == 0) return "";
+        return "transform " + getMotion() + "s " + box.easing;
     };
 
-    // Slide: the track moves. Fade: the opacity of the pages.
+    const getPageMotion = function () {
+        if (!isFade || getMotion() == 0) return "";
+        return "opacity " + getMotion() + "s " + box.easing;
+    };
+
+    // Slide: the track moves. Fade: the opacity of the pages. animated: 0 -> they jump.
     const placePages = function (index, animated) {
 
         if (isSlide) {
-            setTrackMotion(animated);
+            if (!animated) box.track.dontMotion();
             box.track.css.transform = getTrackTransform(index);
             return;
         }
 
-        const isFadeMotion = (isFade && animated && getMotion() > 0);
-        const fadeTransition = (isFadeMotion) ? "opacity " + getMotion() + "s " + box.easing : "none";
         items.forEach(function (item, i) {
             const isActive = (i === index);
-            item.page.css.transition = fadeTransition;
+            if (!animated) item.page.dontMotion();
             item.page.css.opacity = (isActive) ? "1" : "0";
             item.page.zIndex = (isActive) ? 1 : 0;
         });
@@ -319,7 +323,7 @@ const PageControl = function (params = {}) {
             });
             dot.shrink = 0;
             dot.cursor = "pointer";
-            dot.css.transition = "width " + _s.dots.motion + "s, background-color " + _s.dots.motion + "s";
+            dot.setMotion("width " + _s.dots.motion + "s, background-color " + _s.dots.motion + "s");
             dot.role = "button";
             dot.aria = { label: "Page " + String(item.key) };
             dot.on("click", function (self, event) {
@@ -391,7 +395,14 @@ const PageControl = function (params = {}) {
         const wasActive = drag.active;
         drag = null;
         box.track.cursor = "";
-        if (wasActive) showActivePage(1); // Back to the place
+        if (!wasActive) return;
+        endDragMoves();
+        showActivePage(1); // Back to the place
+    };
+
+    // WHY: the moves of the drag turned the motion off for a moment (dontMotion); the slide after it must not jump
+    const endDragMoves = function () {
+        box.track.canMotionNow();
     };
 
     const onPointerMove = function (self, event) {
@@ -410,7 +421,6 @@ const PageControl = function (params = {}) {
             const other = (isVertical) ? Math.abs(dx) : Math.abs(dy);
             if (main < SWIPE_START_DISTANCE || main < other) return;
             drag.active = 1;
-            setTrackMotion(0);
             box.track.cursor = "grabbing";
             capturePointer(event.pointerId);
         }
@@ -421,6 +431,7 @@ const PageControl = function (params = {}) {
         const atStart = (index === 0 && offset > 0);
         const atEnd = (index === items.length - 1 && offset < 0);
         if ((atStart || atEnd) && box.loop != 1) offset = offset / EDGE_RESISTANCE;
+        box.track.dontMotion(); // (the track follows the pointer)
         box.track.css.transform = getTrackTransform(index, offset);
     };
 
@@ -446,6 +457,7 @@ const PageControl = function (params = {}) {
         box.track.cursor = "";
         if (!wasActive) return;
         event.preventDefault();
+        endDragMoves();
         box._swiped = 1; // WHY: The "click" after this pointer up is stopped. (onClickCapture)
         box.after(SWIPE_CLICK_WAIT, function () {
             box._swiped = 0;
@@ -533,6 +545,7 @@ const PageControl = function (params = {}) {
             });
         }
         if (!isSlide) page.css.opacity = "0";
+        page.setMotion(getPageMotion());
 
         const item = { key: key, page: page };
         if (index >= 0 && index < items.length) {
@@ -732,6 +745,7 @@ const PageControl = function (params = {}) {
     }
     box.track.css.userSelect = "none";
     box.track.css.overflow = "visible"; // WHY: basic.js boxes clip their content. The pages after the first one are outside the track; the component box clips instead.
+    box.track.setMotion(getTrackMotion());
 
     // GROUP: Dots
     if (box.dots == 1) {
@@ -764,11 +778,8 @@ const PageControl = function (params = {}) {
             });
             btn.css = { position: "absolute", top: "50%", transform: "translateY(-50%)" };
             btn.elem.style.display = "flex";
-            btn.css = {
-                alignItems: "center",
-                justifyContent: "center",
-                transition: "background-color " + BUTTON_FADE_TIME + ", opacity " + BUTTON_FADE_TIME,
-            };
+            btn.css = { alignItems: "center", justifyContent: "center" };
+            btn.setMotion("background-color " + BUTTON_FADE_TIME + ", opacity " + BUTTON_FADE_TIME);
             btn.lineHeight = "0";
             btn.cursor = "pointer";
             btn.zIndex = CONTROLS_Z_INDEX;
