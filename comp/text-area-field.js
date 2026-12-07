@@ -2,7 +2,7 @@
 
 /*
 
-TextAreaField - v26.11
+TextAreaField - v26.12
 
 UI COMPONENT TEMPLATE
 - You can customize, this template code as you need:
@@ -12,6 +12,12 @@ UI COMPONENT TEMPLATE
 - rightPadding is its own (5): a style package does not change it (on the right is the scroll bar). Under its title
   (titlePosition "above", minimal), from the right edge: the scroll bar right inside the edge, the warning ball left
   of it, then the text.
+- maxLength: the most letters of the text; 0: no limit (as RichTextEditor).
+- A FIELD WITH NOTHING AROUND IT (the cell of a table, a note in a panel): no title row, no count, no minimum, no limit;
+  the text and the scroll bar of the package only. Its keys (Enter...) are the page's: listen to box.textareaElem.
+  Over other objects give it a ground (backgroundColor, focusBackgroundColor): minimal and minimalDark are transparent.
+  USAGE: TextAreaField({ styleName: "minimal", titleText: "", titlePosition: "above", placeholder: "", required: 0,
+         minCharCount: 0, showCount: 0, maxLength: 0, width: 360, height: 120, value: text });
 
 
 Started Date: June 2024
@@ -36,7 +42,7 @@ const TextAreaFieldDefaults = {
     lengthText: "length: ",
     warningText: "The entered text must be longer than 80",
     warningColor: "#E5885E",
-    maxLength: 255,
+    maxLength: 255, // 0: no limit
     height: 170, // 170 (4line)
     rightPadding: 5,
     unitStyle: {
@@ -100,6 +106,12 @@ const TextAreaField = function(params = {}) {
         box.unit.opacity = (currentLength > box.minCharCount) ? 0 : 1;
     }
 
+    // WHY removeAttribute: 0 is no limit, and maxlength="0" of HTML takes no letter at all
+    const applyMaxLength = function() {
+        if (box.maxLength > 0) textareaElem.maxLength = box.maxLength;
+        else textareaElem.removeAttribute("maxlength");
+    };
+
     // The textarea grows with its text (the inputBox scrolls).
     const autoGrow = function(elem) {
         elem.style.height = "auto"; // WHY: First reset, so scrollHeight is the height of the text (also when it got shorter).
@@ -108,7 +120,7 @@ const TextAreaField = function(params = {}) {
         if (elem.scrollHeight === 0) return;
         elem.style.height = elem.scrollHeight + "px";
         // WHY: After the browser drew the new height.
-        box.after(0, () => box.inputBox.scrollBar.refreshScroll());
+        box.after(0, function () { if (box.inputBox.scrollBar) box.inputBox.scrollBar.refreshScroll(); });
     };
 
     // *** PUBLIC FUNCTIONS:
@@ -136,7 +148,7 @@ const TextAreaField = function(params = {}) {
 
     box.setMaxLength = function(count) { // OVERRIDE
         box.maxLength = count;
-        textareaElem.maxLength = count;
+        applyMaxLength();
     };
 
     box.isValid = function() { // OVERRIDE
@@ -180,14 +192,17 @@ const TextAreaField = function(params = {}) {
         // WHY: The <textarea> is made here, not by TextField, so the text colors of TextField were never given to it:
         //      on a dark package (dark, ozdenDark) the typed text was dark on a dark field.
         box.applyTextColors(textareaElem);
-        textareaElem.maxLength = box.maxLength;
+        applyMaxLength();
         box.inputBox.elem.appendChild(textareaElem);
         box.inputBox.clickable = 1;
         textareaElem.value = box.value;
         box.inputBox.scrollY = 1;
 
-        // SCROLL BAR:
-        box.inputBox.scrollBar = ScrollBar(Object.assign({ scrollableBox: box.inputBox }, box.scrollBarStyle));
+        // SCROLL BAR: made with the field (a page may color it at once: 04-templates/web-forms/dark-contact-form.htm)
+        // WHY the check: a page without basic/scroll-bar.js threw a ReferenceError here.
+        if (typeof ScrollBar !== "undefined") {
+            box.inputBox.scrollBar = ScrollBar(Object.assign({ scrollableBox: box.inputBox }, box.scrollBarStyle));
+        }
         
 
     // *** OBJECT INIT CODE:

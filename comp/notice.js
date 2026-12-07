@@ -2,7 +2,7 @@
 
 /*
 
-Notice - v26.10
+Notice - v26.12
 
 A short message in the middle of the screen over a soft dark cover: "Process completed", "No internet connection".
 It comes in, stays a moment (displayTime) and goes. The look:
@@ -72,6 +72,7 @@ const Notice = function (params = {}) {
     // *** PRIVATE VARIABLES:
     const _s = box.style;
     const SHOW_MOTION = "transform 0.2s, opacity 0.2s";
+    const COVER_MOTION = "opacity 0.2s";
     let isClosed = 0;
 
     // *** PRIVATE FUNCTIONS:
@@ -85,20 +86,21 @@ const Notice = function (params = {}) {
         else label.plainText = text;
     };
 
-    // It grows in from a little smaller with a fade (at once: no timer of basic.js).
+    // It grows in from a little smaller with a fade: the start look now, the end look with the motion.
     const showWithMotion = function () {
         if (isReducedMotion()) return;
-        const message = box.message;
-        message.opacity = 0;
-        message.css = { transform: "scale(" + _s.motion.startScale + ")" };
+        box.message.opacity = 0;
+        box.message.css = { transform: "scale(" + _s.motion.startScale + ")" };
         box.opacity = 0;
-        // WHY: the start look must be drawn before the motion is turned on, or it is seen at once
-        void message.elem.offsetHeight;
-        message.setMotionNow(SHOW_MOTION);
-        box.setMotionNow("opacity 0.2s");
-        message.opacity = 1;
-        message.css = { transform: "none" };
-        box.opacity = 1;
+        box.message.setMotion(SHOW_MOTION);
+        box.setMotion(COVER_MOTION);
+        box.message.withMotion(function (message) {
+            message.opacity = 1;
+            message.css = { transform: "none" };
+        });
+        box.withMotion(function (cover) {
+            cover.opacity = 1;
+        });
     };
 
     // *** PUBLIC FUNCTIONS:

@@ -2,7 +2,7 @@
 
 /*
 
-Side Panel - v26.09
+Side Panel - v26.12
 
 UI COMPONENT
 - A panel (drawer / sheet) that slides in from a side of the screen, over the page.
@@ -19,7 +19,8 @@ UI COMPONENT
 - fade: 1 -> The panel fades in / out with its slide. 0 -> It only slides. (The backdrop always fades.)
 - style.panel.round: the corners that face the page are round (a right panel: its left corners,
   a bottom sheet: its top corners).
-- The content goes into the body with startBody() ... endBody(). The body scrolls when it is tall.
+- The content goes into the body with startBody() ... endBody(). The body scrolls when it is tall, with the bar of
+  basic/scroll-bar.js (v26.12) when it is loaded before, made the first time it scrolls (useScrollBar: 0 -> no bar).
 - onBeforeClose can stop the closing. (Ex: unsaved changes.)
 - Everything is drawn with code (no image files needed). Accessibility: role="dialog", aria-modal.
 - Style packages: "light" (default; the old name "classic" works too), "modern", "dark", "minimal", "minimalDark".
@@ -70,6 +71,7 @@ const SidePanelDefaults = {
     exclusive: 1, // 1: Opening this panel closes the other open panel.
     opened: 0, // 1: Open when it is created. (No animation.)
     ariaLabel: "Panel",
+    useScrollBar: 1, // basic/scroll-bar.js on the body (when it is loaded before). 0: no bar (basic.css hides the bar of the browser).
     onOpen: function (self) { },
     onClose: function (self) { },
     onBeforeClose: function (self) { }, // Return false to keep the panel open.
@@ -107,6 +109,7 @@ const SidePanelDefaults = {
         backdrop: {
             color: Black(0.35),
         },
+        scrollBar: {}, // The params of ScrollBar (basic/scroll-bar.js). {}: its own look, the bar of the pages of the kit.
     },
 };
 
@@ -158,9 +161,14 @@ const SidePanel = function (params = {}) {
     let cancelClose = null;         // (box.after: stopped by remove())
     const bodyStack = [];           // For startBody() / endBody()
     const MIN_PANEL_SIZE = 120;
+    let scrollBarWatch = null;      // ScrollBar.whenNeeded() of the body
     const OPEN_TRANSFORM = "translate(0px, 0px)";
 
     // *** PRIVATE FUNCTIONS:
+
+    const refreshScrollBar = function () {
+        if (box && scrollBarWatch) scrollBarWatch.check();
+    };
 
     const setText = function (label, text) {
         const value = (text === undefined || text === null) ? "" : String(text);
@@ -249,11 +257,33 @@ const SidePanel = function (params = {}) {
 
         if (isShown == 1) {
             backdrop.visible = 1;
-            basic.nextFrame().then(function () { if (backdrop) backdrop.opacity = 1; });
+            backdrop.withMotion(fadeInBackdrop);
         } else {
             backdrop.opacity = 0;
         }
 
+    };
+
+    // WHY isOpened: a close() in the wait of withMotion() keeps it hidden
+    const fadeInBackdrop = function (self) {
+        if (box.isOpened === 0) return;
+        self.opacity = 1;
+    };
+
+    // A hidden panel is shown at its closed place first, without a motion: it slides in from there.
+    // (A panel that is still closing is not hidden: it turns back from where it is.)
+    const showClosedLook = function () {
+        box.dontMotion();
+        box.css.transform = getHiddenTransform();
+        box.opacity = getClosedOpacity();
+        box.visible = 1;
+    };
+
+    // WHY isOpened: a close() in the wait of withMotion() keeps it closed
+    const slideToOpenPlace = function (self) {
+        if (box.isOpened === 0) return;
+        self.css.transform = OPEN_TRANSFORM;
+        self.opacity = 1;
     };
 
     const onKeyDown = function (self, event) {
@@ -272,6 +302,9 @@ const SidePanel = function (params = {}) {
 
     // 1 while the panel is open. [var]
     box.isOpened = 0;
+
+    // The ScrollBar of the body, made the first time it scrolls. null before (or useScrollBar: 0, or no basic/scroll-bar.js). [var]
+    box.scrollBar = null;
 
     // *** PUBLIC FUNCTIONS:
 
@@ -292,23 +325,9 @@ const SidePanel = function (params = {}) {
         box.isOpened = 1;
         SidePanel.openedPanel = box;
 
-        // WHY now: a panel opened right after it was made (a sheet made by a click) had no transition yet
-        //      (setMotion() turns it on a moment later), so it showed at once, without its slide.
-        box.setMotionNow(getPanelMotion());
-        if (backdrop) backdrop.setMotionNow("opacity " + box.duration + "ms");
-
-        box.visible = 1;
-        box.css.transform = getHiddenTransform();   // Start from outside...
+        if (box.visible != 1) showClosedLook();
+        box.withMotion(slideToOpenPlace);
         showBackdrop(1);
-        void box.elem.offsetWidth; // WHY: the browser lays out the closed place first (the panel was display: none)
-
-        // WHY: The browser has to see the closed state before the open one, or there is no
-        //      transition between them. One frame is enough.
-        basic.nextFrame().then(function () {
-            if (!box || box.isOpened === 0) return;
-            box.css.transform = OPEN_TRANSFORM;
-            box.opacity = 1;
-        });
 
         box.aria = { hidden: "false" };
         box.onOpen(box);
@@ -380,6 +399,7 @@ const SidePanel = function (params = {}) {
         endGroup(); // the group of startBody()
         const previous = bodyStack.pop();
         if (previous) setDefaultContainerBox(previous);
+        refreshScrollBar();
     };
 
     box.getBody = function () {
@@ -505,6 +525,13 @@ const SidePanel = function (params = {}) {
 
     endGroup();
 
+    // SCROLL BAR: made the first time the body scrolls (most panels never do). It sits over the body, in the panel.
+    // WHY: basic.css hides the bar of the browser, so a tall body gave no sign that it scrolls.
+    if (box.useScrollBar == 1 && typeof ScrollBar !== "undefined" && ScrollBar.whenNeeded) {
+        const keepBar = function (bar) { box.scrollBar = bar; };
+        scrollBarWatch = ScrollBar.whenNeeded(box.bodyBox, { contentBox: box.body, params: _s.scrollBar, onCreate: keepBar });
+    }
+
     // *** OBJECT INIT CODE:
 
     box.setMotion(getPanelMotion());
@@ -592,6 +619,7 @@ SidePanel.styles = {
         closeButton: { size: 34, color: "transparent", hoverColor: White(0.1), iconColor: White(0.7), round: 17 },
         body: { padding: [24, 20], gap: 14 },
         backdrop: { color: Black(0.55) },
+        scrollBar: { bar_color: "#CFCFCD", bar_mouseOverColor: "#CFCFCD" },
     },
 
 };
@@ -608,9 +636,10 @@ SidePanel.createMinimalStyle = function (colors) {
         closeButton: { size: 24, color: "transparent", hoverColor: colors.hover, iconColor: colors.softText, round: 4 },
         body: { padding: [16, 14], gap: 10 },
         backdrop: { color: colors.cover },
+        scrollBar: { bar_color: colors.scrollBar, bar_mouseOverColor: colors.scrollBar, bar_width: 3, bar_mouseOverWidth: 4, showDots: 0 },
     };
 };
-SidePanel.MINIMAL_COLORS = { ground: "#FFFFFF", text: Black(0.85), softText: Black(0.55), line: Black(0.2), edge: Black(0.45), hover: Black(0.05), cover: Black(0.3) };
+SidePanel.MINIMAL_COLORS = { ground: "#FFFFFF", text: Black(0.85), softText: Black(0.55), line: Black(0.2), edge: Black(0.45), hover: Black(0.05), cover: Black(0.3), scrollBar: "#373836" };
 SidePanel.styles.minimal = SidePanel.createMinimalStyle(SidePanel.MINIMAL_COLORS);
-SidePanel.MINIMAL_DARK_COLORS = { ground: "#1A1A19", text: White(0.88), softText: White(0.55), line: White(0.18), edge: White(0.42), hover: White(0.07), cover: Black(0.6) };
+SidePanel.MINIMAL_DARK_COLORS = { ground: "#1A1A19", text: White(0.88), softText: White(0.55), line: White(0.18), edge: White(0.42), hover: White(0.07), cover: Black(0.6), scrollBar: "#CFCFCD" };
 SidePanel.styles.minimalDark = SidePanel.createMinimalStyle(SidePanel.MINIMAL_DARK_COLORS);

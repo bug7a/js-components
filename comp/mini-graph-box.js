@@ -2,7 +2,7 @@
 
 /*
 
-MiniGraphBox - v26.09
+MiniGraphBox - v26.12
 
 UI COMPONENT TEMPLATE
 - A small box with a title, a value text, an icon and a bar graph.
@@ -114,7 +114,6 @@ const MiniGraphBox = function (params = {}) {
     let barList = []; // Bar objects (created one time for the bar count)
     let cancelResize = null; // (box.after: stopped by remove())
     const BAR_MOTION = "height 0.2s, background-color 0.2s";
-    const NEW_BAR_MOTION = "height 0.2s";
     const RESIZE_WAIT = 30; // ms
     let hoverIndex = -1; // The bar under the mouse (-1: none)
 
@@ -182,7 +181,7 @@ const MiniGraphBox = function (params = {}) {
                     round: _s.bars.round,
                 });
                 bar.shrink = 0;
-                bar.motion = "";
+                if (box.animated == 1) bar.setMotion(BAR_MOTION);
                 barList.push(bar);
 
             }
@@ -191,17 +190,28 @@ const MiniGraphBox = function (params = {}) {
 
     };
 
-    // Change the motion only if it is different. (Fewer style changes on every update)
-    const setBarMotion = function (bar, motion) {
-        if (bar.motion === motion) return;
-        bar.motion = motion;
-        bar.setMotionNow(motion); // WHY: setMotion() waits a little (timeout); the motion must change before the height.
-    };
-
     const getBarHeight = function (item, max) {
         if (item.value <= 0 || max <= 0) return 0;
         const height = Math.round(Math.min(item.value, max) / max * _s.bars.height);
         return Math.max(_s.bars.minHeight, height);
+    };
+
+    // The height of the bar of a value, with the values as they are now (no value: 0)
+    const getHeightAt = function (index) {
+        const item = box.values[index];
+        if (!item) return 0;
+        return getBarHeight(item, getMaxValue());
+    };
+
+    // WHY from 0: This bar showed another value before (graph is full). It rises like a new bar; its color does not move.
+    // WHY the height read in withMotion: a change before it comes (setValues) wins over the value it was made for.
+    const raiseNewBar = function (bar, item, index) {
+        bar.dontMotion();
+        bar.height = 0;
+        bar.color = item.color || box.barColor;
+        bar.withMotion(function (self) {
+            self.height = getHeightAt(index);
+        });
     };
 
     // Write the values to the bars. (Bars are not moved; only their height and color change.)
@@ -216,11 +226,12 @@ const MiniGraphBox = function (params = {}) {
             const item = box.values[index];
             const isNewBar = (index == newBarIndex);
 
-            if (box.animated != 1 || (newBarIndex >= 0 && !isNewBar)) {
-                setBarMotion(bar, "none");
-            } else if (!isNewBar) {
-                setBarMotion(bar, BAR_MOTION);
+            if (isNewBar && item && box.animated == 1) {
+                raiseNewBar(bar, item, index);
+                return;
             }
+
+            if (box.animated != 1 || newBarIndex >= 0) bar.dontMotion();
 
             if (!item) {
                 bar.height = 0;
@@ -228,18 +239,7 @@ const MiniGraphBox = function (params = {}) {
                 return;
             }
 
-            const height = getBarHeight(item, max);
-
-            if (isNewBar && box.animated == 1) {
-                // WHY: This bar showed another value before (graph is full). Start from 0, so it rises like a new bar.
-                setBarMotion(bar, "none");
-                bar.height = 0;
-                bar.color = item.color || box.barColor;
-                void bar.elem.offsetHeight; // WHY: Apply height 0 now, before the motion starts.
-                setBarMotion(bar, NEW_BAR_MOTION);
-            }
-
-            bar.height = height;
+            bar.height = getBarHeight(item, max);
             bar.color = item.color || box.barColor;
 
         });

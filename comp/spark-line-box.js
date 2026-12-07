@@ -2,7 +2,7 @@
 
 /*
 
-SparkLineBox - v26.09
+SparkLineBox - v26.12
 
 UI COMPONENT TEMPLATE
 - An alternative to MiniGraphBox: a small KPI box with a title, a value text, an icon and a line graph (sparkline)
@@ -301,8 +301,33 @@ const SparkLineBox = function (params = {}) {
         setPathData(linePath, startData.line);
         if (startData.area) setPathData(areaPath, startData.area);
         placeDot(lastDot, previous);
-        void svg.getBoundingClientRect(); // WHY: Apply the start shape now, before the motion is turned on.
-        setLineMotion(1);
+    };
+
+    // FINAL SHAPE: the line, the area and the last dot of the points as they are now
+    const drawLineShape = function () {
+
+        const data = getPathDataSet(points);
+        setPathData(linePath, data.line);
+
+        if (data.area) setPathData(areaPath, data.area);
+        setShown(areaPath, !!data.area);
+
+        const last = points[points.length - 1];
+        const isLastDotShown = (box.showLastDot == 1 && !!last);
+        if (isLastDotShown) placeDot(lastDot, last);
+        setShown(lastDot, isLastDotShown);
+
+    };
+
+    // The start shape is drawn first; the line moves from it to its final shape when the motion is on.
+    // WHY withMotion of the box that holds the svg: it waits until the start shape is drawn (the paths are not
+    //     basic.js objects). The final shape is read then: a change before it comes (setValues) is not undone.
+    const moveToLineShape = function () {
+        drawStartShape();
+        box.graphBox.withMotion(function () {
+            setLineMotion(1);
+            drawLineShape();
+        });
     };
 
     const drawMinMaxDots = function (span) {
@@ -356,25 +381,14 @@ const SparkLineBox = function (params = {}) {
         const range = getRange();
         points = getPoints(range);
 
-        const last = points[points.length - 1];
         const canAnimate = (animated && box.animated == 1 && _s.graph.motion > 0 && points.length > 1);
 
         if (canAnimate) {
-            drawStartShape();
+            moveToLineShape();
         } else {
             setLineMotion(0);
+            drawLineShape();
         }
-
-        // FINAL SHAPE:
-        const data = getPathDataSet(points);
-        setPathData(linePath, data.line);
-
-        if (data.area) setPathData(areaPath, data.area);
-        setShown(areaPath, !!data.area);
-
-        const isLastDotShown = (box.showLastDot == 1 && !!last);
-        if (isLastDotShown) placeDot(lastDot, last);
-        setShown(lastDot, isLastDotShown);
 
         drawMinMaxDots(range.max - range.min);
         drawMarkDots();

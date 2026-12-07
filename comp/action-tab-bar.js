@@ -2,7 +2,7 @@
 
 /*
 
-ActionTabBar - v26.11
+ActionTabBar - v26.12
 
 UI COMPONENT
 - A tab bar for the bottom of a mobile app, with a big round "+" button at its right end: the tabs (an icon over a
@@ -204,15 +204,20 @@ const ActionTabBar = function (params = {}) {
         });
     };
 
-    // The line slides to the selected tab. (isAnimated: 0 -> it jumps: the first view)
-    const moveIndicator = function (isAnimated) {
+    // The line slides to the selected tab (setMotion() when it is made: its first place does not move).
+    const moveIndicator = function () {
         const index = box.getIndex();
         box.indicator.visible = (index >= 0) ? 1 : 0;
         if (index < 0) return;
-        const seconds = _s.indicator.motionTime;
-        const isMoving = (isAnimated && seconds > 0 && isMotionOn());
-        box.indicator.setMotionNow((isMoving) ? "transform " + seconds + "s " + _s.indicator.ease : "none");
+        if (!isMotionOn()) box.indicator.dontMotion();
         box.indicator.css.transform = "translateX(" + getIndicatorLeft(index) + "px)";
+    };
+
+    // "": no motion (style.indicator.motionTime 0)
+    const getIndicatorMotion = function () {
+        const seconds = _s.indicator.motionTime;
+        if (!(seconds > 0)) return "";
+        return "transform " + seconds + "s " + _s.indicator.ease;
     };
 
     // Roving tabindex: only one tab is in the Tab order.
@@ -225,14 +230,14 @@ const ActionTabBar = function (params = {}) {
 
     // THE SELECTED TAB IS SHOWN: the look of the tabs, the line under the selected one, the Tab order.
     // WHY: One place, so no setter can forget a part.
-    const showSelectedItem = function (isAnimated) {
+    const showSelectedItem = function () {
         const selectedItem = findItem(box.value);
         itemList.forEach(function (item) {
             const isSelected = (item === selectedItem);
             item.opacity = (isSelected) ? 1 : _s.item.passiveOpacity;
             item.aria = { selected: isSelected };
         });
-        moveIndicator(isAnimated);
+        moveIndicator();
         makeTabbable(selectedItem || itemList[0]);
     };
 
@@ -278,7 +283,7 @@ const ActionTabBar = function (params = {}) {
         if (box.value === key) return 1;
         box.previousValue = box.value;
         box.value = key;
-        showSelectedItem(1);
+        showSelectedItem();
         if (!silent) box.onChange(box);
         return 1;
     };
@@ -322,6 +327,7 @@ const ActionTabBar = function (params = {}) {
         opacity: _s.indicator.opacity,
         round: _s.indicator.round,
     });
+    box.indicator.setMotion(getIndicatorMotion());
 
     // LABEL: The round "+" button
     box.btnAction = Label({
@@ -351,7 +357,7 @@ const ActionTabBar = function (params = {}) {
 
     createItems();
     if (!findItem(box.value)) box.value = (itemList.length) ? itemList[0].data.key : null;
-    showSelectedItem(0);
+    showSelectedItem();
 
     return endObject(box);
 

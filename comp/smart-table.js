@@ -5,8 +5,8 @@
 SmartTable - v26.11 - "Optimized for big data"
 
 WHEN TO USE IT: to show very big data well, in both directions: very many rows (only the rows
-that are seen are made) and very many columns (it scrolls sideways). A table that looks better for data that is not so
-big: comp/data-table.js (DataTable). A few rows inside a text: comp/tiny-table.js (TinyTable).
+that are seen are made) and very many columns (it scrolls sideways). A table that looks better, with rows of any height
+(it makes only the rows near the scroll too): comp/data-table.js (DataTable). A few rows inside a text: comp/tiny-table.js (TinyTable).
 
 STYLE PACKAGES: "light" (default; the old name "classic" works too) and "dark" are the looks of DataTable (comp/data-table.js);
 "minimal" / "minimalDark": the minimal theme (_designs/minimal-theme.htm);
@@ -52,6 +52,9 @@ SPDX-License-Identifier: Apache-2.0
   with no language keeps "tr-TR". Ex: "en-US" -> 12,499, "tr-TR" -> 12.499. setLocale(locale).
 - wheelScroll: 1: the mouse wheel scrolls the rows of the table (the page does not move). The default 0: the wheel scrolls the page; the rows move with the scroll bar and its buttons.
 -- smartTable.setWheelScroll(1) turns it on later.
+- touchScroll: 1 (default): a finger drag over the rows moves them (a phone has no wheel), while there are more rows
+  than the table shows; the finger moves the columns sideways and drags the scroll button too. 0: the finger scrolls
+  the page. smartTable.setTouchScroll(0).
 - The scroll buttons stand right of the table, outside its box (22 px: getVerticalScrollWidth()). The table keeps that
   room: a width in percent is that much narrower, another width has a margin at its right, so in a group the next
   object stands after the buttons. A table with a place of its own (left, top): leave the room yourself.
@@ -84,6 +87,7 @@ const SmartTableDefaults = {
     searchTitleIndex: -1, // -1: Search in all columns (ALL). 0, 1...: Search only in this column.
     showSearchTitleSelect: 1, // 0: Hide the column select box (ALL) next to the search input.
     wheelScroll: 0, // 1: The mouse wheel scrolls the rows (and the page does not scroll). 0: The wheel is left to the page.
+    touchScroll: 1, // 1: A finger drag over the rows moves them. 0: The finger is left to the page.
     allowHtml: 0, // 1: The cell values, the titles of the columns and the texts are written as HTML. 0: As plain text (safe for the text of the users)
     showCellTooltip: 1, // 1: a cell whose text does not fit shows all of it in a bubble (comp/tooltip.js). 0: no bubble
     allTitlesText: "ALL",
@@ -408,6 +412,7 @@ const SmartTable = function (params = {}) {
         }
 
         box.setVerticalScrollEnabled(dataList.length > lineCount);
+        applyTouchAction();
         box.updateInfoLabel();
         refreshCellTooltip();
 
@@ -433,6 +438,13 @@ const SmartTable = function (params = {}) {
         setScrollButtonState(box.btnScrollDown, 0.5, 0);
 
     }
+
+    // WHY pan-x while the rows can move: the browser keeps the side scroll of the columns and gives the up and down
+    //     moves of a finger to the rows; with every row seen (or touchScroll: 0) the page takes them and scrolls.
+    const applyTouchAction = function () {
+        const canMove = box.touchScroll == 1 && getMaxScrollIndex() > 0;
+        box.boxItemLineGroup.css.touchAction = canMove ? "pan-x" : "";
+    };
 
     box.setTitleCellWidth = function (titleCellIndex, width) { // [GOOD]
 
@@ -665,6 +677,7 @@ const SmartTable = function (params = {}) {
         itemLine.on("click", function (self) {
             // WHY: a row with no record is unseen, but its cells still take the mouse (their hover makes them clickable)
             if (!self.itemData) return;
+            if (isAfterTouchDrag()) return; // WHY: a finger that moved the rows did not press one
             if (box.canSelect == 1) {
                 box.selectItem(self.itemData);
                 box.elem.focus({ preventScroll: true }); // WHY preventScroll: the page must not move to the table
@@ -887,11 +900,12 @@ const SmartTable = function (params = {}) {
             // WHY: A mostly horizontal move is left to the browser (the horizontal scroll of the columns).
             if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
 
-            event.preventDefault();
-
             const step = event.deltaY > 0 ? 1 : -1;
             const newIndex = clampScrollIndex(box.startedItemIndexForScrolling + step);
+            // WHY after the check: at the first or the last row the wheel goes on to the page around it (it scrolls),
+            //     as in a list of the browser; the table stopped the page there
             if (newIndex === box.startedItemIndexForScrolling) return;
+            event.preventDefault();
 
             box.startedItemIndexForScrolling = newIndex;
             box.syncScrollPosition();
@@ -899,8 +913,10 @@ const SmartTable = function (params = {}) {
 
         }, { passive: false });
 
-        // DRAG: the center button of the vertical scroll.
-        box.btnScrollCenter.on("mousedown", function (self, event) {
+        // DRAG: the center button of the vertical scroll, with the mouse or a finger.
+        // WHY pointer events: a finger gives no mousedown when it drags; touchAction none: the page does not scroll under it
+        box.btnScrollCenter.css.touchAction = "none";
+        box.btnScrollCenter.on("pointerdown", function (self, event) {
 
             box.scrollVars.isDragging = true;
             box.scrollVars.startY = event.clientY;
@@ -910,13 +926,56 @@ const SmartTable = function (params = {}) {
 
         });
 
-        box.listenTo(window, "mousemove", function (self, event) {
+        box.listenTo(window, "pointermove", function (self, event) {
             dragScrollButton(event);
         });
-        box.listenTo(window, "mouseup", function () {
+        box.listenTo(window, "pointerup", function () {
+            stopScrollButtonDrag();
+        });
+        box.listenTo(window, "pointercancel", function () {
             stopScrollButtonDrag();
         });
 
+        // TOUCH: a finger drag over the rows moves them (applyTouchAction gives it the up and down moves)
+        box.boxItemLineGroup.on("pointerdown", startTouchDrag);
+        box.boxItemLineGroup.on("pointermove", moveTouchDrag);
+        box.boxItemLineGroup.on("pointerup", endTouchDrag);
+        box.boxItemLineGroup.on("pointercancel", endTouchDrag);
+
+    };
+
+    // *** TOUCH: the rows follow the finger, a row for every itemHeight px it moves.
+
+    const TOUCH_SLOP = 8; // px: a smaller move is a tap (a press on the row)
+    const TOUCH_CLICK_WAIT = 300; // ms after a drag: its click is not a press on the row
+    let touchDrag = null;
+
+    const startTouchDrag = function (self, event) {
+        if (event.pointerType !== "touch" || box.touchScroll != 1 || getMaxScrollIndex() === 0) return;
+        touchDrag = { id: event.pointerId, startY: event.clientY, startIndex: box.startedItemIndexForScrolling, isMoving: 0 };
+    };
+
+    const moveTouchDrag = function (self, event) {
+        if (!touchDrag || event.pointerId !== touchDrag.id) return;
+        const moveY = event.clientY - touchDrag.startY;
+        if (!touchDrag.isMoving && Math.abs(moveY) < TOUCH_SLOP) return;
+        touchDrag.isMoving = 1;
+        const rowHeight = Math.max(1, box.itemHeight);
+        const newIndex = clampScrollIndex(touchDrag.startIndex - Math.round(moveY / rowHeight));
+        if (newIndex === box.startedItemIndexForScrolling) return;
+        box.startedItemIndexForScrolling = newIndex;
+        box.syncScrollPosition();
+        box.refreshData();
+    };
+
+    const endTouchDrag = function (self, event) {
+        if (!touchDrag || event.pointerId !== touchDrag.id) return;
+        if (touchDrag.isMoving) box.touchDragEndTime = Date.now();
+        touchDrag = null;
+    };
+
+    const isAfterTouchDrag = function () {
+        return Date.now() - (box.touchDragEndTime || 0) < TOUCH_CLICK_WAIT;
     };
 
     const dragScrollButton = function (event) {
@@ -1533,6 +1592,13 @@ const SmartTable = function (params = {}) {
         box.wheelScroll = basic.isOn(enabled) ? 1 : 0;
     };
     // USAGE: smartTable.setWheelScroll(1)
+
+    // A finger drag over the rows moves them. 0: the finger is left to the page.
+    box.setTouchScroll = function (enabled) {
+        box.touchScroll = basic.isOn(enabled) ? 1 : 0;
+        applyTouchAction();
+    };
+    // USAGE: smartTable.setTouchScroll(0)
 
     // The height the rows share: the table without its title line and its info line
     const getRowsHeight = function () {

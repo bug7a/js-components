@@ -2,7 +2,7 @@
 
 /*
 
-Progress Bar - v26.09
+Progress Bar - v26.12
 
 UI COMPONENT TEMPLATE
 - A horizontal progress bar with a title and a value text.
@@ -186,12 +186,9 @@ const ProgressBar = function (params = {}) {
 
     // Change the bar size without animation. (Ex: from the moving bar to the value)
     const updateViewWithoutMotion = function () {
-        box.bar.setMotionNow("none");
-        box.secondBar.setMotionNow("none");
+        box.bar.dontMotion();
+        box.secondBar.dontMotion();
         updateView();
-        box.bar.elem.offsetWidth; // WHY: Apply the new width before the motion is turned on again.
-        box.bar.setMotionNow(getBarMotion());
-        box.secondBar.setMotionNow(getBarMotion());
     };
 
     // The second part fits in what the value leaves (value + secondValue <= maxValue)

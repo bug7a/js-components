@@ -333,7 +333,7 @@ const LeftMenu = function(params = {}) {
 
         if (!box) return; // WHY: remove() can be called twice (also by the parent's remove()).
         // WHY: page.onResize() is not cleaned by box.remove(). (box.onPageResize() is a window resize: not the same time.)
-        page.remove_onResize(resizeScrollableBox);
+        page.remove_onResize(queueResize);
 
         superRemove.call(box); // NOTE: basic.js remove(). It cleans all the events and the objects inside.
         box = null;
@@ -362,6 +362,7 @@ const LeftMenu = function(params = {}) {
         
         // Added at the bottom of the menu
         box.bottomBox.add(element);
+        resizeScrollableBox(); // (at once: the room of the scrolling items is right in the first frame)
 
         return element;
 
@@ -465,6 +466,19 @@ const LeftMenu = function(params = {}) {
             box.scrollableBox.height = box.height - (SPACE_BETWEEN * 2) - box.bottomBox.height - SPACE_BETWEEN;
         };
 
+        // WHY a frame later: a height set in the callback of a resize made the browser warn of a ResizeObserver loop
+        //     (components-test, every run). At create time and in addItemToBottom it is set at once.
+        let isResizeQueued = 0;
+        const queueResize = function() {
+            if (isResizeQueued) return;
+            isResizeQueued = 1;
+            requestAnimationFrame(function () {
+                isResizeQueued = 0;
+                if (!box) return;
+                resizeScrollableBox();
+            });
+        };
+
         // Menu container
         box.bottomBox = VGroup({
             align: "bottom left",
@@ -476,11 +490,9 @@ const LeftMenu = function(params = {}) {
         that.bottom = SPACE_BETWEEN;
         that.left = 0;
         that.color = "transparent";
-        box.bottomBox.onResize(function(self) {
-            resizeScrollableBox();
-        });
-
-        page.onResize(resizeScrollableBox);
+        box.bottomBox.onResize(queueResize);
+        page.onResize(queueResize);
+        resizeScrollableBox(); // (at once: the first view has its height, no frame without it)
 
     endGroup();
 

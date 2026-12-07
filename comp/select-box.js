@@ -2,7 +2,7 @@
 
 /*
 
-Select Box - v26.09
+Select Box - v26.12
 
 UI COMPONENT TEMPLATE
 - A dropdown select: a field that opens a list (popup) under or above it.
@@ -357,6 +357,8 @@ const SelectBox = function (params = {}) {
     // [var] Single: value or null. Multiple: array
     box.value = null;
 
+    let scrollBarWatch = null; // ScrollBar.whenNeeded(): the bar is made the first time the box scrolls
+
     // *** PRIVATE FUNCTIONS:
 
     const isMultiple = function () {
@@ -593,6 +595,7 @@ const SelectBox = function (params = {}) {
 
     const refreshScrollBar = function () {
         if (box.scrollBar) box.scrollBar.refreshScroll();
+        else if (scrollBarWatch) scrollBarWatch.check();
     };
 
     // *** THE ITEMLIST OF createItemView
@@ -1031,25 +1034,28 @@ const SelectBox = function (params = {}) {
         };
     };
 
-    // style.panel.motion: the panel fades and grows in.
+    // style.panel.motion: the panel fades and grows in (setMotion() when it is made).
     const showPanelWithMotion = function () {
         if (!_s.panel.motion) return;
         box.panel.clickable = 1;
-        box.panel.css.transition = "none";
-        box.panel.css.opacity = "0";
+        box.panel.dontMotion();
+        box.panel.opacity = 0;
         box.panel.css.transform = "scale(" + _s.panel.startScale + ")";
-        // WHY: Read a size, so the browser draws the start state before the transition is turned on.
-        void box.panel.elem.offsetHeight;
-        box.panel.css.transition = _s.panel.motion;
-        box.panel.css.opacity = "1";
-        box.panel.css.transform = "scale(1)";
+        box.panel.withMotion(showPanelOpenLook);
+    };
+
+    // WHY isOpen: a list closed in the wait of withMotion() stays closed.
+    const showPanelOpenLook = function (panel) {
+        if (!isOpen) return;
+        panel.opacity = 1;
+        panel.css.transform = "scale(1)";
     };
 
     // Returns 1 when the panel is hidden later (after its motion).
     const hidePanelWithMotion = function () {
         if (!_s.panel.motion) return 0;
         box.panel.clickable = 0; // WHY: A fading panel must not take a click.
-        box.panel.css.opacity = "0";
+        box.panel.opacity = 0;
         box.panel.css.transform = "scale(" + _s.panel.startScale + ")";
         box.after(_s.panel.motionDuration, function () {
             if (!isOpen) box.panel.visible = 0;
@@ -1387,7 +1393,7 @@ const SelectBox = function (params = {}) {
         // LABEL: Arrow
         const arrowSvg = (_s.arrow.icon === "unfold") ? SelectBox.getUnfoldSvg(_s.arrow.color, _s.arrow.size) : SelectBox.getArrowSvg(_s.arrow.color, _s.arrow.size);
         box.arrow = createSvgLabel(arrowSvg, _s.arrow.size);
-        box.arrow.css.transition = "transform 0.15s";
+        box.arrow.setMotion("transform 0.15s");
         box.arrow.opacity = _s.arrow.opacity;
         if (_s.arrow.marginRight) box.arrow.css.marginRight = _s.arrow.marginRight + "px";
 
@@ -1424,6 +1430,7 @@ const SelectBox = function (params = {}) {
     box.panel.boxShadow = _s.panel.shadow;
     box.panel.zIndex = PANEL_Z_INDEX;
     box.panel.tabIndex = -1;
+    if (_s.panel.motion) box.panel.setMotion(_s.panel.motion);
 
         // SEARCH: a SearchInput, or the own search box
         createSearchBox();
@@ -1457,9 +1464,13 @@ const SelectBox = function (params = {}) {
 
     // SCROLL BAR: on the list. It moves itself into the panel (the parent of the list) and sits over the list.
     // WHY: Created here, not in the panel: an object created in the panel (a group) would be a part of its layout.
+    // WHY made the first time it scrolls: made up front, it was most of the making of a short one (+40 - 180 %).
+    // WHY scale 1: style.scrollBar is scaled already (with the style of SelectBox).
     if (box.useScrollBar == 1 && typeof ScrollBar !== "undefined") {
-        // WHY scale 1: style.scrollBar is scaled already (with the style of SelectBox).
-        box.scrollBar = ScrollBar(Object.assign({ scrollableBox: box.list, scale: 1 }, _s.scrollBar));
+        const barParams = Object.assign({ scale: 1 }, _s.scrollBar);
+        const keepBar = function (bar) { box.scrollBar = bar; };
+        if (ScrollBar.whenNeeded) scrollBarWatch = ScrollBar.whenNeeded(box.list, { params: barParams, onCreate: keepBar });
+        else keepBar(ScrollBar(Object.assign({ scrollableBox: box.list }, barParams))); // (an older scroll-bar.js)
     }
 
     // *** OBJECT INIT CODE:

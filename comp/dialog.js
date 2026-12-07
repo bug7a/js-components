@@ -2,7 +2,7 @@
 
 /*
 
-Dialog - v26.10
+Dialog - v26.12
 
 A dialog window over the page: a title, a message, your fields (inputs) or any content, and buttons. The page under
 it waits (a modal dialog: a dark cover, the keyboard stays in the dialog).
@@ -20,6 +20,8 @@ NOTE: still in development: more style packages come; their buttons may be anima
   fields (comp/text-field.js, load it with comp/tooltip.js; without it a plain Input). A "primary" button checks
   them first: an error is written under the message and the field gets the focus. getValues() -> { key: value }.
 - content(dialog): any objects in the body (under the message).
+- A long body scrolls, with the bar of basic/scroll-bar.js (v26.12) when it is loaded before, made the first time it
+  scrolls (useScrollBar: 0 -> no bar).
 - setStatus(text, type): a line under the content: "error" (red), "success" (green) or "info" (gray).
 - Closes with a button, Escape, a click on the cover (closeOnCover) or close(). onClose(self, reason, buttonKey).
 - Keyboard: Tab stays in the dialog; the first field (else the primary button) gets the focus; the focus goes back to
@@ -32,7 +34,8 @@ NOTE: still in development: more style packages come; their buttons may be anima
   the icon in three tones of it (Dialog.ICON_TONES): a light circle, and in an "<svg" text the words LIGHT and STRONG
   are filled in with a light and a strong tone (a two-tone icon; currentColor is the strong tone). "": gray.
   CIRCLE in it is the color of the circle: a ring that cuts a part out (Ex: around the dot of a new mail).
-- Motion: the cover comes from nothing and the card rises 50 px while it comes (0.2 s); it goes at once; none with reduced motion.
+- Motion: the cover (box.cover, a layer under the card) fades in from nothing and the card rises 50 px while it comes
+  (0.2 s); it goes at once; none with reduced motion.
 - Style packages: "ozden" (default), "ozdenDark" (for a dark page; Dialog.confirm / alert / prompt take styleName too),
   "minimal", "minimalDark" (_designs/minimal-theme.htm: a card with a line, no shadow, the minimal buttons and fields).
   (Dialog.styles)
@@ -85,6 +88,7 @@ const DialogDefaults = {
     closeOnEscape: 1,
     autoOpen: 1,
     removeOnClose: 1, // 0: close() only hides it; open() shows it again
+    useScrollBar: 1, // basic/scroll-bar.js on a long body (when it is loaded before). 0: no bar (basic.css hides the bar of the browser).
     ariaLabel: "", // when there is no title
     variant: "", // "": the buttons in a row at the bottom; "centered": the texts in the middle, the buttons one under the other
     topIconFile: "", // "centered": the icon at the top (a file, or an "<svg" text drawn with currentColor or LIGHT / STRONG)
@@ -144,6 +148,7 @@ const DialogDefaults = {
                 },
             },
         },
+        scrollBar: {}, // The params of ScrollBar (basic/scroll-bar.js). {}: its own look, the bar of the pages of the kit.
         // A button that asks again (ask): its red look and its bubble (comp/tooltip.js) are the style.ask of
         // SmartButton (its default). A page or a package may give its own here:
         // ask: { button: { color, border, borderColor, boxShadow, textColor, iconFilter }, bubble, time }
@@ -186,7 +191,7 @@ const Dialog = function (params = {}) {
     const previousContainer = getDefaultContainerBox();
     setDefaultContainerBox(page);
 
-    // BOX: Component container (the cover)
+    // BOX: Component container (over the whole page: the cover and the card are in it)
     let box = startObject(params);
 
     // *** PRIVATE VARIABLES:
@@ -207,12 +212,18 @@ const Dialog = function (params = {}) {
     let busyRun = 0; // WHY: a Promise of a closed dialog must not close it after it is opened again
     let isCoverPressed = 0; // the mouse went down on the cover (not in the card)
     let openerElement = null; // the focus goes back here
+    let scrollBarWatch = null; // ScrollBar.whenNeeded() of the body
 
     // *** PUBLIC VARIABLES:
     box.buttonList = []; // { data, button } (button: the SmartButton)
     box.fieldList = []; // { data, input } (input: TextField or Input)
+    box.scrollBar = null; // The ScrollBar of the body, made the first time it scrolls (null before, or useScrollBar: 0)
 
     // *** PRIVATE FUNCTIONS:
+
+    const refreshScrollBar = function () {
+        if (box && scrollBarWatch) scrollBarWatch.check();
+    };
 
     const isReducedMotion = function () {
         return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -423,6 +434,29 @@ const Dialog = function (params = {}) {
         }
     };
 
+    // The cover comes from nothing, the card rises 50 px while it comes (both in 0.2 s); at once with reduced motion.
+    // dontMotion(): the start look is not a motion (a dialog opened again starts from it too); withMotion() waits until
+    // it is drawn and the motion of setMotion() is on.
+    const showWithMotion = function () {
+        box.cover.dontMotion();
+        box.card.dontMotion();
+        if (isReducedMotion()) {
+            showOpenLook(box.cover);
+            showOpenLook(box.card);
+            return;
+        }
+        box.cover.opacity = 0;
+        box.card.opacity = 0;
+        box.card.css = { transform: "translateY(" + OPEN_MOVE + "px)" };
+        box.cover.withMotion(showOpenLook);
+        box.card.withMotion(showOpenLook);
+    };
+
+    const showOpenLook = function (part) {
+        part.opacity = 1;
+        part.css = { transform: "none" };
+    };
+
     // The card is as wide as width, or as the screen (with a margin) on a small one
     const layout = function () {
         if (!box) return;
@@ -441,23 +475,7 @@ const Dialog = function (params = {}) {
         box.zIndex = _s.cover.zIndex + (Dialog.zCounter++) * 2; // WHY not stack.length: a dialog opened again went under an open one
         layout();
         box.visible = 1;
-
-        // The cover comes from nothing, the card rises 50 px while it comes (both in 0.2 s)
-        // WHY the cover color, not the opacity of the box: the card is in the box, it has its own fade.
-        if (!isReducedMotion()) {
-            box.setMotionNow("none");
-            box.card.setMotionNow("none");
-            box.color = "transparent";
-            box.card.opacity = 0;
-            box.card.css = { transform: "translateY(" + OPEN_MOVE + "px)" };
-            // WHY: the start look must be drawn before the motion is turned on
-            void box.elem.offsetHeight;
-            box.setMotionNow("background-color " + OPEN_TIME);
-            box.card.setMotionNow("opacity " + OPEN_TIME + " " + OPEN_CURVE + ", transform " + OPEN_TIME + " " + OPEN_CURVE);
-            box.color = _s.cover.color;
-            box.card.opacity = 1;
-            box.card.css = { transform: "none" };
-        }
+        showWithMotion();
 
         focusFirst();
         box.onOpen(box);
@@ -523,6 +541,7 @@ const Dialog = function (params = {}) {
         box.lblStatus.plainText = text || "";
         box.lblStatus.textColor = colors[type] || _s.status.infoColor;
         box.lblStatus.visible = text ? 1 : 0;
+        refreshScrollBar();
     };
     // USAGE: dialog.setStatus("Could not save.", "error") / dialog.setStatus("The title is saved.", "success")
 
@@ -530,6 +549,7 @@ const Dialog = function (params = {}) {
         box.titleText = text;
         setText(box.lblTitle, text);
         box.lblTitle.visible = text ? 1 : 0;
+        refreshScrollBar();
         box.card.aria = { labelledby: text ? box.lblTitle.elem.id : null, label: text ? null : (box.ariaLabel || null) };
     };
 
@@ -537,6 +557,7 @@ const Dialog = function (params = {}) {
         box.messageText = text;
         setText(box.lblMessage, text);
         box.lblMessage.visible = text ? 1 : 0;
+        refreshScrollBar();
         box.card.aria = { describedby: text ? box.lblMessage.elem.id : null };
     };
 
@@ -632,13 +653,18 @@ const Dialog = function (params = {}) {
         return icon;
     };
 
-    box.color = _s.cover.color;
     // WHY: "absolute", not "fixed": the cover is on page, as big as page (page never scrolls). page.fit() / page.zoom give
     //      <body> a transform, and a fixed box inside a transformed one is measured on it (a 0 px high body: the
     //      dialog is not seen).
     box.css = { position: "absolute" };
     box.elem.style.display = "block"; // WHY: visible keeps the display type: without it, visible: 1 does not show it again
     box.clickable = 1;
+
+    // BOX: The cover (the dark ground over the page), under the card
+    // WHY a layer that fades, not a background-color motion of the box: WebKit (Safari, the window of Tauri on macOS)
+    //     drew that motion twice while the card moved in the box: the page went darker than the cover, then jumped back.
+    box.cover = Box(0, 0, "100%", "100%", { color: _s.cover.color });
+    box.cover.setMotion("opacity " + OPEN_TIME);
 
     // GROUP: The card in the middle
     box.layoutGroup = HGroup({ width: "100%", height: "100%", align: "center center", clipContent: 0 });
@@ -661,20 +687,23 @@ const Dialog = function (params = {}) {
         });
         box.card.css = { alignItems: "stretch", maxHeight: "calc(100% - " + (_s.card.margin * 2) + "px)", outline: "none" };
         box.card.aria = { modal: "true" };
+        box.card.setMotion("opacity " + OPEN_TIME + " " + OPEN_CURVE + ", transform " + OPEN_TIME + " " + OPEN_CURVE);
 
             // GROUP: Body (the title, the message, the fields, the content, the status); it scrolls when it is long
             box.body = VGroup({ width: "100%", height: "auto", align: "left top", gap: _s.card.gap, padding: _s.card.padding, clipContent: 0 });
             box.body.css = { alignItems: "stretch", flex: "1 1 auto", minHeight: "0px", overflowX: "hidden" };
             box.body.scrollY = 1;
+            // WHY flexShrink 0 on every part of the body: it is a flex column that scrolls; a long content made the
+            //     title and the message shrink to 0 px (hidden) instead of scrolling.
 
                 if (isCentered && box.topIconFile) createTopIcon();
 
                 // LABEL: Title
-                box.lblTitle = Label({ ..._s.title, width: "100%", textAlign: textAlign, css: { overflowWrap: "anywhere" } });
+                box.lblTitle = Label({ ..._s.title, width: "100%", textAlign: textAlign, css: { overflowWrap: "anywhere", flexShrink: "0" } });
                 box.lblTitle.elem.id = id + "-title";
 
                 // LABEL: Message
-                box.lblMessage = Label({ fontSize: _s.message.fontSize, textColor: _s.message.textColor, width: "100%", textAlign: textAlign, css: { whiteSpace: "normal", lineHeight: String(_s.message.lineHeight), textWrap: "balance", overflowWrap: "anywhere" } });
+                box.lblMessage = Label({ fontSize: _s.message.fontSize, textColor: _s.message.textColor, width: "100%", textAlign: textAlign, css: { whiteSpace: "normal", lineHeight: String(_s.message.lineHeight), textWrap: "balance", overflowWrap: "anywhere", flexShrink: "0" } });
                 box.lblMessage.elem.id = id + "-message";
 
                 // GROUP: Fields and content
@@ -687,7 +716,7 @@ const Dialog = function (params = {}) {
                 }
 
                 // LABEL: Status (an error of a field, a message of the page)
-                box.lblStatus = Label({ fontSize: _s.status.fontSize, bold: 1, width: "100%", textAlign: textAlign, css: { whiteSpace: "normal", minHeight: STATUS_MIN_HEIGHT + "px" } });
+                box.lblStatus = Label({ fontSize: _s.status.fontSize, bold: 1, width: "100%", textAlign: textAlign, css: { whiteSpace: "normal", minHeight: STATUS_MIN_HEIGHT + "px", flexShrink: "0" } });
                 box.lblStatus.role = "status";
 
             endGroup();
@@ -704,6 +733,13 @@ const Dialog = function (params = {}) {
         endGroup();
 
     endGroup();
+
+    // SCROLL BAR: made the first time the body scrolls (most dialogs never do). It sits over the body, in the card.
+    // WHY: basic.css hides the bar of the browser, so a long body gave no sign that it scrolls.
+    if (box.useScrollBar == 1 && typeof ScrollBar !== "undefined" && ScrollBar.whenNeeded) {
+        const keepBar = function (bar) { box.scrollBar = bar; };
+        scrollBarWatch = ScrollBar.whenNeeded(box.body, { params: _s.scrollBar, onCreate: keepBar });
+    }
 
     // *** OBJECT INIT CODE:
 
@@ -920,6 +956,7 @@ Dialog.styles = {
         // WHY these colors: the errorColor and successColor of ozden are deepened for white; on this card they are too dark.
         status: { errorColor: "#FF9F93", infoColor: White(0.6), successColor: "#7FE3B5" },
         footer: { color: "#1C1C1B", lineColor: White(0.1) },
+        scrollBar: { bar_color: "#CFCFCD", bar_mouseOverColor: "#CFCFCD" },
         fieldStyleName: "ozdenDark",
         centered: {
             iconArea: { color: "#232322" },
@@ -959,6 +996,7 @@ Dialog.createMinimalStyle = function (colors) {
         status: { fontSize: 12, errorColor: colors.danger, infoColor: colors.softText, successColor: colors.success },
         footer: { color: "transparent", lineColor: "transparent", padding: [16, 14], gap: 8, buttonHeight: 28, iconButtonWidth: 28 },
         fieldStyleName: colors.fieldName,
+        scrollBar: { bar_color: colors.text, bar_mouseOverColor: colors.text, bar_width: 3, bar_mouseOverWidth: 4, showDots: 0 },
         centered: {
             iconArea: { height: 76, color: colors.ground, round: 4 },
             iconCircle: { size: 56, color: colors.iconCircle },

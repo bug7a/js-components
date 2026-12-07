@@ -2,7 +2,7 @@
 
 /*
 
-Tap Effect - v26.11
+Tap Effect - v26.12
 
 A soft circle where the screen is tapped. A black circle
 (80 px, opacity 0.05) comes in the middle of the tap, fades to 0 in 0.2 s (it starts 50 ms after the tap) and goes
@@ -66,8 +66,9 @@ const TapEffect = function (params = {}) {
     let box = startObject(params);
 
     // *** PRIVATE VARIABLES:
-    const FADE_START_TIME = 50; // ms: the circle is seen whole for a moment, then it fades
-    const REMOVE_TIME = FADE_START_TIME + box.duration * 1000; // ms: the end of the fade
+    // ms: the end of the fade (withMotion() starts it after its wait: the circle is seen whole for a moment)
+    const WITH_MOTION_WAIT = 50; // ms: withMotion() of basic.js runs its change this much later
+    const REMOVE_TIME = WITH_MOTION_WAIT + box.duration * 1000;
 
     // *** PUBLIC FUNCTIONS:
 
@@ -86,12 +87,11 @@ const TapEffect = function (params = {}) {
 
     box.round = box.size / 2;
     box.clickable = 0; // WHY: it never catches a tap
-    // WHY setMotionNow: a new object has no look before, so nothing moves at its first view.
-    box.setMotionNow("opacity " + box.duration + "s");
+    box.setMotion("opacity " + box.duration + "s");
 
     // *** OBJECT INIT CODE:
 
-    box.after(FADE_START_TIME, function (self) { self.opacity = 0; });
+    box.withMotion(function (self) { self.opacity = 0; });
     box.after(REMOVE_TIME, function (self) { self.remove(); });
 
     return endObject(box);

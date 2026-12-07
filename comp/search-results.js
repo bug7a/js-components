@@ -152,6 +152,8 @@ const SearchResults = function (params = {}) {
     const SECTION_SPACE = "4px";    // Above a group header and the hint
     const MIN_LIST_HEIGHT = 60;     // px: the list is not made shorter than this to fit the screen (it scrolls)
 
+    let scrollBarWatch = null; // ScrollBar.whenNeeded(): the bar is made the first time the box scrolls
+
     // *** PRIVATE FUNCTIONS:
 
     // Creates the content of the list again.
@@ -321,6 +323,7 @@ const SearchResults = function (params = {}) {
         box.height = height;
 
         if (box.scrollBar) box.scrollBar.refreshScroll();
+        else if (scrollBarWatch) scrollBarWatch.check();
 
     };
 
@@ -539,8 +542,12 @@ const SearchResults = function (params = {}) {
     };
 
     // SCROLL BAR: basic/scroll-bar.js instead of the scrollbar of the browser.
+    // WHY made the first time it scrolls: made up front, it was most of the making of a short one (+40 - 180 %).
     if (box.useScrollBar == 1 && typeof ScrollBar !== "undefined") {
-        box.scrollBar = ScrollBar(Object.assign({ scrollableBox: box.scrollBox, neverHide: 0, showDots: 0 }, _s.scrollBar));
+        const barParams = Object.assign({ neverHide: 0, showDots: 0 }, _s.scrollBar);
+        const keepBar = function (bar) { box.scrollBar = bar; };
+        if (ScrollBar.whenNeeded) scrollBarWatch = ScrollBar.whenNeeded(box.scrollBox, { params: barParams, onCreate: keepBar });
+        else keepBar(ScrollBar(Object.assign({ scrollableBox: box.scrollBox }, barParams))); // (an older scroll-bar.js)
     }
 
     // *** OBJECT INIT CODE:

@@ -2,7 +2,7 @@
 
 /*
 
-JsonEditor - v26.11
+JsonEditor - v26.12
 
 UI COMPONENT
 - A list or an object of JSON written in a table: the items of a menu, the products of a shop, the settings of a
@@ -17,6 +17,7 @@ UI COMPONENT
 - Paste: a block of a spreadsheet (from the chosen cell), or a JSON list (its items become rows).
   Cmd/Ctrl+C copies the chosen rows as lines of cells.
 - The JSON view shows the same value as a text. A text that is not JSON says where its fault is; the table waits.
+  showViewSwitch: 0 hides its switch: a page that shows the text in a view of its own.
 - Its own undo (Cmd/Ctrl+Z, Shift for redo) and a search of the rows. Only the rows in sight are drawn, so a list of
   thousands of rows opens at once.
 - The functions of the rows (onClick...) stay in their rows: a table and a JSON text can not hold their code.
@@ -96,6 +97,7 @@ const JsonEditorDefaults = {
     columns: [], // [A COLUMN] (See A COLUMN above): the columns of an empty list; the kind and the choices of a column
     showTitleBar: "auto", // "auto": when there is a title, a note or a table opened in a cell. 1: always
     showHint: 1, // The keys of the cells at the bottom
+    showViewSwitch: 1, // Table | JSON and the copy of the JSON at the top right. 0: the page shows the text itself (a Text view of its own)
     pictureBase: "", // The address the relative pictures of the cells are read from. "": the page
     ariaLabel: "", // "": the titleText
     texts: {
@@ -921,7 +923,8 @@ const JsonEditor = function (params = {}) {
             lineHeight: "0",
         });
         btn.shrink = 0;
-        btn.css = { display: "flex", alignItems: "center", justifyContent: "center", transition: "background-color 0.12s" };
+        btn.css = { display: "flex", alignItems: "center", justifyContent: "center" };
+        btn.setMotion("background-color 0.12s");
         btn.role = "button";
         btn.aria = { label: box.texts.columnMenu };
         btn.elem.title = box.texts.columnMenu;
@@ -1992,6 +1995,8 @@ const JsonEditor = function (params = {}) {
                 viewSwitchHolder.shrink = 0;
                 endGroup();
             endGroup();
+            // WHY after its children: a group hidden before them does not lay them out
+            if (!basic.isOn(box.showViewSwitch)) viewTools.visible = 0;
         endGroup();
         tableTools = [btnAddRow, rowTools, historyTools, searchHolder];
         drawViewSwitch();
@@ -2863,7 +2868,8 @@ JsonEditor.textButton = function (htmlText, look, onPress) {
         cursor: "pointer",
     });
     btn.shrink = 0;
-    btn.css = { padding: "0px 10px", display: "flex", alignItems: "center", justifyContent: "center", whiteSpace: "nowrap", transition: "background-color 0.12s" };
+    btn.css = { padding: "0px 10px", display: "flex", alignItems: "center", justifyContent: "center", whiteSpace: "nowrap" };
+    btn.setMotion("background-color 0.12s");
     btn.role = "button";
     btn.tabIndex = 0;
     btn.setFocusRing(look.ringColor);
@@ -2896,7 +2902,8 @@ JsonEditor.iconButton = function (iconName, nameText, look, onPress, size = Json
         lineHeight: "0",
     });
     btn.shrink = 0;
-    btn.css = { display: "flex", alignItems: "center", justifyContent: "center", transition: "background-color 0.12s, opacity 0.12s" };
+    btn.css = { display: "flex", alignItems: "center", justifyContent: "center" };
+    btn.setMotion("background-color 0.12s, opacity 0.12s");
     btn.role = "button";
     btn.aria = { label: nameText };
     btn.elem.title = nameText;

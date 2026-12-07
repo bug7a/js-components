@@ -2,7 +2,7 @@
 
 /*
 
-UIEffects - v26.09
+UIEffects - v26.12
 
 Button, hover and attention effects for basic.js objects (Button, Box, groups, Label, Input, Icon).
 - No CSS file. The effects set the styles of the object and use the Web Animations API.
@@ -939,10 +939,11 @@ UIEffects._clearParts = function (obj, id) {
 };
 
 // Adds the missing properties to the transition of the object. It keeps the existing ones (setMotion).
+// WHY setMotionNow: the change of the state comes right after it and must move (setMotion() waits); and the object
+//     keeps it as its motion, so its own dontMotion() and withMotion() bring back the properties of the effect too.
 UIEffects._addMotion = function (obj, props, duration) {
     if (!props.length) return;
-    const elem = obj.elem;
-    const current = elem.style.transition || "";
+    const current = UIEffects._getMotion(obj);
     if (/(^|,)\s*all(\s|,|$)/.test(current)) return;
     // WHY: Split by the commas that are not in parentheses: cubic-bezier(0.25, 0.8, 0.25, 1)
     const parts = (current) ? current.split(/,(?![^(]*\))/) : [];
@@ -956,7 +957,16 @@ UIEffects._addMotion = function (obj, props, duration) {
             isChanged = 1;
         }
     });
-    if (isChanged) elem.style.transition = items.join(", ");
+    if (isChanged) obj.setMotionNow(items.join(", "));
+};
+
+// The transition of the object: its motion (setMotion), or else the one written in its style (css).
+// WHY not the style first: dontMotion() writes "none" there for a moment; the motion of the object is the one to keep.
+UIEffects._getMotion = function (obj) {
+    const motion = obj.getMotion() || "";
+    if (motion && motion !== "none") return motion;
+    const written = obj.elem.style.transition || "";
+    return (written === "none") ? "" : written;
 };
 
 // A layer on the object for ripple, shine, spotlight and the tilt glare. (Not possible in <img> and <input>.)

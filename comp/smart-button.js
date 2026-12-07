@@ -2,9 +2,10 @@
 
 /*
 
-Smart Button - v26.11
+Smart Button - v26.12
 
-THE DEFAULT BUTTON of new pages and projects.
+THE DEFAULT BUTTON of new pages and projects. The same button many times (in every card or row of a long list):
+comp/light-button.js (LightButton: its looks and tones, without the parts that cost).
 
 THE MODEL PAGE: 02-comp-examples/smart-button.htm: new pages and projects take their buttons from it.
 The other samples: smart-button-alternatif.htm (pill and outlined with the colors of the page), smart-button-3-ozden.htm
@@ -31,7 +32,8 @@ The other samples: smart-button-alternatif.htm (pill and outlined with the color
      style: { box: { color: "#9DC7B5" }, hover: { color: "#91BCA9" } }
   Pressed, a button gets a little smaller and darker (animated: 1, style.press): a press has no color of its own.
 - AN ICON BUTTON: labelText: "" -> the icon in the middle, no room at the sides; with no width it is a square
-  (44 x 44). The same template and tone as a text button. Give it an ariaLabel.
+  (44 x 44). The same template and tone as a text button. Give it an ariaLabel. setLabelText("") makes a text button
+  an icon button, and a text makes it a text button again (Ex: the names of a bar that go in a narrow window).
   An "auto" height keeps the room of style.layout.padding (Ex: padding [10, 10] -> 44 x 44).
 - HEIGHT: 44 by default (40 looked narrow); every template, pill and outlined too. An icon on
   top of a text makes it "auto" (as high as its padding and content).
@@ -190,8 +192,11 @@ const SmartButton = function (params = {}) {
     mergeIntoIfMissing(params, SmartButtonDefaults);
     // AN ICON BUTTON (no text): a square when no width is given.
     // WHY only with a number height: an "auto" one is as big as its padding and its icon (Ex: 10 + 24 + 10)
-    const isIconButton = !hasText && (typeof params.height === "number");
-    if (isIconButton && params.width === "auto") params.width = params.height;
+    const isAutoWidth = (params.width === "auto");
+    const isNumberHeight = (typeof params.height === "number");
+    const squareSize = params.height; // WHY not box.height later: a hidden button measures 0
+    let isIconButton = !hasText && isNumberHeight; // setLabelText() changes it
+    if (isIconButton && isAutoWidth) params.width = params.height;
 
     // BOX: Component container
     const box = startObject(params);
@@ -207,7 +212,6 @@ const SmartButton = function (params = {}) {
     let isHover = 0;
     let isPressed = 0;
     let isSpaceDown = 0; // Space went down on this button (it presses when it goes up, like a real button)
-    let isMotionStarted = 0; // the transitions are on after the first view (startMotion)
 
     // *** PRIVATE FUNCTIONS:
 
@@ -298,6 +302,22 @@ const SmartButton = function (params = {}) {
         box.layout.css = { paddingLeft: Math.max(0, padding - trim) + "px" };
     };
 
+    // The size of the kind of the button, after setLabelText(): with no width given, an icon button is a square and a
+    // text button is as wide as its content
+    const paintKind = function () {
+        isIconButton = !box.labelText && isNumberHeight;
+        if (!isAutoWidth) return;
+        box.width = isIconButton ? squareSize : "auto";
+        box.layout.width = isIconButton ? "100%" : "auto";
+    };
+
+    // LABEL: The text, after the icon (made when the button has a text: at create or by setLabelText())
+    const createLabel = function () {
+        box.label = createIn(box.layout, function () { return Label(0, 0, box.style.label); });
+        box.label.css.whiteSpace = "nowrap";
+        setText(box.label, box.labelText);
+    };
+
     // The style on the objects (box, layout, icon, label, focus ring); render() gives the colors of the state.
     const applyStyle = function () {
         const _s = box.style;
@@ -385,27 +405,13 @@ const SmartButton = function (params = {}) {
 
     // *** THE MOTION
 
-    // The transitions: the press (animated: 1, not with reduced motion) and the color under the mouse (always)
-    // WHY not setMotion(): it starts after a timer, and the press must answer the first click
+    // The transitions: the press (animated: 1, not with reduced motion) and the color under the mouse (always).
+    // setMotion() puts them on a moment later: a state set while the button is made (Ex: setEnabled(0) right after a
+    // Dialog is made) is drawn at once, not as a move from its first look
     const applyAnimated = function () {
-        if (!isMotionStarted) return; // (startMotion turns them on)
         const time = box.style.press.time + "s";
         const pressMotion = isMotionOn() ? "transform " + time + ", filter " + time + ", box-shadow " + time + ", " : "";
-        box.setMotionNow(pressMotion + STILL_MOTION);
-    };
-
-    // The transitions start after the first view: a state set while the button is made (Ex: setEnabled(0) right
-    // after a Dialog is made) is drawn at once, not as a move from its first look (the Save
-    // button of a dialog turned from blue to gray when the dialog opened)
-    // WHY the frame and the read: the look of now must be the start of a transition, not the look before it
-    const startMotion = function () {
-        requestAnimationFrame(function () {
-            if (box._isRemoved) return;
-            void box.elem.offsetWidth; // (the browser takes the look of now)
-            isMotionStarted = 1;
-            box.layout.setMotionNow(WAITING_MOTION);
-            applyAnimated();
-        });
+        box.setMotion(pressMotion + STILL_MOTION);
     };
 
     // *** WAITING
@@ -469,9 +475,23 @@ const SmartButton = function (params = {}) {
 
     box.isAsking = 0; // 1: the first click of ask was made, the button is red
 
+    // "" makes an icon button (no label, a square when no width was given), a text makes a text button again (Ex: the
+    // names of a bar that go in a narrow window)
     box.setLabelText = function (text) {
-        box.labelText = text;
-        if (box.label) setText(box.label, text);
+        box.labelText = (text === undefined || text === null) ? "" : String(text);
+        const hadLabel = Boolean(box.label);
+        if (box.labelText && !box.label) createLabel();
+        if (!box.labelText && box.label) {
+            box.label.remove();
+            box.label = null;
+        }
+        if (box.label) setText(box.label, box.labelText);
+        // WHY only for a new kind: a new text of a text button keeps what the page changed on the button after it
+        if (Boolean(box.label) !== hadLabel) {
+            paintKind();
+            box.layout.props(box.style.layout);
+            paintPadding();
+        }
         render(); // (the label read by a screen reader)
     };
  // USAGE: button.setLabelText("Save")
@@ -485,7 +505,9 @@ const SmartButton = function (params = {}) {
     box.setAnimated = function (value) {
         box.animated = basic.isOn(value) ? 1 : 0;
         applyAnimated();
-        render(); // WHY: a button pressed now loses its press look with animated: 0
+        // WHY: a button pressed now loses its press look at once (the transitions of animated: 0 come a moment later)
+        if (box.animated != 1) box.dontMotion();
+        render();
     };
     // USAGE: get: button.animated, set: button.setAnimated(0)
 
@@ -603,20 +625,16 @@ const SmartButton = function (params = {}) {
         }
 
         // LABEL: only when there is a text
-        if (box.labelText) {
-            box.label = Label(0, 0, box.style.label);
-            setText(box.label, box.labelText);
-            box.label.css.whiteSpace = "nowrap";
-        }
+        if (box.labelText) createLabel();
 
     endAutoLayout();
     // (the waiting cover: createWaitingCover(), at the first wait)
 
     // *** OBJECT INIT CODE:
 
-    // WHY the look before the transitions: nothing fades in at the first view
     applyStyle();
-    startMotion();
+    box.layout.setMotion(WAITING_MOTION);
+    applyAnimated();
 
     box.on("click", function (self, event) {
         press(event);

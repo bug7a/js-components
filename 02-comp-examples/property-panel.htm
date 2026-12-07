@@ -7,8 +7,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <!-- LIBRARY FILES -->
-    <link rel="preload" href="../basic/font/open-sans/OpenSans-Regular.ttf" as="font" crossorigin="anonymous">
-    <link rel="preload" href="../basic/font/open-sans/OpenSans-Bold.ttf" as="font" crossorigin="anonymous">
+    <link rel="preload" href="../basic/font/open-sans/OpenSans-Regular.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+    <link rel="preload" href="../basic/font/open-sans/OpenSans-Bold.woff2" as="font" type="font/woff2" crossorigin="anonymous">
     <link rel="stylesheet" type="text/css" href="../basic/basic.min.css">
     <script src="../basic/basic.min.js" type="text/javascript" charset="utf-8"></script>
     <script src="../basic/scroll-bar.js" type="text/javascript" charset="utf-8"></script>
@@ -22,76 +22,106 @@
         /* Bismillah */
 
         // *** VARIABLES:
-        let panel, canvas, lblText, lblLog;
+        let panel, canvas, group, lblLog;
         const logLines = [];
         const MAX_LOG_LINES = 10;
         const MIN_PAGE_WIDTH = 720; // px: the canvas and the panel need it; a narrower window (a phone) shows the page smaller
         const CANVAS_COLOR = "#161615";
         const SELECTION_COLOR = "#65A293";
+        const GROUP_COLOR = "#2A2A28";
+        const ITEM_COLORS = ["#65A293", "#E0A458", "#7A8CC8"];
 
-        // The JSON of the panel. Every item: type, key, value and its own settings.
+        // The small button at the end of a field (item.button): an SVG of 14 px from a path of 16 x 16.
+        const buttonIcon = function (path) {
+            return '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="' + path + '"/><\/svg>';
+        };
+
+        const GAP_ICON = buttonIcon("M2.5 3v10M13.5 3v10M5.5 8h5M7 6.5L5.5 8 7 9.5M9 6.5l1.5 1.5L9 9.5");
+        const SIDES_ICON = buttonIcon("M2.5 2.5h11v11h-11zM6 6h4v4H6z");
+        const CORNERS_ICON = buttonIcon("M5.5 3.5h5a3 3 0 0 1 3 3v3a3 3 0 0 1-3 3h-5a3 3 0 0 1-3-3v-3a3 3 0 0 1 3-3z");
+        const SLIDER_ICON = buttonIcon("M2 5h6.5M11.5 5H14M2 11h2.5M7.5 11H14M8.5 3.5v3h3v-3zM4.5 9.5v3h3v-3z");
+        const SHADOW_ICON = buttonIcon("M2.5 2.5h8.5v8.5H2.5zM13.5 5.5v8h-8");
+        const MOTION_ICON = buttonIcon("M2 12.5C7 12.5 7 3.5 14 3.5");
+        const CODE_ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5"/><\/svg>';
+
+        // The menus of the size and the distance fields
+        const SIZE_OPTIONS = [
+            { value: "auto", text: "auto (hug)" },
+            { value: "100%", text: "fill (100%)" },
+            { value: "calc(100% - 20px)", text: "100% − 20px" },
+            { value: "50%", text: "50%" },
+        ];
+        const DISTANCE_OPTIONS = [
+            { value: "0", text: "0" },
+            { value: "50%", text: "50%" },
+            { value: "calc(100% - 20px)", text: "100% − 20px" },
+        ];
+
+        // A typed size ("100%", "auto", "calc(100% - 20px)") -> the value, or undefined (the old value comes back).
+        const parseSizeText = function (typed) {
+            const text = String(typed).trim();
+            if (CSS.supports("width", text)) return text;
+            return undefined;
+        };
+
+        // A typed list ("14, 10") -> "14, 10", or one number; undefined when it is not a list of numbers.
+        const parseListText = function (typed) {
+            const values = String(typed).trim().split(/[\s,;]+/).filter(Boolean).map(Number);
+            if (!values.length || values.some(isNaN)) return undefined;
+            if (values.length === 1) return values[0];
+            return values.join(", ");
+        };
+
+        // The JSON of the panel: the properties of a VGroup, as basic.js Designer shows them. Every item: type, key,
+        // value and its own settings.
         const PANEL_DATA = {
-            tabs: [
-                { key: "properties", text: "Properties" },
-                { key: "events", text: "Events" },
-            ],
-            activeTab: "properties",
-            headerItem: {
-                key: "device",
-                type: "select",
-                value: "desktop",
-                options: [
-                    { value: "desktop", text: "Desktop" },
-                    { value: "tablet", text: "Tablet" },
-                    { value: "phone", text: "Phone" },
-                ],
-            },
-            title: "Label",
-            titleActions: [
-                { key: "duplicate", icon: "copy", hint: "Duplicate" },
-                { key: "remove", icon: "trash", hint: "Remove" },
-                { key: "more", icon: "more", hint: "More" },
-            ],
+            headerTitle: "group · VGroup",
+            headerItem: { key: "openCode", type: "iconButton", icon: CODE_ICON, hint: "Open the code", toggle: 0 },
             sections: [
                 {
-                    key: "position",
-                    title: "Position",
+                    key: "name",
+                    items: [
+                        { key: "name", type: "text", label: "Name", value: "group", placeholder: "No name in the code", hint: "The name of the object in the code", span: "full" },
+                    ],
+                },
+                {
+                    key: "group",
+                    title: "Auto layout",
                     items: [
                         [
                             {
-                                key: "alignH", type: "segmented", label: "Alignment",
+                                key: "flow", type: "segmented", label: "Direction", value: "vertical",
                                 options: [
-                                    { value: "left", icon: "alignLeft", hint: "Align left" },
-                                    { value: "center", icon: "alignCenterH", hint: "Align horizontal centers" },
-                                    { value: "right", icon: "alignRight", hint: "Align right" },
+                                    { value: "horizontal", icon: "flowHorizontal", hint: "Horizontal (side by side)" },
+                                    { value: "vertical", icon: "flowVertical", hint: "Vertical (one under the other)" },
                                 ],
                             },
+                            { key: "wrap", type: "iconButton", icon: "wrap", hint: "Wrap to the next line", toggle: 1, value: false },
+                        ],
+                        [
+                            { key: "align", type: "alignGrid", label: "Align", value: "left top" },
                             {
-                                key: "alignV", type: "segmented",
+                                key: "justify", type: "select", label: "Spacing", value: "",
                                 options: [
-                                    { value: "top", icon: "alignTop", hint: "Align top" },
-                                    { value: "middle", icon: "alignCenterV", hint: "Align vertical centers" },
-                                    { value: "bottom", icon: "alignBottom", hint: "Align bottom" },
+                                    { value: "", text: "Packed" },
+                                    { value: "space-between", text: "Space between" },
+                                    { value: "space-around", text: "Space around" },
+                                    { value: "space-evenly", text: "Space evenly" },
                                 ],
                             },
                         ],
                         [
-                            { key: "x", type: "number", label: "Position", prefix: "X", value: 396 },
-                            { key: "y", type: "number", prefix: "Y", value: 668 },
-                            { key: "absolute", type: "iconButton", icon: "frame", toggle: 1, value: true, hint: "Absolute position" },
-                        ],
-                        [
-                            { key: "constraints", type: "constraints", label: "Anchors", value: { horizontal: "left", vertical: "top" } },
-                        ],
-                        [
-                            { key: "rotation", type: "number", label: "Rotate", icon: "angle", value: 0, unit: "°", min: -360, max: 360 },
                             {
-                                key: "transform", type: "segmented",
-                                options: [
-                                    { value: "rotate90", icon: "rotate", hint: "Rotate 90°" },
-                                    { value: "flipH", icon: "flipH", hint: "Flip horizontal" },
-                                    { value: "flipV", icon: "flipV", hint: "Flip vertical" },
-                                ],
+                                key: "gap", type: "number", label: "Gap", prefix: "G", value: 12, min: 0,
+                                hint: "Gap: 8, or x, y (12, 8): x between the items of a line, y between the lines (wrap)",
+                                commaIsList: 1, parseText: parseListText,
+                                button: { icon: GAP_ICON, hint: "X and Y" },
+                            },
+                            {
+                                key: "padding", type: "number", label: "Padding", prefix: "P", value: 16, min: 0,
+                                hint: "Padding: 14, or x, y (14, 10), or left, top, right, bottom (14, 10, 6, 2)",
+                                commaIsList: 1, parseText: parseListText,
+                                button: { icon: SIDES_ICON, hint: "Its four sides" },
                             },
                         ],
                     ],
@@ -99,73 +129,127 @@
                 {
                     key: "size",
                     title: "Size",
+                    mark: 1,
+                    items: [
+                        [
+                            { key: "width", type: "combo", label: "Width", prefix: "W", value: 260, min: 0, options: SIZE_OPTIONS, parseText: parseSizeText },
+                            { key: "height", type: "combo", label: "Height", prefix: "H", value: "auto", min: 0, options: SIZE_OPTIONS, parseText: parseSizeText },
+                        ],
+                    ],
+                },
+                {
+                    key: "position",
+                    title: "Position",
+                    mark: 1,
                     items: [
                         {
-                            key: "resizing", type: "segmented", label: "Sizing", span: 2, value: "autoWidth",
+                            key: "positioning", type: "segmented", label: "Positioning", value: "manual", span: 2,
                             options: [
-                                { value: "autoWidth", icon: "hugWidth", hint: "Auto width" },
-                                { value: "autoHeight", icon: "fixedWidth", hint: "Auto height" },
-                                { value: "fixed", icon: "autoHeight", hint: "Fixed size" },
+                                { value: "auto", text: "Auto", hint: "In the flow of its container (a group places it)" },
+                                { value: "manual", text: "Manual", hint: "At a distance from the sides of its container" },
                             ],
                         },
                         [
-                            { key: "w", type: "number", label: "Width", prefix: "W", value: 40, min: 1, enabled: 0 },
-                            { key: "h", type: "number", label: "Height", prefix: "H", value: 22, min: 1, enabled: 0 },
-                            { key: "clipContent", type: "iconButton", icon: "clip", toggle: 1, value: false, accent: 0, hint: "Clip content" },
+                            {
+                                key: "hAnchor", type: "segmented", label: "Horizontal", value: "left", span: 100,
+                                options: [
+                                    { value: "left", text: "Left", hint: "The distance from the left side" },
+                                    { value: "right", text: "Right", hint: "The distance from the right side" },
+                                ],
+                            },
+                            { key: "hDistance", type: "combo", label: "", prefix: "constraintH", value: 20, span: 108, options: DISTANCE_OPTIONS, parseText: parseSizeText, hint: "The distance from that side (drag the arrows to change it)" },
+                        ],
+                        [
+                            {
+                                key: "vAnchor", type: "segmented", label: "Vertical", value: "top", span: 100,
+                                options: [
+                                    { value: "top", text: "Top", hint: "The distance from the top side" },
+                                    { value: "bottom", text: "Bottom", hint: "The distance from the bottom side" },
+                                ],
+                            },
+                            { key: "vDistance", type: "combo", label: "", prefix: "constraintV", value: 300, span: 108, options: DISTANCE_OPTIONS, parseText: parseSizeText, hint: "The distance from that side (drag the arrows to change it)" },
+                        ],
+                        {
+                            key: "snap", type: "segmented", label: "Snap to the parent", span: 2,
+                            options: [
+                                { value: "left", icon: "alignLeft", hint: "To the left side (Left 0)" },
+                                { value: "centerH", icon: "alignCenterH", hint: "To the middle, horizontally" },
+                                { value: "right", icon: "alignRight", hint: "To the right side (Right 0)" },
+                                { value: "top", icon: "alignTop", hint: "To the top (Top 0)" },
+                                { value: "centerV", icon: "alignCenterV", hint: "To the middle, vertically" },
+                                { value: "bottom", icon: "alignBottom", hint: "To the bottom (Bottom 0)" },
+                            ],
+                        },
+                        { key: "rotate", type: "number", label: "Rotate", icon: "angle", value: 0, unit: "°", button: { icon: SLIDER_ICON, hint: "A slider and the usual values" } },
+                    ],
+                },
+                {
+                    key: "fill",
+                    title: "Fill and border",
+                    items: [
+                        { key: "color", type: "color", label: "Color", value: GROUP_COLOR, span: "full", placeholder: "transparent" },
+                        [
+                            {
+                                key: "round", type: "number", label: "Round", prefix: "radius", value: 10, min: 0,
+                                hint: "Round: 8, or top, bottom (12, 0), or top left, top right, bottom right, bottom left (12, 12, 0, 12)",
+                                commaIsList: 1, parseText: parseListText,
+                                button: { icon: CORNERS_ICON, hint: "Its four corners" },
+                            },
+                            {
+                                key: "opacity", type: "number", label: "Opacity", prefix: "opacity", value: 1, min: 0, max: 1, step: 0.05, precision: 2,
+                                button: { icon: SLIDER_ICON, hint: "A slider and the usual values" },
+                            },
+                        ],
+                        {
+                            key: "border", type: "number", label: "Border", prefix: "B", value: 0, min: 0,
+                            hint: "Border: 1, or x, y (0, 1), or left, top, right, bottom (0, 0, 0, 1: a line at the bottom)",
+                            commaIsList: 1, parseText: parseListText,
+                            button: { icon: SIDES_ICON, hint: "Its four sides" },
+                        },
+                        { key: "borderColor", type: "color", label: "Border color", value: "rgba(0, 0, 0, 0.6)", span: "full" },
+                        { key: "boxShadow", type: "text", label: "Shadow", value: "", span: "full", placeholder: "Ex: 0 2px 8px rgba(0,0,0,0.2)", button: { icon: SHADOW_ICON, hint: "Its layers, and how it looks" } },
+                    ],
+                },
+                {
+                    key: "scroll",
+                    title: "Clip and scroll",
+                    items: [
+                        { key: "clipContent", type: "segmented", label: "Clip content", value: 1, options: [{ value: 1, text: "On" }, { value: 0, text: "Off" }] },
+                        [
+                            { key: "scrollY", type: "segmented", label: "Scroll Y", value: 0, options: [{ value: 1, text: "On" }, { value: 0, text: "Off" }] },
+                            { key: "scrollX", type: "segmented", label: "Scroll X", value: 0, options: [{ value: 1, text: "On" }, { value: 0, text: "Off" }] },
                         ],
                     ],
                 },
                 {
-                    key: "style",
-                    title: "Style",
-                    actions: [
-                        { key: "visible", icon: "eye", iconActive: "eyeOff", toggle: 1, value: false, hint: "Hide" },
-                    ],
+                    key: "behavior",
+                    title: "Behavior",
                     items: [
                         [
-                            { key: "opacity", type: "number", label: "Opacity", icon: "opacity", value: 100, unit: "%", min: 0, max: 100 },
-                            { key: "radius", type: "number", label: "Round", icon: "radius", value: 0, min: 0, enabled: 0 },
+                            { key: "visible", type: "segmented", label: "Visible", value: 1, options: [{ value: 1, icon: "eye", hint: "Visible" }, { value: 0, icon: "eyeOff", hint: "Hidden" }] },
+                            { key: "clickable", type: "segmented", label: "Clickable", value: 0, options: [{ value: 1, text: "On" }, { value: 0, text: "Off" }] },
+                        ],
+                        [
+                            { key: "cursor", type: "select", label: "Cursor", value: "", options: [{ value: "", text: "Default" }, "pointer", "text", "move", "grab", "not-allowed", "crosshair"] },
+                            { key: "zIndex", type: "number", label: "Z index", prefix: "Z", value: 0 },
                         ],
                     ],
                 },
                 {
-                    key: "text",
-                    title: "Text",
-                    actions: [
-                        { key: "wrap", icon: "wrap", toggle: 1, value: false, hint: "Wrap the text" },
-                    ],
+                    key: "motion",
+                    title: "Motion",
                     items: [
-                        { key: "fontFamily", type: "select", span: 2, value: "Open Sans", options: ["Open Sans", "Istok Web", "Inter", "Georgia", "Courier New"] },
-                        [
-                            { key: "fontWeight", type: "select", value: "regular", options: [{ value: "regular", text: "Regular" }, { value: "bold", text: "Bold" }] },
-                            { key: "fontSize", type: "combo", value: 16, min: 1, max: 400, options: [10, 11, 12, 13, 14, 16, 20, 24, 32, 36, 40, 48, 64, 96, 128] },
-                        ],
-                        [
-                            { key: "lineHeight", type: "number", label: "Line height", icon: "lineHeight", value: null, autoText: "Auto", unit: "%", min: 50, max: 400 },
-                            { key: "letterSpacing", type: "number", label: "Letter spacing", icon: "letterSpacing", value: 0, unit: "%", min: -50, max: 100, step: 0.5, precision: 0 },
-                        ],
-                        [
-                            {
-                                key: "textAlign", type: "segmented", label: "Alignment", value: "left",
-                                options: [
-                                    { value: "left", icon: "textLeft", hint: "Align left" },
-                                    { value: "center", icon: "textCenter", hint: "Align center" },
-                                    { value: "right", icon: "textRight", hint: "Align right" },
-                                ],
-                            },
-                            {
-                                key: "verticalAlign", type: "segmented", value: "top",
-                                options: [
-                                    { value: "top", icon: "textTop", hint: "Top" },
-                                    { value: "middle", icon: "textMiddle", hint: "Middle" },
-                                    { value: "bottom", icon: "textBottom", hint: "Bottom" },
-                                ],
-                            },
-                            { key: "textDetails", type: "iconButton", icon: "sliders", hint: "More text settings" },
-                        ],
+                        { key: "motion", type: "text", label: "Motion (setMotion)", value: "", span: "full", placeholder: "Ex: opacity 0.2s, left 0.3s", button: { icon: MOTION_ICON, hint: "What moves, how long, the curve" } },
                     ],
                 },
             ],
+            // The note stays at the bottom, out of the scroll.
+            footer: {
+                key: "note",
+                items: [
+                    { key: "note", type: "textarea", caption: "Note for the AI", rows: 2, value: "", span: "full", placeholder: "Ex: align it with the card above" },
+                ],
+            },
         };
 
         const start = function () {
@@ -179,16 +263,6 @@
             // BOX: Canvas (the left part of the screen)
             canvas = startBox(0, 0, "calc(100% - 240px)", "100%", { color: CANVAS_COLOR });
             canvas.clipContent = 1;
-
-                // LABEL: The selected text object
-                lblText = Label({
-                    left: 396,
-                    top: 668,
-                    text: "Hello",
-                    fontSize: 16,
-                    textColor: "#EDEDEB",
-                    css: { outline: "1px solid " + SELECTION_COLOR, transformOrigin: "center", whiteSpace: "nowrap" },
-                });
 
                 // LABEL: Log of the changes
                 lblLog = Label({
@@ -206,11 +280,22 @@
                 // BUTTON: Open / close the panel
                 SmartButton({
                     left: 20,
-                    top: 250,
+                    top: 230,
                     styleName: "ozdenDark", // (a dark page)
                     labelText: "Toggle panel",
                     onClick: function () { panel.toggle(); },
                 });
+
+                // GROUP: The selected VGroup
+                group = VGroup({ left: 20, top: 300, width: 260, height: "auto", align: "left top", gap: 12, padding: 16, color: GROUP_COLOR, round: 10 });
+                group.css = { outline: "1px solid " + SELECTION_COLOR };
+
+                    // BOX: Items of the group
+                    Box({ width: 120, height: 40, color: ITEM_COLORS[0], round: 6 });
+                    Box({ width: 80, height: 40, color: ITEM_COLORS[1], round: 6 });
+                    Box({ width: 160, height: 40, color: ITEM_COLORS[2], round: 6 });
+
+                endGroup();
 
             endBox();
 
@@ -222,81 +307,74 @@
                 },
             });
 
-            // A second listener from outside: applies the changed value to the text object.
+            // A second listener from outside: applies the changed value to the group.
             panel.listen(function (self, change) {
                 if (change.kind === "value") applyValue(change.key, change.value);
-                if (change.kind === "action") runAction(change);
+                if (change.kind === "action" && change.key === "snap") snapToCanvas(change.value);
             });
-
-            // The selected object may be moved on the page: fit it into the canvas at the start.
-            const startX = Math.min(396, Math.max(20, canvas.width - 120));
-            const startY = Math.min(668, Math.max(300, canvas.height - 80));
-            panel.setValues({ x: startX, y: startY }, 1); // silent
-            const values = panel.getValues();
-            Object.keys(values).forEach(function (key) { applyValue(key, values[key]); });
 
         };
 
         // *** OTHER FUNCTIONS:
 
-        // Values that change the size of the text: W and H are measured again after them.
-        const SIZE_KEYS = ["fontFamily", "fontWeight", "fontSize", "lineHeight", "letterSpacing", "textAlign"];
+        // The keys that go to the group as they are: group[key] = value
+        const GROUP_KEYS = ["flow", "align", "justify", "width", "height", "rotate", "color", "opacity", "borderColor", "boxShadow", "clipContent", "scrollY", "scrollX", "visible", "clickable", "cursor", "zIndex"];
 
-        // Applies one value of the panel to the text object.
+        // The keys of a list ("14, 10" -> [14, 10])
+        const LIST_KEYS = ["gap", "padding", "round", "border"];
+
+        // Applies one value of the panel to the group.
         const applyValue = function (key, value) {
+            if (GROUP_KEYS.indexOf(key) > -1) group[key] = value;
+            if (LIST_KEYS.indexOf(key) > -1) group[key] = toList(value);
             switch (key) {
-                case "x": lblText.left = value; break;
-                case "y": lblText.top = value; break;
-                case "rotation": lblText.rotate = -value; break;
-                case "opacity": case "visible": applyOpacity(); break;
-                case "fontFamily": applyFontFamily(value); break;
-                case "fontWeight": lblText.bold = (value === "bold"); break;
-                case "fontSize": lblText.fontSize = value; break;
-                case "lineHeight": lblText.lineHeight = (value === null) ? "normal" : String(value / 100); break;
-                case "letterSpacing": lblText.css.letterSpacing = (value / 100) + "em"; break;
-                case "textAlign": lblText.textAlign = value; break;
-            }
-            if (SIZE_KEYS.indexOf(key) > -1) updateSize();
-        };
-
-        // visible: the "hide" toggle
-        const applyOpacity = function () {
-            const isHidden = panel.getValue("visible");
-            lblText.opacity = isHidden ? 0 : panel.getValue("opacity") / 100;
-        };
-
-        const applyFontFamily = function (fontName) {
-            lblText.fontFamily = (fontName === "Open Sans") ? "" : "'" + fontName + "', sans-serif";
-        };
-
-        // W and H follow the text (auto width).
-        const updateSize = function () {
-            panel.setValues({ w: lblText.elem.offsetWidth, h: lblText.elem.offsetHeight }, 1);
-        };
-
-        const runAction = function (change) {
-            if (change.key === "alignH" || change.key === "alignV") {
-                panel.setValues(getAlignMove(change.value)); // Not silent: the change is sent, the listener moves the text.
-                return;
-            }
-            if (change.key === "transform" && change.value === "rotate90") {
-                panel.setValue("rotation", ((panel.getValue("rotation") + 90 + 180) % 360) - 180);
+                case "wrap": group.wrap = (value) ? 1 : 0; break;
+                case "positioning": group.position = (value === "auto") ? "relative" : "absolute"; break;
+                case "hDistance": group[panel.getValue("hAnchor")] = value; break;
+                case "vDistance": group[panel.getValue("vAnchor")] = value; break;
+                case "hAnchor": case "vAnchor": keepPlace(value); break;
+                case "motion": group.setMotion(value || "none"); break;
             }
         };
 
-        // The new place of the text for an alignment button
-        const getAlignMove = function (align) {
-            const freeWidth = canvas.width - lblText.elem.offsetWidth;
-            const freeHeight = canvas.height - lblText.elem.offsetHeight;
-            const moves = {
-                left: { x: 0 },
-                center: { x: Math.round(freeWidth / 2) },
-                right: { x: freeWidth },
-                top: { y: 0 },
-                middle: { y: Math.round(freeHeight / 2) },
-                bottom: { y: freeHeight },
+        const toList = function (value) {
+            if (typeof value !== "string") return value;
+            return value.split(",").map(function (part) { return Number(part.trim()) || 0; });
+        };
+
+        // The distances of the group from the sides of the canvas
+        const getDistances = function () {
+            return {
+                left: group.elem.offsetLeft,
+                top: group.elem.offsetTop,
+                right: canvas.width - group.elem.offsetLeft - group.elem.offsetWidth,
+                bottom: canvas.height - group.elem.offsetTop - group.elem.offsetHeight,
             };
-            return moves[align];
+        };
+
+        // Another side: the group stays where it is, its distance is measured from that side.
+        const keepPlace = function (side) {
+            const distance = getDistances()[side];
+            group[side] = distance;
+            const isHorizontal = (side === "left" || side === "right");
+            panel.setValue(isHorizontal ? "hDistance" : "vDistance", distance, 1); // silent
+        };
+
+        // A snap button: the group goes to a side or the middle of the canvas, the panel shows the new place.
+        const snapToCanvas = function (place) {
+            const freeWidth = canvas.width - group.elem.offsetWidth;
+            const freeHeight = canvas.height - group.elem.offsetHeight;
+            if (place === "left") group.left = 0;
+            if (place === "right") group.right = 0;
+            if (place === "centerH") group.left = Math.round(freeWidth / 2);
+            if (place === "top") group.top = 0;
+            if (place === "bottom") group.bottom = 0;
+            if (place === "centerV") group.top = Math.round(freeHeight / 2);
+            const hAnchor = (place === "right") ? "right" : "left";
+            const vAnchor = (place === "bottom") ? "bottom" : "top";
+            const distances = getDistances();
+            if (place === "left" || place === "right" || place === "centerH") panel.setValues({ hAnchor: hAnchor, hDistance: distances[hAnchor] }, 1);
+            if (place === "top" || place === "bottom" || place === "centerV") panel.setValues({ vAnchor: vAnchor, vDistance: distances[vAnchor] }, 1);
         };
 
         const addLog = function (change) {

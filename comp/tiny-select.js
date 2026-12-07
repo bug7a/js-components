@@ -45,6 +45,7 @@ const TinySelectDefaults = {
     listBackgroundColor: "whitesmoke",
     listBorder: 1,
     listBorderColor: "rgba(0, 0, 0, 0.6)",
+    useScrollBar: 1, // basic/scroll-bar.js on a list made shorter to fit the page (when it is loaded before). 0: no bar.
     emptyText: "Empty",
     allowHtml: 0, // 1: titleText, emptyText and the labels of the list are HTML (only for your own texts)
     invertIconColor: 0,
@@ -231,6 +232,7 @@ TinySelect.createList = function(connectedUI) {
         connectedUI.icoArrow.rotate = 0;
         listBox.remove();
         connectedUI.closeListBox = null;
+        connectedUI.listScrollBar = null;
     };
 
     const listBox = startFlexBox();
@@ -298,12 +300,19 @@ TinySelect.createList = function(connectedUI) {
     const roomAbove = fieldTop - TinySelect.PAGE_MARGIN;
     const isAbove = (listHeight > roomBelow && roomAbove > roomBelow);
     const room = Math.max(TinySelect.MIN_LIST_HEIGHT, isAbove ? roomAbove : roomBelow);
-    if (listHeight > room) {
+    const isShortened = (listHeight > room);
+    if (isShortened) {
         listBox.grp.height = room;
         listBox.grp.scrollY = 1;
     }
     listBox.grp.left = withPageZoom(rect.right) - listBox.grp.width;
     listBox.grp.top = isAbove ? fieldTop - Math.min(listHeight, room) : fieldBottom;
+
+    // SCROLL BAR: the shortened list shows that it scrolls (basic.css hides the bar of the browser). The color of its
+    //     texts: it is seen on any color of the list.
+    if (isShortened && connectedUI.useScrollBar == 1 && typeof ScrollBar !== "undefined") {
+        connectedUI.listScrollBar = ScrollBar({ scrollableBox: listBox.grp, bar_color: connectedUI.listTextColor, bar_mouseOverColor: connectedUI.listTextColor });
+    }
 
     endFlexBox();
 

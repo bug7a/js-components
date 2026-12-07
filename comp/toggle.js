@@ -1,7 +1,7 @@
 /* Bismillah */
 
 /*
-Toggle - v25.08
+Toggle - v26.12
 
 UI COMPONENT TEMPLATE
 - An on / off switch: a round knob (box.button) slides on a track (box.background). A click switches it.
@@ -219,7 +219,9 @@ const Toggle = function(params = {}) {
         [[box.onMarkBox, box.onMark], [box.offMarkBox, box.offMark]].forEach(function([markBox, mark]) {
             const isMoving = isOn && isMovingMark(mark);
             markBox.setMotion(isMoving ? `opacity ${MOTION_TIME} ${MOTION_EASE}, transform ${transformMotion}` : "none");
-            if (!isMoving) markBox.css.transform = "none";
+            if (isMoving) return;
+            markBox.dontMotion(); // WHY: the still look comes at once (setMotion() turns the motion off a moment later)
+            markBox.css.transform = "none";
         });
         wasAnimated = isOn;
         paintMotion();

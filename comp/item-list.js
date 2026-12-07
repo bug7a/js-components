@@ -2,7 +2,7 @@
 
 /*
 
-ItemList - v26.11
+ItemList - v26.12
 
 UI COMPONENT TEMPLATE
 - NEW PROJECTS: use styleName "ozden" on a light page (the default: rows that are white with a thin line above
@@ -21,6 +21,9 @@ UI COMPONENT TEMPLATE
   its look is style.search, more params in searchParams (Ex: the icon paths for your page). box.searchInput.
 - Search: search(text) shows only the matching items (text, description and searchText; Turkish letters are
   matched without their marks: "isik" finds "Işık"). It returns the count of the shown items.
+- A filter of the page (a scope, a tab, a status): setItemFilter(fn) shows only the items fn(item) accepts, together
+  with search(text). Both hide the rows that do not match and show them again: no row is made again (setItems()
+  makes all of them), so a search and a filter stay fast. It returns the count of the shown items. null: no filter.
 - Keyboard (a listbox): the arrow keys move the focus (Up / Down in a list, Left / Right in a row, all four in a
   grid), Home / End, PageUp / PageDown (a page of rows), letters (type-ahead: the next item whose text starts with
   them). Enter or Space is a click (onItemClick and the selection). Only one row is in the Tab order: the focused
@@ -39,6 +42,8 @@ UI COMPONENT TEMPLATE
   ItemList draws it, also with createItemView: createItemView gets only the items (a function written for your
   items does not break on a title). Your own section row: createSectionView(item, row, self).
   getItems() and forEach() give the sections too (item.type === "section").
+- Tiles under the mouse and pressed: style.tile.hoverIconScale (Ex: 1.08) and pressedIconScale (Ex: 0.92) change the
+  size of the icon, with tile.iconMotion (1: no change, the default).
 - Pressed: style.pressed.color (null: none). A click, Enter or Space paints the row in this color at once, then
   the row fades back to its look with the row motion (style.row.motion).
 - animated: 1 -> addItem() and removeItem() move the other rows to their new places (FLIP: transform), a new row
@@ -65,6 +70,7 @@ const list = ItemList({
     onChange: function (self, selectedItems) { println(self.getSelectedKeys()); },
 });
 list.search("fruit");                       // 1 (the count of the shown items)
+list.setItemFilter(function (item) { return item.description === "Fruit"; }); // with the search; null: all
 list.setSelected(["broccoli"], 1);          // silent: onChange is not called
 list.addItem({ key: "tomato", text: "Tomato", description: "Vegetable" });
 list.updateItem("tomato", { description: "Fruit, really" });
@@ -110,6 +116,7 @@ const ItemListDefaults = {
     animated: 0, // 1: addItem / removeItem move the rows (a new row fades in, a removed one fades out). setAnimated(0/1)
     showSearch: 0, // 1: a search box over the list (comp/search-input.js SearchInput must be loaded)
     searchParams: {}, // More params of the SearchInput. Ex: { placeholder: "Ara", searchIconFile: "../comp/search-input/search.svg" }
+    itemFilter: null, // function (item) { return true; } Only the items it accepts are shown (with the search). setItemFilter()
     emptyText: "No items",
     noResultText: "No results",
     enabled: 1,
@@ -167,6 +174,8 @@ const ItemListDefaults = {
             selectedIconScale: 1.5,
             selectedIconFilter: "grayscale(30%)",
             selectedFontFamily: "opensans-bold", // "": the font does not change
+            hoverIconScale: 1, // The icon under the mouse (Ex: 1.08). 1: it does not change
+            pressedIconScale: 1, // The icon while the mouse or a finger presses the tile (Ex: 0.92). 1: it does not change
         },
         // A section: an item { type: "section", text: "VIEWS" }, a title between the items
         section: {
@@ -240,7 +249,7 @@ const ItemList = function (params = {}) {
 
     // *** PRIVATE VARIABLES:
     const _s = box.style;
-    let entries = []; // { key, item, data, row, isShown, isHover, isSection, isPressed, isLeaving }
+    let entries = []; // { key, item, data, row, isShown, isHover, isSection, isPressed, isLeaving, isComing }
     let removedEntries = []; // animated: the removed items whose rows still fade out (they leave after the motion)
     let selectedKeys = []; // Strings, in the order they were selected
     let focusedKey = null;
@@ -265,6 +274,8 @@ const ItemList = function (params = {}) {
 
     // *** PUBLIC VARIABLES:
     // NOTE: Default values are also public variables. (box.layout, box.selection, box.enabled...)
+
+    let scrollBarWatch = null; // ScrollBar.whenNeeded(): the bar is made the first time the box scrolls
 
     // *** PRIVATE FUNCTIONS:
 
@@ -353,6 +364,7 @@ const ItemList = function (params = {}) {
     };
 
     const isMatch = function (entry) {
+        if (typeof box.itemFilter === "function" && !box.itemFilter(entry.item)) return 0;
         if (!searchText) return 1;
         return getSearchableText(entry).includes(searchText) ? 1 : 0;
     };
@@ -407,7 +419,7 @@ const ItemList = function (params = {}) {
 
         if (row.lblTitle) row.lblTitle.textColor = (isOn && _s.title.selectedTextColor) ? _s.title.selectedTextColor : _s.title.textColor;
         if (row.check) paintCheck(row.check, isOn);
-        if (row.isTile) paintTile(row, isOn);
+        if (row.isTile) paintTile(entry, isOn);
     };
 
     // The lines at the top and at the bottom of a row (look.lineColor): inset shadows, so no row moves.
@@ -424,13 +436,24 @@ const ItemList = function (params = {}) {
         row.boxShadow = shadows.join(", ");
     };
 
+    // The size of the icon of a tile: selected, pressed, under the mouse (tile.selectedIconScale, pressedIconScale,
+    // hoverIconScale), or its own.
+    const getIconScale = function (entry, isOn) {
+        const tile = _s.tile;
+        if (isOn) return tile.selectedIconScale;
+        if (entry.isDown) return tile.pressedIconScale;
+        if (entry.isHover) return tile.hoverIconScale;
+        return 1;
+    };
+
     // The effects of a selected tile: the circle goes, the icon grows and gets its colors, the title is bold.
-    const paintTile = function (row, isOn) {
+    const paintTile = function (entry, isOn) {
+        const row = entry.row;
         const tile = _s.tile;
         if (row.iconFrame) row.iconFrame.color = isOn ? tile.selectedFrameColor : tile.frameColor;
         if (row.icon) {
             row.icon.css.filter = (isOn ? tile.selectedIconFilter : tile.iconFilter) || "none";
-            row.icon.css.transform = "scale(" + (isOn ? tile.selectedIconScale : 1) + ")";
+            row.icon.css.transform = "scale(" + getIconScale(entry, isOn) + ")";
         }
         if (row.lblTitle && tile.selectedFontFamily) {
             row.lblTitle.fontFamily = isOn ? tile.selectedFontFamily : (_s.title.fontFamily || "opensans");
@@ -595,6 +618,8 @@ const ItemList = function (params = {}) {
         row.position = "relative";
         row.shrink = 0;
         row.role = "presentation";
+        // WHY: the tiles of fitRow stand in the cells of a CSS grid; a title takes the whole line, not one cell.
+        if (isFitRowGrid()) row.css = { gridColumn: "1 / -1" };
         setStartMotion(row, entry);
 
             if (typeof box.createSectionView === "function") {
@@ -644,6 +669,26 @@ const ItemList = function (params = {}) {
         row.on("keydown", function (self, event) {
             onRowKeyDown(entry, event);
         });
+        if (row.isTile && _s.tile.pressedIconScale != 1) bindPressEvents(entry);
+    };
+
+    // tile.pressedIconScale: the icon of a tile is smaller while the mouse button or a finger is down on it.
+    // (Only then: a list without it has no more events.)
+    const bindPressEvents = function (entry) {
+        const row = entry.row;
+        const release = function () {
+            if (!entry.isDown) return;
+            entry.isDown = 0;
+            paintRow(entry);
+        };
+        row.on("pointerdown", function (self, event) {
+            if (event.button !== 0 || !isEntryChoosable(entry)) return;
+            entry.isDown = 1;
+            paintRow(entry);
+        });
+        row.on("pointerup", release);
+        row.on("pointerleave", release);
+        row.on("pointercancel", release);
     };
 
     const createListGroup = function () {
@@ -665,6 +710,7 @@ const ItemList = function (params = {}) {
 
     const refreshScrollBar = function () {
         if (box.scrollBar) box.scrollBar.refreshScroll();
+        else if (scrollBarWatch) scrollBarWatch.check();
     };
 
     // Shows "No items" / "No results" when no item is shown. (The sections are not counted.)
@@ -758,12 +804,12 @@ const ItemList = function (params = {}) {
     };
 
     // The transition of a row: the motion of its look (style.row.motion) and, when animated, its fade and its move.
-    // mode: "rest" (all of them), "placing" (no move: the row jumps to its start place), "still" (no fade, no move).
+    // mode: "rest" (all of them), "placing" (no move: the row jumps to its start place, a fade goes on).
     // WHY: A pressed row has no motion of its look: the pressed color comes at once.
     const getRowMotion = function (entry, mode) {
         const parts = [];
         if (_s.row.motion && !entry.isSection && !entry.isPressed) parts.push(_s.row.motion);
-        if (isMotionOn() && mode !== "still") parts.push(FADE_MOTION);
+        if (isMotionOn()) parts.push(FADE_MOTION);
         if (isMotionOn() && mode === "rest") parts.push(MOVE_MOTION);
         return parts.join(", ");
     };
@@ -800,11 +846,16 @@ const ItemList = function (params = {}) {
         return "translate(" + x + "px, " + y + "px)";
     };
 
-    // The rows on the screen: the shown ones and the ones that still fade out.
-    const getDisplayedEntries = function () {
+    // The rows of the list: the rows of the items and the ones that still fade out.
+    const getLiveEntries = function () {
         return entries.concat(removedEntries).filter(function (e) {
-            return e.row && !e.row.isRemoved && e.row.visible == 1;
+            return e.row && !e.row.isRemoved;
         });
+    };
+
+    // The rows on the screen
+    const getDisplayedEntries = function () {
+        return getLiveEntries().filter(function (e) { return e.row.visible == 1; });
     };
 
     // FLIP, first: where every row on the screen is seen before a change. null: no motion.
@@ -821,8 +872,10 @@ const ItemList = function (params = {}) {
         paintRow(entry);
     };
 
-    // FLIP, after a change: every row jumps back to where it was seen (no motion), then moves to its new place.
+    // FLIP, after a change: every row jumps back to where it was seen (no move), then moves to its new place.
     // A row that was not on the screen comes: it fades in from a little higher.
+    // WHY "placing" and not dontMotion() for the rows that move: a row that fades (a removed row fades out in its
+    //     place) must go on fading; dontMotion() would end its fade at once.
     const playRowMoves = function (firstPlaces) {
         if (!firstPlaces) return;
         const displayed = getDisplayedEntries();
@@ -835,18 +888,25 @@ const ItemList = function (params = {}) {
             e.row.css.transform = getMoveBack(firstPlaces.get(e), lastPlaces[i]);
         });
         coming.forEach(function (e) {
-            setRowMotion(e, "still");
+            e.isComing = 1;
+            e.row.dontMotion();
             e.row.css.opacity = "0";
             e.row.css.transform = "translateY(" + (-COMING_ROW_SHIFT) + "px)";
         });
+        box.wrapper.withMotion(playRowEnds);
+    };
 
-        void box.wrapper.elem.offsetWidth; // WHY: The start places are drawn first, so the moves start from them.
-
-        displayed.forEach(function (e) {
+    // FLIP, last (the start places are drawn): the rows move to their places, a row that came fades in.
+    // WHY every row, not the rows of one change: the one withMotion() of the wrapper is taken by a change in its wait,
+    //     so the rows of both changes end here (and a row hidden in the wait gets its place and its look back too).
+    const playRowEnds = function () {
+        getLiveEntries().forEach(function (e) {
             setRowMotion(e, "rest");
             e.row.css.transform = "";
+            if (!e.isComing) return;
+            e.isComing = 0;
+            if (!e.isLeaving) showRowLook(e);
         });
-        coming.forEach(showRowLook);
     };
 
     // FLIP: change() moves rows in the layout; the rows on the screen move there from where they were seen.
@@ -1397,6 +1457,14 @@ const ItemList = function (params = {}) {
     };
     // USAGE: searchInput.onChange = function (self) { list.search(self.getSearchText()); };
 
+    // Shows only the items fn(item) accepts, with the search. Returns the count of the shown items. null: no filter.
+    box.setItemFilter = function (fn) {
+        box.itemFilter = (typeof fn === "function") ? fn : null;
+        applySearch();
+        return getShownEntries().length;
+    };
+    // USAGE: list.setItemFilter(function (item) { return item.isPlanned; })
+
     box.setLayout = function (layout) {
         box.layout = normalizeLayout(layout);
         refreshScrollAxes();
@@ -1489,8 +1557,13 @@ const ItemList = function (params = {}) {
     if (isAutoHeight) box.lblEmpty.position = "relative";
     else box.lblEmpty.top = searchHeight + EMPTY_TEXT_TOP;
 
+    // SCROLL BAR: over the list.
+    // WHY made the first time it scrolls: made up front, it was most of the making of a short one (+40 - 180 %).
     if (!isAutoHeight && box.useScrollBar == 1 && typeof ScrollBar !== "undefined") {
-        box.scrollBar = ScrollBar(Object.assign({ scrollableBox: box.scrollBox }, _s.scrollBar));
+        const barParams = _s.scrollBar;
+        const keepBar = function (bar) { box.scrollBar = bar; };
+        if (ScrollBar.whenNeeded) scrollBarWatch = ScrollBar.whenNeeded(box.scrollBox, { params: barParams, onCreate: keepBar });
+        else keepBar(ScrollBar(Object.assign({ scrollableBox: box.scrollBox }, barParams))); // (an older scroll-bar.js)
     }
 
     // *** OBJECT INIT CODE:

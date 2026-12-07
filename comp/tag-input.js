@@ -2,13 +2,15 @@
 
 /*
 
-Tag Input - v26.09
+Tag Input - v26.12
 
 UI COMPONENT TEMPLATE
 - A field that holds a list of small "chips" (tags, keywords, e-mail addresses, categories...).
 - Type a text and press Enter (or a separator like ",") to add a tag. The tags are shown as chips with a remove (x) button.
 - Suggestions: a list of known tags is shown under the field while typing. (ArrowUp / ArrowDown, Enter, mouse)
   allowCustom: 0 -> Only the suggestions can be added (Ex: fixed categories).
+  A long list scrolls, with the bar of basic/scroll-bar.js (v26.12) when it is loaded before, made the first time it
+  scrolls (useScrollBar: 0 -> no bar).
 - Rules: unique (case-insensitive), maxTags, minLength / maxLength, lowercase, and a custom validate() function.
   A rejected tag shakes the field, shows the reason under it and calls onReject.
 - Paste: "audio, guide; sale" is split into tags with the separators.
@@ -77,6 +79,7 @@ const TagInputDefaults = {
         long: "A tag can have up to {max} characters.",
         notAllowed: "Choose a tag from the list.",
     },
+    useScrollBar: 1, // basic/scroll-bar.js on a long suggestion list (when it is loaded before). 0: no bar.
     styleName: "light", // "light" ("classic": its old name), "modern", "dark", "minimal", "minimalDark" or a name added to TagInput.styles
     style: { // Light style package (default)
         field: {
@@ -140,6 +143,7 @@ const TagInputDefaults = {
             shadow: "0 8px 24px rgba(0, 0, 0, 0.12)",
             maxHeight: 240,
         },
+        scrollBar: {}, // The params of ScrollBar (basic/scroll-bar.js) on the suggestion list. {}: its own look.
         option: {
             fontSize: 14,
             textColor: Black(0.85),
@@ -210,8 +214,15 @@ const TagInput = function (params = {}) {
 
     // *** PUBLIC VARIABLES:
     // NOTE: Default values are also public variables. (box.tags, box.suggestions, box.maxTags)
+    box.scrollBar = null; // The ScrollBar of the suggestion list, made the first time it scrolls (null before, or useScrollBar: 0)
 
     // *** PRIVATE FUNCTIONS:
+
+    let scrollBarWatch = null; // ScrollBar.whenNeeded() of the list
+
+    const refreshScrollBar = function () {
+        if (box && scrollBarWatch) scrollBarWatch.check();
+    };
 
     const normalize = function (tag) {
         tag = String(tag ?? "").trim().replace(/\s+/g, " ");
@@ -373,7 +384,8 @@ const TagInput = function (params = {}) {
             clickable: 1,
         });
         chip.shrink = 0;
-        chip.css = { maxWidth: "100%", transition: "background-color 0.15s" };
+        chip.css = { maxWidth: "100%" };
+        chip.setMotion("background-color 0.15s");
         chip.role = "listitem";
         chip.aria = { label: tag };
         chip.elem.title = tag;
@@ -533,6 +545,7 @@ const TagInput = function (params = {}) {
         });
 
         paintRows();
+        refreshScrollBar();
 
     };
 
@@ -565,6 +578,7 @@ const TagInput = function (params = {}) {
 
         box.panel.left = left;
         box.panel.top = Math.max(PAGE_MARGIN, top);
+        refreshScrollBar();
 
     };
 
@@ -869,8 +883,8 @@ const TagInput = function (params = {}) {
         box.field.css = {
             flexWrap: "wrap",
             minHeight: _s.field.minHeight + "px",
-            transition: "border-color 0.15s",
         };
+        box.field.setMotion("border-color 0.15s");
         box.field.cursor = "text";
         box.field.role = "list";
         box.field.aria = { label: box.ariaLabel };
@@ -943,6 +957,13 @@ const TagInput = function (params = {}) {
 
     endGroup();
     box.panel.visible = 0;
+
+    // SCROLL BAR: made the first time the list scrolls (a short list never does). It sits over the list, in the panel.
+    // WHY: basic.css hides the bar of the browser, so a long list gave no sign that it scrolls.
+    if (box.useScrollBar == 1 && typeof ScrollBar !== "undefined" && ScrollBar.whenNeeded) {
+        const keepBar = function (bar) { box.scrollBar = bar; };
+        scrollBarWatch = ScrollBar.whenNeeded(box.list, { params: _s.scrollBar, onCreate: keepBar });
+    }
 
     // *** OBJECT INIT CODE:
 
@@ -1062,6 +1083,7 @@ TagInput.styles = {
         tagText: { fontSize: 13, textColor: "rgba(255, 255, 255, 0.90)" },
         tagRemove: { color: "rgba(255, 255, 255, 0.50)", hoverColor: "#E66767" },
         panel: { color: "#232322", border: 1, borderColor: "rgba(255, 255, 255, 0.12)", round: 10, padding: 4, shadow: "0 8px 24px rgba(0, 0, 0, 0.5)", maxHeight: 240 },
+        scrollBar: { bar_color: "#CFCFCD", bar_mouseOverColor: "#CFCFCD" },
         option: { fontSize: 14, textColor: "rgba(255, 255, 255, 0.85)", round: 6, padding: [10, 7] },
         optionActive: { color: "rgba(255, 255, 255, 0.08)" },
         highlight: { color: "rgba(101, 162, 147, 0.45)" },
@@ -1092,6 +1114,7 @@ TagInput.createMinimalStyle = function (colors) {
         tagText: { fontSize: 12, textColor: colors.text },
         tagRemove: { color: colors.softText, hoverColor: colors.danger },
         panel: { color: colors.ground, border: 1, borderColor: colors.line, round: 4, padding: 4, shadow: "none", maxHeight: 200 },
+        scrollBar: { bar_color: colors.text, bar_mouseOverColor: colors.text, bar_width: 3, bar_mouseOverWidth: 4, showDots: 0 },
         option: { fontSize: 13, textColor: colors.text, round: 3, padding: [8, 5] },
         optionActive: { color: colors.hover },
         highlight: { color: "transparent", fontFamily: "opensans-bold" }, // WHY bold: a faint fill behind a few small letters read as a smudge

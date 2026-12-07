@@ -366,10 +366,11 @@ CATALOG.COMPONENTS = [
             { file: "02-comp-examples/data-table-3.htm", title: "Search & sort" },
             { file: "02-comp-examples/data-table-4.htm", title: "Add & delete" },
             { file: "02-comp-examples/data-table-5.htm", title: "Custom cells" },
+            { file: "02-comp-examples/data-table-6.htm", title: "Select & copy" },
             { file: "02-comp-examples/minimal-theme.htm", title: "Minimal theme (minimal, minimalDark)" },
         ],
-        en: "A table for lists up to about 2,000 rows: sorting, search, keyboard selection, your own cells and row updates by id. For more rows: SmartTable.",
-        tr: "Yaklaşık 2.000 satıra kadar listeler için tablo: sıralama, arama, klavyeyle seçim, kendi hücreleriniz ve id ile satır güncelleme. Daha fazla satır için: SmartTable.",
+        en: "A table for lists of any length: only the rows near the scroll are made (10,000 or 50,000 rows on the screen in about 10 ms), rows of any height, sorting, search, keyboard selection (many rows, from cell to cell), copying as TSV, resizable columns, your own cells and row updates by id. Millions of rows or very many columns: SmartTable.",
+        tr: "Her uzunlukta liste için tablo: yalnız kaydırmanın yakınındaki satırlar yapılır (10.000 ya da 50.000 satır yaklaşık 10 ms'de ekranda), her yükseklikte satır, sıralama, arama, klavyeyle seçim (çok satır, hücreden hücreye), TSV olarak kopyalama, genişliği sürüklenen sütunlar, kendi hücreleriniz ve id ile satır güncelleme. Milyonlarca satır ya da çok sayıda sütun için: SmartTable.",
     },
     {
         key: "accordion", name: "Accordion", cat: "pages",
@@ -400,10 +401,12 @@ CATALOG.COMPONENTS = [
         source: "comp/code-editor.js", samples: [
             { file: "02-comp-examples/code-editor.htm", title: "Basic" },
             { file: "02-comp-examples/code-editor-2.htm", title: "A small code editor: MenuBar, Splitter, TreeView, CodeEditor, LogView and StatusBar" },
+            { file: "02-comp-examples/code-editor-3-sql-completion.htm", title: "SQL completion: tables, their columns after a dot, keywords (minimal)" },
+            { file: "02-comp-examples/minimal-theme.htm", title: "Minimal theme (minimal, minimalDark)" },
             { file: "02-comp-examples/gallery-styled.htm", title: "Gallery" },
         ],
-        en: "A text editor for code: line numbers, colors for Python, JavaScript, Go, Ruby, JSON, HTML, CSS, SQL and Bash, indent keys, and a file of 100000 lines stays fast. Light and dark themes.",
-        tr: "Kod için metin düzenleyici: satır numaraları; Python, JavaScript, Go, Ruby, JSON, HTML, CSS, SQL ve Bash için renkler; girinti tuşları; 100000 satırlık dosyada bile hızlı. Aydınlık ve karanlık tema.",
+        en: "A text editor for code: line numbers, colors for Python, JavaScript, Go, Ruby, JSON, HTML, CSS, SQL and Bash, indent keys, code completion (your items, the columns of a table after a dot, the keywords), and a file of 100000 lines stays fast. Light, dark and minimal themes.",
+        tr: "Kod için metin düzenleyici: satır numaraları; Python, JavaScript, Go, Ruby, JSON, HTML, CSS, SQL ve Bash için renkler; girinti tuşları; kod tamamlama (kendi öğeleriniz, noktadan sonra bir tablonun sütunları, anahtar kelimeler); 100000 satırlık dosyada bile hızlı. Aydınlık, karanlık ve minimal tema.",
     },
     {
         key: "image-view", name: "ImageView", cat: "pages",
@@ -473,6 +476,13 @@ CATALOG.COMPONENTS = [
         ],
         en: "The default button: an icon and a text (or one of them; an empty text makes an icon button). The look in three steps: styleName (the template: ozden ... ozden4, pill, outlined, ozdenDark-4Dark, minimal, minimalDark), tone (white, cyan, orange, yellow, green, blue, and blueDark... for a dark page) and style (your own colors: the color and the color under the mouse; pressed, it gets darker by itself). A waiting clock or dots while a job runs, and a two-click ask with a bubble.",
         tr: "Varsayılan düğme: ikon ve yazı (ya da biri; boş bir metin ikon düğmesi yapar). Görünüş üç adımda: styleName (kalıp: ozden ... ozden4, pill, outlined, ozdenDark-4Dark, minimal, minimalDark), tone (white, cyan, orange, yellow, green, blue ve koyu sayfa için blueDark...) ve style (kendi renklerin: renk ve fare üzerindeyken renk; basınca kendiliğinden koyulaşır). Bir iş sürerken bekleme saati ya da noktaları ve balonlu iki tıklamalı onay.",
+    },
+    {
+        key: "light-button", name: "LightButton", cat: "actions",
+        source: "comp/light-button.js",
+        samples: [{ file: "02-comp-examples/light-button.htm", title: "The model page" }],
+        en: "A light button for the things that are many: a button in every card or row of a long list. It looks like SmartButton and takes its tones (white, cyan, orange... and the dark ones), but it is only a group with an icon and a label: its hover, its press and its keyboard ring are one CSS rule for the page, and a look is made once and shared. 150 are made in about 8 ms (150 SmartButtons: 13.5 ms). Style packages: light and dark. A single button stays a SmartButton.",
+        tr: "Çok sayıda olan şeyler için hafif düğme: uzun bir listenin her kartında ya da satırında bir düğme. SmartButton gibi görünür ve onun tonlarını alır (white, cyan, orange... ve koyuları), ama yalnız bir ikon ve bir yazı olan bir gruptur: fare üzerindeki, basılı ve klavye halkası görünüşü sayfa için tek bir CSS kuralıdır, bir görünüş bir kez yapılıp paylaşılır. 150 tanesi yaklaşık 8 ms'de yapılır (150 SmartButton: 13,5 ms). Stil paketleri: light ve dark. Tek bir düğme SmartButton olarak kalır.",
     },
     {
         key: "smart-table", name: "SmartTable", cat: "data",

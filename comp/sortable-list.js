@@ -2,7 +2,7 @@
 
 /*
 
-SortableList - v26.10
+SortableList - v26.12
 
 UI COMPONENT TEMPLATE
 - A list whose order can be changed.
@@ -186,6 +186,8 @@ const SortableList = function (params = {}) {
     const SHIFT_TRANSITION = ROW_TRANSITION + ", transform 0.18s ease"; // The other rows slide out of the way.
     const SETTLE_TRANSITION = ROW_TRANSITION + ", transform 0.16s ease"; // The dropped row slides to its place.
     const SETTLE_DURATION = 170; // ms: a little longer than the transform of SETTLE_TRANSITION
+    const WITH_MOTION_WAIT = 50; // ms: withMotion() of basic.js runs its change this much later
+    const SETTLE_WAIT = WITH_MOTION_WAIT + SETTLE_DURATION; // WHY: the slide starts in withMotion()
     const DRAG_THRESHOLD = 4; // px: a smaller move is still a click
     const DRAGGED_Z_INDEX = 10;
     const AUTO_SCROLL_EDGE = 48; // px: the edge (top / bottom) where the list scrolls by itself
@@ -203,6 +205,8 @@ const SortableList = function (params = {}) {
 
     // *** PUBLIC VARIABLES:
     // NOTE: Default values are also public variables. (box.items is the current order, the same as getItems())
+
+    let scrollBarWatch = null; // ScrollBar.whenNeeded(): the bar is made the first time the box scrolls
 
     // *** PRIVATE FUNCTIONS:
 
@@ -258,7 +262,8 @@ const SortableList = function (params = {}) {
         if (!row) return;
         const isGrabbed = (grab && grab.entry === entry);
         const isDragged = (drag && drag.active && drag.entry === entry) || isGrabbed;
-        const isFocused = (document.activeElement === row.elem);
+        // WHY :focus-visible: the ring is for the keyboard (a click on a row focused it and showed the ring too)
+        const isFocused = row.elem.matches(":focus-visible");
         let color = entry.locked ? _s.rowLocked.color : _s.row.color;
         if (entry.isHover && !entry.locked && box.enabled == 1) color = _s.row.hoverColor;
         if (isDragged) color = _s.rowDragging.color;
@@ -291,6 +296,7 @@ const SortableList = function (params = {}) {
         box.lblEmpty.visible = (entries.length == 0) ? 1 : 0;
         syncItems();
         if (box.scrollBar) box.scrollBar.refreshScroll();
+        else if (scrollBarWatch) scrollBarWatch.check();
     };
 
     // Changes the order of the data and the DOM. (No onChange)
@@ -511,8 +517,9 @@ const SortableList = function (params = {}) {
             drag.maxIndex = i - 1;
             break;
         }
+        // WHY setMotionNow(): at once, the other rows may move out of the way at the next pointer move
         entries.forEach(function (e, i) {
-            e.row.css.transition = (i === index) ? ROW_TRANSITION : SHIFT_TRANSITION;
+            e.row.setMotionNow((i === index) ? ROW_TRANSITION : SHIFT_TRANSITION);
         });
         drag.source.cursor = "grabbing";
         paintRow(drag.entry);
@@ -653,23 +660,26 @@ const SortableList = function (params = {}) {
             });
         }
 
-        // The dropped row slides to its place, then the order changes.
+        // The dropped row slides to its place from the last dragged place (its look fades back), then the order changes.
         const droppedRow = finished.entry.row;
-        droppedRow.css = {
-            transition: "none",
-            transform: "translateY(" + finished.dy + "px) scale(" + _s.rowDragging.scale + ")",
-        };
         if (dragPreview) dragPreview.remove();
         dragPreview = null;
-        droppedRow.css.opacity = "";
-        void droppedRow.elem.offsetHeight; // WHY: Start the settling animation at the last dragged position.
-        droppedRow.css = { transition: SETTLE_TRANSITION, transform: "translateY(" + finalDy + "px)" };
+        droppedRow.setMotion(SETTLE_TRANSITION);
+        droppedRow.dontMotion();
+        droppedRow.css = {
+            opacity: "",
+            transform: "translateY(" + finished.dy + "px) scale(" + _s.rowDragging.scale + ")",
+        };
+        droppedRow.withMotion(function (self) {
+            if (!box) return; // (removed in the wait)
+            self.css = { transform: "translateY(" + finalDy + "px)" };
+            paintRow(finished.entry);
+        });
         finished.source.cursor = "";
         drag = null;
         isSettling = 1;
-        paintRow(finished.entry);
 
-        cancelSettle = box.after(SETTLE_DURATION, function () {
+        cancelSettle = box.after(SETTLE_WAIT, function () {
             cancelSettle = null;
             isSettling = 0;
             placeDroppedRow(finished.entry, from, target);
@@ -678,12 +688,13 @@ const SortableList = function (params = {}) {
 
     // After the slide: the order of the data and the DOM changes, without an animation.
     const placeDroppedRow = function (entry, from, target) {
+        // WHY setMotionNow(): a drag that starts in the next 40 ms sets its own motion (setMotion() would overwrite it)
         entries.forEach(function (e) {
-            e.row.css = { transition: "none", transform: "" };
+            e.row.setMotionNow(ROW_TRANSITION);
+            e.row.dontMotion();
+            e.row.css.transform = "";
         });
         if (!moveEntry(from, target)) updateRows(); // WHY: Puts back the numbers changed while dragging.
-        void box.wrapper.elem.offsetHeight; // WHY: Applies the "none" transition before it is set back.
-        entries.forEach(function (e) { e.row.css.transition = ROW_TRANSITION; });
         const finalIndex = indexOf(entry);
         box.onDragEnd(box, entry.item, finalIndex);
         if (target === from) return;
@@ -703,7 +714,8 @@ const SortableList = function (params = {}) {
             clickable: 1,
         });
         btn.elem.style.display = "flex";
-        btn.css = { alignItems: "center", justifyContent: "center", transition: "background-color 0.15s" };
+        btn.css = { alignItems: "center", justifyContent: "center" };
+        btn.setMotion("background-color 0.15s");
         btn.lineHeight = "0";
         btn.shrink = 0;
         btn.cursor = "pointer";
@@ -836,9 +848,9 @@ const SortableList = function (params = {}) {
             minHeight: _s.row.minHeight + "px",
             boxSizing: "border-box",
             outline: "none",
-            transition: ROW_TRANSITION,
             transformOrigin: "center center",
         };
+        row.setMotion(ROW_TRANSITION);
         row.shrink = 0;
         row.role = "option";
         row.aria = { roledescription: "sortable item", label: getRowLabel(entry) };
@@ -1071,8 +1083,13 @@ const SortableList = function (params = {}) {
     box.lblLive.aria = { live: "polite" };
     box.lblLive.css.overflow = "hidden";
 
+    // SCROLL BAR: over the list.
+    // WHY made the first time it scrolls: made up front, it was most of the making of a short one (+40 - 180 %).
     if (!isAutoHeight && box.useScrollBar == 1 && typeof ScrollBar !== "undefined") {
-        box.scrollBar = ScrollBar(Object.assign({ scrollableBox: box.scrollBox, neverHide: 0, showDots: 0 }, _s.scrollBar));
+        const barParams = Object.assign({ neverHide: 0, showDots: 0 }, _s.scrollBar);
+        const keepBar = function (bar) { box.scrollBar = bar; };
+        if (ScrollBar.whenNeeded) scrollBarWatch = ScrollBar.whenNeeded(box.scrollBox, { params: barParams, onCreate: keepBar });
+        else keepBar(ScrollBar(Object.assign({ scrollableBox: box.scrollBox }, barParams))); // (an older scroll-bar.js)
     }
 
     // *** OBJECT INIT CODE:

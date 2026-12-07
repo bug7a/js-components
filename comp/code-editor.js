@@ -2,7 +2,7 @@
 
 /*
 
-CodeEditor - v26.11
+CodeEditor - v26.12
 
 UI COMPONENT
 - A text editor for code: line numbers, colors by language, the line of the cursor. A long line does not wrap: the
@@ -16,7 +16,21 @@ UI COMPONENT
   after "{", "[" or "(" in the others), Backspace in the indent goes back one level, Ctrl (or Cmd) + / comments the
   lines out. Undo takes all of them back. Escape, then Tab leaves the editor (for a keyboard user).
 - changeDelay (ms): onChange waits for the typing to rest (for a big text sent to another place).
-- Style packages: "light" (default), "dark". Select with styleName (CodeEditor.styles), or later with setTheme().
+- Code completion (v26.12): a list under the line of the caret (over it when there is no room under it).
+  completionItems: [{ text, kind, description, parent }]: text goes in place of the word; kind ("table", "column",
+  "function"...) and description are faint at its side; an item with a parent is offered only right after "parent."
+  (the columns of a table), never for a plain word. The keywords of the language come after the items
+  (completeKeywords: 0: not them). It opens by itself after minCompletionLetters letters of a word and right after a
+  "." (completeWhileTyping: 0: only with Ctrl + Space); Ctrl + Space opens it any time (no letters: all of the place).
+  The typed letters narrow it: the items that start with them first, then the ones that hold them. Up and Down choose,
+  Enter or Tab put the item in place of the whole word, in the case of the item (one step of undo); Escape, a click
+  outside, the caret out of the word, the wheel or setValue close it. An item that is already the word as it is leaves
+  Enter and Tab their own work. In a language that ignores case (sql), a keyword takes the case of the typed letters:
+  "SEL" gives "SELECT". A read only editor has no list. The focus stays in the editor (aria-activedescendant).
+  The list is made on the page the first time it opens (over a Dialog that holds the editor) and goes with the editor.
+  Its look: the keys completionList, completionRow, completionActive, completionMatch, completionNote of the style.
+- Style packages: "light" (default), "dark", "minimal", "minimalDark" (the minimal theme, _designs/minimal-theme.htm).
+  Select with styleName (CodeEditor.styles), or later with setTheme().
 
 USAGE:
 const editor = CodeEditor({
@@ -38,6 +52,15 @@ editor.goToLine(120);
 editor.focusEditor();
 editor.setTheme("dark");
 CodeEditor({ styleName: "dark", placeholder: "Write here", changeDelay: 150 });
+
+CODE COMPLETION:
+const sqlEditor = CodeEditor({ language: "sql", completionItems: [
+    { text: "customers", kind: "table" },
+    { text: "email", kind: "column", description: "varchar(120)", parent: "customers" }, // after "customers."
+    { text: "COUNT", kind: "function" },
+] });
+sqlEditor.setCompletionItems(items);  // a new list (the open list follows it)
+sqlEditor.openCompletion();           // as Ctrl + Space. closeCompletion(), isCompletionOpen()
 
 A NEW LANGUAGE:
 CodeEditor.languages.toml = { lineComment: "#", strings: ['"""', '"', "'"], multiLineStrings: ['"""'], keywords: ["true", "false"], propertyWords: 1 };
@@ -74,9 +97,13 @@ const CodeEditorDefaults = {
     placeholder: "",
     changeDelay: 0, // ms: onChange waits for the typing to rest
     ariaLabel: "Code",
+    completionItems: [], // Code completion: [{ text, kind, description, parent }] (Ex: the tables and the columns of a database)
+    completeKeywords: 1, // The keywords of the language are in the list too, after the items
+    completeWhileTyping: 1, // The list opens by itself while typing. 0: only with Ctrl + Space
+    minCompletionLetters: 2, // The letters of a word that open it while typing
     onChange: function (self) { }, // self.value changed. (Not at create time, not with silent: 1)
     onCursorChange: function (self) { }, // self.cursorLine, self.cursorColumn (from 1)
-    styleName: "light", // "light", "dark" or a name added to CodeEditor.styles
+    styleName: "light", // "light", "dark", "minimal", "minimalDark" or a name added to CodeEditor.styles
     style: { // Light style package (default)
         box: { color: "white", border: 1, borderColor: Black(0.14), round: 8 },
         text: {
@@ -93,6 +120,33 @@ const CodeEditorDefaults = {
         selection: { color: "rgba(91, 186, 193, 0.35)" },
         placeholder: { color: Black(0.4) },
         scrollBar: { color: Black(0.22), hoverColor: Black(0.4), size: 10 },
+        // The list of code completion (on the page, under the line of the caret)
+        completionList: {
+            color: "white",
+            border: 1,
+            borderColor: Black(0.12),
+            round: 8,
+            padding: 4,
+            shadow: "0px 8px 24px " + Black(0.14),
+            minWidth: 220,
+            maxWidth: 440,
+            visibleRows: 8, // More rows scroll
+            zIndex: 1000, // At least; over a Dialog or a SidePanel that holds the editor
+        },
+        completionRow: {
+            height: 28,
+            fontSize: 13, // The text of an item is in the font of the code
+            textColor: "#2B2B2A",
+            color: "transparent",
+            round: 5,
+            padding: 8, // Left and right space
+            gap: 10, // Between the text, the description and the kind
+            border: 0, // px: an edge around every row (its color: borderColor, completionActive.borderColor). 0: none
+            borderColor: "transparent",
+        },
+        completionActive: { color: "rgba(91, 186, 193, 0.22)", borderColor: "transparent" }, // The row that Enter puts in
+        completionMatch: { textColor: "#00717A", bold: 1 }, // The typed letters in an item
+        completionNote: { fontSize: 12, textColor: Black(0.55) }, // The kind and the description of an item
         // The colors of the code
         kinds: {
             keyword: "#8A2F8E",
@@ -134,10 +188,25 @@ const CodeEditor = function (params = {}) {
     let drawnLastLine = -1;
     let cancelChange = null; // The waiting onChange (changeDelay)
     let canLeaveWithTab = 0; // 1: Escape was pressed: the next Tab leaves the editor
+    let isCodeEdit = 0; // 1: a key of the editor or a completion changes the text (it is not typing)
+    // Code completion
+    const COMPLETION_LINE_SPACE = 2; // px between the line of the caret and the list
+    const PAGE_SIDE_SPACE = 8; // px between the list and the sides of the page
+    let completionEntries = []; // The items, ready to be matched
+    let completionPlace = null; // The word of the open list: { wordStart, wordEnd, typed, parent }
+    let completionMatches = []; // The rows: [{ entry, insertText, matchStart }]
+    let completionRowList = [];
+    let activeCompletionIndex = -1;
+    let isCompletionOpen = 0;
+    let isOpenedByShortcut = 0;
+    let removeOpenEvents = []; // The removers of the events of an open list
+    let completionBarWatch = null; // ScrollBar.whenNeeded() of the rows
 
     // *** PUBLIC VARIABLES:
     box.cursorLine = 1; // Read only (from 1)
     box.cursorColumn = 1;
+    box.completionList = null; // The list of code completion, on the page (made the first time it opens)
+    box.completionRows = null; // Its rows (role listbox; they scroll)
     // NOTE: Default values are also public variables. (box.value, box.language, box.readOnly...)
 
     // *** PRIVATE FUNCTIONS:
@@ -295,7 +364,13 @@ const CodeEditor = function (params = {}) {
     const insertAtSelection = function (text) {
         const elem = textarea();
         elem.focus();
-        const isDone = (text === "") ? document.execCommand("delete") : document.execCommand("insertText", false, text);
+        isCodeEdit = 1;
+        let isDone = false;
+        try {
+            isDone = (text === "") ? document.execCommand("delete") : document.execCommand("insertText", false, text);
+        } finally {
+            isCodeEdit = 0;
+        }
         if (!isDone) {
             elem.setRangeText(text, elem.selectionStart, elem.selectionEnd, "end");
             onInput();
@@ -388,7 +463,438 @@ const CodeEditor = function (params = {}) {
         });
     };
 
+    // *** CODE COMPLETION:
+
+    // The word at the caret: { wordStart, wordEnd, typed, parent }. typed: its letters before the caret; parent: the
+    // word before a "." in front of it, or null. null: a selection.
+    const findCompletionPlace = function () {
+        const elem = textarea();
+        if (elem.selectionStart !== elem.selectionEnd) return null;
+        const value = box.value; // WHY not elem.value: WebKit makes a big value again at every read
+        const caret = elem.selectionStart;
+        const isLetter = function (at) {
+            return at >= 0 && at < value.length && CodeEditor.COMPLETION_LETTER.test(value[at]);
+        };
+        let wordStart = caret;
+        while (isLetter(wordStart - 1)) wordStart--;
+        let wordEnd = caret;
+        while (isLetter(wordEnd)) wordEnd++;
+        const place = { wordStart: wordStart, wordEnd: wordEnd, typed: value.slice(wordStart, caret), parent: null };
+        if (value[wordStart - 1] !== ".") return place;
+        let parentStart = wordStart - 1;
+        while (isLetter(parentStart - 1)) parentStart--;
+        place.parent = value.slice(parentStart, wordStart - 1);
+        return place;
+    };
+
+    // While typing: the letters after "parent.", or a word (not a number) of minCompletionLetters letters
+    const canOpenWhileTyping = function (place) {
+        if (place.parent !== null) return 1;
+        const isNumber = /^\p{N}/u.test(place.typed);
+        return (!isNumber && place.typed.length >= Math.max(1, box.minCompletionLetters)) ? 1 : 0;
+    };
+
+    // After "parent.": the items of that parent. Else: the items with no parent, then the keywords of the language.
+    const findCompletionCandidates = function (place) {
+        if (place.parent !== null) {
+            const parent = place.parent.toLowerCase();
+            if (parent === "") return [];
+            return completionEntries.filter(function (entry) { return entry.lowerParent === parent; });
+        }
+        const plain = completionEntries.filter(function (entry) { return entry.lowerParent === ""; });
+        if (box.completeKeywords != 1) return plain;
+        const givenTexts = new Set(plain.map(function (entry) { return entry.lowerText; }));
+        const keywords = CodeEditor.keywordEntriesOf(languageDefinition()).filter(function (entry) {
+            return !givenTexts.has(entry.lowerText);
+        });
+        return plain.concat(keywords);
+    };
+
+    // WHY: a language that ignores case writes its keywords in small letters; "SEL" is meant as "SELECT".
+    const insertTextOf = function (entry, typed) {
+        if (!entry.isKeyword || !languageDefinition().ignoreCase) return entry.text;
+        const isUpperCase = (typed !== typed.toLowerCase() && typed === typed.toUpperCase());
+        return (isUpperCase) ? entry.text.toUpperCase() : entry.text;
+    };
+
+    // The rows of a place: the items that are the typed word, then the ones that start with it, then the ones that
+    // hold it (each in the order of the items). [{ entry, insertText, matchStart }]
+    const findCompletionMatches = function (place) {
+        const typed = place.typed.toLowerCase();
+        const sameWord = [];
+        const startsWith = [];
+        const holds = [];
+        findCompletionCandidates(place).forEach(function (entry) {
+            const matchStart = entry.lowerText.indexOf(typed);
+            if (matchStart < 0) return;
+            const match = { entry: entry, insertText: insertTextOf(entry, place.typed), matchStart: matchStart };
+            if (matchStart > 0) holds.push(match);
+            else if (entry.lowerText === typed) sameWord.push(match);
+            else startsWith.push(match);
+        });
+        return sameWord.concat(startsWith, holds).slice(0, CodeEditor.MAX_COMPLETION_ROWS);
+    };
+
+    // The list, made the first time it opens (an editor that never opens it makes nothing): on the page, over all.
+    const createCompletionList = function () {
+        const look = _s.completionList;
+        const listId = "code-editor-completion-" + (++CodeEditor.completionListCount);
+        basic.addCss("code-editor-completion", CodeEditor.COMPLETION_CSS);
+
+        box.completionList = createIn(page, function () {
+            // GROUP: The list
+            const list = VGroup({
+                width: "auto",
+                height: "auto",
+                align: "left top",
+                gap: 0,
+                stretch: 1,
+                color: look.color,
+                border: look.border,
+                borderColor: look.borderColor,
+                round: look.round,
+                padding: look.padding,
+            });
+            list.boxShadow = look.shadow;
+            list.css.position = "fixed";
+
+                // GROUP: The rows (they scroll)
+                box.completionRows = VGroup({ width: "auto", height: "auto", align: "left top", gap: 0, stretch: 1 });
+                box.completionRows.css.overscrollBehavior = "contain";
+                box.completionRows.scrollY = 1;
+                box.completionRows.elem.id = listId;
+                box.completionRows.role = "listbox";
+                box.completionRows.aria = { label: CodeEditor.COMPLETION_LIST_LABEL };
+                endGroup();
+
+            endGroup();
+            return list;
+        });
+
+        const variables = {
+            "--code-editor-completion-gap": _s.completionRow.gap + "px",
+            "--code-editor-completion-match": _s.completionMatch.textColor,
+            "--code-editor-completion-match-weight": (basic.isOn(_s.completionMatch.bold)) ? "bold" : "normal",
+            "--code-editor-completion-note": _s.completionNote.textColor,
+            "--code-editor-completion-note-size": _s.completionNote.fontSize + "px",
+        };
+        Object.keys(variables).forEach(function (name) { box.completionList.elem.style.setProperty(name, variables[name]); });
+
+        // SCROLL BAR: made the first time the rows scroll (basic.css hides the bar of the browser)
+        if (typeof ScrollBar !== "undefined" && ScrollBar.whenNeeded) {
+            const barLook = {
+                bar_color: _s.scrollBar.color,
+                bar_mouseOverColor: _s.scrollBar.hoverColor,
+                bar_opacity: 1, // WHY: the colors of the package have their own alpha
+                bar_mouseOverOpacity: 1,
+                showDots: 0,
+            };
+            completionBarWatch = ScrollBar.whenNeeded(box.completionRows, { params: barLook });
+        }
+
+        textarea().setAttribute("aria-controls", listId);
+        textarea().setAttribute("aria-autocomplete", "list");
+        textarea().setAttribute("aria-expanded", "false");
+        // WHY: a press on a row keeps the focus (and the caret) in the editor
+        box.completionList.on("mousedown", function (self, event) { event.preventDefault(); });
+        box.completionList.visible = 0;
+        box.own(box.completionList); // WHY: it is on the page, not in the box: it goes with the editor
+    };
+
+    // A new look (setTheme): the list is made again in it the next time it opens.
+    const removeCompletionList = function () {
+        if (!box.completionList) return;
+        closeCompletion();
+        box.completionList.remove();
+        box.completionList = null;
+        box.completionRows = null;
+        completionRowList = [];
+        completionBarWatch = null;
+    };
+
+    const drawCompletionRows = function () {
+        const look = _s.completionRow;
+        const typedLength = completionPlace.typed.length;
+        completionRowList.forEach(function (row) { row.remove(); });
+        completionRowList = [];
+        activeCompletionIndex = -1;
+
+        createIn(box.completionRows, function () {
+            completionMatches.forEach(function (match, index) {
+                // LABEL: One item: its text, its description and its kind
+                const row = Label({
+                    width: "auto",
+                    height: look.height,
+                    padding: [look.padding, 0],
+                    fontSize: look.fontSize,
+                    textColor: look.textColor,
+                    color: look.color,
+                    round: look.round,
+                    shrink: 0,
+                });
+                if (look.border) row.props({ border: look.border, borderColor: look.borderColor });
+                row.fontFamily = _s.text.fontFamily;
+                // WHY text and not plainText: the HTML has its parts in spans; every text in it is escaped.
+                row.text = CodeEditor.completionRowHtml(match, typedLength);
+                row.elem.classList.add("code-editor-completion-row");
+                row.elem.id = box.completionRows.elem.id + "-" + index;
+                row.role = "option";
+                row.aria = { selected: "false" };
+                row.cursor = "pointer";
+                row.on("mousemove", function () { setActiveCompletion(index, 1); });
+                row.on("click", function () { acceptCompletion(index); });
+                completionRowList.push(row);
+            });
+        });
+        box.completionRows.elem.scrollTop = 0;
+    };
+
+    const paintCompletionRow = function (row, isActive) {
+        const look = (isActive) ? _s.completionActive : _s.completionRow;
+        row.color = look.color;
+        if (_s.completionRow.border) row.borderColor = look.borderColor;
+        row.aria = { selected: (isActive) ? "true" : "false" };
+    };
+
+    // isByMouse: the row under the mouse is not scrolled into view (the list would move under it)
+    const setActiveCompletion = function (index, isByMouse) {
+        if (index === activeCompletionIndex) return;
+        const oldRow = completionRowList[activeCompletionIndex];
+        if (oldRow) paintCompletionRow(oldRow, 0);
+        activeCompletionIndex = index;
+        const row = completionRowList[index];
+        paintCompletionRow(row, 1);
+        textarea().setAttribute("aria-activedescendant", row.elem.id);
+        if (!isByMouse) keepCompletionRowSeen(row);
+    };
+
+    const keepCompletionRowSeen = function (row) {
+        const rows = box.completionRows.elem;
+        const top = row.elem.offsetTop;
+        const bottom = top + row.elem.offsetHeight;
+        if (top < rows.scrollTop) rows.scrollTop = top;
+        else if (bottom > rows.scrollTop + rows.clientHeight) rows.scrollTop = bottom - rows.clientHeight;
+    };
+
+    // Up and Down go round; Page Up and Page Down stop at the ends.
+    const moveActiveCompletion = function (step) {
+        const count = completionRowList.length;
+        const isOneRow = (Math.abs(step) === 1);
+        const index = activeCompletionIndex + step;
+        setActiveCompletion((isOneRow) ? (index + count) % count : basic.clamp(index, 0, count - 1), 0);
+    };
+
+    // The line of a place in the text: { index, start } (start: the place of its first letter)
+    const lineOfPlace = function (place) {
+        let start = 0;
+        for (let i = 0; i < lines.length - 1; i++) {
+            const nextStart = start + lines[i].length + 1;
+            if (place < nextStart) return { index: i, start: start };
+            start = nextStart;
+        }
+        return { index: lines.length - 1, start: start };
+    };
+
+    // The width of the text of a line in the font of the code; a tab goes to its next stop, as in the textarea.
+    const measureCodeWidth = function (text) {
+        let expanded = "";
+        for (const letter of text) {
+            expanded += (letter === "\t") ? " ".repeat(box.tabSize - (expanded.length % box.tabSize)) : letter;
+        }
+        if (!CodeEditor.measureContext) CodeEditor.measureContext = document.createElement("canvas").getContext("2d");
+        CodeEditor.measureContext.font = _s.text.fontSize + "px " + _s.text.fontFamily;
+        return CodeEditor.measureContext.measureText(expanded).width;
+    };
+
+    const isCompletionLineSeen = function () {
+        const elem = textarea();
+        const top = _s.text.paddingY + lineOfPlace(completionPlace.wordStart).index * lineHeight() - elem.scrollTop;
+        return (top >= 0 && top + lineHeight() <= elem.clientHeight);
+    };
+
+    // Under the line of the caret, the texts of the rows under the word; over the line when there is no room under it
+    // (and more over it). With no room at both, fewer rows are seen.
+    const placeCompletionList = function () {
+        const elem = textarea();
+        const list = box.completionList;
+        const look = _s.completionList;
+        const widestList = page.width - 2 * PAGE_SIDE_SPACE;
+        list.css.minWidth = Math.min(look.minWidth, widestList) + "px";
+        list.css.maxWidth = Math.min(look.maxWidth, widestList) + "px";
+        box.completionRows.css.maxHeight = (look.visibleRows * _s.completionRow.height) + "px";
+        list.left = 0; // WHY: measured where the side of the page does not narrow it
+        list.top = 0;
+
+        const rect = elem.getBoundingClientRect();
+        const line = lineOfPlace(completionPlace.wordStart);
+        const textBefore = box.value.slice(line.start, completionPlace.wordStart);
+        const wordLeft = withPageZoom(rect.left) + _s.text.paddingX + measureCodeWidth(textBefore) - elem.scrollLeft;
+        const lineTop = withPageZoom(rect.top) + _s.text.paddingY + line.index * lineHeight() - elem.scrollTop;
+        const lineBottom = lineTop + lineHeight();
+        const roomBelow = page.height - PAGE_SIDE_SPACE - lineBottom - COMPLETION_LINE_SPACE;
+        const roomAbove = lineTop - COMPLETION_LINE_SPACE - PAGE_SIDE_SPACE;
+        let listHeight = list.elem.offsetHeight;
+        const opensAbove = (listHeight > roomBelow && roomAbove > roomBelow);
+        const room = (opensAbove) ? roomAbove : roomBelow;
+        if (listHeight > room) {
+            const edges = listHeight - box.completionRows.elem.offsetHeight;
+            box.completionRows.css.maxHeight = Math.max(_s.completionRow.height, room - edges) + "px";
+            listHeight = list.elem.offsetHeight;
+        }
+
+        const textInset = look.border + look.padding + _s.completionRow.border + _s.completionRow.padding;
+        const rightmost = page.width - list.elem.offsetWidth - PAGE_SIDE_SPACE;
+        list.left = Math.max(PAGE_SIDE_SPACE, Math.min(wordLeft - textInset, rightmost));
+        list.top = (opensAbove) ? lineTop - COMPLETION_LINE_SPACE - listHeight : lineBottom + COMPLETION_LINE_SPACE;
+        if (completionBarWatch) completionBarWatch.check();
+    };
+
+    const onPointerDownWhileOpen = function (self, event) {
+        if (box.completionList.elem.contains(event.target)) return;
+        closeCompletion();
+    };
+
+    // WHY the editor does not close it while its line is seen: typing at its edge moves the text, the list follows.
+    const onScrollWhileOpen = function (self, event) {
+        if (event.target === box.completionRows.elem) return;
+        if (event.target === textarea() && isCompletionLineSeen()) {
+            placeCompletionList();
+            return;
+        }
+        closeCompletion();
+    };
+
+    const showCompletionList = function () {
+        isCompletionOpen = 1;
+        // WHY over the layer of the editor: in a Dialog or a SidePanel the list must be over it
+        box.completionList.zIndex = basic.zIndexAbove(box, _s.completionList.zIndex);
+        box.completionList.visible = 1;
+        textarea().setAttribute("aria-expanded", "true");
+        // WHY capture: an object that stops the event must still close the list
+        removeOpenEvents = [
+            box.listenTo(document, "pointerdown", onPointerDownWhileOpen, true),
+            box.listenTo(document, "scroll", onScrollWhileOpen, true),
+            box.listenTo(textarea(), "wheel", closeCompletion, { passive: true }),
+            box.onPageResize(closeCompletion),
+        ];
+    };
+
+    const closeCompletion = function () {
+        if (!isCompletionOpen) return;
+        isCompletionOpen = 0;
+        activeCompletionIndex = -1;
+        removeOpenEvents.forEach(function (removeEvent) { removeEvent(); });
+        removeOpenEvents = [];
+        box.completionList.visible = 0;
+        textarea().setAttribute("aria-expanded", "false");
+        textarea().removeAttribute("aria-activedescendant");
+    };
+
+    // The rows of completionPlace: the list opens (or follows it), or closes when no item matches.
+    const showCompletionMatches = function () {
+        completionMatches = findCompletionMatches(completionPlace);
+        if (completionMatches.length === 0) {
+            closeCompletion();
+            return;
+        }
+        if (!box.completionList) createCompletionList();
+        drawCompletionRows();
+        if (!isCompletionOpen) showCompletionList();
+        setActiveCompletion(0, 0);
+        placeCompletionList();
+    };
+
+    // isByShortcut: 0: by typing (it needs the letters of canOpenWhileTyping)
+    const openCompletion = function (isByShortcut) {
+        if (box.readOnly == 1) return;
+        const place = findCompletionPlace();
+        if (!place) return;
+        if (!isByShortcut && !canOpenWhileTyping(place)) return;
+        completionPlace = place;
+        isOpenedByShortcut = (isByShortcut) ? 1 : 0;
+        showCompletionMatches();
+    };
+
+    // After a change of the text or of the caret: the open list follows its word, or closes when the caret left it
+    // (a list opened by typing also when its word was deleted).
+    const refreshCompletion = function () {
+        if (!isCompletionOpen) return;
+        const place = findCompletionPlace();
+        const isSameWord = (place && place.wordStart === completionPlace.wordStart);
+        const isWordDeleted = (place && !isOpenedByShortcut && place.parent === null && place.typed === "");
+        if (!isSameWord || isWordDeleted) {
+            closeCompletion();
+            return;
+        }
+        if (place.typed === completionPlace.typed && place.wordEnd === completionPlace.wordEnd) return;
+        completionPlace = place;
+        showCompletionMatches();
+    };
+
+    // A typed letter (or ".") opens the list (completeWhileTyping); an open list follows the word.
+    const onCompletionInput = function (event) {
+        refreshCompletion();
+        const isTypedLetter = (event.inputType === "insertText" && typeof event.data === "string" && event.data.length === 1);
+        if (isCompletionOpen || isCodeEdit || !isTypedLetter || box.completeWhileTyping != 1) return;
+        openCompletion(0);
+    };
+
+    const acceptCompletion = function (index) {
+        const match = completionMatches[index];
+        if (!match) return;
+        const place = completionPlace;
+        closeCompletion();
+        textarea().setSelectionRange(place.wordStart, place.wordEnd);
+        insertAtSelection(match.insertText); // WHY: execCommand: one step of undo, as the other keys
+    };
+
+    const isActiveCompletionTheWord = function () {
+        const match = completionMatches[activeCompletionIndex];
+        const word = box.value.slice(completionPlace.wordStart, completionPlace.wordEnd);
+        return !!(match && match.insertText === word);
+    };
+
+    // Ctrl + Space (Cmd + Space is the search of macOS)
+    const isCompletionShortcut = function (event) {
+        return event.ctrlKey && !event.metaKey && !event.altKey && (event.key === " " || event.code === "Space");
+    };
+
+    // The keys of an open list. Returns 1 when the key was its own.
+    const onCompletionKey = function (event) {
+        if (!isCompletionOpen || event.isComposing) return 0;
+        const isPlain = !(event.ctrlKey || event.metaKey || event.altKey || event.shiftKey);
+        const pageStep = _s.completionList.visibleRows;
+        const moves = { ArrowDown: 1, ArrowUp: -1, PageDown: pageStep, PageUp: -pageStep };
+
+        if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation(); // WHY: it closes the list only, not a Dialog around the editor
+            closeCompletion();
+            return 1;
+        }
+        if (isCompletionShortcut(event)) {
+            event.preventDefault();
+            return 1;
+        }
+        if (isPlain && moves[event.key]) {
+            event.preventDefault();
+            moveActiveCompletion(moves[event.key]);
+            return 1;
+        }
+        if (event.key !== "Enter" && event.key !== "Tab") return 0;
+        // WHY: Shift, Ctrl or Cmd + Enter is another key (a page runs its query with it); an item that is already the
+        //      word would change nothing. Their keys do their own work.
+        if (!isPlain || isActiveCompletionTheWord()) {
+            closeCompletion();
+            return 0;
+        }
+        event.preventDefault();
+        acceptCompletion(activeCompletionIndex);
+        return 1;
+    };
+
     const onKeyDown = function (event) {
+        if (onCompletionKey(event)) return; // WHY first: the keys of an open list are its own (Escape does not leave)
         const isTab = (event.key === "Tab");
         const isCommentKey = (event.key === "/" && (event.ctrlKey || event.metaKey));
         if (event.key === "Escape") canLeaveWithTab = 1;
@@ -412,6 +918,9 @@ const CodeEditor = function (params = {}) {
         } else if (isCommentKey) {
             event.preventDefault();
             toggleLineComment();
+        } else if (isCompletionShortcut(event)) {
+            event.preventDefault();
+            openCompletion(1);
         }
     };
 
@@ -462,6 +971,7 @@ const CodeEditor = function (params = {}) {
     box.setValue = function (value, silent = 0) {
         const text = (value === null || value === undefined) ? "" : String(value);
         if (text === textarea().value) return; // the same text: nothing to draw, no onChange
+        closeCompletion();
         textarea().value = text;
         showValue();
         if (!silent) tellChange();
@@ -484,6 +994,7 @@ const CodeEditor = function (params = {}) {
     };
 
     box.setLanguage = function (language) {
+        closeCompletion();
         box.language = language;
         validStateCount = 1;
         drawVisibleLines(1);
@@ -493,6 +1004,7 @@ const CodeEditor = function (params = {}) {
     box.setReadOnly = function (value) {
         box.readOnly = basic.isOn(value) ? 1 : 0;
         textarea().readOnly = (box.readOnly == 1);
+        if (box.readOnly == 1) closeCompletion();
     };
     // USAGE: editor.setReadOnly(1)
 
@@ -537,8 +1049,34 @@ const CodeEditor = function (params = {}) {
         _s = styleOfPackage(styleName);
         box.style = _s;
         applyLook();
+        removeCompletionList();
     };
     // USAGE: editor.setTheme("dark")
+
+    // Code completion: a new list of items (a text is an item too). An open list follows it.
+    box.setCompletionItems = function (items) {
+        box.completionItems = (items || []).slice();
+        completionEntries = box.completionItems.map(CodeEditor.createCompletionEntry).filter(function (entry) {
+            return entry.text !== "";
+        });
+        if (isCompletionOpen) showCompletionMatches();
+    };
+    // USAGE: editor.setCompletionItems([{ text: "customers", kind: "table" }, { text: "email", kind: "column", parent: "customers" }])
+
+    // Opens the list of the word at the caret, as Ctrl + Space (Ex: a button of a toolbar).
+    box.openCompletion = function () {
+        box.focusEditor();
+        openCompletion(1);
+    };
+    // USAGE: editor.openCompletion()
+
+    box.closeCompletion = function () {
+        closeCompletion();
+    };
+
+    box.isCompletionOpen = function () {
+        return isCompletionOpen;
+    };
 
     // *** OBJECT VIEW:
 
@@ -598,19 +1136,24 @@ const CodeEditor = function (params = {}) {
     // *** OBJECT INIT CODE:
 
     box.listenTo(textarea(), "input", onInput);
+    box.listenTo(textarea(), "input", function (self, event) { onCompletionInput(event); }); // after onInput: it reads the new text
     box.listenTo(textarea(), "scroll", function () { drawVisibleLines(0); });
     box.listenTo(textarea(), "keydown", function (self, event) { onKeyDown(event); });
     box.listenTo(textarea(), "keyup", readCursor);
     box.listenTo(textarea(), "mouseup", readCursor);
     box.listenTo(textarea(), "focus", readCursor);
+    box.listenTo(textarea(), "blur", closeCompletion);
     box.listenTo(document, "selectionchange", function () {
-        if (document.activeElement === textarea()) readCursor();
+        if (document.activeElement !== textarea()) return;
+        readCursor();
+        refreshCompletion();
     });
     // WHY: The first drawing has no height when the box is not on the page yet; a new height shows more lines.
     box.onResize(function () { drawVisibleLines(0); });
 
     readValue();
     applyLook();
+    box.setCompletionItems(params.completionItems); // WHY: a copy: the default [] is not shared between editors
 
     return endObject(box);
 
@@ -619,6 +1162,72 @@ const CodeEditor = function (params = {}) {
 // *** STATIC VARIABLES AND FUNCTIONS:
 
 CodeEditor.KIND_NAMES = ["keyword", "string", "number", "comment", "builtin", "function", "property", "tag", "attribute", "variable"];
+
+// *** CODE COMPLETION:
+
+CodeEditor.COMPLETION_LETTER = /[\p{L}\p{N}_$]/u; // The letters of a word that is completed
+CodeEditor.MAX_COMPLETION_ROWS = 200; // WHY: a list of thousands of names: the typed letters find the others
+CodeEditor.COMPLETION_LIST_LABEL = "Suggestions"; // Read by a screen reader
+CodeEditor.completionListCount = 0; // For the ids of the lists (aria-activedescendant)
+CodeEditor.measureContext = null; // A canvas that measures the text before the word
+
+CodeEditor.COMPLETION_CSS =
+    ".basic_label.code-editor-completion-row { display: flex; align-items: center; gap: var(--code-editor-completion-gap); white-space: pre; font-variant-ligatures: none; }" +
+    ".code-editor-completion-row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }" +
+    ".code-editor-completion-text { flex: 0 1 auto; }" +
+    ".code-editor-completion-match { color: var(--code-editor-completion-match); font-weight: var(--code-editor-completion-match-weight); }" +
+    // WHY 100: when the row is too narrow, the description gets shorter first
+    ".code-editor-completion-note { flex: 0 100 auto; font-family: opensans; font-size: var(--code-editor-completion-note-size); color: var(--code-editor-completion-note); }" +
+    ".code-editor-completion-kind { flex: 0 0 auto; margin-left: auto; }";
+
+// An item of completionItems, ready to be matched. A text is an item too: "SELECT" -> { text: "SELECT" }.
+CodeEditor.createCompletionEntry = function (item) {
+    const isText = (typeof item === "string" || typeof item === "number");
+    const fields = (isText) ? { text: item } : (item || {});
+    const text = String(fields.text ?? "");
+    const parent = String(fields.parent ?? "");
+    return {
+        text: text,
+        kind: String(fields.kind ?? ""),
+        description: String(fields.description ?? ""),
+        parent: parent,
+        lowerText: text.toLowerCase(),
+        lowerParent: parent.toLowerCase(),
+        isKeyword: 0,
+    };
+};
+
+// The keywords of a language as items, kind "keyword" (made once for a language).
+CodeEditor.keywordEntriesOf = function (definition) {
+    if (definition.completionKeywordEntries) return definition.completionKeywordEntries;
+    definition.completionKeywordEntries = (definition.keywords || []).map(function (word) {
+        const entry = CodeEditor.createCompletionEntry({ text: word, kind: "keyword" });
+        entry.isKeyword = 1;
+        return entry;
+    });
+    return definition.completionKeywordEntries;
+};
+
+// One row of the list as HTML: its text (the typed letters marked), its description and its kind. Every text escaped.
+CodeEditor.completionRowHtml = function (match, typedLength) {
+    const text = match.insertText;
+    const end = match.matchStart + typedLength;
+    // WHY the same length: a letter that is two in small letters ("İ") would move the mark
+    const canMark = (typedLength > 0 && match.entry.lowerText.length === text.length);
+    let textHtml = basic.escapeHtml(text);
+    if (canMark) {
+        const marked = '<span class="code-editor-completion-match">' + basic.escapeHtml(text.slice(match.matchStart, end)) + "</span>";
+        textHtml = basic.escapeHtml(text.slice(0, match.matchStart)) + marked + basic.escapeHtml(text.slice(end));
+    }
+    const parts = ['<span class="code-editor-completion-text">' + textHtml + "</span>"];
+    if (match.entry.description) {
+        parts.push('<span class="code-editor-completion-note">' + basic.escapeHtml(match.entry.description) + "</span>");
+    }
+    if (match.entry.kind) {
+        parts.push('<span class="code-editor-completion-note code-editor-completion-kind">' + basic.escapeHtml(match.entry.kind) + "</span>");
+    }
+    return parts.join("");
+};
 
 CodeEditor.escapeRegExp = function (text) {
     return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -1114,7 +1723,7 @@ CodeEditor.languages = {
         blockComment: ["/*", "*/"],
         strings: ["'", '"'],
         ignoreCase: 1,
-        keywords: ["add", "all", "alter", "and", "as", "asc", "between", "by", "case", "create", "delete", "desc", "distinct", "drop", "else", "end", "exists", "from", "group", "having", "in", "index", "inner", "insert", "into", "is", "join", "key", "left", "like", "limit", "not", "null", "offset", "on", "or", "order", "outer", "primary", "right", "select", "set", "table", "then", "union", "unique", "update", "values", "view", "when", "where"],
+        keywords: ["add", "all", "alter", "and", "as", "asc", "begin", "between", "by", "case", "commit", "create", "delete", "desc", "distinct", "drop", "else", "end", "exists", "from", "group", "having", "in", "index", "inner", "insert", "into", "is", "join", "key", "left", "like", "limit", "not", "null", "offset", "on", "or", "order", "outer", "primary", "right", "rollback", "select", "set", "start", "table", "then", "transaction", "union", "unique", "update", "values", "view", "when", "where"],
         builtins: ["avg", "count", "max", "min", "sum", "coalesce", "lower", "upper", "integer", "text", "real", "varchar", "boolean", "date"],
         callWords: 1,
         indentAfter: "(",
@@ -1154,6 +1763,11 @@ CodeEditor.styles = {
         selection: { color: "rgba(111, 198, 205, 0.35)" },
         placeholder: { color: White(0.42) },
         scrollBar: { color: White(0.22), hoverColor: White(0.4) },
+        completionList: { color: "#232322", borderColor: White(0.12), shadow: "0px 8px 24px rgba(0, 0, 0, 0.5)" },
+        completionRow: { textColor: "#E6E6E3" },
+        completionActive: { color: "rgba(111, 198, 205, 0.22)" },
+        completionMatch: { textColor: "#6FC6CD" },
+        completionNote: { textColor: White(0.55) },
         kinds: {
             keyword: "#D7A2E8",
             string: "#8FD694",
@@ -1169,3 +1783,41 @@ CodeEditor.styles = {
     },
 
 };
+
+// The minimal theme (_designs/minimal-theme.htm): on the ground of the window with a thin line around it; the numbers
+// with no fill of their own, after a thin line, the number of the cursor's line in the color of the text; a faint fill
+// for the line of the cursor, the selection a soft tint of the focus color, the caret in the ink, a thin bar.
+// The code keeps the colors of light (minimal: a darker comment) and dark (minimalDark). The list of code completion is
+// the minimal ContextMenu: on the ground of the window with a line and no shadow, 28 px rows with a 13 px text, a line
+// around the chosen row, the typed letters in the ink and bold. minimalDark: the same on a dark window.
+CodeEditor.MINIMAL_SELECTION_ALPHA = 0.28; // WHY: the selection is drawn over the code: the code stays readable under it
+CodeEditor.MINIMAL_SCROLL_BAR_SIZE = 8; // a thumb of 4 px (2 px of room at each side)
+CodeEditor.createMinimalStyle = function (colors) {
+    return {
+        box: { color: "transparent", border: 1, borderColor: colors.line, round: 4 },
+        text: { color: colors.text, caretColor: colors.ink },
+        gutter: { color: "transparent", lineColor: colors.line, textColor: colors.faintText, activeTextColor: colors.text },
+        activeLine: { color: colors.hover },
+        selection: { color: Alpha(colors.focus, CodeEditor.MINIMAL_SELECTION_ALPHA) },
+        placeholder: { color: colors.faintText },
+        scrollBar: { color: colors.scrollBar, hoverColor: colors.scrollBarHover, size: CodeEditor.MINIMAL_SCROLL_BAR_SIZE },
+        completionList: { color: colors.ground, border: 1, borderColor: colors.line, round: 4, padding: 4, shadow: "none" },
+        completionRow: { height: 28, fontSize: 13, textColor: colors.text, color: "transparent", round: 3, padding: 8, gap: 8, border: 1, borderColor: "transparent" },
+        completionActive: { color: "transparent", borderColor: colors.lineHover },
+        completionMatch: { textColor: colors.ink, bold: 1 },
+        completionNote: { fontSize: 12, textColor: colors.faintText },
+        kinds: colors.kinds,
+    };
+};
+CodeEditor.MINIMAL_COLORS = {
+    ground: "#FFFFFF", text: Black(0.85), faintText: Black(0.54), line: Black(0.2), lineHover: Black(0.45), hover: Black(0.05),
+    ink: "#1F1F1F", focus: "#3D8BD9", scrollBar: Black(0.2), scrollBarHover: Black(0.35),
+    kinds: { comment: "#686D75" }, // WHY: the comment of light is 4.0:1 on white; this one is 4.5:1 on the line of the cursor too
+};
+CodeEditor.styles.minimal = CodeEditor.createMinimalStyle(CodeEditor.MINIMAL_COLORS);
+CodeEditor.MINIMAL_DARK_COLORS = {
+    ground: "#1A1A19", text: White(0.88), faintText: White(0.48), line: White(0.18), lineHover: White(0.42), hover: White(0.07),
+    ink: "#EDEDEB", focus: "#7FB6DE", scrollBar: White(0.22), scrollBarHover: White(0.35),
+    kinds: CodeEditor.styles.dark.kinds,
+};
+CodeEditor.styles.minimalDark = CodeEditor.createMinimalStyle(CodeEditor.MINIMAL_DARK_COLORS);

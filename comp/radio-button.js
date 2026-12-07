@@ -2,7 +2,7 @@
 
 /*
 
-Radio Button - v26.11
+Radio Button - v26.12
 
 UI COMPONENT TEMPLATE
 - A customizable radio button with a label.
@@ -321,7 +321,7 @@ const RadioButton = function (params = {}) {
         color: box.style.dot.color,
         round: box.style.dot.round,
     });
-    box.dot.css.transition = "transform " + MOTION_DURATION + ", opacity " + MOTION_DURATION;
+    box.dot.setMotion("transform " + MOTION_DURATION + ", opacity " + MOTION_DURATION);
 
     endBox();
 

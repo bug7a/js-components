@@ -2,7 +2,7 @@
 
 /*
 
-Accordion - v26.11
+Accordion - v26.12
 
 UI COMPONENT
 - Sections that fold: a row with a title, and under it the objects of the section. (Advanced settings in a small window,
@@ -117,6 +117,8 @@ const Accordion = function (params = {}) {
     // *** PUBLIC VARIABLES:
     // NOTE: box.sections are the sections (see A SECTION), with section.opened 0 or 1. Default values are also public variables.
 
+    let scrollBarWatch = null; // ScrollBar.whenNeeded(): the bar is made the first time the box scrolls
+
     // *** PRIVATE FUNCTIONS:
 
     // The style of a package, with the style of the page over it. (setTheme)
@@ -159,7 +161,8 @@ const Accordion = function (params = {}) {
     };
 
     const refreshScroll = function () {
-        if (box.scrollBar && box.scrollBar.refreshScroll) box.scrollBar.refreshScroll();
+        if (box.scrollBar) box.scrollBar.refreshScroll();
+        else if (scrollBarWatch) scrollBarWatch.check();
     };
 
     // PAINT: the look of a row: the mouse on it, enabled or not.
@@ -208,9 +211,25 @@ const Accordion = function (params = {}) {
         if (!isMotionOn()) return;
         const parts = partsOf.get(section);
         const isOpen = (section.opened === 1);
-        parts.content.css.transitionDuration = ((isOpen) ? MOTION_TIME : CLOSE_TIME) + "s";
         parts.content.opacity = (isOpen) ? 1 : 0;
         parts.content.css.transform = (isOpen) ? "none" : "translateY(" + (-CONTENT_SHIFT) + "px)";
+    };
+
+    const getContentMotion = function (seconds) {
+        return "opacity " + seconds + "s " + MOTION_EASE + ", transform " + seconds + "s " + MOTION_EASE;
+    };
+
+    // A section closes faster than it opens.
+    // WHY setMotionNow(): the time changes for the change in the same moment (setMotion() waits 40 ms)
+    const setContentTime = function (section) {
+        if (!isMotionOn()) return;
+        const content = partsOf.get(section).content;
+        // WHY: getMotion() is "none" until setMotion() puts the motion on: a section opened right after it is made
+        //     (open() after the Accordion) must not move at the first view
+        const motion = content.getMotion();
+        if (!motion || motion === "none") return;
+        const seconds = (section.opened === 1) ? MOTION_TIME : CLOSE_TIME;
+        content.setMotionNow(getContentMotion(seconds));
     };
 
     const cancelClosing = function (parts) {
@@ -255,7 +274,7 @@ const Accordion = function (params = {}) {
     const applySectionMotion = function (section) {
         const parts = partsOf.get(section);
         parts.arrow.setMotion("transform " + SPRING_TIME + "s " + SPRING_EASE);
-        parts.content.setMotion("opacity " + MOTION_TIME + "s " + MOTION_EASE + ", transform " + MOTION_TIME + "s " + MOTION_EASE);
+        parts.content.setMotion(getContentMotion(MOTION_TIME));
         paintContentMotion(section);
     };
 
@@ -263,9 +282,9 @@ const Accordion = function (params = {}) {
         const parts = partsOf.get(section);
         parts.arrow.setMotion("");
         parts.content.setMotion("");
+        parts.content.dontMotion();
         parts.content.opacity = 1;
         parts.content.css.transform = "";
-        parts.content.css.transitionDuration = "";
         placeFrame(section);
     };
 
@@ -283,6 +302,7 @@ const Accordion = function (params = {}) {
     const setOpened = function (section, opened, silent) {
         if (section.opened === opened) return;
         section.opened = opened;
+        setContentTime(section);
         showOpenState(section);
         if (!silent) box.onToggle(box, section);
     };
@@ -583,7 +603,10 @@ const Accordion = function (params = {}) {
             createList();
         endBox();
         if (box.useScrollBar == 1 && typeof ScrollBar !== "undefined") {
-            box.scrollBar = ScrollBar(Object.assign({ scrollableBox: box.listArea, neverHide: 0, showDots: 0 }, _s.scrollBar));
+            const barParams = Object.assign({ neverHide: 0, showDots: 0 }, _s.scrollBar);
+            const keepBar = function (bar) { box.scrollBar = bar; };
+            if (ScrollBar.whenNeeded) scrollBarWatch = ScrollBar.whenNeeded(box.listArea, { params: barParams, onCreate: keepBar });
+            else keepBar(ScrollBar(Object.assign({ scrollableBox: box.listArea }, barParams))); // (an older scroll-bar.js)
         }
     }
 

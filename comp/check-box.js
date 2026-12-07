@@ -2,7 +2,7 @@
 
 /*
 
-Check Box - v26.11
+Check Box - v26.12
 
 UI COMPONENT TEMPLATE
 - A customizable check box with a label.
@@ -210,13 +210,13 @@ const CheckBox = function (params = {}) {
             // WHY the origin at the side of the edge: the grown square does not go out of the box at that edge
             box.mark.css = { transformOrigin: (box.labelPosition === "left") ? "right center" : "left center" };
             box.mark.setMotion("background-color " + MOTION_DURATION + ", border-color " + MOTION_DURATION + ", transform " + MOTION_TIME + " " + MOTION_EASE);
-            box.tick.css = { transition: "transform " + tickTime + ", opacity " + tickTime };
+            box.tick.setMotion("transform " + tickTime + ", opacity " + tickTime);
             wasAnimated = 1;
         } else if (wasAnimated) {
-            // WHY Now: the still look comes back at once (setMotion waits a moment: it is for the first view)
-            box.mark.setMotionNow("background-color " + MOTION_DURATION + ", border-color " + MOTION_DURATION);
+            box.mark.setMotion("background-color " + MOTION_DURATION + ", border-color " + MOTION_DURATION);
+            box.mark.dontMotion(); // WHY: the still look comes back at once (the still motion comes a moment later)
             box.mark.css = { transform: "none" };
-            box.tick.css = { transition: "transform " + tickTime + ", opacity " + tickTime };
+            box.tick.setMotion("transform " + tickTime + ", opacity " + tickTime);
             wasAnimated = 0;
         }
         paint();
@@ -341,8 +341,8 @@ const CheckBox = function (params = {}) {
         boxSizing: "border-box",
         borderRight: tickBorder,
         borderBottom: tickBorder,
-        transition: "transform " + MOTION_DURATION + ", opacity " + MOTION_DURATION,
     };
+    box.tick.setMotion("transform " + MOTION_DURATION + ", opacity " + MOTION_DURATION);
 
     endBox();
 

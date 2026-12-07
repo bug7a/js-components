@@ -2,18 +2,26 @@
 
 /*
 
-PageControl - v26.09
+PageControl - v26.12
 
 UI COMPONENT TEMPLATE
 - A box that holds pages side by side and shows one of them. The pages slide (or fade) when another one is opened.
   (Wizards, onboarding screens, carousels, mobile app screens...)
 - Pages are created with addPage(key) and filled with startPage(key) ... endPage(), or with getPage(key).
+  Every page is built once; opening it only moves or shows it. startPage(key) on a filled page builds it again
+  (its old content is removed): in onChange, a page that is new at every open (USAGE).
 - Transitions: "slide" (horizontal, default), "slide-vertical", "fade", "none". The move is done with CSS transforms.
 - The pages always have the size of the box: width: "100%" and window resizes need no code. (No setSizes())
+- height: "auto": the box is as high as its open page, and it follows the page when its content grows or a filter hides
+  a part of it. In a ScrollArea the whole window scrolls (the title and the tabs over the pages go up with it), not the
+  pages. Fill the pages with startPage() ... endPage(). (slide, fade, none; slide-vertical keeps a height of its own)
 - Swipe with a finger or a mouse drag (swipe: 1), keyboard arrows when the box has the focus (keyboard: 1).
+  mouseSwipe: 0: only a finger swipes (the mouse is left to the content: a text to select, a list to drag in).
 - Dots (dots: 1) and arrow buttons (arrows: 1) drawn with code, loop: 1 (after the last page comes the first),
   autoPlay: seconds (carousel; it pauses while the mouse is over the box).
 - Inactive pages are hidden from the keyboard and screen readers (inert, aria-hidden).
+- pageScroll: 1: every page scrolls its own content, with the bar of basic/scroll-bar.js (v26.12) when it is loaded
+  before, made the first time the page scrolls (useScrollBar: 0 -> no bar).
 - Events: onBeforeChange(self, fromKey, toKey) can return false to stop the change (Ex: form validation),
   onChange(self) when the new page is opened, onClose(self, key) when the old page is out of the view (after the motion).
 - onChange is NOT called when the component is created or when a page is opened with silent: 1.
@@ -28,6 +36,17 @@ pages.addPage("details");
 pages.open("details");            // Slides to the page. onChange is called.
 pages.next(); pages.previous();
 PageControl({ transition: "fade", autoPlay: 4, loop: 1, pages: ["a", "b", "c"] });
+PageControl({ width: "100%", height: "auto", pages: ["list", "map"] }); // in a ScrollArea: the window scrolls
+
+// A page built again at every open (the others stay as they were built):
+const shop = PageControl({ pages: ["list", "cart"], onChange: function (self) {
+    if (self.value === "cart") fillCart(); // (not called at create and with silent: 1: call it yourself there)
+} });
+const fillCart = function () {
+    shop.startPage("cart"); // its old content is removed
+        Label({ text: "Items: " + cart.length });
+    shop.endPage();
+};
 
 Started Date: September 2026
 Webpage: https://bug7a.github.io/js-components/
@@ -44,7 +63,7 @@ SPDX-License-Identifier: Apache-2.0
 const PageControlDefaults = {
     key: "0",
     width: 600,
-    height: 400,
+    height: 400, // "auto": as high as the open page (the page around it scrolls)
     pages: [], // Keys of the pages to create at start. Ex: ["welcome", "details"]
     value: null, // Key of the open page. null: the first page
     transition: "slide", // "slide", "slide-vertical", "fade", "none" (Only at create time)
@@ -52,12 +71,14 @@ const PageControlDefaults = {
     easing: "cubic-bezier(0.2, 0, 0, 1)",
     loop: 0, // 1: next() after the last page opens the first page.
     swipe: 1, // 1: Drag with a finger or the mouse to change the page. (slide transitions)
+    mouseSwipe: 1, // 0: Only a finger drags the pages, not the mouse (with swipe: 1)
     swipeThreshold: 0.2, // Part of the box size (0.2: 20%) to change the page. A fast flick also changes it.
     keyboard: 1, // 1: Arrow keys (when the box has the focus), Home / End
     dots: 0, // 1: Page dots at the bottom
     arrows: 0, // 1: Previous / next buttons at the sides
     autoPlay: 0, // Seconds. 0: Off. Ex: 4 -> next page every 4 seconds (loop is used)
     pageScroll: 0, // 1: Every page scrolls its own content (scrollY)
+    useScrollBar: 1, // pageScroll: 1: basic/scroll-bar.js on a page taller than the box (when it is loaded before). 0: no bar.
     enabled: 1,
     ariaLabel: "Pages",
     onBeforeChange: function (self, fromKey, toKey) { }, // Return false to stop the change.
@@ -73,6 +94,7 @@ const PageControlDefaults = {
         page: {
             color: "transparent",
         },
+        scrollBar: {}, // The params of ScrollBar (basic/scroll-bar.js) on a page (pageScroll: 1). {}: its own look. Dark: { bar_color: "#CFCFCD", bar_mouseOverColor: "#CFCFCD" }
         dots: {
             size: 8,
             gap: 8,
@@ -117,6 +139,7 @@ const PageControl = function (params = {}) {
     const startValue = params.value;
     params.pages = [];
     params.value = null;
+    const isAutoHeight = (String(params.height) === "auto"); // (read here: box.height gives the measured number)
 
     // BOX: Component container
     let box = startObject(params);
@@ -126,6 +149,9 @@ const PageControl = function (params = {}) {
     const isVertical = (box.transition === "slide-vertical");
     const isFade = (box.transition === "fade");
     const isSlide = (box.transition === "slide" || isVertical);
+    // WHY not slide-vertical: its pages stand under each other, each as high as the box
+    const fitsOpenPage = isAutoHeight && !isVertical;
+    let isFitQueued = 0;
     let items = []; // [{ key, page }]
     let dotList = [];
     let panelStack = [];
@@ -165,25 +191,29 @@ const PageControl = function (params = {}) {
         return "translate(calc(" + (-index * 100) + "% + " + offsetPx + "px), 0)";
     };
 
-    const setTrackMotion = function (enabled) {
-        const seconds = (enabled) ? getMotion() : 0;
-        box.track.css.transition = (seconds > 0) ? "transform " + seconds + "s " + box.easing : "none";
+    // The motion of the track (slide) and of a page (fade): setMotion() when they are made. "": no motion
+    const getTrackMotion = function () {
+        if (!isSlide || getMotion() == 0) return "";
+        return "transform " + getMotion() + "s " + box.easing;
     };
 
-    // Slide: the track moves. Fade: the opacity of the pages.
+    const getPageMotion = function () {
+        if (!isFade || getMotion() == 0) return "";
+        return "opacity " + getMotion() + "s " + box.easing;
+    };
+
+    // Slide: the track moves. Fade: the opacity of the pages. animated: 0 -> they jump.
     const placePages = function (index, animated) {
 
         if (isSlide) {
-            setTrackMotion(animated);
+            if (!animated) box.track.dontMotion();
             box.track.css.transform = getTrackTransform(index);
             return;
         }
 
-        const isFadeMotion = (isFade && animated && getMotion() > 0);
-        const fadeTransition = (isFadeMotion) ? "opacity " + getMotion() + "s " + box.easing : "none";
         items.forEach(function (item, i) {
             const isActive = (i === index);
-            item.page.css.transition = fadeTransition;
+            if (!animated) item.page.dontMotion();
             item.page.css.opacity = (isActive) ? "1" : "0";
             item.page.zIndex = (isActive) ? 1 : 0;
         });
@@ -201,7 +231,25 @@ const PageControl = function (params = {}) {
                 item.page.elem.setAttribute("inert", "");
             }
             item.page.css.pointerEvents = (isActive) ? "" : "none";
+            if (item.page.scrollBar) item.page.scrollBar.visible = (isActive) ? 1 : 0;
         });
+    };
+
+    // SCROLL BAR: made the first time a page scrolls (page.scrollBar), over it in the track (a sibling of the page: it
+    // slides with it; shown only with the open page).
+    // WHY: basic.css hides the bar of the browser, so a page taller than the box gave no sign that it scrolls.
+    const createPageScrollBar = function (page) {
+        if (box.useScrollBar != 1 || typeof ScrollBar === "undefined" || !ScrollBar.whenNeeded) return;
+        const keepBar = function (bar) {
+            page.scrollBar = bar;
+            bar.visible = (page.pageKey === box.value) ? 1 : 0;
+        };
+        page.scrollBarWatch = ScrollBar.whenNeeded(page, { params: _s.scrollBar, onCreate: keepBar });
+    };
+
+    const removePageObjects = function (page) {
+        if (page.scrollBar) page.scrollBar.remove();
+        page.remove();
     };
 
     // Shows the open page: its place, the other pages, the dots, the arrows.
@@ -211,6 +259,26 @@ const PageControl = function (params = {}) {
         hideInactivePages(index);
         updateDots();
         updateArrows();
+        fitToOpenPage();
+    };
+
+    // A page that grew: the box follows it a frame later
+    // WHY not in the callback of the resize: a size changed there made the browser warn of a ResizeObserver loop
+    const queueFit = function () {
+        if (isFitQueued) return;
+        isFitQueued = 1;
+        requestAnimationFrame(function () {
+            isFitQueued = 0;
+            if (!box || box._isRemoved) return;
+            fitToOpenPage();
+        });
+    };
+
+    // height "auto": the box takes the height of the open page (at once: a longer page is not cut while it slides in)
+    const fitToOpenPage = function () {
+        if (!fitsOpenPage) return;
+        const item = findItem(box.value);
+        if (item) box.height = item.page.elem.offsetHeight;
     };
 
     const updateDots = function () {
@@ -255,7 +323,7 @@ const PageControl = function (params = {}) {
             });
             dot.shrink = 0;
             dot.cursor = "pointer";
-            dot.css.transition = "width " + _s.dots.motion + "s, background-color " + _s.dots.motion + "s";
+            dot.setMotion("width " + _s.dots.motion + "s, background-color " + _s.dots.motion + "s");
             dot.role = "button";
             dot.aria = { label: "Page " + String(item.key) };
             dot.on("click", function (self, event) {
@@ -302,7 +370,7 @@ const PageControl = function (params = {}) {
 
     const onPointerDown = function (self, event) {
         if (box.swipe != 1 || !isSlide || box.enabled != 1 || items.length < 2) return;
-        if (event.pointerType === "mouse" && event.button !== 0) return;
+        if (event.pointerType === "mouse" && (event.button !== 0 || box.mouseSwipe != 1)) return;
         drag = {
             startX: event.clientX,
             startY: event.clientY,
@@ -327,7 +395,14 @@ const PageControl = function (params = {}) {
         const wasActive = drag.active;
         drag = null;
         box.track.cursor = "";
-        if (wasActive) showActivePage(1); // Back to the place
+        if (!wasActive) return;
+        endDragMoves();
+        showActivePage(1); // Back to the place
+    };
+
+    // WHY: the moves of the drag turned the motion off for a moment (dontMotion); the slide after it must not jump
+    const endDragMoves = function () {
+        box.track.canMotionNow();
     };
 
     const onPointerMove = function (self, event) {
@@ -346,7 +421,6 @@ const PageControl = function (params = {}) {
             const other = (isVertical) ? Math.abs(dx) : Math.abs(dy);
             if (main < SWIPE_START_DISTANCE || main < other) return;
             drag.active = 1;
-            setTrackMotion(0);
             box.track.cursor = "grabbing";
             capturePointer(event.pointerId);
         }
@@ -357,6 +431,7 @@ const PageControl = function (params = {}) {
         const atStart = (index === 0 && offset > 0);
         const atEnd = (index === items.length - 1 && offset < 0);
         if ((atStart || atEnd) && box.loop != 1) offset = offset / EDGE_RESISTANCE;
+        box.track.dontMotion(); // (the track follows the pointer)
         box.track.css.transform = getTrackTransform(index, offset);
     };
 
@@ -382,6 +457,7 @@ const PageControl = function (params = {}) {
         box.track.cursor = "";
         if (!wasActive) return;
         event.preventDefault();
+        endDragMoves();
         box._swiped = 1; // WHY: The "click" after this pointer up is stopped. (onClickCapture)
         box.after(SWIPE_CLICK_WAIT, function () {
             box._swiped = 0;
@@ -445,7 +521,7 @@ const PageControl = function (params = {}) {
         // WHY: createIn() restores the container, so objects created after addPage() stay where they were.
         let page = null;
         createIn(box.track, function () {
-            page = Box({ width: "100%", height: "100%", color: _s.page.color });
+            page = Box({ width: "100%", height: fitsOpenPage ? "auto" : "100%", color: _s.page.color });
         });
         page.css = {
             position: (isSlide) ? "relative" : "absolute",
@@ -457,8 +533,19 @@ const PageControl = function (params = {}) {
         page.role = "group";
         page.aria = { label: String(key) };
         page.pageKey = key;
-        if (box.pageScroll == 1) page.scrollY = 1;
+        if (box.pageScroll == 1 && !fitsOpenPage) {
+            page.scrollY = 1;
+            createPageScrollBar(page);
+        }
+        if (fitsOpenPage) {
+            // WHY flex-start: a page stretched to the row of the pages would have the height of the box, not its own
+            page.css.alignSelf = "flex-start";
+            page.onResize(function () {
+                if (page.pageKey === box.value) queueFit();
+            });
+        }
         if (!isSlide) page.css.opacity = "0";
+        page.setMotion(getPageMotion());
 
         const item = { key: key, page: page };
         if (index >= 0 && index < items.length) {
@@ -477,7 +564,7 @@ const PageControl = function (params = {}) {
     };
     // USAGE: const page = pages.addPage("welcome") // A Box. Fill it with startPage() / endPage() or setDefaultContainerBox(page).
 
-    // Objects created between startPage(key) and endPage() go into the page.
+    // Objects created between startPage(key) and endPage() go into the page. A filled page loses its old content first.
     box.startPage = function (key) {
         const page = box.getPage(key) || box.addPage(key);
         panelStack.push(getDefaultContainerBox());
@@ -486,12 +573,14 @@ const PageControl = function (params = {}) {
         // WHY: pageScroll: height "auto" + min-height 100%, so a long content can scroll. Otherwise 100%, so groups with height "100%" fill the page.
         page.wrapper = VGroup({
             width: "100%",
-            height: (box.pageScroll == 1) ? "auto" : "100%",
+            height: (box.pageScroll == 1 || fitsOpenPage) ? "auto" : "100%",
             align: "left top",
             gap: 0,
             position: "relative",
         });
         page.wrapper.css = { alignItems: "stretch", minHeight: "100%" };
+        // the content grew or shrank, the box of the page did not
+        if (page.scrollBarWatch) page.wrapper.onResize(page.scrollBarWatch.check);
         return page.wrapper;
     };
     // USAGE: pages.startPage("welcome"); Label({ text: "Hi" }); pages.endPage();
@@ -501,6 +590,7 @@ const PageControl = function (params = {}) {
         endGroup();
         const previous = panelStack.pop();
         if (previous) setDefaultContainerBox(previous);
+        fitToOpenPage(); // (now: the resize of the page comes a frame later)
     };
 
     box.getPage = function (key = box.value) {
@@ -581,7 +671,7 @@ const PageControl = function (params = {}) {
         const index = getIndex(key);
         if (index < 0) return 0;
         const wasOpen = (box.value === key);
-        items[index].page.remove();
+        removePageObjects(items[index].page);
         items.splice(index, 1);
         box.pages = box.getKeys();
         if (wasOpen) {
@@ -597,7 +687,7 @@ const PageControl = function (params = {}) {
     };
 
     box.clear = function () {
-        items.forEach(function (item) { item.page.remove(); });
+        items.forEach(function (item) { removePageObjects(item.page); });
         items = [];
         box.pages = [];
         box.value = null;
@@ -655,6 +745,7 @@ const PageControl = function (params = {}) {
     }
     box.track.css.userSelect = "none";
     box.track.css.overflow = "visible"; // WHY: basic.js boxes clip their content. The pages after the first one are outside the track; the component box clips instead.
+    box.track.setMotion(getTrackMotion());
 
     // GROUP: Dots
     if (box.dots == 1) {
@@ -687,11 +778,8 @@ const PageControl = function (params = {}) {
             });
             btn.css = { position: "absolute", top: "50%", transform: "translateY(-50%)" };
             btn.elem.style.display = "flex";
-            btn.css = {
-                alignItems: "center",
-                justifyContent: "center",
-                transition: "background-color " + BUTTON_FADE_TIME + ", opacity " + BUTTON_FADE_TIME,
-            };
+            btn.css = { alignItems: "center", justifyContent: "center" };
+            btn.setMotion("background-color " + BUTTON_FADE_TIME + ", opacity " + BUTTON_FADE_TIME);
             btn.lineHeight = "0";
             btn.cursor = "pointer";
             btn.zIndex = CONTROLS_Z_INDEX;
