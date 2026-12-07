@@ -22,7 +22,8 @@ Target: $ARGUMENTS. If it is empty, ask which file or project.
 
 1. Name the user and their 1-3 main tasks, one line each. A component has two users: the developer who puts it in a page (its sample, its params) and the person who uses that page. A tool (a script) has one: who runs it.
 2. Do each main task for real: open the page (`node test/screenshot.js <page>` with `--click`, `--type`, `--run`, `--width 390`; a long flow in the built-in browser; a project outside this repo: its own screenshot tool), or write the shortest working call in the scratchpad (never in the repo). Note where a first-time user stops: too many steps, an action that can not be found, a label that says nothing, no feedback after a press, a missing empty / loading / error state, a dead end, 390 px, the keyboard.
-3. Answer the three questions from what was seen:
+3. A component or a tool: find where it is really used (`grep -rl "Name(" .`, `__projects/` included) and read the code around it. What its users wrote again and again (the same helper in two places, a reach into its inner objects, a param of theirs it drops) is the best proof of a missing feature or a structure that hurts.
+4. Answer the three questions from what was seen:
    - **Kullanışlı mı?** Does it do its main job for that user, in few steps, without a guide?
    - **Özellik olarak yeterli mi?** Think of 2-3 well-known works of the same kind (a table: AG Grid, MUI DataGrid...; an admin panel; a to-do app). A feature is "expected" only when most of them have it and a user of this one would miss it.
    - **Kullanıcı dostu mu?** Is the first screen clear, is it clear what to press, does every action answer, is it readable at 390 px (and in its dark look, when it has one)?
