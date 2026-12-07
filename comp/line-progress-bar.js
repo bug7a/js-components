@@ -3,7 +3,7 @@
 /*
 
 Component: LineProgressBar
-Version: 1.3
+Version: v26.12
 Created: November 2025
 Description: A progress bar component composed of vertical lines.
 
@@ -77,6 +77,7 @@ const LineProgressBar = function (params = {}) {
     // MOTION (animated: 1)
     const MOTION_TIME = "0.25s";
     const MOTION_EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)"; // a fast start, a soft stop
+    const BUBBLE_MOTION = "transform " + MOTION_TIME + " " + MOTION_EASE;
 
     let totalLines = 0; // follows the width of the box (0 while it is not drawn: a closed tab, a hidden group)
     const lines = [];
@@ -226,6 +227,7 @@ const LineProgressBar = function (params = {}) {
         look.zIndex = basic.zIndexAbove(box, VALUE_BUBBLE_Z_INDEX);
         valueBubble = Tooltip.createBubble("", look);
         box.own(valueBubble); // (it is on page: it goes with the bar)
+        if (box.animated == 1) valueBubble.setMotion(BUBBLE_MOTION);
         box.listenTo(window, "scroll", queueBubblePlace, true); // WHY capture: the scroll of a box does not bubble up
         box.onPageResize(placeValueBubble);
         // WHY: a text measured before its font came is narrower; the bubble is placed again when the fonts are ready
@@ -261,7 +263,7 @@ const LineProgressBar = function (params = {}) {
         valueBubble.visible = isShown ? 1 : 0;
         if (!isShown) return;
         if (box.animated == 1) {
-            valueBubble.setMotionNow("none");
+            valueBubble.dontMotion();
             valueBubble.css = { transform: "none" };
         }
         valueBubble.label.plainText = Math.round(box.currentProgress) + "%";
@@ -270,13 +272,14 @@ const LineProgressBar = function (params = {}) {
     };
 
     // WHY a transform (not left / top): only transform and opacity move (the rules); the bubble is put at its new
-    //     place at once, moved back to where it was seen, and then it goes to its place
+    //     place at once (placeValueBubble: no motion), moved back to where it was seen, and then it goes to its place
+    // WHY: the bubble has one withMotion at a time: a quick next value cancels this one, and slides from where it is seen
     const slideBubbleFrom = function (from) {
         const to = getBubblePoint();
         valueBubble.css = { transform: "translate(" + (from.x - to.x) + "px, " + (from.y - to.y) + "px)" };
-        void valueBubble.elem.offsetHeight; // WHY: the start look must be drawn before the motion is turned on
-        valueBubble.setMotionNow("transform " + MOTION_TIME + " " + MOTION_EASE);
-        valueBubble.css = { transform: "none" };
+        valueBubble.withMotion(function (self) {
+            self.css = { transform: "none" };
+        });
     };
 
     // Once a frame while a box scrolls
@@ -322,10 +325,14 @@ const LineProgressBar = function (params = {}) {
 
     box.setAnimated = function (value) {
         box.animated = (value == 1) ? 1 : 0;
-        if (box.animated != 1 && valueBubble) {
-            valueBubble.setMotionNow("none");
-            valueBubble.css = { transform: "none" };
+        if (!valueBubble) return;
+        if (box.animated == 1) {
+            valueBubble.setMotion(BUBBLE_MOTION);
+            return;
         }
+        valueBubble.setMotion("");
+        valueBubble.dontMotion();
+        valueBubble.css = { transform: "none" };
     };
     // USAGE: bar.setAnimated(1)
 

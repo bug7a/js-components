@@ -260,7 +260,8 @@ const ScrollingText = function (params = {}) {
     box.viewport = startBox({ width: "100%", height: "auto", color: "transparent", position: "relative", clipContent: 1 });
     // WHY fontSize 0: the label is inline-block, so its line had the 16 px of basic.css too, and a smaller text sat at
     // the top of a higher box (the label has its own fontSize)
-    box.viewport.css = { transition: "--scrolling-text-right " + EDGE_TIME + "ms", fontSize: "0px" };
+    box.viewport.css = { fontSize: "0px" };
+    box.viewport.setMotion("--scrolling-text-right " + EDGE_TIME + "ms");
 
         // LABEL: Text
         box.label = Label({

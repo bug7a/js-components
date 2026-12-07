@@ -2,7 +2,7 @@
 
 /*
 
-WebView - v26.09
+WebView - v26.12
 
 UI COMPONENT TEMPLATE
 - A box that shows a web page or an HTML text in an iframe.
@@ -556,7 +556,8 @@ WebView.escapeHtml = basic.escapeHtml; // (the name is kept: other code may use 
 WebView.createIconButton = function (svg, ariaLabel, style) {
     const btn = Label({ text: svg, width: 26, height: 26, round: 5, clickable: 1 });
     btn.elem.style.display = "flex";
-    btn.css = { alignItems: "center", justifyContent: "center", transition: "background-color 0.15s" };
+    btn.css = { alignItems: "center", justifyContent: "center" };
+    btn.setMotion("background-color 0.15s");
     btn.lineHeight = "0";
     btn.shrink = 0;
     btn.cursor = "pointer";

@@ -796,6 +796,7 @@ test("GraphBox: animated: 0 writes no motion, animated: 1 moves a change but not
     const moving = GraphBox({ width: 300, height: 200, type: "bar", animated: 1, labels: ["A", "B"], values: [1, 2] });
     const isFirstViewStill = !hasMotionStyle(moving);
     moving.setValues([3, 4]);
+    await wait(80); // WHY: the change moves in withMotion() of the plot (basic.js: 50 ms later)
     const bar = moving.svg.querySelector("path");
     const isBarMoving = bar.getAnimations().length > 0;
     const barEnd = bar.getAnimations()[0];
@@ -815,6 +816,7 @@ test("GraphBox: animated: a new size does not move, a value of a full live chart
     const isResizeStill = (chart.svg.getAnimations({ subtree: true }).length === 0);
     const spacing = Number(chart.svg.querySelectorAll("circle")[1].getAttribute("cx")) - Number(chart.svg.querySelectorAll("circle")[0].getAttribute("cx"));
     chart.addValue("D", 4);
+    await wait(80); // WHY: the slide starts in withMotion() of the plot (basic.js: 50 ms later)
     const layerMotion = markLayer.getAnimations()[0];
     let startX = null;
     if (layerMotion) {
@@ -839,6 +841,7 @@ test("GraphBox: animated: the tooltip fades in where it must be, setAnimated(0) 
     const isGone = (chart.tooltip.visible == 0);
     graphBoxMoveMouse(chart, plotWidth * 0.25, 60);
     chart.setAnimated(0);
+    await wait(60); // WHY: dontMotion() writes "none" for 40 ms, then the motion of the tooltip ("")
     const isStillAgain = (chart.tooltip.css.transform === "" && chart.tooltip.css.transition === "" && Number(chart.tooltip.left) > 0);
     check("GraphBox: animated: the tooltip fades in where it must be, setAnimated(0) brings the still look back", isTransformed && isLeftZero && isGone && isStillAgain, [isTransformed, isLeftZero, isGone, isStillAgain].join(" "));
     chart.remove();
@@ -1063,6 +1066,7 @@ test("GraphBox: animated: where a line can not move, the line and its points fad
     chart.data.datasets[0].data = [3, 1, 2];
     chart.data.datasets[1].data = [1, 3, 2];
     chart.update();
+    await wait(80); // WHY: the change moves in withMotion() of the plot (basic.js: 50 ms later)
     const bar = chart.svg.querySelector('path[d*="Q"]');
     const line = chart.svg.querySelector('path[fill="none"]');
     const dot = chart.svg.querySelector("circle");

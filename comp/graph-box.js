@@ -2239,16 +2239,26 @@ const GraphBox = function (params = {}) {
 
     };
 
+    // The start of every move at once; its transition takes it to its end after the start is drawn.
+    // WHY withMotion of the plot: the shapes are not basic.js objects; the plot that holds them waits for the start.
     const runMoves = function (moves) {
         moves.forEach(function (move) {
             move.shape.style.transition = "none";
             move.shape.style[move.property] = move.from;
         });
-        void svg.getBoundingClientRect(); // WHY: The start must be applied before the transitions are on.
-        moves.forEach(function (move) {
-            move.shape.style.transition = toMotionText(move.property);
-            move.shape.style[move.property] = move.to;
+        box.plot.withMotion(function () {
+            moves.forEach(function (move) {
+                move.shape.style.transition = toMotionText(move.property);
+                move.shape.style[move.property] = move.to;
+            });
         });
+    };
+
+    // WHY: markLayer and valueLayer stay from one drawing to the next, and the plot has one withMotion at a time: a quick
+    //     next change cancels the end of the motion before it, so its start must not stay on them.
+    const clearLayerStarts = function () {
+        markLayer.style.transform = "none";
+        valueLayer.style.opacity = "1";
     };
 
     // addValue(): the values stay as they are. Only their places change: one to the left (or closer, while the chart
@@ -2281,6 +2291,7 @@ const GraphBox = function (params = {}) {
     const playMotion = function (oldMarks, oldAxes) {
 
         if (!oldMarks.size) return; // WHY: No motion at the first view.
+        clearLayerStarts();
 
         const isAddedValue = (addedValueShift !== null && oldAxes && drawnAxes && !drawnAxes.isHorizontal);
         if (isAddedValue) {
@@ -2415,22 +2426,24 @@ const GraphBox = function (params = {}) {
         cancelTooltipHide = null;
         box.tooltip.visible = 1;
 
-        if (!isMotionOn()) {
-            placeTooltip();
+        if (wasHidden && isMotionOn()) {
+            fadeInTooltip();
             return;
         }
-
-        // It comes where it must be and fades in: it does not fly from where it was the last time.
-        if (wasHidden) {
-            box.tooltip.setMotionNow("none");
-            box.tooltip.opacity = 0;
-            placeTooltip();
-            void box.tooltip.elem.offsetWidth; // WHY: The start must be applied before the transition is on.
-        }
-        box.tooltip.setMotionNow(toMotionText("transform") + ", " + toMotionText("opacity"));
-        box.tooltip.opacity = 1;
         placeTooltip();
 
+    };
+
+    // It comes where it must be and fades in: it does not fly from where it was the last time.
+    // WHY setMotion: hideTooltip() gave it its shorter fade. WHY isTooltipShown: a hide before the fade starts wins.
+    const fadeInTooltip = function () {
+        box.tooltip.setMotion(toMotionText("transform") + ", " + toMotionText("opacity"));
+        box.tooltip.dontMotion();
+        box.tooltip.opacity = 0;
+        placeTooltip();
+        box.tooltip.withMotion(function (self) {
+            if (isTooltipShown) self.opacity = 1;
+        });
     };
 
     const hideTooltip = function () {
@@ -2443,6 +2456,7 @@ const GraphBox = function (params = {}) {
             return;
         }
 
+        // WHY setMotionNow: the shown look is drawn, so the shorter fade starts now (setMotion() would wait)
         box.tooltip.setMotionNow(toMotionText("opacity", TOOLTIP_CLOSE_TIME));
         box.tooltip.opacity = 0;
         cancelTooltipHide = box.after(TOOLTIP_CLOSE_TIME * 1000, function () {
@@ -3364,7 +3378,8 @@ const GraphBox = function (params = {}) {
         box.animated = (basic.isOn(value)) ? 1 : 0;
         if (box.animated == 1) return;
         // WHY: The tooltip goes back to left and top, with no transform and no transition.
-        box.tooltip.setMotionNow("");
+        box.tooltip.setMotion("");
+        box.tooltip.dontMotion();
         box.tooltip.css = { transform: "" };
         box.tooltip.opacity = 1;
         box.tooltip.visible = (isTooltipShown) ? 1 : 0;
