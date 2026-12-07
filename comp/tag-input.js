@@ -384,7 +384,8 @@ const TagInput = function (params = {}) {
             clickable: 1,
         });
         chip.shrink = 0;
-        chip.css = { maxWidth: "100%", transition: "background-color 0.15s" };
+        chip.css = { maxWidth: "100%" };
+        chip.setMotion("background-color 0.15s");
         chip.role = "listitem";
         chip.aria = { label: tag };
         chip.elem.title = tag;
@@ -882,8 +883,8 @@ const TagInput = function (params = {}) {
         box.field.css = {
             flexWrap: "wrap",
             minHeight: _s.field.minHeight + "px",
-            transition: "border-color 0.15s",
         };
+        box.field.setMotion("border-color 0.15s");
         box.field.cursor = "text";
         box.field.role = "list";
         box.field.aria = { label: box.ariaLabel };

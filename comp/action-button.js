@@ -2,7 +2,7 @@
 
 /*
 
-ActionButton - v26.10
+ActionButton - v26.12
 
 UI COMPONENT
 - A floating action button at the bottom right of its container (the page): a round button with a + icon.
@@ -231,27 +231,28 @@ const ActionButton = function (params = {}) {
     const hideItems = function () {
         if (!isMotionOn()) return;
         box.itemButtons.forEach(function (btn) {
-            btn.css = { transition: "none", opacity: "0", transform: "translateY(" + ITEM_HIDDEN_SHIFT + "px)" };
+            btn.dontMotion();
+            btn.css = { opacity: "0", transform: "translateY(" + ITEM_HIDDEN_SHIFT + "px)" };
         });
     };
 
-    // animated: the actions come in one after the other, the one next to the button first.
+    // animated: the actions come in one after the other (their delays: prepareItems).
     const showItems = function () {
         if (!isMotionOn()) return;
-        const count = box.itemButtons.length;
-        box.itemButtons.forEach(function (btn, index) {
-            const delay = (count - 1 - index) * ITEM_DELAY;
-            btn.css = { transition: motionOf(["opacity", "transform"], MOTION_TIME, delay), opacity: "1", transform: "none" };
+        box.itemButtons.forEach(function (btn) {
+            btn.css = { opacity: "1", transform: "none" };
         });
     };
 
     // The menu: from small and see-through to its size (and back).
+    // WHY setMotion() before withMotion(): the motion of the open is on before the open look comes.
     const showMenu = function () {
         if (cancelHide) cancelHide();
         cancelHide = null;
-        if (isMotionOn()) box.menu.setMotionNow(motionOf(["opacity", "transform"], MOTION_TIME));
+        if (isMotionOn()) box.menu.setMotion(motionOf(["opacity", "transform"], MOTION_TIME));
         box.menu.visible = 1;
         box.menu.withMotion(function () {
+            if (!box.menuOpened) return; // WHY: closed again before the open look came
             box.menu.opacity = 1;
             box.menu.css.transform = "scale(1)";
             showItems();
@@ -260,6 +261,7 @@ const ActionButton = function (params = {}) {
 
     const hideMenu = function () {
         const isMotion = isMotionOn();
+        // WHY setMotionNow(): the close is faster than the open and starts now (setMotion() puts it on a moment later)
         if (isMotion) box.menu.setMotionNow(motionOf(["opacity", "transform"], CLOSE_TIME));
         box.menu.opacity = 0;
         box.menu.css.transform = getHiddenMenuTransform();
@@ -291,8 +293,9 @@ const ActionButton = function (params = {}) {
         box.menu.css.transformOrigin = "";
         if (!box.menuOpened) box.menu.css.transform = getHiddenMenuTransform();
         box.itemButtons.forEach(function (btn) {
-            btn.css = { transition: "", opacity: "", transform: "" };
-            btn.buttonElement.style.transition = "";
+            btn.setMotion("");
+            btn.dontMotion(); // WHY: the still look comes at once (setMotion() turns the motion off a moment later)
+            btn.css = { opacity: "", transform: "" };
             btn.buttonElement.style.boxShadow = "";
         });
     };
@@ -312,11 +315,14 @@ const ActionButton = function (params = {}) {
         paintMotion();
     };
 
-    // animated: the transition of the tint of each action, and the closed look of the actions.
+    // animated: the motion of each action (they come in one after the other, the one next to the button first; the
+    // tint under the mouse), and the closed look of the actions.
     const prepareItems = function () {
         if (!isMotionOn()) return;
-        box.itemButtons.forEach(function (btn) {
-            btn.buttonElement.style.transition = motionOf(["box-shadow"], MOTION_TIME);
+        const count = box.itemButtons.length;
+        box.itemButtons.forEach(function (btn, index) {
+            const delay = (count - 1 - index) * ITEM_DELAY;
+            btn.setMotion(motionOf(["opacity", "transform"], MOTION_TIME, delay) + ", " + motionOf(["box-shadow"], MOTION_TIME));
         });
         if (!box.menuOpened) hideItems();
     };

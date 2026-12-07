@@ -2,7 +2,7 @@
 
 /*
 
-Stepper - v26.09
+Stepper - v26.12
 
 UI COMPONENT TEMPLATE
 - A number stepper: [ − ] value [ + ].
@@ -442,8 +442,8 @@ const Stepper = function (params = {}) {
     box.css = {
         outline: "none",
         boxSizing: "border-box",
-        transition: "border-color 0.15s",
     };
+    box.setMotion("border-color 0.15s");
     box.clickable = 1;
 
     const getButtonSvg = function (icon) {
@@ -468,9 +468,10 @@ const Stepper = function (params = {}) {
         btn.lineHeight = "0";
         btn.shrink = 0;
         btn.cursor = "pointer";
-        btn.css = { userSelect: "none", transition: BUTTON_COLOR_MOTION };
-        // WHY: setMotion() starts after the first paint: a button that starts at min / max does not fade at the first view.
-        if (_s.button.fadeDuration > 0) btn.setMotion(BUTTON_COLOR_MOTION + ", opacity " + _s.button.fadeDuration + "s");
+        btn.css = { userSelect: "none" };
+        // WHY setMotion(): a button that starts at min / max does not fade at the first view.
+        const fadeMotion = (_s.button.fadeDuration > 0) ? ", opacity " + _s.button.fadeDuration + "s" : "";
+        btn.setMotion(BUTTON_COLOR_MOTION + fadeMotion);
         if (isStacked) btn.css.flex = "1 1 0"; // WHY: After shrink (flex sets it again): the stacked buttons share the height.
         btn.role = "button";
         btn.aria = { label: ariaLabel };

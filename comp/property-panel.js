@@ -2,7 +2,7 @@
 
 /*
 
-PropertyPanel - v26.09
+PropertyPanel - v26.12
 
 UI COMPONENT TEMPLATE
 - A property inspector at the right side of the screen, like the "Design" panel of design tools.
@@ -527,7 +527,8 @@ const PropertyPanel = function (params = {}) {
         // GROUP: Field
         const field = HGroup({ width: width, height: _g.itemHeight, align: "left center", gap: 0, color: _s.field.color, round: _s.field.round });
         field.shrink = 0;
-        field.css = { boxSizing: "border-box", transition: "box-shadow 0.12s" };
+        field.css = { boxSizing: "border-box" };
+        field.setMotion("box-shadow 0.12s");
 
             // LABEL: Prefix ("X" or an icon)
             // item.prefixWidth: a wider prefix for a word (Ex: "Bottom"); 26: a letter or an icon
@@ -870,7 +871,8 @@ const PropertyPanel = function (params = {}) {
         btn.round = _s.field.round;
         btn.clickable = 1;
         btn.cursor = "pointer";
-        btn.css = { outline: "none", transition: "background-color 0.12s" };
+        btn.css = { outline: "none" };
+        btn.setMotion("background-color 0.12s");
         btn.tabIndex = 0;
         btn.role = "button";
         btn.aria = { label: item.hint || item.key };
@@ -985,7 +987,7 @@ const PropertyPanel = function (params = {}) {
                         // BOX: The square
                         const mark = Box({ width: MARK, height: MARK, color: "transparent", round: 2 });
                         mark.center();
-                        mark.css = { transition: "background-color 0.12s" };
+                        mark.setMotion("background-color 0.12s");
 
                     endBox();
 
@@ -1533,7 +1535,7 @@ const PropertyPanel = function (params = {}) {
             square.tabIndex = 0;
             square.aria = { label: preset.hint || preset.value };
             square.elem.title = preset.hint || preset.value;
-            square.css.transition = "transform 0.1s";
+            square.setMotion("transform 0.1s");
             onHover(square, function (isHover) { square.css.transform = (isHover && view.enabled) ? "scale(" + SWATCH_HOVER_SCALE + ")" : ""; });
             const pick = function () {
                 if (view.enabled) onPick(preset.value);
@@ -2039,7 +2041,7 @@ const PropertyPanel = function (params = {}) {
             square.tabIndex = 0;
             square.aria = { label: preset.hint || preset.value };
             square.elem.title = preset.hint || preset.value;
-            square.css.transition = "transform 0.1s";
+            square.setMotion("transform 0.1s");
             onHover(square, function (isHover) { square.css.transform = (isHover) ? "scale(" + SWATCH_HOVER_SCALE + ")" : ""; });
             const view = { obj: square, value: preset.value, fixed: preset.fixed };
             square.on("click", function () {
@@ -2670,7 +2672,8 @@ const PropertyPanel = function (params = {}) {
             // GROUP: Field (the caption, the text)
             const field = VGroup({ width: getSpanWidth(item.span || "full"), height: "auto", align: "left top", gap: 2, padding: [8, 6], color: _s.field.color, round: _s.field.round });
             field.shrink = 0;
-            field.css = { boxSizing: "border-box", transition: "box-shadow 0.12s", alignItems: "stretch" };
+            field.css = { boxSizing: "border-box", alignItems: "stretch" };
+            field.setMotion("box-shadow 0.12s");
             const paint = function () { paintField(field, state); };
 
             endGroup();
@@ -2874,9 +2877,9 @@ const PropertyPanel = function (params = {}) {
                     seg.css = {
                         flexBasis: "0px",
                         outline: "none",
-                        transition: "background-color 0.12s",
                         borderRadius: radiusOf(index),
                     };
+                    seg.setMotion("background-color 0.12s");
                     seg.tabIndex = 0;
                     seg.role = (isSelect) ? "radio" : "button";
                     seg.aria = { label: option.hint || option.text };
@@ -3508,7 +3511,7 @@ const PropertyPanel = function (params = {}) {
     // *** OBJECT VIEW:
 
     box.boxShadow = "inset 1px 0 0 " + _ps.dividerColor;
-    box.css.transition = "transform " + _ps.motion + " ease";
+    box.setMotion("transform " + _ps.motion + " ease");
     box.role = "complementary";
     box.aria = { label: "Properties" };
     box.clickable = 1;

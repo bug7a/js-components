@@ -2,7 +2,7 @@
 
 /*
 
-SliderField - v26.11
+SliderField - v26.12
 
 UI COMPONENT TEMPLATE
 - A slider in the shape of a field: [ Width  |  ·  ·  ·  ·  ·     3 ]
@@ -309,11 +309,8 @@ const SliderField = function (params = {}) {
                     color: _s.tick.color,
                     round: _s.tick.size,
                 });
-                tick.css = {
-                    top: "calc(50% - " + (_s.tick.size / 2) + "px)",
-                    transition: "opacity " + FADE_TIME,
-                    opacity: "0", // WHY: a new dot under the label faded out from 1 (the dots are made again when the field is resized)
-                };
+                tick.css.top = "calc(50% - " + (_s.tick.size / 2) + "px)";
+                tick.setMotion("opacity " + FADE_TIME);
                 ticks.push(tick);
             }
         });
@@ -394,11 +391,21 @@ const SliderField = function (params = {}) {
         refreshLayout();
     };
 
+    // The motion of the fill and of the handle. slideTime: they move to a new value in it (0s while dragging).
+    const getFillMotion = function (slideTime) {
+        return "width " + slideTime + ", background-color " + FADE_TIME;
+    };
+
+    const getHandleMotion = function (slideTime) {
+        return "left " + slideTime + ", background-color " + FADE_TIME + ", opacity " + FADE_TIME;
+    };
+
     // Motion is off while dragging, so the fill follows the pointer.
+    // WHY setMotionNow(): a drag follows the pointer from its first move (setMotion() puts a motion on a moment later)
     const setSlideMotion = function (isOn) {
         const slideTime = (isOn) ? SLIDE_TIME : "0s";
-        box.fill.css.transition = "width " + slideTime + ", background-color " + FADE_TIME;
-        box.handle.css.transition = "left " + slideTime + ", background-color " + FADE_TIME + ", opacity " + FADE_TIME;
+        box.fill.setMotionNow(getFillMotion(slideTime));
+        box.handle.setMotionNow(getHandleMotion(slideTime));
     };
 
     // Changes the value; onChange if it changed. Returns 1 when the value changed.
@@ -652,8 +659,8 @@ const SliderField = function (params = {}) {
         const isEnabled = (box.enabled == 1);
         if (!isEnabled) {
             endEdit(0);
+            if (drag) setSlideMotion(1); // WHY: a drag cut here had turned the slide off
             drag = null;
-            setSlideMotion(1);
         }
         box.css.opacity = (isEnabled) ? "1" : String(_s.disabled.opacity);
         box.css.filter = (isEnabled) ? "none" : _s.disabled.filter;
@@ -686,10 +693,10 @@ const SliderField = function (params = {}) {
     box.css = {
         outline: "none",
         boxSizing: "border-box",
-        transition: "border-color " + FADE_TIME + ", background-color " + FADE_TIME,
         touchAction: "pan-y", // WHY: A horizontal drag moves the slider, a vertical one still scrolls the page.
         userSelect: "none",
     };
+    box.setMotion("border-color " + FADE_TIME + ", background-color " + FADE_TIME);
     box.boxShadow = _bs.boxShadow;
     box.clipContent = 1;
 
@@ -705,6 +712,7 @@ const SliderField = function (params = {}) {
         borderColor: _s.fill.borderColor,
         boxShadow: _s.fill.boxShadow,
     });
+    box.fill.setMotion(getFillMotion(SLIDE_TIME));
 
     // BOX: Layer of the step dots
     box.tickLayer = Box({ left: 0, top: 0, width: "100%", height: "100%", color: "transparent" });
@@ -722,6 +730,7 @@ const SliderField = function (params = {}) {
         boxShadow: _s.handle.boxShadow,
     });
     box.handle.css.top = "calc(50% - " + (_s.handle.height / 2) + "px)";
+    box.handle.setMotion(getHandleMotion(SLIDE_TIME));
 
     // LABEL: Name at the left
     box.lblLabel = Label({
@@ -835,7 +844,6 @@ const SliderField = function (params = {}) {
     box.step = Math.abs(Number(box.step)) || 1;
     box.maxTicks = Math.max(2, Number(box.maxTicks) || SliderFieldDefaults.maxTicks);
     box.value = clampValue(startValue);
-    setSlideMotion(1);
     box.setEnabled(box.enabled);
     updateView();
 

@@ -2,7 +2,7 @@
 
 /*
 
-JsonEditor - v26.11
+JsonEditor - v26.12
 
 UI COMPONENT
 - A list or an object of JSON written in a table: the items of a menu, the products of a shop, the settings of a
@@ -921,7 +921,8 @@ const JsonEditor = function (params = {}) {
             lineHeight: "0",
         });
         btn.shrink = 0;
-        btn.css = { display: "flex", alignItems: "center", justifyContent: "center", transition: "background-color 0.12s" };
+        btn.css = { display: "flex", alignItems: "center", justifyContent: "center" };
+        btn.setMotion("background-color 0.12s");
         btn.role = "button";
         btn.aria = { label: box.texts.columnMenu };
         btn.elem.title = box.texts.columnMenu;
@@ -2863,7 +2864,8 @@ JsonEditor.textButton = function (htmlText, look, onPress) {
         cursor: "pointer",
     });
     btn.shrink = 0;
-    btn.css = { padding: "0px 10px", display: "flex", alignItems: "center", justifyContent: "center", whiteSpace: "nowrap", transition: "background-color 0.12s" };
+    btn.css = { padding: "0px 10px", display: "flex", alignItems: "center", justifyContent: "center", whiteSpace: "nowrap" };
+    btn.setMotion("background-color 0.12s");
     btn.role = "button";
     btn.tabIndex = 0;
     btn.setFocusRing(look.ringColor);
@@ -2896,7 +2898,8 @@ JsonEditor.iconButton = function (iconName, nameText, look, onPress, size = Json
         lineHeight: "0",
     });
     btn.shrink = 0;
-    btn.css = { display: "flex", alignItems: "center", justifyContent: "center", transition: "background-color 0.12s, opacity 0.12s" };
+    btn.css = { display: "flex", alignItems: "center", justifyContent: "center" };
+    btn.setMotion("background-color 0.12s, opacity 0.12s");
     btn.role = "button";
     btn.aria = { label: nameText };
     btn.elem.title = nameText;

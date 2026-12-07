@@ -2,7 +2,7 @@
 
 /*
 
-Smart Button - v26.11
+Smart Button - v26.12
 
 THE DEFAULT BUTTON of new pages and projects. The same button many times (in every card or row of a long list):
 comp/light-button.js (LightButton: its looks and tones, without the parts that cost).
@@ -208,7 +208,6 @@ const SmartButton = function (params = {}) {
     let isHover = 0;
     let isPressed = 0;
     let isSpaceDown = 0; // Space went down on this button (it presses when it goes up, like a real button)
-    let isMotionStarted = 0; // the transitions are on after the first view (startMotion)
 
     // *** PRIVATE FUNCTIONS:
 
@@ -386,27 +385,13 @@ const SmartButton = function (params = {}) {
 
     // *** THE MOTION
 
-    // The transitions: the press (animated: 1, not with reduced motion) and the color under the mouse (always)
-    // WHY not setMotion(): it starts after a timer, and the press must answer the first click
+    // The transitions: the press (animated: 1, not with reduced motion) and the color under the mouse (always).
+    // setMotion() puts them on a moment later: a state set while the button is made (Ex: setEnabled(0) right after a
+    // Dialog is made) is drawn at once, not as a move from its first look
     const applyAnimated = function () {
-        if (!isMotionStarted) return; // (startMotion turns them on)
         const time = box.style.press.time + "s";
         const pressMotion = isMotionOn() ? "transform " + time + ", filter " + time + ", box-shadow " + time + ", " : "";
-        box.setMotionNow(pressMotion + STILL_MOTION);
-    };
-
-    // The transitions start after the first view: a state set while the button is made (Ex: setEnabled(0) right
-    // after a Dialog is made) is drawn at once, not as a move from its first look (the Save
-    // button of a dialog turned from blue to gray when the dialog opened)
-    // WHY the frame and the read: the look of now must be the start of a transition, not the look before it
-    const startMotion = function () {
-        requestAnimationFrame(function () {
-            if (box._isRemoved) return;
-            void box.elem.offsetWidth; // (the browser takes the look of now)
-            isMotionStarted = 1;
-            box.layout.setMotionNow(WAITING_MOTION);
-            applyAnimated();
-        });
+        box.setMotion(pressMotion + STILL_MOTION);
     };
 
     // *** WAITING
@@ -486,7 +471,9 @@ const SmartButton = function (params = {}) {
     box.setAnimated = function (value) {
         box.animated = basic.isOn(value) ? 1 : 0;
         applyAnimated();
-        render(); // WHY: a button pressed now loses its press look with animated: 0
+        // WHY: a button pressed now loses its press look at once (the transitions of animated: 0 come a moment later)
+        if (box.animated != 1) box.dontMotion();
+        render();
     };
     // USAGE: get: button.animated, set: button.setAnimated(0)
 
@@ -615,9 +602,9 @@ const SmartButton = function (params = {}) {
 
     // *** OBJECT INIT CODE:
 
-    // WHY the look before the transitions: nothing fades in at the first view
     applyStyle();
-    startMotion();
+    box.layout.setMotion(WAITING_MOTION);
+    applyAnimated();
 
     box.on("click", function (self, event) {
         press(event);
