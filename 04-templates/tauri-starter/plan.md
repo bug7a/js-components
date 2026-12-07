@@ -154,3 +154,7 @@ npm, ve Linux'un ilk sonucu (iş akışlarının ilk çalışması).
   deyince). Şifre deposu (`keyring`) Linux'ta kendi iş parçacığında: şablonda kullanılmıyor, bu yüzden kod değil
   belge (handbook 11 "Commands", AGENTS.md 10. hata). Handbook 02, 10, 11 (iki dil), README, AGENTS.md, sitenin
   handbook kopyası (`update-handbook.sh`).
+  - Yayında (2026-12-07, Buğra: "Evet, güncelle", öbür oturumun kit değişiklikleri commit'lenince): `_make-repo.sh
+    --with-site --push`, yayın deposunda `a12de8d`. Site kitin o günkü haliyle (woff2 fontlar, hareket yardımcıları,
+    geç gelen fontu izleyen kaydırma çubuğu). `try-deb.yml` yayın deposunda ilk kez koştu (`-f from=v0.1.0`): v0.1.0'ın
+    `.deb`'i temiz Ubuntu 24.04 ve 22.04'te kuruldu, 15 sn sonra çalışıyordu; Tests ve Pages da yeşil.
