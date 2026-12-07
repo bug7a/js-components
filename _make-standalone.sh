@@ -35,6 +35,8 @@
 #   file per component keeps that layout at the next runs (comp/_sources.txt tells it). A component
 #   line written later into such a page (../comp/name.js, over or under its comp/components.min.js
 #   line) goes into the one file, and the page keeps one line for it. (2026-11-05)
+#   --separate on a project whose pages load comp/components.min.js (or --one-file on one whose pages load
+#   comp/name.min.js) stops before it writes anything: point those lines back to their sources first.
 #   To take a component out, delete its line in comp/_sources.txt and run the script again: it leaves
 #   components.min.js (the pages are not changed), or, with one file per component, its <script> line
 #   leaves every page. The code that uses it must go first. (2026-11-05, the user) A file of comp/ that
@@ -219,6 +221,8 @@ const basicFiles = {};   // "scroll-bar.min.js" -> repo source file
 const compFiles = {};    // "tabs.min.js" -> "comp/tabs.js"
 const rewrites = [];     // { page, from, to } (to: "" = the <script> is removed: --one-file)
 const pageComps = {};    // --one-file: page -> its component sources, in their order
+let pageLoadsOneFile = false;    // in place: a page loads comp/components.min.js of the last run
+let pageLoadsSeparate = false;   // in place: a page loads a comp/name.min.js of the last run
 
 // The .min file of a basic/ file ("scroll-bar.js" -> "scroll-bar.min.js")
 const minName = function (name) {
@@ -253,6 +257,7 @@ pages.forEach(function (page) {
                 const name = inside.slice(1).join("/");
                 if (inside.length === 2 && fs.existsSync(path.join(REPO, "basic", name))) basicFiles[name] = path.join(REPO, "basic", name);
             } else if (inside[0] === "comp" && inside.length === 2 && inside[1] === ONE_FILE_NAME) {
+                pageLoadsOneFile = true;
                 const list = (pageComps[page] = pageComps[page] || []);
                 // WHY: a component line over this one became the one file already: two lines would load every component twice
                 if (list.length) rewrites.push({ page: page, from: value, to: "", note: "(removed: a line above it loads " + ONE_FILE_NAME + " now)" });
@@ -264,6 +269,7 @@ pages.forEach(function (page) {
                 const source = oldSources[inside[1]];
                 const sourceInRepo = "comp/" + inside[1].replace(/\.min\.js$/, ".js");
                 const madeHere = hadSources && /\.min\.js$/.test(inside[1]) && fs.existsSync(path.join(REPO, sourceInRepo));
+                if (source) pageLoadsSeparate = true;
                 if (source) compFiles[inside[1]] = source;
                 // WHY (2026-11-05, the user): a line deleted in comp/_sources.txt takes the component out of the pages, as out of components.min.js
                 else if (madeHere) rewrites.push({ page: page, from: value, to: "", note: "(removed: " + sourceInRepo + " is not in comp/_sources.txt)" });
@@ -323,6 +329,17 @@ pages.forEach(function (page) {
     }
 
 });
+
+// WHY it stops: the pages load the comp/ files of the last run, not the sources, so the other layout found no
+//     component in them, wrote an empty comp/ and left the pages loading files that were gone.
+if ((isOneFile && pageLoadsSeparate) || (!isOneFile && pageLoadsOneFile)) {
+    const now = pageLoadsOneFile ? "one file (" + ONE_FILE_NAME + ")" : "one file for each component";
+    const asked = isOneFile ? "--one-file" : "--separate";
+    console.log("comp/ of " + rel(PROJECT) + " is " + now + ", and its pages load it: " + asked + " can not change that in place (nothing was written).");
+    console.log("Run it without " + asked + " to keep it. To change it: point the component lines of the pages back to their sources in");
+    console.log("the repository (Ex: ../../comp/tabs.js; comp/_sources.txt names them), then run it with " + asked + ".");
+    process.exit(1);
+}
 
 // --one-file: the components of every page in one list; a component comes after the ones a page loads before it
 const oneFileOrder = [];
