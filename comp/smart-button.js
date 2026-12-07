@@ -32,7 +32,8 @@ The other samples: smart-button-alternatif.htm (pill and outlined with the color
      style: { box: { color: "#9DC7B5" }, hover: { color: "#91BCA9" } }
   Pressed, a button gets a little smaller and darker (animated: 1, style.press): a press has no color of its own.
 - AN ICON BUTTON: labelText: "" -> the icon in the middle, no room at the sides; with no width it is a square
-  (44 x 44). The same template and tone as a text button. Give it an ariaLabel.
+  (44 x 44). The same template and tone as a text button. Give it an ariaLabel. setLabelText("") makes a text button
+  an icon button, and a text makes it a text button again (Ex: the names of a bar that go in a narrow window).
   An "auto" height keeps the room of style.layout.padding (Ex: padding [10, 10] -> 44 x 44).
 - HEIGHT: 44 by default (40 looked narrow); every template, pill and outlined too. An icon on
   top of a text makes it "auto" (as high as its padding and content).
@@ -191,8 +192,11 @@ const SmartButton = function (params = {}) {
     mergeIntoIfMissing(params, SmartButtonDefaults);
     // AN ICON BUTTON (no text): a square when no width is given.
     // WHY only with a number height: an "auto" one is as big as its padding and its icon (Ex: 10 + 24 + 10)
-    const isIconButton = !hasText && (typeof params.height === "number");
-    if (isIconButton && params.width === "auto") params.width = params.height;
+    const isAutoWidth = (params.width === "auto");
+    const isNumberHeight = (typeof params.height === "number");
+    const squareSize = params.height; // WHY not box.height later: a hidden button measures 0
+    let isIconButton = !hasText && isNumberHeight; // setLabelText() changes it
+    if (isIconButton && isAutoWidth) params.width = params.height;
 
     // BOX: Component container
     const box = startObject(params);
@@ -296,6 +300,22 @@ const SmartButton = function (params = {}) {
         const padding = Array.isArray(_l.padding) ? _l.padding[0] : _l.padding;
         const trim = isIconLeft ? _l.iconSideTrim : 0;
         box.layout.css = { paddingLeft: Math.max(0, padding - trim) + "px" };
+    };
+
+    // The size of the kind of the button, after setLabelText(): with no width given, an icon button is a square and a
+    // text button is as wide as its content
+    const paintKind = function () {
+        isIconButton = !box.labelText && isNumberHeight;
+        if (!isAutoWidth) return;
+        box.width = isIconButton ? squareSize : "auto";
+        box.layout.width = isIconButton ? "100%" : "auto";
+    };
+
+    // LABEL: The text, after the icon (made when the button has a text: at create or by setLabelText())
+    const createLabel = function () {
+        box.label = createIn(box.layout, function () { return Label(0, 0, box.style.label); });
+        box.label.css.whiteSpace = "nowrap";
+        setText(box.label, box.labelText);
     };
 
     // The style on the objects (box, layout, icon, label, focus ring); render() gives the colors of the state.
@@ -455,9 +475,23 @@ const SmartButton = function (params = {}) {
 
     box.isAsking = 0; // 1: the first click of ask was made, the button is red
 
+    // "" makes an icon button (no label, a square when no width was given), a text makes a text button again (Ex: the
+    // names of a bar that go in a narrow window)
     box.setLabelText = function (text) {
-        box.labelText = text;
-        if (box.label) setText(box.label, text);
+        box.labelText = (text === undefined || text === null) ? "" : String(text);
+        const hadLabel = Boolean(box.label);
+        if (box.labelText && !box.label) createLabel();
+        if (!box.labelText && box.label) {
+            box.label.remove();
+            box.label = null;
+        }
+        if (box.label) setText(box.label, box.labelText);
+        // WHY only for a new kind: a new text of a text button keeps what the page changed on the button after it
+        if (Boolean(box.label) !== hadLabel) {
+            paintKind();
+            box.layout.props(box.style.layout);
+            paintPadding();
+        }
         render(); // (the label read by a screen reader)
     };
  // USAGE: button.setLabelText("Save")
@@ -591,11 +625,7 @@ const SmartButton = function (params = {}) {
         }
 
         // LABEL: only when there is a text
-        if (box.labelText) {
-            box.label = Label(0, 0, box.style.label);
-            setText(box.label, box.labelText);
-            box.label.css.whiteSpace = "nowrap";
-        }
+        if (box.labelText) createLabel();
 
     endAutoLayout();
     // (the waiting cover: createWaitingCover(), at the first wait)

@@ -144,6 +144,27 @@ test("SmartButton: a held Enter presses once", async function () {
 });
 
 // 2026-11-11 (the user): a key of a calculator clicked with the mouse kept the focus, and Enter ("=") pressed it again
+test("SmartButton: setLabelText(\"\") makes an icon button (a square, the icon in the middle), a text makes a text button again", async function () {
+    const icon = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 4v16" stroke="black"/></svg>');
+    const button = SmartButton({ left: 0, top: 0, labelText: "Import", iconFile: icon, ariaLabel: "Import" });
+    const same = SmartButton({ left: 0, top: 0, labelText: "Import", iconFile: icon, ariaLabel: "Import" });
+    button.setLabelText("");
+    await wait(30);
+    const asIcon = button.elem.offsetWidth + " x " + button.elem.offsetHeight + ", label " + Boolean(button.label) + ", room " + button.layout.elem.style.paddingLeft;
+    check("SmartButton: setLabelText(\"\") makes a square icon button with no label and no room at the sides", button.elem.offsetWidth === button.elem.offsetHeight && !button.label && button.layout.elem.style.paddingLeft === "0px" && button.elem.getAttribute("aria-label") === "Import", asIcon);
+    button.setLabelText("Import");
+    await wait(30);
+    // WHY a second button made with the text: a width read before the font loaded would be narrower
+    check("SmartButton: a text makes it a text button again, as wide as one made with it", button.elem.offsetWidth === same.elem.offsetWidth && button.label && button.label.elem.textContent === "Import", button.elem.offsetWidth + " / " + same.elem.offsetWidth);
+    const made = SmartButton({ left: 0, top: 0, labelText: "", iconFile: icon, ariaLabel: "Save" });
+    made.setLabelText("Save");
+    await wait(30);
+    check("SmartButton: a text given to a button made with only an icon is shown", made.label && made.label.elem.textContent === "Save" && made.elem.offsetWidth > made.elem.offsetHeight, made.elem.offsetWidth + " x " + made.elem.offsetHeight);
+    button.remove();
+    same.remove();
+    made.remove();
+});
+
 test("SmartButton: a click of the mouse does not take the focus, enabled or not", async function () {
     const buttons = [SmartButton({ labelText: "Go" }), SmartButton({ labelText: "Off", enabled: 0 })];
     buttons.forEach(function (button) {
