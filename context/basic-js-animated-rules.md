@@ -84,8 +84,17 @@ for 40 ms, `withMotion()` runs its function after 50 ms (`WITH_MOTION_TIME`, lon
   ```
 
   The model: `showWithMotion()` of `comp/dialog.js`.
-- Not `setMotionNow()` + `void elem.offsetHeight` for it: a browser trick, it reads as if basic.js were not known. An
-  old component that has them keeps them until it is touched.
+- Not `setMotionNow()` + `void elem.offsetHeight` for it: a browser trick, it reads as if basic.js were not known.
+  `setMotionNow()` stays only where the helpers can not do the job, with a `// WHY:` line: a drag that must follow
+  the pointer from its first move, a close or a hide that changes its time in the same moment. One that can run
+  right after the object is made (a page that calls `open()` at once) first checks `getMotion()`: it is "none" until
+  `setMotion()` has put the motion on, and the first view must not move (`setContentTime()` of `comp/accordion.js`).
+  The kit was moved to the helpers on 2026-12-07 (`context/repo-map.md`).
+- A component that waits for the end of a motion started in `withMotion()` (a removal, a timer) adds its 50 ms: a
+  named constant of its own (`WITH_MOTION_WAIT = 50`), because `motionController` is private to basic.js.
+- A raw element that is not a basic.js object (an SVG path of a chart, a span made with `createElement`) has no
+  helper: its transition may be written in its style, and the basic.js object that holds it does the waiting
+  (`holder.withMotion(...)` sets the end look).
 - A motion missed on a page busy longer than these waits is accepted: no flags or forced redraws for it.
 - A ground that fades (the cover of a dialog, the shade of a panel) is a layer of its own that fades with `opacity`,
   not a `background-color` motion of the box that holds the moving card: WebKit (Safari, the window of Tauri on macOS)
