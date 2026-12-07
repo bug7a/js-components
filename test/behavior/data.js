@@ -2926,6 +2926,37 @@ test("DataTable: in a table narrower than its columns an \"auto\" column keeps i
         "name " + nameWidth + " px, row " + rowHeight + " px, wider: " + isWider + ", titles at " + titleLeft);
 });
 
+test("DataTable: a title cut by its column shows its whole text in a bubble under the mouse; a whole title shows none", async function () {
+    const longTitle = "the_external_reference_of_the_customer";
+    const columns = [
+        { key: "id", title: "id", width: 80 },
+        { key: "ref", title: longTitle, width: 120, sortable: 1 },
+    ];
+    const table = DataTable({ left: 0, top: 0, width: 400, height: 200, styleName: "minimalDark", columns: columns, rows: [[1, "A-17"]] });
+    await wait(30);
+    const shortCell = table.titleCells[0];
+    const longCell = table.titleCells[1];
+    const hover = function (cell, isOver) {
+        cell.elem.dispatchEvent(new MouseEvent(isOver ? "mouseenter" : "mouseleave"));
+    };
+    hover(shortCell, 1);
+    const hasShortHint = Boolean(shortCell.hint);
+    hover(shortCell, 0);
+    hover(longCell, 1);
+    const hint = longCell.hint;
+    const hintText = hint ? hint.label.elem.textContent : "";
+    const isDarkHint = Boolean(hint) && hint.look.color == Tooltip.looks.minimalDark.color;
+    hover(longCell, 0);
+    const isHiddenAfterLeave = Boolean(hint) && hint._isRemoved && !longCell.hint;
+    hover(longCell, 1);
+    const hintAtRemove = longCell.hint;
+    table.remove();
+    const isRemovedWithTable = Boolean(hintAtRemove) && hintAtRemove._isRemoved;
+    check("DataTable: a title cut by its column shows its whole text in a bubble under the mouse; a whole title shows none",
+        !hasShortHint && hintText === longTitle && isDarkHint && isHiddenAfterLeave && isRemovedWithTable, // (the bug: no way to read it)
+        "short: " + hasShortHint + ", bubble: " + hintText + ", dark: " + isDarkHint + ", gone after leave: " + isHiddenAfterLeave + ", with the table: " + isRemovedWithTable);
+});
+
 // A drag of the edge of a title (dx: px to the side), then a click on it as the browser gives at the end of a drag
 const dragDataTableEdge = function (edge, dx) {
     const rect = edge.elem.getBoundingClientRect();

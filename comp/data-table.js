@@ -27,6 +27,8 @@ inside a text: comp/tiny-table.js (TinyTable).
   titles in the first line too); onCopy.
 - A column with resizable: 1: a drag of the edge at the right of its title changes its width. setColumnWidth(key,
   width), onColumnResize.
+- A title cut by its column (...) shows its whole text in a bubble under the mouse (comp/tooltip.js, loaded before the
+  table is used; without it the title of the browser). Its look: style.titleHintStyleName (Tooltip.looks).
 - updateRows() adds, changes and removes rows by their id: the sorting, the search and the selection stay.
 - Your own cell: column.createView(cell, value, row, self) makes objects in the cell (a chart, a button). It runs
   again when the value of the row changes (updateRows, updateRow).
@@ -137,6 +139,7 @@ const DataTableDefaults = {
         headerTitle: { fontSize: 20, textColor: Black(0.75), fontFamily: "opensans-bold" },
         search: { width: 220, height: 40, fontSize: 16, searchIconSize: 20 }, // + the params of SearchInput
         searchStyleName: "ozden",
+        titleHintStyleName: "minimal", // the look of the bubble of a cut title (Tooltip.looks)
         titleRow: { height: 50, color: "whitesmoke", lineColor: Black(0.2) },
         titleCell: {
             padding: 10,
@@ -328,9 +331,39 @@ const DataTable = function (params = {}) {
         endGroup();
 
         if (column.sortable) makeTitleSortable(titleCell);
+        showWholeTitleWhenCut(titleCell);
 
         return titleCell;
 
+    };
+
+    // A title cut by its column shows its whole text in a bubble while the mouse is on it (Tooltip.show() of
+    // comp/tooltip.js; without it, the title of the browser)
+    const showWholeTitleWhenCut = function (titleCell) {
+        // WHY: a box takes no mouse events of its own (basic.css), and a title that does not sort is not clickable
+        titleCell.clickable = 1;
+        const hideHint = function () {
+            if (!titleCell.hint) return;
+            titleCell.hint.remove();
+            titleCell.hint = null;
+        };
+        titleCell.onHoverChange(function (self, isOver) {
+            hideHint();
+            const labelElem = titleCell.label.elem;
+            const isCut = (labelElem.scrollWidth > labelElem.clientWidth);
+            const wholeTitle = titleCell.column.title;
+            if (typeof Tooltip === "undefined") {
+                // WHY the property of the element: basic.js has no prop for the title of the browser
+                labelElem.title = isCut ? wholeTitle : "";
+                return;
+            }
+            if (!isOver || !isCut) return;
+            const look = Tooltip.looks[_s.titleHintStyleName] || {};
+            titleCell.hint = Tooltip.show(titleCell.label, wholeTitle, look, "top");
+            titleCell.own(titleCell.hint);
+        });
+        // (a press sorts or drags the edge: the title may be whole after it)
+        titleCell.on("mousedown", hideHint);
     };
 
     const makeTitleSortable = function (titleCell) {
@@ -1512,6 +1545,7 @@ DataTable.styles = {
         focus: { ringColor: "rgba(95, 179, 181, 0.7)" },
         headerTitle: { fontSize: 20, textColor: "rgba(255, 255, 255, 0.9)", fontFamily: "opensans-bold" },
         searchStyleName: "ozdenDark",
+        titleHintStyleName: "minimalDark",
         titleRow: { height: 50, color: "#2B2D31", lineColor: "rgba(255, 255, 255, 0.14)" },
         titleCell: { textColor: "rgba(255, 255, 255, 0.85)", lineColor: "rgba(255, 255, 255, 0.08)", hoverColor: "#33353A" },
         titleIcon: { size: 16, opacity: 0.8, invert: 1 },
@@ -1542,6 +1576,7 @@ DataTable.createMinimalStyle = function (colors) {
         headerTitle: { fontSize: 14, textColor: colors.text, fontFamily: "opensans-bold" },
         search: { width: 200, height: 28, fontSize: 13, searchIconSize: 14 },
         searchStyleName: colors.minimalName,
+        titleHintStyleName: colors.minimalName,
         titleRow: { height: 30, color: colors.ground, lineColor: colors.line },
         titleCell: { padding: 10, gap: 6, fontSize: 12, textColor: colors.softText, fontFamily: "opensans-bold", lineColor: "transparent", hoverColor: colors.hover, uppercase: 0 },
         titleIcon: { size: 14, opacity: 0.7, invert: colors.invertIcons },
