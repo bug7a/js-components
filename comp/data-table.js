@@ -29,6 +29,14 @@ inside a text: comp/tiny-table.js (TinyTable).
   width), onColumnResize.
 - A title cut by its column (...) shows its whole text in a bubble under the mouse (comp/tooltip.js, loaded before the
   table is used; without it the title of the browser). Its look: style.titleHintStyleName (Tooltip.looks).
+- A double click on a row: onRowDoubleClick(self, row, column, event). A right click, or the menu key (ContextMenu,
+  Shift + F10) on the selected row: onContextMenu(self, row, column, x, y, event) opens your menu (comp/context-menu.js)
+  at x, y; the row of the click becomes the selection unless it is one of the selected rows. Without it: the menu of
+  the browser. getCellOfEvent(event): the row and the cell under any event of the mouse.
+- A state the data does not hold (a changed cell, a row to delete): paintCell(cell, value, row, self) paints a cell
+  when it is made (also a row the scroll makes later) and when its value changes; paintCells() paints them again.
+- Rows ordered by a server (a page of many): sortRows: 0, a click on a title shows its arrow and calls onSort, and the
+  rows keep the order of their data.
 - updateRows() adds, changes and removes rows by their id: the sorting, the search and the selection stay.
 - Your own cell: column.createView(cell, value, row, self) makes objects in the cell (a chart, a button). It runs
   again when the value of the row changes (updateRows, updateRow).
@@ -112,12 +120,16 @@ const DataTableDefaults = {
     idKey: "id", // The id of a row object: row[idKey]
     sortKey: "", // "": the order of the data
     sortDirection: "asc", // "asc" or "desc"
+    sortRows: 1, // 0: a sort shows its arrow and calls onSort; the rows keep the order of their data (a server orders them)
     canSelect: 1, // 0: a click runs onRowClick, no row is selected
     rowHeight: "auto", // "auto": as high as its text (more lines); a number: one line, cut with "..."
     titleText: "", // "": no title in the header
     showSearch: 0, // 1: a search box in the header (comp/search-input.js SearchInput must be loaded)
     searchParams: {}, // More params of the SearchInput. Ex: { placeholder: "Ara" }
     rowFilter: null, // function (data) { return true; } Only the rows it accepts are seen (with the search). setRowFilter()
+    // function (cell, value, row, self): paints a cell (cell.color, cell.label.textColor...) when it is made and when
+    // its value changes; paintCells() runs it again on the made cells (a state the data does not hold). null: none
+    paintCell: null,
     emptyText: "There are no records.",
     noResultText: "No records found.",
     sortIconFile: "data:image/svg+xml;utf8," + encodeURIComponent('<?xml version="1.0" encoding="UTF-8"?> <svg xmlns="http://www.w3.org/2000/svg" id="Outline" viewBox="0 0 24 24" width="512" height="512"><path d="M17.71,9.88l-4.3-4.29a2,2,0,0,0-2.82,0L6.29,9.88a1,1,0,0,0,0,1.41,1,1,0,0,0,1.42,0L11,8V19a1,1,0,0,0,2,0V8l3.29,3.29a1,1,0,1,0,1.42-1.41Z"/></svg>'),
@@ -131,6 +143,10 @@ const DataTableDefaults = {
     onSort: function (self) {}, // self.sortKey, self.sortDirection
     onCopy: function (self, text) {}, // The selection went to the clipboard (Cmd / Ctrl + C, copySelection())
     onColumnResize: function (self, column) {}, // A drag changed the width of a column (column.width: a number now)
+    onRowDoubleClick: function (self, row, column, event) {}, // column: the column of the cell under the mouse, or null
+    // function (self, row, column, x, y, event): a right click on a row, or the menu key on the selected one; open your
+    // menu at x, y (px of the window). null: the menu of the browser
+    onContextMenu: null,
     styleName: "light", // "light" ("classic": its old name), "plain", "dark", "minimal", "minimalDark" or a name added to DataTable.styles
     style: { // Light style package (default)
         box: { color: "white", border: 1, borderColor: Black(0.15), round: 6 },
@@ -571,11 +587,14 @@ const DataTable = function (params = {}) {
         const column = cell.column;
         const value = getValue(row.data, column);
 
-        if (!column.createView) {
-            cell.label.plainText = DataTable.toText(value);
-            return;
-        }
+        if (column.createView) showCellView(cell, value, row);
+        else cell.label.plainText = DataTable.toText(value);
+        if (typeof box.paintCell === "function") box.paintCell(cell, value, row, box);
 
+    };
+
+    const showCellView = function (cell, value, row) {
+        const column = cell.column;
         cell.label.visible = 0;
         if (cell.content) cell.content.remove();
         cell.content = createIn(cell, function () {
@@ -584,7 +603,6 @@ const DataTable = function (params = {}) {
             endGroup();
             return content;
         });
-
     };
 
     // A record gets its new data; its row, when it is made, keeps its objects and is measured again.
@@ -678,7 +696,7 @@ const DataTable = function (params = {}) {
 
     const getSortedItems = function () {
         const column = findColumn(box.sortKey);
-        if (!column) return items.slice();
+        if (!column || box.sortRows != 1) return items.slice();
         const direction = (box.sortDirection == "desc") ? -1 : 1;
         return items.slice().sort(function (itemA, itemB) {
             return compareRows(itemA, itemB, column) * direction;
@@ -930,14 +948,51 @@ const DataTable = function (params = {}) {
         return "only";
     };
 
+    // The cell of a row at x (px of the window); null: between the cells. WHY by x: the cells do not take the mouse
+    const findCellAt = function (row, x) {
+        const cell = row.cells.find(function (item) {
+            const rect = item.elem.getBoundingClientRect();
+            return x >= rect.left && x < rect.right;
+        });
+        return cell || null;
+    };
+
     // canSelectCell: the column of the cell under the mouse (undefined: none, or not a cell selection)
     const findColumnAt = function (row, event) {
         if (box.canSelectCell != 1 || !event) return undefined;
-        const cell = row.cells.find(function (item) {
-            const rect = item.elem.getBoundingClientRect();
-            return event.clientX >= rect.left && event.clientX < rect.right;
-        });
+        const cell = findCellAt(row, event.clientX);
         return cell ? cell.column : undefined;
+    };
+
+    const onDoubleClick = function (self, event) {
+        const found = box.getCellOfEvent(event);
+        if (found) box.onRowDoubleClick(box, found.row, found.column, event);
+    };
+
+    // WHY the selection first: a menu works on the selected rows; a row out of them becomes the selection, and a click
+    // on one of them keeps them all
+    const onRightClick = function (self, event) {
+        if (typeof box.onContextMenu !== "function") return;
+        const found = box.getCellOfEvent(event);
+        if (!found) return;
+        event.preventDefault();
+        if (box.canSelect && !isItemSelected(found.row.item)) selectItem(found.row.item, "only", 0, findColumnAt(found.row, event));
+        box.onContextMenu(box, found.row, found.column, event.clientX, event.clientY, event);
+    };
+
+    const isMenuKey = function (event) {
+        return event.key == "ContextMenu" || (event.shiftKey && event.key == "F10");
+    };
+
+    // The menu key: the menu of the selected row, under its selected cell (canSelectCell), else under its first cell
+    const openMenuOfSelection = function (event) {
+        const id = box.getSelectedId();
+        if (id === null) return;
+        const row = box.scrollToRow(id);
+        if (!row) return;
+        const cell = row.cells.find(function (item) { return item.column == box.selectedColumn; }) || row.cells[0];
+        const rect = (cell || row).elem.getBoundingClientRect();
+        box.onContextMenu(box, row, cell ? cell.column : null, rect.left, rect.bottom, event);
     };
 
     const clickRow = function (row, event) {
@@ -1024,6 +1079,11 @@ const DataTable = function (params = {}) {
     const onKeyDown = function (self, event) {
         if (event.target != box.elem) return; // (a key of the search box or of a title)
         if (!box.canSelect) return;
+        if (typeof box.onContextMenu === "function" && isMenuKey(event)) {
+            event.preventDefault();
+            openMenuOfSelection(event);
+            return;
+        }
         const isCommand = (event.metaKey || event.ctrlKey) && !event.altKey;
         const letter = String(event.key).toLowerCase();
         if (isCommand && !event.shiftKey && letter == "c") {
@@ -1330,6 +1390,26 @@ const DataTable = function (params = {}) {
     // USAGE: table.copySelection(1).then(function (text) { println("Copied"); })
 
     // Scrolls the rows to a record (its row is made); the selection does not change. Returns its row, or null.
+    // The row and the cell under an event of the mouse (a double click, a right click): { row, cell, column }, cell
+    // and column null between the cells; null: no row (a title, the empty room under the rows)
+    box.getCellOfEvent = function (event) {
+        const row = box.rowList.find(function (item) { return item.elem.contains(event.target); });
+        if (!row) return null;
+        const cell = findCellAt(row, event.clientX);
+        return { row: row, cell: cell, column: cell ? cell.column : null };
+    };
+    // USAGE: table.listenTo(table.elem, "mousemove", function (self, event) { const found = table.getCellOfEvent(event); })
+
+    // paintCell again on every cell that is made (the others get it when the scroll makes them)
+    box.paintCells = function () {
+        if (typeof box.paintCell !== "function") return;
+        box.rowList.forEach(function (row) {
+            row.cells.forEach(function (cell) {
+                box.paintCell(cell, getValue(row.data, cell.column), row, box);
+            });
+        });
+    };
+
     box.scrollToRow = function (id) {
         const item = findItem(id);
         if (!item || item.shownIndex == -1) return null;
@@ -1435,6 +1515,8 @@ const DataTable = function (params = {}) {
 
     box.on("keydown", onKeyDown);
     box.on("copy", onCopyEvent);
+    box.on("dblclick", onDoubleClick);
+    box.on("contextmenu", onRightClick);
     const startRows = box.rows;
     box.rows = [];
     box.setRows(startRows);

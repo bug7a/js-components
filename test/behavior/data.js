@@ -3107,3 +3107,108 @@ test("DataTable: the ring of the keyboard focus is over the rows (a selected row
     check("DataTable: the ring of the keyboard focus is over the rows (a selected row showed it as a line at its left), around the whole table, only for :focus-visible",
         result === "true true true true true true", result);
 });
+
+// A mouse event on the cell of a made row of a DataTable (columnIndex: its cell), as the browser gives it
+const fireOnDataTableCell = function (table, id, columnIndex, type, extra) {
+    const cell = table.getRow(id).cells[columnIndex];
+    const rect = cell.elem.getBoundingClientRect();
+    const point = { bubbles: true, cancelable: true, clientX: rect.left + 5, clientY: rect.top + 5, button: (type == "contextmenu") ? 2 : 0 };
+    const event = new MouseEvent(type, Object.assign(point, extra || {}));
+    cell.label.elem.dispatchEvent(event);
+    return event;
+};
+
+test("DataTable: a double click and a right click name their row and cell; the row of a right click becomes the selection unless it is one of the selected rows; the menu key opens the menu of the selected cell; without onContextMenu the menu of the browser stays", async function () {
+    const doubleClicks = [];
+    const menus = [];
+    const table = DataTable({
+        left: 0, top: 0, width: 400, height: 200, multiple: 1, canSelectCell: 1,
+        columns: [{ key: "id", title: "#", width: 60 }, { key: "name", title: "Name" }, { key: "city", title: "City" }],
+        rows: [[1, "Ann", "Paris"], [2, "Bob", "Rome"], [3, "Cem", "Izmir"]],
+        onRowDoubleClick: function (self, row, column) { doubleClicks.push(row.id + " " + column.key); },
+        onContextMenu: function (self, row, column, x, y, event) { menus.push(row.id + " " + (column ? column.key : "-") + " " + (x > 0 && y > 0) + " " + event.type); },
+    });
+    await wait(30);
+    fireOnDataTableCell(table, 2, 2, "dblclick");
+    const found = table.getCellOfEvent({ target: table.getRow(3).cells[1].label.elem, clientX: table.getRow(3).cells[1].elem.getBoundingClientRect().left + 3 });
+    const isFound = Boolean(found) && found.row.id === 3 && found.column.key === "name" && found.cell === table.getRow(3).cells[1];
+    const isNoneOnTitle = (table.getCellOfEvent({ target: table.titleCells[0].elem, clientX: 5 }) === null);
+    // a right click on a row out of the selection selects it with its cell
+    table.select(1);
+    const outside = fireOnDataTableCell(table, 3, 2, "contextmenu");
+    const afterOutside = table.getSelectedIds().join() + " " + table.selectedColumn.key;
+    // a right click on one of the selected rows keeps them
+    table.selectAll();
+    fireOnDataTableCell(table, 1, 1, "contextmenu");
+    const afterInside = table.getSelectedIds().join();
+    table.select(2);
+    table.selectCell(2, "city");
+    table.elem.focus();
+    const menuKey = new KeyboardEvent("keydown", { key: "ContextMenu", bubbles: true, cancelable: true });
+    table.elem.dispatchEvent(menuKey);
+    table.elem.dispatchEvent(new KeyboardEvent("keydown", { key: "F10", shiftKey: true, bubbles: true, cancelable: true }));
+    table.remove();
+    const plain = DataTable({ left: 0, top: 0, width: 300, height: 150, columns: [{ key: "id", title: "#" }], rows: [[1]] });
+    await wait(30);
+    const browserMenu = fireOnDataTableCell(plain, 1, 0, "contextmenu");
+    plain.remove();
+    const result = [doubleClicks.join(), isFound, isNoneOnTitle, outside.defaultPrevented, afterOutside, afterInside, menus.join(" | "), menuKey.defaultPrevented, browserMenu.defaultPrevented].join(" ; ");
+    check("DataTable: a double click and a right click name their row and cell; the row of a right click becomes the selection unless it is one of the selected rows; the menu key opens the menu of the selected cell; without onContextMenu the menu of the browser stays",
+        result === "2 city ; true ; true ; true ; 3 city ; 1,2,3 ; 3 city true contextmenu | 1 name true contextmenu | 2 city true keydown | 2 city true keydown ; true ; false", // (the old code: none of them)
+        result);
+});
+
+test("DataTable: paintCell paints a cell when it is made (also a row the scroll makes later) and when its value changes; paintCells() paints them again", async function () {
+    const marked = new Set([5]);
+    const table = DataTable({
+        left: 0, top: 0, width: 400, height: 300,
+        columns: [{ key: "id", title: "#", type: "number", width: 80 }, { key: "name", title: "Name" }],
+        rows: Array.from({ length: 2000 }, function (unused, index) { return [index + 1, "Name " + (index + 1)]; }),
+        paintCell: function (cell, value, row) {
+            cell.color = marked.has(row.id) ? "rgb(255, 0, 0)" : "transparent";
+            cell.label.italic = (cell.column.key == "name" && String(value).endsWith("!")) ? 1 : 0;
+        },
+    });
+    await wait(30);
+    const colorOf = function (id) {
+        const row = table.getRow(id);
+        return row ? getComputedStyle(row.cells[0].elem).backgroundColor : "(not made)";
+    };
+    const atStart = colorOf(5) + " / " + colorOf(6);
+    marked.add(6);
+    const beforeRepaint = colorOf(6);
+    table.paintCells();
+    const afterRepaint = colorOf(6);
+    marked.add(1990);
+    table.scrollToRow(1990);
+    await wait(40);
+    const madeLater = colorOf(1990);
+    table.updateRow([1990, "Name 1990!"]);
+    const italic = table.getRow(1990).cells[1].label.elem.style.fontStyle;
+    table.remove();
+    const result = [atStart, beforeRepaint, afterRepaint, madeLater, italic].join(" ; ");
+    check("DataTable: paintCell paints a cell when it is made (also a row the scroll makes later) and when its value changes; paintCells() paints them again",
+        result === "rgb(255, 0, 0) / rgba(0, 0, 0, 0) ; rgba(0, 0, 0, 0) ; rgb(255, 0, 0) ; rgb(255, 0, 0) ; italic", result); // (the old code: no paintCell)
+});
+
+test("DataTable: sortRows: 0 shows the arrow of a sort and calls onSort, and the rows keep the order of their data (a server orders them)", async function () {
+    let sorts = 0;
+    const columns = [{ key: "id", title: "#", type: "number", width: 60, sortable: 1 }, { key: "name", title: "Name", sortable: 1 }];
+    const rows = [[1, "Cem"], [2, "Ann"], [3, "Bob"]];
+    const table = DataTable({ left: 0, top: 0, width: 300, height: 200, sortRows: 0, columns: columns, rows: rows, onSort: function () { sorts++; } });
+    await wait(30);
+    table.titleCells[1].elem.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    const order = table.shownRows.map(function (shown) { return shown.data[1]; }).join();
+    const state = table.sortKey + " " + table.sortDirection + " " + sorts;
+    table.addRow([4, "Ada"]);
+    const afterAdd = table.shownRows.map(function (shown) { return shown.data[1]; }).join();
+    table.remove();
+    const sorting = DataTable({ left: 0, top: 0, width: 300, height: 200, columns: columns, rows: rows });
+    await wait(30);
+    sorting.sortBy("name");
+    const sorted = sorting.shownRows.map(function (shown) { return shown.data[1]; }).join();
+    sorting.remove();
+    const result = [order, state, afterAdd, sorted].join(" ; ");
+    check("DataTable: sortRows: 0 shows the arrow of a sort and calls onSort, and the rows keep the order of their data (a server orders them)",
+        result === "Cem,Ann,Bob ; name asc 1 ; Cem,Ann,Bob,Ada ; Ann,Bob,Cem", result); // (the old code: Ann,Bob,Cem)
+});
