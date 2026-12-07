@@ -155,6 +155,12 @@ Linux does not start on an older one. When GitHub retires that Ubuntu, write the
 (https://github.com/actions/runner-images) in `build.yml`. The Linux files are built and checked by the workflows on
 Linux; try them on the Linux of your users.
 
+Before you publish the draft, `.github/workflows/try-deb.yml` installs its `.deb` on a clean Ubuntu 24.04 and 22.04
+with `apt` and starts the app on a virtual screen: every library the app needs must come with it, and the app must
+still run after 15 s (its log is kept with the run). It runs only by hand: "Run workflow" on the Actions page (the
+workflow "Try the .deb") with the tag of the draft (`v0.1.0`), or `gh workflow run try-deb.yml -f from=v0.1.0`. The
+number of a run of `build.yml` without a tag works too.
+
 ## Not signed with a certificate: what a user sees
 
 The template signs the app with no certificate, so nothing has to be bought. The system of a user asks once, the
@@ -231,7 +237,8 @@ GitHub. A copy downloaded from a web page is asked about once, as above.
 3. The name, the identifier, the icon and the texts of the bundle are yours ([2. The project](02-the-project.md)).
 4. The security policy and the permissions are the ones the app needs ([8. Security](08-security.md)).
 5. `releaseBody` of `build.yml` speaks of your app.
-6. Before you publish the draft: each file downloaded and opened on its system, the first time as a user would.
+6. Before you publish the draft: each file downloaded and opened on its system, the first time as a user would; the
+   `.deb` tried on a clean Ubuntu by `try-deb.yml` (above).
 
 ## Next
 

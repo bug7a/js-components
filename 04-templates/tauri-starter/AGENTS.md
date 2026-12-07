@@ -104,6 +104,8 @@ it).
 7. Code of Tauri 1 (`allowlist`, `@tauri-apps/api/tauri`, `tauri::api::...`): it does not exist in Tauri 2.
 8. An `npm install` or a bundler for the page: the page has none; the files of `ui/` are served as they are.
 9. Saying the app works without running the checks below.
+10. The store of passwords (`keyring`) called right in an async command: on Linux it panics there and the command
+    never answers. Call it in a thread of its own (`std::thread::spawn`; handbook chapter 11, "Commands").
 
 ## Running and checking
 
@@ -125,4 +127,5 @@ cargo run --features window-check                            # the page in its r
 - The page can be opened in a browser through a web server (Ex: Live Server): `Backend` gives sample answers there,
   so the look of the page can be checked without Rust. It is not a test of the Rust side.
 - The GitHub workflows: `.github/workflows/tests.yml` runs the four checks above on Linux, macOS and Windows at every
-  push; `build.yml` makes a draft release from a tag that is the version of `src-tauri/Cargo.toml` (`v0.1.0`).
+  push; `build.yml` makes a draft release from a tag that is the version of `src-tauri/Cargo.toml` (`v0.1.0`);
+  `try-deb.yml` (by hand) installs the `.deb` of a release on a clean Ubuntu and starts it, before it is published.

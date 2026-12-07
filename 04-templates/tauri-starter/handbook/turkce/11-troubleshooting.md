@@ -120,6 +120,25 @@ Satırı struct'ın üstüne ekleyin ([4. Komutlar](04-commands.md)).
 Rust'ın bir `Err`'i Tauri'nin bir sorunu değildir: metni, promise'in hatasıdır ve sayfa onu gösterir. Ör: olmayan bir
 klasör `.../tauri-starter-check-19517-missing: No such file or directory (os error 2)` verir.
 
+**Linux'ta şifre deposunu kullanan bir komut hiç cevap vermiyor** ve terminal bir panic gösteriyor: `Cannot start a
+runtime from within a runtime`. `keyring` crate'i (macOS'un Anahtar Zinciri, Windows'un Kimlik Bilgileri Yöneticisi,
+Linux'un Secret Service'i) Secret Service'e zbus ile ulaşır; zbus kendi runtime'ında bekler, async bir komutun
+içinde (Tauri'nin runtime'ının bir iş parçacığı) bu bir panic olur. macOS ve Windows bunu göstermez. Depoyu kendi
+iş parçacığında kullanın:
+
+```rust
+// WHY a thread: on Linux the store is the Secret Service, reached through zbus, which panics in an async command
+let password = std::thread::spawn(move || {
+    keyring::Entry::new("my-app", &user).and_then(|entry| entry.get_password())
+})
+.join()
+.map_err(|_| "the store of passwords stopped".to_string())?
+.map_err(|error| error.to_string())?;
+```
+
+GitHub'ın makinesinde Secret Service yoktur: şifre kaydeden bir pencere denetimi, adımında başlatılmış bir tane ister
+(`dbus-run-session` içinde `gnome-keyring-daemon --unlock`).
+
 ## Olaylar
 
 **Hiçbir şey gelmiyor.** Ne `emit` ne de `listen`, kimsenin kullanmadığı bir ad için hata verir: iki adı harf harf
@@ -245,9 +264,10 @@ Tauri Starter.app: a sealed resource is missing or invalid
 
 ## Disk
 
-`src-tauri/target/` derlenmiş uygulamadır: birkaç GB (şablonun klasöründe bir dev ve bir sürüm derlemesiyle 3,2 GB,
-Apple Silicon, 2026-11-27). Git'te değildir. `src-tauri/` içinde `cargo clean` onu siler; sonraki derleme yine bir
-ilk derleme olur.
+`src-tauri/target/` derlenmiş uygulamadır: şablonun klasöründe bir dev ve bir sürüm derlemesiyle 1,8 GB (dev
+derlemesi 1,0 GB; Apple Silicon, 2026-12-07). Başkalarının crate'leri dev derlemesinde hata ayıklama bilgisini
+bırakmadan önce (`Cargo.toml`'un `[profile.dev.package."*"]` bölümü) 3,2 GB'tı (2026-11-27). Git'te değildir.
+`src-tauri/` içinde `cargo clean` onu siler; sonraki derleme yine bir ilk derleme olur.
 
 ## Nereye sorulur
 

@@ -146,3 +146,11 @@ npm, ve Linux'un ilk sonucu (iş akışlarının ilk çalışması).
   - npm: `create-basicjs` 0.1.6, `_dist/create-basicjs/bin` ile boş bir klasörde `--template tauri` yazdı, içinde
     `cargo tauri build` (app 3,42 MiB, dmg 1,62 MiB) ve 10 test geçti. `npm publish`: kullanıcı tarayıcıda onayladı, 0.1.6 yayında.
   - `_make-repo.sh --push` (öneri 1): kopyayı yazdıktan sonra commit + push; mesaj klasörün son commit'i ya da `--message`.
+- 2026-12-07 (kullanıcı, Ozden DB `plan.md` "Daha sonra" 8): Ozden DB'nin üç dersi şablonda.
+  `[profile.dev.package."*"] debug = false` (`src-tauri/Cargo.toml`): temiz bir dev + sürüm derlemesiyle `target/`
+  1,8 GB (dev 1,0 GB, Apple M1, 2026-12-07; önce 3,2 GB), dev derlemesi 1 dk 16 sn, sürüm 2 dk 48 sn; 10 test geçti.
+  `.github/workflows/try-deb.yml` (elle): bir yayının `.deb`'i temiz Ubuntu 24.04 ve 22.04'te kurulur ve 15 sn sonra
+  hâlâ çalışır; Ozden DB'de denenmiş dosyanın aynısı, şablonun yayın deposunda henüz koşmadı (yayın kopyası Buğra
+  deyince). Şifre deposu (`keyring`) Linux'ta kendi iş parçacığında: şablonda kullanılmıyor, bu yüzden kod değil
+  belge (handbook 11 "Commands", AGENTS.md 10. hata). Handbook 02, 10, 11 (iki dil), README, AGENTS.md, sitenin
+  handbook kopyası (`update-handbook.sh`).

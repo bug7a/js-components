@@ -29,3 +29,9 @@ lto = true
 opt-level = "s"
 panic = "abort"
 strip = true
+
+# The crates without debug information in a dev build (cargo run, cargo test, the window check): target/ is GBs
+# smaller and links faster. "*" is every crate that is not this package: the code of the app keeps its information,
+# so a panic still shows its line.
+[profile.dev.package."*"]
+debug = false

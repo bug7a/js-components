@@ -159,6 +159,12 @@ lto = true
 opt-level = "s"
 panic = "abort"
 strip = true
+
+# The crates without debug information in a dev build (cargo run, cargo test, the window check): target/ is GBs
+# smaller and links faster. "*" is every crate that is not this package: the code of the app keeps its information,
+# so a panic still shows its line.
+[profile.dev.package."*"]
+debug = false
 ```
 
 - `[package]`: `name` program dosyasının adıdır (`tauri-starter`; Windows'ta `tauri-starter.exe`). `version`
@@ -177,6 +183,10 @@ strip = true
   `panic` (programın devam edemediği bir hatada durması) uygulamayı hemen bitirir; `strip` hata ayıklayıcıların
   kullandığı adları dışarıda bırakır. Bedeli zamandır: temiz bir `cargo tauri build` Apple Silicon bir Mac'te
   2 dk 7 sn sürdü (2026-11-20) ve uygulama 3,6 MB'tır.
+- `[profile.dev.package."*"]`: başkalarının crate'leri (Tauri ve getirdiği crate'ler) bir dev derlemesinde hata
+  ayıklama bilgisi olmadan derlenir (`cargo run`, `cargo test`, pencere denetimi): `target/` GB'larca küçülür ve
+  program daha hızlı bağlanır ([11. Sorun giderme](11-troubleshooting.md#disk)). Uygulamanızın kodu bilgisini korur;
+  bir panic yine kendi kodunuzun satırını söyler.
 
 ## src-tauri/ içindeki öteki dosyalar
 

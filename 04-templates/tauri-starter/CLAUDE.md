@@ -28,9 +28,9 @@ This file is private: `_make-repo.sh` writes a one-line `CLAUDE.md` (`@AGENTS.md
   `sizes.js`, the copies `basic/` and `comp/components.min.js` (`comp/_sources.txt`).
 - `src-tauri/`: `src/main.rs`, `files.rs`, `sizes.rs`, `check.rs` (the window check), `tests/project.rs`,
   `tauri.conf.json`, `capabilities/default.json`, `icons/`.
-- `checks/window-check.js`, `.github/workflows/` (`tests.yml`, `build.yml`), `handbook/` (English, `turkce/`),
-  `images/app.png` (the picture of the README), `README.md`, `AGENTS.md` (the rules for the AI assistant of a user),
-  `LICENSE`, `NOTICE`.
+- `checks/window-check.js`, `.github/workflows/` (`tests.yml`, `build.yml`, `try-deb.yml`), `handbook/` (English,
+  `turkce/`), `images/app.png` (the picture of the README), `README.md`, `AGENTS.md` (the rules for the AI assistant of
+  a user), `LICENSE`, `NOTICE`.
 - Private: `plan.md`, this file, `_make-repo.sh`, `_check-release.py`, `_notes*.md`.
 
 ## Commands

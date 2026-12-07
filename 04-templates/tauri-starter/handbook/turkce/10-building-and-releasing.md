@@ -156,6 +156,12 @@ bir Linux'ta derlenen uygulama daha eski birinde açılmaz. GitHub o Ubuntu'yu e
 Ubuntu'yu (https://github.com/actions/runner-images) `build.yml` içine yazın. Linux dosyaları iş akışlarınca Linux'ta
 derlenir ve denetlenir; onları kullanıcılarınızın Linux'unda deneyin.
 
+Taslağı yayınlamadan önce `.github/workflows/try-deb.yml` onun `.deb`'ini temiz bir Ubuntu 24.04 ve 22.04'e `apt` ile
+kurar ve uygulamayı sanal bir ekranda başlatır: uygulamanın istediği her kütüphane onunla gelmeli ve uygulama 15 sn
+sonra hâlâ çalışıyor olmalıdır (günlüğü koşuyla birlikte saklanır). Yalnız elle çalışır: Actions sayfasında "Run
+workflow" ("Try the .deb" iş akışı), taslağın etiketiyle (`v0.1.0`), ya da `gh workflow run try-deb.yml -f
+from=v0.1.0`. Etiketsiz bir `build.yml` koşusunun numarası da olur.
+
 ## Sertifikayla imzalanmamış: bir kullanıcı ne görür
 
 Şablon uygulamayı sertifikasız imzalar; böylece hiçbir şey satın almak gerekmez. Bir kullanıcının sistemi, indirilen
@@ -234,7 +240,8 @@ bir kez sorulur.
 3. Ad, kimlik (identifier), simge ve paketin metinleri sizindir ([2. Proje](02-the-project.md)).
 4. Güvenlik politikası ve izinler uygulamanın gerektirdikleridir ([8. Güvenlik](08-security.md)).
 5. `build.yml` içindeki `releaseBody` sizin uygulamanızdan söz eder.
-6. Taslağı yayınlamadan önce: her dosya kendi sisteminde indirildi ve bir kullanıcının yapacağı gibi ilk kez açıldı.
+6. Taslağı yayınlamadan önce: her dosya kendi sisteminde indirildi ve bir kullanıcının yapacağı gibi ilk kez açıldı;
+   `.deb` temiz bir Ubuntu'da `try-deb.yml` ile denendi (yukarıda).
 
 ## Sonraki
 

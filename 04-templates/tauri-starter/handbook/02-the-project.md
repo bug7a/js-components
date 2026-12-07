@@ -156,6 +156,12 @@ lto = true
 opt-level = "s"
 panic = "abort"
 strip = true
+
+# The crates without debug information in a dev build (cargo run, cargo test, the window check): target/ is GBs
+# smaller and links faster. "*" is every crate that is not this package: the code of the app keeps its information,
+# so a panic still shows its line.
+[profile.dev.package."*"]
+debug = false
 ```
 
 - `[package]`: `name` is the name of the program file (`tauri-starter`; `tauri-starter.exe` on Windows). `version` is
@@ -173,6 +179,10 @@ strip = true
   stop of the program on an error it can not go on from) ends the app at once; `strip` leaves out the names used by
   debuggers. The price is time: a clean `cargo tauri build` took 2 min 7 s on an Apple Silicon Mac (2026-11-20), and
   the app is 3.6 MB.
+- `[profile.dev.package."*"]`: the crates of others (Tauri and the crates it brings) are built without debug
+  information in a dev build (`cargo run`, `cargo test`, the window check): `target/` is GBs smaller and the program
+  links faster ([11. Troubleshooting](11-troubleshooting.md#the-disk)). The code of your app keeps its information,
+  so a panic still names the line of your code.
 
 ## The other files of src-tauri/
 

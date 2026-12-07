@@ -118,6 +118,25 @@ the line above the struct ([4. Commands](04-commands.md)).
 An `Err` of Rust is not a problem of Tauri: its text is the error of the promise, and the page shows it. Ex: a folder
 that is not there gives `.../tauri-starter-check-19517-missing: No such file or directory (os error 2)`.
 
+**On Linux a command that uses the store of passwords never answers**, and the terminal shows a panic: `Cannot
+start a runtime from within a runtime`. The `keyring` crate (the Keychain of macOS, the Credential Manager of
+Windows, the Secret Service of Linux) reaches the Secret Service through zbus, which waits on a runtime of its own;
+inside an async command (a thread of the runtime of Tauri) that panics. macOS and Windows do not show it. Use the
+store in a thread of its own:
+
+```rust
+// WHY a thread: on Linux the store is the Secret Service, reached through zbus, which panics in an async command
+let password = std::thread::spawn(move || {
+    keyring::Entry::new("my-app", &user).and_then(|entry| entry.get_password())
+})
+.join()
+.map_err(|_| "the store of passwords stopped".to_string())?
+.map_err(|error| error.to_string())?;
+```
+
+The runner of GitHub has no Secret Service: a window check that saves a password needs one started in its step
+(`gnome-keyring-daemon --unlock` inside `dbus-run-session`).
+
 ## Events
 
 **Nothing arrives.** Neither `emit` nor `listen` gives an error for a name nobody uses: compare the two names letter
@@ -240,9 +259,10 @@ Tauri Starter.app: a sealed resource is missing or invalid
 
 ## The disk
 
-`src-tauri/target/` is the compiled app: some GB (3.2 GB in the folder of the template with a dev and a release
-build, Apple Silicon, 2026-11-27). It is not in git. `cargo clean` in `src-tauri/` deletes it; the next build is a
-first build again.
+`src-tauri/target/` is the compiled app: 1.8 GB in the folder of the template with a dev and a release build (the
+dev build 1.0 GB; Apple Silicon, 2026-12-07). It was 3.2 GB (2026-11-27) before the crates of others lost their
+debug information in a dev build (`[profile.dev.package."*"]` of `Cargo.toml`). It is not in git. `cargo clean` in
+`src-tauri/` deletes it; the next build is a first build again.
 
 ## Where to ask
 

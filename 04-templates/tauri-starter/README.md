@@ -89,7 +89,8 @@ git push origin v0.1.0
 ```
 
 `.github/workflows/build.yml` builds the app for macOS (Apple Silicon and Intel), Windows and Linux and puts the
-installers into a **draft** release: look at it on the Releases page, then publish it.
+installers into a **draft** release: look at it on the Releases page, then publish it. Before that,
+`.github/workflows/try-deb.yml` ("Run workflow", with the tag) installs its `.deb` on a clean Ubuntu and starts it.
 
 **Not signed with a certificate:** the system of a user asks once before it opens the app. macOS: System Settings >
 Privacy & Security > "Open Anyway" (on macOS 14 and older: right click on the app > Open). Windows: "More info" >
@@ -198,7 +199,8 @@ src-tauri/                  THE RUST SIDE
     tests/project.rs        the tests that read the page and Rust together
     app-icon.svg, icons/    the icon
 checks/window-check.js      the steps of the window check
-.github/workflows/          tests.yml (every push), build.yml (a tag: the release)
+.github/workflows/          tests.yml (every push), build.yml (a tag: the release), try-deb.yml (the .deb on a
+                            clean Ubuntu, by hand)
 handbook/                   the handbook (English, turkce/)
 AGENTS.md, CLAUDE.md        the rules for an AI assistant
 ```
