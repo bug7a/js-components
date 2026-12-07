@@ -2,7 +2,7 @@
 
 /*
 
-Tooltip - v26.10
+Tooltip - v26.12
 
 - A hint over an object: it follows the mouse while the mouse is on its target (Tooltip({ target, hintText })).
 - THEMES: styleName "minimal" / "minimalDark" (Tooltip.looks: on the ground of the window with a line, no shadow,
@@ -514,15 +514,17 @@ Tooltip.isPopoverOf = function(target) {
     return !!Tooltip.openedPopover && Tooltip.openedPopover.target === target;
 };
 
+// It grows in from a smaller look with a fade: the start look now, the end look with the motion.
 Tooltip.grow = function(bubble) {
     if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const GROW_MOTION = "transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s"; // a little spring at the end
     bubble.opacity = 0;
     bubble.css = { transform: "scale(0.6)" };
-    // WHY: the start look must be drawn before the motion is turned on, or it is seen at once
-    void bubble.elem.offsetHeight;
-    bubble.setMotionNow("transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s"); // a little spring at the end
-    bubble.opacity = 1;
-    bubble.css = { transform: "none" };
+    bubble.setMotion(GROW_MOTION);
+    bubble.withMotion(function(self) {
+        self.opacity = 1;
+        self.css = { transform: "none" };
+    });
 };
 
 // THE LOOKS OF THE THEMES (Tooltip.BUBBLE_LOOK keys): Tooltip({ styleName: "minimal" }), or the look of

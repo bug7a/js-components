@@ -257,11 +257,33 @@ const SidePanel = function (params = {}) {
 
         if (isShown == 1) {
             backdrop.visible = 1;
-            basic.nextFrame().then(function () { if (backdrop) backdrop.opacity = 1; });
+            backdrop.withMotion(fadeInBackdrop);
         } else {
             backdrop.opacity = 0;
         }
 
+    };
+
+    // WHY isOpened: a close() in the wait of withMotion() keeps it hidden
+    const fadeInBackdrop = function (self) {
+        if (box.isOpened === 0) return;
+        self.opacity = 1;
+    };
+
+    // A hidden panel is shown at its closed place first, without a motion: it slides in from there.
+    // (A panel that is still closing is not hidden: it turns back from where it is.)
+    const showClosedLook = function () {
+        box.dontMotion();
+        box.css.transform = getHiddenTransform();
+        box.opacity = getClosedOpacity();
+        box.visible = 1;
+    };
+
+    // WHY isOpened: a close() in the wait of withMotion() keeps it closed
+    const slideToOpenPlace = function (self) {
+        if (box.isOpened === 0) return;
+        self.css.transform = OPEN_TRANSFORM;
+        self.opacity = 1;
     };
 
     const onKeyDown = function (self, event) {
@@ -303,23 +325,9 @@ const SidePanel = function (params = {}) {
         box.isOpened = 1;
         SidePanel.openedPanel = box;
 
-        // WHY now: a panel opened right after it was made (a sheet made by a click) had no transition yet
-        //      (setMotion() turns it on a moment later), so it showed at once, without its slide.
-        box.setMotionNow(getPanelMotion());
-        if (backdrop) backdrop.setMotionNow("opacity " + box.duration + "ms");
-
-        box.visible = 1;
-        box.css.transform = getHiddenTransform();   // Start from outside...
+        if (box.visible != 1) showClosedLook();
+        box.withMotion(slideToOpenPlace);
         showBackdrop(1);
-        void box.elem.offsetWidth; // WHY: the browser lays out the closed place first (the panel was display: none)
-
-        // WHY: The browser has to see the closed state before the open one, or there is no
-        //      transition between them. One frame is enough.
-        basic.nextFrame().then(function () {
-            if (!box || box.isOpened === 0) return;
-            box.css.transform = OPEN_TRANSFORM;
-            box.opacity = 1;
-        });
 
         box.aria = { hidden: "false" };
         box.onOpen(box);

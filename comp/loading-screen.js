@@ -2,7 +2,7 @@
 
 /*
 
-LoadingScreen - v26.09
+LoadingScreen - v26.12
 
 UI COMPONENT
 - A full cover that is shown while an app or a page is getting ready (a splash / loading screen).
@@ -178,7 +178,7 @@ const LoadingScreen = function (params = {}) {
         clearTimers();
         box.opened = 1;
         openedTime = Date.now();
-        box.setMotionNow("none");
+        box.dontMotion();
         box.opacity = 1;
         box.visible = 1;
         box.css.pointerEvents = "auto"; // WHY: The cover takes the clicks. (basic.css: none)
@@ -190,7 +190,6 @@ const LoadingScreen = function (params = {}) {
         if (!box.opened) return;
         box.opened = 0;
         clearTimers();
-        box.setMotionNow("opacity " + box.fadeDuration + "s");
         const wait = Math.max(0, box.minDuration - (Date.now() - openedTime));
         cancelClose = box.after(wait, fadeOut);
     };
@@ -314,6 +313,7 @@ const LoadingScreen = function (params = {}) {
     box.clock.visible = (box.spinnerType === "clock") ? 1 : 0;
     box.setProgress(box.progress);
 
+    box.setMotion("opacity " + box.fadeDuration + "s");
     if (box.opened) {
         box.opened = 0; // WHY: open() sets it.
         box.open();

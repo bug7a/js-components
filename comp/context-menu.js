@@ -2,7 +2,7 @@
 
 /*
 
-ContextMenu - v26.09
+ContextMenu - v26.12
 
 UI COMPONENT TEMPLATE
 - A simple menu that opens at the mouse point. (Like the right click menu of Windows, but simpler.)
@@ -174,6 +174,15 @@ const ContextMenu = function (params = {}) {
     box.source = null;
 
     // *** PRIVATE FUNCTIONS:
+
+    const isReducedMotion = function () {
+        return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    };
+
+    const showOpenLook = function (menu) {
+        menu.opacity = 1;
+        menu.css.transform = "scale(1)";
+    };
 
     const toFlag = function (value) {
         return basic.isOn(value) ? 1 : 0;
@@ -666,21 +675,20 @@ const ContextMenu = function (params = {}) {
         //      the keys); a submenu over its menu
         box.zIndex = basic.zIndexAbove(box.parentMenu || box.source, _ms.zIndex);
 
-        // Show hidden (opacity 0) first, so the size can be measured.
-        box.setMotion("none");
+        // Shown at its start look (transparent, a little smaller) without a motion, so the size can be measured.
+        box.dontMotion();
         box.opacity = 0;
         box.css.transform = "scale(0.97)";
         box.visible = 1;
 
         place();
 
-        // Small open animation
-        requestAnimationFrame(function () {
-            if (!box || !isOpen) return;
-            box.setMotion(OPEN_MOTION);
-            box.opacity = 1;
-            box.css.transform = "scale(1)";
-        });
+        // Small open animation (none with reduced motion)
+        if (isReducedMotion()) {
+            showOpenLook(box);
+        } else {
+            box.withMotion(showOpenLook);
+        }
 
         if (!box.parentMenu) {
             box.elem.focus({ preventScroll: true });
@@ -727,7 +735,6 @@ const ContextMenu = function (params = {}) {
         box.closeSubmenu();
         if (!box.parentMenu) setOpenEvents(0);
         setActive(-1);
-        box.setMotion("none");
         box.visible = 0;
 
         box.onClose(box);
@@ -886,6 +893,7 @@ const ContextMenu = function (params = {}) {
     box.setEnabled(box.enabled);
     box.setItems(params.items); // WHY: Copy the array. The default [] must not be shared between components.
     box.visible = 0;
+    box.setMotion(OPEN_MOTION);
 
     if (box.target) {
         const targets = Array.isArray(box.target) ? box.target : [box.target];

@@ -2,7 +2,7 @@
 
 /*
 
-Toast - v26.09
+Toast - v26.12
 
 UI COMPONENT TEMPLATE
 - Short messages that come and go: "Saved", "Copied", "Could not connect"...
@@ -171,6 +171,10 @@ const Toast = function (params = {}) {
     const LEAVE_WAIT = 150; // ms: the space starts to close a little before the fade ends
     const COLLAPSE_WAIT = 170; // ms: a little after the space is closed
     const BUMP_TIME = 120; // ms
+    const ENTER_MOTION = "opacity " + ENTER_TIME + ", transform " + ENTER_TIME;
+    const LEAVE_MOTION = "opacity " + LEAVE_TIME + ", transform " + LEAVE_TIME;
+    const COLLAPSE_MOTION = "height " + LEAVE_TIME + ", padding " + LEAVE_TIME;
+    const BUMP_MOTION = "transform " + (BUMP_TIME / 1000) + "s";
 
     // *** PUBLIC VARIABLES:
     // [var] "top-right", ...
@@ -243,23 +247,29 @@ const Toast = function (params = {}) {
 
     };
 
-    // Time bar: from full to empty in ms.
+    // Time bar: full at once.
+    const fillProgress = function () {
+        box.progress.dontMotion();
+        box.progress.width = "100%";
+    };
+
+    // Time bar: from full (or from where it stopped) to empty in ms.
     const animateProgress = function (ms, fromFull) {
-        const style = box.progress.css;
-        if (fromFull) {
-            style.transition = "none";
-            style.width = "100%";
-            void box.progress.elem.offsetWidth; // WHY: Apply 100% before the transition starts.
-        }
-        style.transition = "width " + ms + "ms linear";
-        style.width = "0%";
+        if (fromFull) fillProgress();
+        box.progress.setMotion("width " + ms + "ms linear");
+        box.progress.withMotion(emptyProgress);
+    };
+
+    // WHY timer: a pause in the wait of withMotion() stopped the time; the bar must not run then
+    const emptyProgress = function (bar) {
+        if (!timer) return;
+        bar.width = "0%";
     };
 
     const freezeProgress = function () {
-        const style = box.progress.css;
         const width = window.getComputedStyle(box.progress.elem).width;
-        style.transition = "none";
-        style.width = width;
+        box.progress.dontMotion();
+        box.progress.width = width;
     };
 
     // Closes the toast after the remaining time.
@@ -292,7 +302,7 @@ const Toast = function (params = {}) {
         remaining = duration;
         if (isPaused()) {
             // Starts when the pause ends.
-            box.progress.css = { transition: "none", width: "100%" };
+            fillProgress();
             return;
         }
 
@@ -328,6 +338,28 @@ const Toast = function (params = {}) {
         updatePause();
     };
 
+    // WHY opacity: a bump right after the toast came takes the place of the end of its enter motion (an object has
+    //     one withMotion() at a time)
+    const growForBump = function (card) {
+        card.opacity = 1;
+        card.css = { transform: "scale(1.03)" };
+        box.after(BUMP_TIME, function () {
+            if (box.isClosing) return; // (its close moves it out)
+            card.css = { transform: "scale(1)" };
+        });
+    };
+
+    // The card has gone: its space in the stack closes, then the toast is removed.
+    const collapseSlot = function (slot, reason) {
+        slot.height = 0;
+        slot.css = { paddingTop: "0px", paddingBottom: "0px" };
+        setTimeout(function () {
+            slot.onClose(slot, reason);
+            slot.remove();
+            if (box === slot) box = null;
+        }, COLLAPSE_WAIT);
+    };
+
     // *** PUBLIC FUNCTIONS:
 
     // Changes the toast and starts its timer again.
@@ -345,13 +377,9 @@ const Toast = function (params = {}) {
 
     // A small move to show that the toast is updated.
     box.bump = function () {
-        if (!box) return;
-        const cardStyle = box.card.css;
-        cardStyle.transition = "transform " + (BUMP_TIME / 1000) + "s";
-        cardStyle.transform = "scale(1.03)";
-        box.after(BUMP_TIME, function () {
-            cardStyle.transform = "scale(1)";
-        });
+        if (!box || box.isClosing) return;
+        box.card.setMotion(BUMP_MOTION);
+        box.card.withMotion(growForBump);
     };
 
     box.close = function (reason = "api") {
@@ -364,32 +392,19 @@ const Toast = function (params = {}) {
         Toast.list = Toast.list.filter(function (toast) { return toast !== box; });
 
         const self = box;
-        const cardStyle = self.card.css;
         const move = getSlideOffset();
 
-        // 1. Fade and move out
-        cardStyle.transition = "opacity " + LEAVE_TIME + ", transform " + LEAVE_TIME;
-        cardStyle.opacity = "0";
-        cardStyle.transform = "translate(" + move.x + "px, " + move.y + "px) scale(0.98)";
+        // WHY: a height of "auto" does not move; the slot keeps the height it has until its space closes
+        self.height = self.elem.offsetHeight;
+        self.setMotion(COLLAPSE_MOTION);
 
-        setTimeout(function () {
-
-            // 2. Close the space in the stack
-            const slotStyle = self.css;
-            slotStyle.height = self.elem.offsetHeight + "px";
-            void self.elem.offsetHeight; // WHY: Apply the fixed height before the transition starts.
-            slotStyle.transition = "height " + LEAVE_TIME + ", padding " + LEAVE_TIME;
-            slotStyle.height = "0px";
-            slotStyle.paddingTop = "0px";
-            slotStyle.paddingBottom = "0px";
-
-            setTimeout(function () {
-                self.onClose(self, reason);
-                self.remove();
-                if (box === self) box = null;
-            }, COLLAPSE_WAIT);
-
-        }, LEAVE_WAIT);
+        // 1. Fade and move out, 2. then close the space in the stack
+        self.card.setMotion(LEAVE_MOTION);
+        self.card.withMotion(function (card) {
+            card.opacity = 0;
+            card.css = { transform: "translate(" + move.x + "px, " + move.y + "px) scale(0.98)" };
+            setTimeout(function () { collapseSlot(self, reason); }, LEAVE_WAIT);
+        });
 
     };
     // reason: "timeout", "close", "action", "limit", "api"
@@ -572,15 +587,15 @@ const Toast = function (params = {}) {
 
     render();
 
-    // Enter animation
-    const cardStyle = box.card.css;
+    // Enter animation: the start look now, the end look with the motion
     const enterMove = getSlideOffset();
-    cardStyle.opacity = "0";
-    cardStyle.transform = "translate(" + enterMove.x + "px, " + enterMove.y + "px) scale(0.98)";
-    void box.card.elem.offsetWidth; // WHY: Apply the start position before the transition starts.
-    cardStyle.transition = "opacity " + ENTER_TIME + ", transform " + ENTER_TIME;
-    cardStyle.opacity = "1";
-    cardStyle.transform = "translate(0px, 0px) scale(1)";
+    box.card.opacity = 0;
+    box.card.css = { transform: "translate(" + enterMove.x + "px, " + enterMove.y + "px) scale(0.98)" };
+    box.card.setMotion(ENTER_MOTION);
+    box.card.withMotion(function (card) {
+        card.opacity = 1;
+        card.css = { transform: "translate(0px, 0px) scale(1)" };
+    });
 
     Toast.list.push(box);
 
