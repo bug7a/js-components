@@ -708,6 +708,34 @@ test("ScrollArea: remove() takes its ScrollBar; useScrollBar: 0 makes none; the 
         isBarGone && isNoBar && bars === "#CFCFCD,3,0" && hasAccent, [isBarGone, isNoBar, bars, hasAccent].join(" | "));
 });
 
+test("ScrollBar: the bar follows a content that grows with no change of its DOM: a font that comes, a picture that loads", async function () {
+    const box = Box(0, 0, 100, 200, { scrollY: 1 });
+    const bar = ScrollBar({ scrollableBox: box });
+    const block = document.createElement("div");
+    block.className = "behaviorLateBlock";
+    box.elem.appendChild(block);
+    await wait(50);
+    const isHiddenFirst = (bar.boxScrollBarTop.visible != 1);
+    // A font that comes: the content grows by a rule outside the box (no change in it), then the fonts say they are loaded
+    basic.addCss("behaviorLateBlock", ".behaviorLateBlock { height: 400px; }");
+    await wait(50);
+    document.fonts.dispatchEvent(new Event("loadingdone"));
+    const isShownAfterFont = (bar.boxScrollBarTop.visible == 1);
+    const lengthAfterFont = bar.boxScrollBarTop.height;
+    // A picture that loads after it is put in the box
+    const picture = document.createElement("img");
+    const loaded = new Promise(function (done) { picture.addEventListener("load", done); });
+    box.elem.appendChild(picture);
+    picture.src = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="900"></svg>');
+    await loaded;
+    const isShorterAfterPicture = (bar.boxScrollBarTop.height < lengthAfterFont);
+    const isRight = isHiddenFirst && isShownAfterFont && isShorterAfterPicture;
+    check("ScrollBar: the bar follows a content that grows with no change of its DOM: a font that comes, a picture that loads", isRight,
+        [isHiddenFirst, isShownAfterFont, lengthAfterFont, bar.boxScrollBarTop.height].join(" | "));
+    bar.remove();
+    box.remove();
+});
+
 // *** ACCORDION (comp/accordion.js)
 
 test("Accordion: a click and the keys open and close, onToggle says which; a disabled section does not; silent", async function () {

@@ -473,18 +473,23 @@ const ScrollBar = function (params = {}) {
     let _lastScrollHeight = _contentElem.scrollHeight;
     let _lastScrollWidth = _contentElem.scrollWidth;
 
-    _observer = new MutationObserver(function (mutations) {
+    // The bar follows the content when its size changed.
+    const _refreshIfContentResized = function () {
+
+        if (_destroyed) return;
 
         // Yatay değişim de izlenmeli.
         // WHY: Sadece scrollHeight kontrol ediliyordu, içerik yana büyüyünce
         //      yatay bar güncellenmiyordu.
-        if (_contentElem.scrollHeight != _lastScrollHeight || _contentElem.scrollWidth != _lastScrollWidth) {
-            _lastScrollHeight = _contentElem.scrollHeight;
-            _lastScrollWidth = _contentElem.scrollWidth;
-            box.refreshScroll();
-        }
+        if (_contentElem.scrollHeight == _lastScrollHeight && _contentElem.scrollWidth == _lastScrollWidth) return;
 
-    });
+        _lastScrollHeight = _contentElem.scrollHeight;
+        _lastScrollWidth = _contentElem.scrollWidth;
+        box.refreshScroll();
+
+    };
+
+    _observer = new MutationObserver(_refreshIfContentResized);
 
     _observer.observe(_contentElem, {
         childList: true,
@@ -495,6 +500,14 @@ const ScrollBar = function (params = {}) {
         attributes: true,
         attributeFilter: ["style", "class"],
     });
+
+    // --- Late loads ---
+
+    // A font or a picture that comes later makes the content taller or wider without a change of the DOM.
+    // WHY: the observer did not see it: at a phone width the texts of a sample wrapped again when their font came (the
+    //      content 937 -> 996 px), and the bar kept the length of its first measure until the first scroll.
+    if (document.fonts) box.listenTo(document.fonts, "loadingdone", _refreshIfContentResized);
+    box.listenTo(_contentElem, "load", _refreshIfContentResized, true); // WHY capture: the load of a picture does not bubble
 
     // --- Cleanup ---
 
