@@ -34,7 +34,8 @@ NOTE: still in development: more style packages come; their buttons may be anima
   the icon in three tones of it (Dialog.ICON_TONES): a light circle, and in an "<svg" text the words LIGHT and STRONG
   are filled in with a light and a strong tone (a two-tone icon; currentColor is the strong tone). "": gray.
   CIRCLE in it is the color of the circle: a ring that cuts a part out (Ex: around the dot of a new mail).
-- Motion: the cover comes from nothing and the card rises 50 px while it comes (0.2 s); it goes at once; none with reduced motion.
+- Motion: the cover (box.cover, a layer under the card) fades in from nothing and the card rises 50 px while it comes
+  (0.2 s); it goes at once; none with reduced motion.
 - Style packages: "ozden" (default), "ozdenDark" (for a dark page; Dialog.confirm / alert / prompt take styleName too),
   "minimal", "minimalDark" (_designs/minimal-theme.htm: a card with a line, no shadow, the minimal buttons and fields).
   (Dialog.styles)
@@ -190,7 +191,7 @@ const Dialog = function (params = {}) {
     const previousContainer = getDefaultContainerBox();
     setDefaultContainerBox(page);
 
-    // BOX: Component container (the cover)
+    // BOX: Component container (over the whole page: the cover and the card are in it)
     let box = startObject(params);
 
     // *** PRIVATE VARIABLES:
@@ -433,6 +434,29 @@ const Dialog = function (params = {}) {
         }
     };
 
+    // The cover comes from nothing, the card rises 50 px while it comes (both in 0.2 s); at once with reduced motion.
+    // dontMotion(): the start look is not a motion (a dialog opened again starts from it too); withMotion() waits until
+    // it is drawn and the motion of setMotion() is on.
+    const showWithMotion = function () {
+        box.cover.dontMotion();
+        box.card.dontMotion();
+        if (isReducedMotion()) {
+            showOpenLook(box.cover);
+            showOpenLook(box.card);
+            return;
+        }
+        box.cover.opacity = 0;
+        box.card.opacity = 0;
+        box.card.css = { transform: "translateY(" + OPEN_MOVE + "px)" };
+        box.cover.withMotion(showOpenLook);
+        box.card.withMotion(showOpenLook);
+    };
+
+    const showOpenLook = function (part) {
+        part.opacity = 1;
+        part.css = { transform: "none" };
+    };
+
     // The card is as wide as width, or as the screen (with a margin) on a small one
     const layout = function () {
         if (!box) return;
@@ -451,23 +475,7 @@ const Dialog = function (params = {}) {
         box.zIndex = _s.cover.zIndex + (Dialog.zCounter++) * 2; // WHY not stack.length: a dialog opened again went under an open one
         layout();
         box.visible = 1;
-
-        // The cover comes from nothing, the card rises 50 px while it comes (both in 0.2 s)
-        // WHY the cover color, not the opacity of the box: the card is in the box, it has its own fade.
-        if (!isReducedMotion()) {
-            box.setMotionNow("none");
-            box.card.setMotionNow("none");
-            box.color = "transparent";
-            box.card.opacity = 0;
-            box.card.css = { transform: "translateY(" + OPEN_MOVE + "px)" };
-            // WHY: the start look must be drawn before the motion is turned on
-            void box.elem.offsetHeight;
-            box.setMotionNow("background-color " + OPEN_TIME);
-            box.card.setMotionNow("opacity " + OPEN_TIME + " " + OPEN_CURVE + ", transform " + OPEN_TIME + " " + OPEN_CURVE);
-            box.color = _s.cover.color;
-            box.card.opacity = 1;
-            box.card.css = { transform: "none" };
-        }
+        showWithMotion();
 
         focusFirst();
         box.onOpen(box);
@@ -645,13 +653,18 @@ const Dialog = function (params = {}) {
         return icon;
     };
 
-    box.color = _s.cover.color;
     // WHY: "absolute", not "fixed": the cover is on page, as big as page (page never scrolls). page.fit() / page.zoom give
     //      <body> a transform, and a fixed box inside a transformed one is measured on it (a 0 px high body: the
     //      dialog is not seen).
     box.css = { position: "absolute" };
     box.elem.style.display = "block"; // WHY: visible keeps the display type: without it, visible: 1 does not show it again
     box.clickable = 1;
+
+    // BOX: The cover (the dark ground over the page), under the card
+    // WHY a layer that fades, not a background-color motion of the box: WebKit (Safari, the window of Tauri on macOS)
+    //     drew that motion twice while the card moved in the box: the page went darker than the cover, then jumped back.
+    box.cover = Box(0, 0, "100%", "100%", { color: _s.cover.color });
+    box.cover.setMotion("opacity " + OPEN_TIME);
 
     // GROUP: The card in the middle
     box.layoutGroup = HGroup({ width: "100%", height: "100%", align: "center center", clipContent: 0 });
@@ -674,6 +687,7 @@ const Dialog = function (params = {}) {
         });
         box.card.css = { alignItems: "stretch", maxHeight: "calc(100% - " + (_s.card.margin * 2) + "px)", outline: "none" };
         box.card.aria = { modal: "true" };
+        box.card.setMotion("opacity " + OPEN_TIME + " " + OPEN_CURVE + ", transform " + OPEN_TIME + " " + OPEN_CURVE);
 
             // GROUP: Body (the title, the message, the fields, the content, the status); it scrolls when it is long
             box.body = VGroup({ width: "100%", height: "auto", align: "left top", gap: _s.card.gap, padding: _s.card.padding, clipContent: 0 });

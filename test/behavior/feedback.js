@@ -121,6 +121,37 @@ test("Dialog: a long content scrolls, the title and the message keep their heigh
         "title " + titleHeight + ", message " + messageHeight + ", scrolls " + scrolls);
 });
 
+// WebKit (the window of Tauri on macOS) drew the background-color motion of the box twice while the card moved:
+// the page went darker than the cover, then jumped back. The cover is a layer of its own that fades in.
+test("Dialog: the cover is a layer that fades in from 0, the box has no color; opened again it fades again", async function () {
+    const isReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const startOpacity = isReduced ? "1" : "0";
+    const dialog = Dialog({ removeOnClose: 0, titleText: "Cover", buttons: [{ text: "OK", type: "primary" }] });
+    const cover = dialog.cover;
+    if (!cover) {
+        dialog.remove();
+        check("Dialog: the cover is a layer that fades in from 0, the box has no color; opened again it fades again", false, "no dialog.cover");
+        return;
+    }
+    await wait(20);
+    const firstStart = getComputedStyle(cover.elem).opacity;
+    await wait(400);
+    const firstEnd = getComputedStyle(cover.elem).opacity;
+    const coverColor = getComputedStyle(cover.elem).backgroundColor;
+    const boxColor = getComputedStyle(dialog.elem).backgroundColor;
+    dialog.close();
+    dialog.open();
+    await wait(20);
+    const againStart = getComputedStyle(cover.elem).opacity;
+    await wait(400);
+    const againEnd = getComputedStyle(cover.elem).opacity;
+    dialog.remove();
+    const isOk = firstStart === startOpacity && firstEnd === "1" && againStart === startOpacity && againEnd === "1"
+        && coverColor === "rgba(0, 0, 0, 0.8)" && boxColor === "rgba(0, 0, 0, 0)";
+    check("Dialog: the cover is a layer that fades in from 0, the box has no color; opened again it fades again", isOk,
+        "first " + firstStart + " → " + firstEnd + ", again " + againStart + " → " + againEnd + ", cover " + coverColor + ", box " + boxColor);
+});
+
 // *** TOOLTIP (comp/tooltip.js)
 
 test("Tooltip: Escape closes the popover once, and its window events go with it", async function () {
