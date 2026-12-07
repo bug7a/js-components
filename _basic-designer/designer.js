@@ -2752,7 +2752,8 @@ BasicDesigner.inspectSwitch = function (left, top, width) {
             const isSelected = (option.value === "params");
             const seg = Label({ text: option.text, height: ITEM_HEIGHT, fontSize: 12, round: ROUND, textColor: isSelected ? C.text : C.soft });
             seg.grow = 1;
-            seg.css = { flexBasis: "0px", display: "flex", alignItems: "center", justifyContent: "center", transition: "background-color 0.12s" };
+            seg.css = { flexBasis: "0px", display: "flex", alignItems: "center", justifyContent: "center" };
+            seg.setMotion("background-color 0.12s");
             seg.color = isSelected ? C.bar : "transparent";
             seg.boxShadow = isSelected ? "inset 0 0 0 1px " + C.fieldBorderStrong : "none";
             seg.role = "radio";
@@ -4487,8 +4488,8 @@ BasicDesigner.createTrash = function (size, iconSize, withText) {
         alignItems: "center",
         justifyContent: "center",
         gap: "4px",
-        transition: "background-color 0.12s, color 0.12s, transform 0.12s, border-color 0.12s, opacity 0.15s",
     };
+    trash.setMotion("background-color 0.12s, color 0.12s, transform 0.12s, border-color 0.12s, opacity 0.15s");
     trash.boxShadow = "0 6px 20px rgba(0, 0, 0, 0.45)";
     trash.aria = { label: "Drop here to delete" };
     trash.visible = 0;
@@ -5026,8 +5027,9 @@ BasicDesigner.iconButton = function (options) {
         cursor: "pointer",
         lineHeight: "0",
         shrink: 0,
-        css: { display: "flex", alignItems: "center", justifyContent: "center", transition: "background-color 0.12s, opacity 0.12s" },
+        css: { display: "flex", alignItems: "center", justifyContent: "center" },
     });
+    btn.setMotion("background-color 0.12s, opacity 0.12s");
     btn.role = "button";
     btn.tabIndex = 0;
     btn.aria = { label: options.name };
@@ -5730,7 +5732,8 @@ BasicDesigner.buildPagePicker = function () {
     // GROUP: The field of the page (an icon, the path, the list button)
     ui.pageField = HGroup({ width: 320, height: 28, gap: 0, align: "left center", color: C.field, round: 5, border: 1, borderColor: C.fieldBorder });
     ui.pageField.shrink = 1; // WHY: A narrow window makes the field smaller first, not the buttons.
-    ui.pageField.css = { minWidth: "180px", transition: "border-color 0.12s" };
+    ui.pageField.css = { minWidth: "180px" };
+    ui.pageField.setMotion("border-color 0.12s");
 
         const icon = BasicDesigner.svgLabel(BasicDesigner.TOP_ICONS.file, 14, C.soft);
         icon.css = { margin: "0px 4px 0px 8px" };

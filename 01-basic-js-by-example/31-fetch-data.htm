@@ -113,6 +113,9 @@
                         list = VGroup({ width: "100%", height: "auto", align: "left top", gap: 10, padding: [0, 4] });
                         endGroup();
 
+                        // MOTION: The pulse of the loading view: a change of the opacity of the list is slow.
+                        list.setMotion("opacity " + (PULSE_TIME / 1000) + "s");
+
                     endBox();
 
                 endGroup();
@@ -431,8 +434,6 @@
         // The gray rows fade out and in, again and again, until the data comes.
         Users.startPulsing = function () {
 
-            list.setMotion("opacity " + (PULSE_TIME / 1000) + "s");
-
             Users.stopPulse = list.every(PULSE_TIME, function () {
                 list.opacity = (list.opacity === 1) ? PULSE_OPACITY : 1;
             });
@@ -446,7 +447,8 @@
                 Users.stopPulse = null;
             }
 
-            list.setMotion("none");
+            // WHY: The rows of the next state are seen at once, they do not fade in.
+            list.dontMotion();
             list.opacity = 1;
 
         };

@@ -574,7 +574,7 @@
             Object.assign(obj.title.elem.style, { fontFamily: THEME.font, fontWeight: "700", letterSpacing: "0.1em" });
             obj.inputGroup.gap = 4;
 
-            obj.background.elem.style.transition = "background-color 0.2s, border-color 0.2s";
+            obj.background.setMotion("background-color 0.2s, border-color 0.2s");
 
             // The warning icon is not on the round corner.
             obj.warningBall.elem.style.right = "12px";

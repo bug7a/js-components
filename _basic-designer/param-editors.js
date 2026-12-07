@@ -574,8 +574,9 @@ BasicDesigner.paramFieldButton = function (iconName, tipName, tipText, onPress) 
         cursor: "pointer",
         lineHeight: "0",
         shrink: 0,
-        css: { display: "flex", alignItems: "center", justifyContent: "center", transition: "background-color 0.12s" },
+        css: { display: "flex", alignItems: "center", justifyContent: "center" },
     });
+    btn.setMotion("background-color 0.12s");
     btn.role = "button";
     btn.aria = { label: tipName };
     btn.tip = { type: tipName, description: tipText || "" };
@@ -640,10 +641,11 @@ BasicDesigner.buildSwitch = function (onPress) {
     const C = BasicDesigner.colors;
     const toggle = startBox({ width: BasicDesigner.SWITCH_WIDTH, height: BasicDesigner.SWITCH_HEIGHT, round: BasicDesigner.SWITCH_HEIGHT / 2, color: C.fieldBorderStrong, clickable: 1, cursor: "pointer" });
     toggle.shrink = 0;
-    toggle.css = { position: "relative", left: "0px", top: "0px", marginRight: "4px", transition: "background-color 0.12s" };
+    toggle.css = { position: "relative", left: "0px", top: "0px", marginRight: "4px" };
+    toggle.setMotion("background-color 0.12s");
     toggle.role = "switch";
         const knob = Box({ left: 2, top: 2, width: BasicDesigner.SWITCH_KNOB, height: BasicDesigner.SWITCH_KNOB, round: BasicDesigner.SWITCH_KNOB / 2, color: "#FFFFFF" });
-        knob.css.transition = "left 0.12s";
+        knob.setMotion("left 0.12s");
     endBox();
     toggle.setOn = function (isOn) {
         toggle.color = (isOn) ? C.accent : C.fieldBorderStrong;
