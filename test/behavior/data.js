@@ -3049,3 +3049,30 @@ test("DataTable: canSelectCell: a click selects the cell under the mouse, Left /
     check("DataTable: canSelectCell: a click selects the cell under the mouse, Left / Right and Tab move it (Tab leaves at the end), one row copies its cell",
         result === expected, result);
 });
+
+test("DataTable: the ring of the keyboard focus is over the rows (a selected row showed it as a line at its left), around the whole table, only for :focus-visible", async function () {
+    const table = DataTable({
+        left: 0, top: 0, width: 300, height: 200, multiple: 1,
+        columns: [{ key: "id", title: "#", width: 60 }, { key: "name", title: "Name" }],
+        rows: [[1, "Ann"], [2, "Bob"], [3, "Cem"]],
+    });
+    await wait(30);
+    table.select(2);
+    table.elem.focus();
+    const ring = table.focusRing;
+    const isOverRows = !!ring && ring.elem.parentNode === table.scrollBox.elem.parentNode &&
+        !!(table.scrollBox.elem.compareDocumentPosition(ring.elem) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const tableRect = table.elem.getBoundingClientRect();
+    const ringRect = ring.elem.getBoundingClientRect();
+    const isAround = ["left", "top", "width", "height"].every(function (side) { return Math.abs(tableRect[side] - ringRect[side]) < 0.5; });
+    const isNoOutline = (getComputedStyle(table.elem).outlineStyle == "none");
+    const hasRing = getComputedStyle(ring.elem).boxShadow.includes("inset");
+    const isForKeyboard = (hasRing === table.elem.matches(":focus-visible"));
+    const isClickThrough = (getComputedStyle(ring.elem).pointerEvents == "none");
+    table.elem.blur();
+    const isGoneAtBlur = (getComputedStyle(ring.elem).boxShadow == "none");
+    table.remove();
+    const result = [isOverRows, isAround, isNoOutline, isForKeyboard, isClickThrough, isGoneAtBlur].join(" ");
+    check("DataTable: the ring of the keyboard focus is over the rows (a selected row showed it as a line at its left), around the whole table, only for :focus-visible",
+        result === "true true true true true true", result);
+});

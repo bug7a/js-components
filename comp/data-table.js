@@ -615,6 +615,24 @@ const DataTable = function (params = {}) {
         });
     };
 
+    // The ring of the keyboard focus (style.focus.ringColor): a box over the rows and the line around the table.
+    // WHY not the outline of the table (setFocusRing): it is painted under the boxes of its rows, so they hid it, and a
+    // translucent selected row showed it as a line at its left.
+    // WHY a CSS rule: only :focus-visible knows a focus of the keyboard (not of a click).
+    const createFocusRing = function () {
+        const ringColor = _s.focus.ringColor;
+        if (!ringColor) return;
+        DataTable.addFocusCss();
+        const edge = Number(_s.box.border) || 0;
+        const size = "calc(100% + " + (2 * edge) + "px)";
+
+        // BOX: Ring (over the line around the table, as an outline was)
+        box.focusRing = Box(-edge, -edge, size, size, { color: "transparent", round: _s.box.round || 0 });
+        box.focusRing.elem.classList.add("data-table-ring");
+        box.elem.classList.add("data-table-focus");
+        box.elem.style.setProperty("--data-table-focus", ringColor);
+    };
+
     // *** SORT AND SEARCH: one function shows the rows (the order, the search, the colors, the empty text)
 
     const compareRows = function (rowA, rowB, column) {
@@ -1316,7 +1334,6 @@ const DataTable = function (params = {}) {
     box.role = "grid";
     box.tabIndex = 0;
     box.aria = { label: box.titleText || "Table" };
-    box.setFocusRing(_s.focus.ringColor);
 
     const headerHeight = createHeader();
     const rowsTop = headerHeight + _s.titleRow.height;
@@ -1370,6 +1387,8 @@ const DataTable = function (params = {}) {
         visible: 0,
     });
 
+    createFocusRing();
+
     // SCROLL BAR: over the rows.
     // WHY made the first time it scrolls: made up front, it was most of the making of a short one (+40 - 180 %).
     if (box.useScrollBar == 1 && typeof ScrollBar !== "undefined") {
@@ -1420,6 +1439,12 @@ DataTable.fitColumns = function (columns) {
 DataTable.toText = function (value) {
     if (value === undefined || value === null) return "";
     return String(value);
+};
+
+// The rule of the keyboard focus (style.focus.ringColor): the ring box shows only for :focus-visible.
+DataTable.addFocusCss = function () {
+    basic.addCss("data-table-focus", ".data-table-focus:focus { outline: none; }" +
+        ".data-table-focus:focus-visible > .data-table-ring { box-shadow: inset 0 0 0 2px var(--data-table-focus); }");
 };
 
 // A value of a TSV line: in quotes (a quote in it doubled) when it holds a tab, a line break or a quote
