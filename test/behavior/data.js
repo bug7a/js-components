@@ -2452,6 +2452,21 @@ test("JsonEditor: the JSON view: a broken text stays and says why; a good one go
     editor.remove();
 });
 
+test("JsonEditor: showViewSwitch: 0 hides Table | JSON and the copy of the JSON (a page with a text view of its own); setView() still works", async function () {
+    const isShown = function (editor) {
+        const group = editor.elem.querySelector("[role=radiogroup]");
+        return Boolean(group) && group.offsetParent !== null;
+    };
+    const withSwitch = JsonEditor({ left: 0, top: 0, width: 600, height: 200, value: [{ name: "A" }] });
+    const withoutSwitch = JsonEditor({ left: 0, top: 0, width: 600, height: 200, value: [{ name: "A" }], showViewSwitch: 0 });
+    await wait(20);
+    const isViewSet = withoutSwitch.setView("json") && withoutSwitch.getView() === "json";
+    const row = [isShown(withSwitch), isShown(withoutSwitch), isViewSet].join(" | ");
+    check("JsonEditor: showViewSwitch: 0 hides Table | JSON and the copy of the JSON (a page with a text view of its own); setView() still works", row === "true | false | true", row);
+    withSwitch.remove();
+    withoutSwitch.remove();
+});
+
 test("JsonEditor: paste: lines of a spreadsheet go into the cells from the chosen one; a JSON list adds its rows and its new columns", async function () {
     const editor = JsonEditor({ width: 600, height: 260, value: [{ name: "A", price: 1 }, { name: "B", price: 2 }] });
     await wait(20);
