@@ -109,7 +109,7 @@ rsync $RSYNC_OPTIONS \
 echo "@AGENTS.md" > "$TARGET/CLAUDE.md"
 
 if [ "$WITH_SITE" = "1" ]; then
-    (cd "$JS_COMPONENTS" && ./_make-standalone.sh "$SITE_FOLDER" --out "$TARGET/docs")
+    (cd "$JS_COMPONENTS" && ./_make-standalone.sh "$SITE_FOLDER" --out "$TARGET/docs" --no-api)
     # The values of the publishing day: the address of the site (the main page) and of GitHub (the handbook page)
     sed -i.bak -e "s#siteURL: \"\"#siteURL: \"$SITE_URL\"#" "$TARGET/docs/js/config.js"
     sed -i.bak \
