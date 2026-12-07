@@ -111,8 +111,8 @@ obj.menu = obj.own(createIn(page, function () { return Box(...); }));   // an ob
 Objects created directly on `page` from inside another object (without `own`) are not its children: remove them yourself.
 
 ## Motion
-- `obj.setMotion("left 0.3s, opacity 0.2s")`, then change the props.
-- `obj.withMotion(function (self) { ... })`: the changes inside are animated. `obj.dontMotion()`: the next changes are not.
+- `obj.setMotion("left 0.3s, opacity 0.2s")` when the object is made (its transition comes on after 40 ms: the first view does not move), then change the props.
+- `obj.withMotion(function (self) { ... })`: a change right after the object is made or shown moves (it runs after 50 ms, with the transition on). `obj.dontMotion()` right before a change that must not move (off for 40 ms). Shown again from a start look: `dontMotion()`, the start look, then `withMotion()` with the end look. Not `setMotionNow()` + `void elem.offsetHeight`. More: `context/basic-js-animated-rules.md`, "The motion helpers".
 - `obj.animate({ left: 100, opacity: 0 }, 300)`: a Promise.
 
 ## Helpers

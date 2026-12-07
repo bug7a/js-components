@@ -64,6 +64,33 @@ without an icon has no icon motion and no pulse). Values are the "feel" sizes ab
   objects only).
 - A lift or a grow of a card needs room: its group gets `clipContent: 0` (or it is cut at the edge).
 
+## The motion helpers of basic.js (the user, 2026-12-07)
+
+Every motion, also one without an `animated` param (a dialog that opens, a panel that slides in), uses the three
+helpers of basic.js, as the handbook shows (`__handbook/english/10-motion.md`). Their waits are the point:
+`setMotion()` turns its transition on after 40 ms (`motionController.DONT_MOTION_TIME`), `dontMotion()` turns it off
+for 40 ms, `withMotion()` runs its function after 50 ms (`WITH_MOTION_TIME`, longer on purpose) with the transition on.
+
+- `obj.setMotion("opacity 0.2s")` once, when the object is made: its first view does not move.
+- A change right after the object is made or shown, that must move from the look it has now:
+  `obj.withMotion(function (self) { self.opacity = 1; })`.
+- A change that must not move (a start look, a first place, a jump): `obj.dontMotion()` right before it.
+- Shown again from a start look (a dialog or a popup opened again):
+
+  ```js
+  card.dontMotion();
+  card.opacity = 0;                                        // the start look, no motion
+  card.withMotion(function (self) { self.opacity = 1; });  // the motion, after the start look is drawn
+  ```
+
+  The model: `showWithMotion()` of `comp/dialog.js`.
+- Not `setMotionNow()` + `void elem.offsetHeight` for it: a browser trick, it reads as if basic.js were not known. An
+  old component that has them keeps them until it is touched.
+- A motion missed on a page busy longer than these waits is accepted: no flags or forced redraws for it.
+- A ground that fades (the cover of a dialog, the shade of a panel) is a layer of its own that fades with `opacity`,
+  not a `background-color` motion of the box that holds the moving card: WebKit (Safari, the window of Tauri on macOS)
+  drew that motion twice, and the page went darker than the cover, then jumped back (Dialog, 2026-12-07).
+
 ## Performance
 
 - Only `transform`, `opacity` and `box-shadow` change (the exceptions are above). Never `width`, `height`, `left`,
