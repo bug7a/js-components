@@ -11,13 +11,22 @@ a short one. Measured (headless Chrome, Apple M1, 4 columns), the time to the sc
 about 10 ms (before the window: 0.25 s, 1.2 s, 7.9 s); 50 000 rows: a sort 120 ms, a search 205 ms. Millions of rows,
 very many columns: comp/smart-table.js (SmartTable: rows of one height, it scrolls sideways by columns). A few rows
 inside a text: comp/tiny-table.js (TinyTable).
-- Samples: 02-comp-examples/data-table.htm, data-table-2.htm ... data-table-5.htm (data: assets/data-table/).
+- Samples: 02-comp-examples/data-table.htm, data-table-2.htm ... data-table-6.htm (data: assets/data-table/).
 - Sorting: a click on a sortable title (again: the other direction), the keyboard (Enter / Space on a title), sortBy().
 - Search: showSearch: 1 puts a SearchInput (comp/search-input.js, load it first) in the header; search(). Escape
   clears it (searchParams: { clearOnEscape: 0 } turns it off).
 - A filter of the page (a scope, a status): setRowFilter(fn) shows only the rows whose data fn(data) accepts, together
   with the search. The data stays as it is (no updateRows), and only the rows near the scroll are made. null: no filter.
 - Selection: a click, the arrow keys (Home / End), Enter runs onRowClick. select(id), getSelectedData().
+- multiple: 1, more rows: Shift + a click or an arrow selects the rows between, Cmd / Ctrl + a click adds a row or takes
+  it away, Cmd / Ctrl + A selects them all (selectAll()). getSelectedIds(): the selected rows in their order.
+- canSelectCell: 1, a cell of the selected row is selected too (a ring): a click, Left / Right, Tab and Shift + Tab
+  (Tab goes on to the next row). selectCell(id, key), box.selectedColumn.
+- Cmd / Ctrl + C copies the selected rows as TSV: a tab between the values, a line for each row (they paste into a
+  spreadsheet); one row with canSelectCell: its selected cell. getSelectedText() and copySelection(): the rows (1: the
+  titles in the first line too); onCopy.
+- A column with resizable: 1: a drag of the edge at the right of its title changes its width. setColumnWidth(key,
+  width), onColumnResize.
 - updateRows() adds, changes and removes rows by their id: the sorting, the search and the selection stay.
 - Your own cell: column.createView(cell, value, row, self) makes objects in the cell (a chart, a button). It runs
   again when the value of the row changes (updateRows, updateRow).
@@ -48,6 +57,7 @@ A COLUMN:
     minWidth: 100,        // an "auto" column is never narrower (default 100); a narrower table scrolls to the side
     align: "left",        // "left" (default), "center", "right"
     sortable: 1,          // a click on the title sorts the rows
+    resizable: 1,         // a drag of the edge at the right of the title changes the width (not under its title)
     iconFile: "",         // a small icon before the title
     cellColor: "",        // the color of the cells of the column ("": the color of the row)
     cellStyle: {},        // props of the labels of the column (Ex: { fontSize: 12, bold: 1 })
@@ -75,6 +85,9 @@ table.search("paris");
 table.setRowFilter(function (data) { return data[2] == "Paris"; }); // with the search; null: all
 table.select(2);
 DataTable({ styleName: "dark", ... });
+DataTable({ multiple: 1, canSelectCell: 1, columns: [{ key: "name", title: "Name", resizable: 1 }], ... });
+table.getSelectedIds(); // [2, 5, 6]
+table.copySelection(1); // the selected rows to the clipboard, the titles in the first line
 
 Started Date: October 2026
 Webpage: https://bug7a.github.io/js-components/
@@ -107,9 +120,15 @@ const DataTableDefaults = {
     noResultText: "No records found.",
     sortIconFile: "data:image/svg+xml;utf8," + encodeURIComponent('<?xml version="1.0" encoding="UTF-8"?> <svg xmlns="http://www.w3.org/2000/svg" id="Outline" viewBox="0 0 24 24" width="512" height="512"><path d="M17.71,9.88l-4.3-4.29a2,2,0,0,0-2.82,0L6.29,9.88a1,1,0,0,0,0,1.41,1,1,0,0,0,1.42,0L11,8V19a1,1,0,0,0,2,0V8l3.29,3.29a1,1,0,1,0,1.42-1.41Z"/></svg>'),
     useScrollBar: 1, // basic/scroll-bar.js ScrollBar
+    multiple: 0, // 1: more rows can be selected (Shift, Cmd / Ctrl + a click or an arrow, Cmd / Ctrl + A)
+    canSelectCell: 0, // 1: a cell of the selected row is selected too: Left / Right, Tab go from cell to cell
     onRowClick: function (self, row) {}, // A click on a row, or Enter on the selected row
-    onSelect: function (self, row) {}, // The selected row changed (row: null when nothing is selected). Not with silent: 1
+    // The selected row changed (row: null when nothing is selected), the selected rows (multiple: getSelectedIds())
+    // or the selected cell (canSelectCell: self.selectedColumn). Not with silent: 1
+    onSelect: function (self, row) {},
     onSort: function (self) {}, // self.sortKey, self.sortDirection
+    onCopy: function (self, text) {}, // The selection went to the clipboard (Cmd / Ctrl + C, copySelection())
+    onColumnResize: function (self, column) {}, // A drag changed the width of a column (column.width: a number now)
     styleName: "light", // "light" ("classic": its old name), "plain", "dark", "minimal", "minimalDark" or a name added to DataTable.styles
     style: { // Light style package (default)
         box: { color: "white", border: 1, borderColor: Black(0.15), round: 6 },
@@ -174,6 +193,10 @@ const DataTable = function (params = {}) {
     // Up to this many rows seen, all of them are made: their heights are real, so the scroll bar is exact (rows of
     // other heights, as the wrapped texts of a phone, made the guess of the rows not made yet too long or too short)
     const ALL_ROWS_LIMIT = 300;
+    const RESIZE_EDGE_WIDTH = 8; // px: the edge at the right of a title that a drag moves
+    const RESIZE_LINE_WIDTH = 2; // px: its line under the mouse
+    const MIN_TITLE_TEXT_WIDTH = 24; // px: a narrowed column keeps this much of the text of its title
+    const CELL_RING_WIDTH = 2; // px: the ring of the selected cell (canSelectCell)
     let searchText = "";
     let searchKey = "";
     let shownRowCount = 0;
@@ -182,11 +205,17 @@ const DataTable = function (params = {}) {
     let measuredCount = 0;
     let isWindowQueued = 0;
     let lastWidth = 0;
+    let selectedItems = new Set(); // multiple: the selected records
+    let anchorItem = null; // multiple: where a selection with Shift starts
+    let resizing = null; // a drag of the edge of a title: { titleCell, startX, startWidth, minWidth }
 
     // *** PUBLIC VARIABLES:
     box.rowList = []; // The row objects that are made now: the rows near the scroll (row.data, row.id, row.cells)
     box.shownRows = []; // The records that are seen (the search), in the order on the screen: { id, data, row }
+    // The selected row; with multiple: the row the keys move from (the last one clicked or reached by a key, even when
+    // Cmd / Ctrl took it away): the selected rows are getSelectedIds()
     box.selectedRow = null;
+    box.selectedColumn = null; // canSelectCell: the column of the selected cell (in box.selectedRow)
     box.titleCells = []; // The title cells, in the order of the columns
     // NOTE: Default values are also public variables. (box.columns, box.sortKey, box.sortDirection...)
 
@@ -228,8 +257,25 @@ const DataTable = function (params = {}) {
             cell.css = { flex: "1 1 0", minWidth: column.minWidth + "px" };
             return;
         }
-        cell.css = { flex: "0 0 auto" };
+        // WHY minWidth "": an "auto" column a drag made a number keeps no minimum of "auto"
+        cell.css = { flex: "0 0 auto", minWidth: "" };
         cell.width = column.width;
+    };
+
+    // The width of a column in its title and in its made cells (the rows made later take it from the column)
+    const applyColumn = function (column) {
+        const index = box.columns.indexOf(column);
+        applyColumnWidth(box.titleCells[index], column);
+        box.rowList.forEach(function (row) {
+            applyColumnWidth(row.cells[index], column);
+        });
+        box.rowsGroup.css = { minWidth: findColumnsWidth() + "px" };
+    };
+
+    // A new width: the text of an "auto" row may take more or fewer lines, so the heights are measured again
+    const afterColumnWidth = function () {
+        if (box.rowHeight == "auto") items.forEach(forgetHeight);
+        queueWindow();
     };
 
     // *** THE TITLES:
@@ -276,6 +322,8 @@ const DataTable = function (params = {}) {
                 if (_s.sortIcon.invert) titleCell.sortIcon.css = { filter: "invert(1)" };
                 titleCell.sortIcon.setMotion("opacity 0.3s, transform 0.3s");
             }
+
+            if (column.resizable) titleCell.edge = createResizeEdge(titleCell);
 
         endGroup();
 
@@ -326,6 +374,79 @@ const DataTable = function (params = {}) {
         });
     };
 
+    // *** THE WIDTH OF A COLUMN: a drag of the edge at the right of its title (resizable: 1)
+
+    // BOX: The edge. WHY the pointer capture: the moves come to the edge out of it too, the cursor stays, and the click
+    //     at the end comes to the edge (it does not sort by the title the pointer was let go over).
+    const createResizeEdge = function (titleCell) {
+        const edge = Box({ width: RESIZE_EDGE_WIDTH, height: "100%", color: "transparent", clickable: 1, cursor: "col-resize" });
+        edge.css = {
+            position: "absolute",
+            left: "auto",
+            right: "0px",
+            top: "0px",
+            borderRight: RESIZE_LINE_WIDTH + "px solid transparent",
+            touchAction: "none",
+        };
+        edge.onHoverChange(function (self, isOver) {
+            edge.isOver = isOver;
+            paintEdge(edge);
+        });
+        edge.on("click", function (self, event) { event.stopPropagation(); });
+        edge.on("pointerdown", function (self, event) { startResize(titleCell, event); });
+        edge.on("pointermove", function (self, event) { moveResize(event); });
+        edge.on("pointerup", endResize);
+        edge.on("pointercancel", endResize);
+        edge.on("lostpointercapture", endResize);
+        return edge;
+    };
+
+    const paintEdge = function (edge) {
+        const isShown = edge.isOver || (resizing && resizing.titleCell.edge == edge);
+        edge.css = { borderRightColor: isShown ? _s.focus.ringColor : "transparent" };
+    };
+
+    // The least width of a column: the room of its title (the paddings, the icons) and a little of its text
+    const findTitleMinWidth = function (titleCell) {
+        const icons = [titleCell.icon, titleCell.sortIcon].filter(Boolean);
+        const iconsWidth = icons.reduce(function (sum, icon) { return sum + icon.width + _s.titleCell.gap; }, 0);
+        return _s.titleCell.padding * 2 + iconsWidth + MIN_TITLE_TEXT_WIDTH;
+    };
+
+    const startResize = function (titleCell, event) {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        // WHY try: a pointer the browser does not know (an event made by a test) can not be captured
+        try { titleCell.edge.elem.setPointerCapture(event.pointerId); } catch (e) { }
+        resizing = {
+            titleCell: titleCell,
+            startX: event.clientX,
+            startWidth: titleCell.elem.offsetWidth,
+            minWidth: findTitleMinWidth(titleCell),
+        };
+        paintEdge(titleCell.edge);
+    };
+
+    const moveResize = function (event) {
+        if (!resizing) return;
+        const width = Math.round(resizing.startWidth + withPageZoom(event.clientX - resizing.startX));
+        const column = resizing.titleCell.column;
+        column.width = Math.max(resizing.minWidth, width);
+        applyColumn(column);
+    };
+
+    const endResize = function () {
+        if (!resizing) return;
+        const titleCell = resizing.titleCell;
+        const isChanged = (titleCell.elem.offsetWidth != resizing.startWidth);
+        resizing = null;
+        paintEdge(titleCell.edge);
+        if (!isChanged) return;
+        afterColumnWidth();
+        box.onColumnResize(box, titleCell.column);
+    };
+
     // *** THE ROWS:
 
     // The height of a row before it is made and measured. "auto" rows: one line of text.
@@ -369,8 +490,8 @@ const DataTable = function (params = {}) {
             row.isHover = isOver;
             paintRow(row);
         });
-        row.on("click", function () {
-            clickRow(row);
+        row.on("click", function (self, event) {
+            clickRow(row, event);
         });
 
         return row;
@@ -469,18 +590,29 @@ const DataTable = function (params = {}) {
     const removeItem = function (item) {
         removeRow(item);
         forgetHeight(item);
+        selectedItems.delete(item);
+        if (item == anchorItem) anchorItem = null;
     };
 
-    // The color of a row: selected > under the mouse > odd / even.
+    // The color of a row: selected > under the mouse > odd / even. The ring of the selected cell (canSelectCell).
     const paintRow = function (row) {
-        if (row == box.selectedRow) {
+        const isSelected = isItemSelected(row.item);
+        if (isSelected) {
             row.color = _s.row.selectedColor;
         } else if (row.isHover) {
             row.color = _s.row.hoverColor;
         } else {
             row.color = row.isEven ? _s.row.evenColor : _s.row.oddColor;
         }
-        row.aria = { selected: (row == box.selectedRow) };
+        row.aria = { selected: isSelected };
+        if (box.canSelectCell == 1) paintCellRing(row);
+    };
+
+    const paintCellRing = function (row) {
+        row.cells.forEach(function (cell) {
+            const isSelectedCell = (row == box.selectedRow && cell.column == box.selectedColumn);
+            cell.css = { boxShadow: isSelectedCell ? "inset 0 0 0 " + CELL_RING_WIDTH + "px " + _s.focus.ringColor : "none" };
+        });
     };
 
     // *** SORT AND SEARCH: one function shows the rows (the order, the search, the colors, the empty text)
@@ -518,6 +650,10 @@ const DataTable = function (params = {}) {
         box.shownRows = getSortedItems().filter(isItemMatching);
         box.shownRows.forEach(function (item, index) { item.shownIndex = index; });
         shownRowCount = box.shownRows.length;
+        // WHY: a row the search hides is not copied or changed with the selected ones
+        selectedItems.forEach(function (item) {
+            if (item.shownIndex == -1) selectedItems.delete(item);
+        });
 
         placeRows();
         paintSortIcons();
@@ -679,24 +815,87 @@ const DataTable = function (params = {}) {
         box.lblEmpty.visible = (shownRowCount == 0) ? 1 : 0;
     };
 
-    // *** SELECTION:
+    // *** SELECTION: box.selectedRow is the row the keys move from; with multiple the selected records are
+    // selectedItems (a Shift selection starts at anchorItem); with canSelectCell box.selectedColumn is its cell
 
-    const setSelectedRow = function (row, silent) {
-        if (row == box.selectedRow) return;
-        const oldRow = box.selectedRow;
-        box.selectedRow = row;
-        if (oldRow) paintRow(oldRow);
-        if (row) paintRow(row);
-        if (!silent) box.onSelect(box, row);
+    const isItemSelected = function (item) {
+        if (box.multiple == 1) return selectedItems.has(item);
+        return Boolean(box.selectedRow) && box.selectedRow.item == item;
     };
 
-    const clickRow = function (row) {
-        if (box.canSelect) setSelectedRow(row, 0);
+    // multiple: the selected records become these (their made rows are painted). Returns 1 when they changed.
+    const setSelectedItems = function (newItems) {
+        const isSame = (newItems.length == selectedItems.size) && newItems.every(function (item) { return selectedItems.has(item); });
+        if (isSame) return 0;
+        const oldItems = Array.from(selectedItems);
+        selectedItems = new Set(newItems);
+        oldItems.concat(newItems).forEach(function (item) {
+            if (item.row) paintRow(item.row);
+        });
+        return 1;
+    };
+
+    // The records from one to the other, in the order on the screen
+    const findItemsBetween = function (itemA, itemB) {
+        const from = Math.min(itemA.shownIndex, itemB.shownIndex);
+        const to = Math.max(itemA.shownIndex, itemB.shownIndex);
+        return box.shownRows.slice(from, to + 1);
+    };
+
+    // multiple: what a way does to the selected records. Returns 1 when they changed.
+    // "only": the record alone; "range": from the anchor to it (Shift); "toggle": added or taken away (Cmd / Ctrl);
+    // "keep": they stay (the selected cell moves in its row)
+    const applyWay = function (item, way) {
+        if (way == "keep") return 0;
+        const hasAnchor = Boolean(anchorItem) && anchorItem.shownIndex != -1;
+        if (way == "range" && hasAnchor) return setSelectedItems(findItemsBetween(anchorItem, item));
+        anchorItem = item;
+        if (way != "toggle") return setSelectedItems([item]);
+        const items = Array.from(selectedItems).filter(function (selected) { return selected != item; });
+        if (!selectedItems.has(item)) items.push(item);
+        return setSelectedItems(items);
+    };
+
+    // The selection goes to a record whose row is made (scrollToItem makes it). way: see applyWay (without multiple:
+    // the record alone). column: its selected cell (canSelectCell; undefined: the one before, else the first).
+    const selectItem = function (item, way, silent, column) {
+        const oldRow = box.selectedRow;
+        const oldColumn = box.selectedColumn;
+        const isItemsChanged = (box.multiple == 1) ? applyWay(item, way) : 0;
+        if (box.canSelectCell == 1 && column) box.selectedColumn = column;
+        if (box.canSelectCell == 1 && !box.selectedColumn) box.selectedColumn = box.columns[0] || null;
+        box.selectedRow = item.row;
+        if (oldRow && oldRow != box.selectedRow) paintRow(oldRow);
+        paintRow(box.selectedRow);
+        const isChanged = isItemsChanged || (oldRow != box.selectedRow) || (oldColumn != box.selectedColumn);
+        if (isChanged && !silent) box.onSelect(box, box.selectedRow);
+    };
+
+    // Shift: from the anchor; Cmd / Ctrl: one more or one less
+    const findWay = function (event) {
+        if (!event) return "only";
+        if (event.shiftKey) return "range";
+        if (event.metaKey || event.ctrlKey) return "toggle";
+        return "only";
+    };
+
+    // canSelectCell: the column of the cell under the mouse (undefined: none, or not a cell selection)
+    const findColumnAt = function (row, event) {
+        if (box.canSelectCell != 1 || !event) return undefined;
+        const cell = row.cells.find(function (item) {
+            const rect = item.elem.getBoundingClientRect();
+            return event.clientX >= rect.left && event.clientX < rect.right;
+        });
+        return cell ? cell.column : undefined;
+    };
+
+    const clickRow = function (row, event) {
+        if (box.canSelect) selectItem(row.item, findWay(event), 0, findColumnAt(row, event));
         box.onRowClick(box, row);
     };
 
     // The arrow keys move the selection over the rows that are seen (a row far away is made first).
-    const moveSelection = function (step) {
+    const moveSelection = function (step, way) {
         if (box.shownRows.length == 0) return;
         const selectedItem = box.selectedRow ? box.selectedRow.item : null;
         let index = selectedItem ? selectedItem.shownIndex : -1;
@@ -705,7 +904,52 @@ const DataTable = function (params = {}) {
         const next = Math.max(0, Math.min(box.shownRows.length - 1, index + step));
         const nextItem = box.shownRows[next];
         scrollToItem(nextItem);
-        setSelectedRow(nextItem.row, 0);
+        selectItem(nextItem, way, 0);
+    };
+
+    // canSelectCell: Left / Right move the selected cell in its row, Tab (isWrapping) goes on to the next row.
+    // Returns 0 when Tab is at the end (or the start) of the table: the focus leaves the table.
+    const moveCell = function (step, isWrapping) {
+        const columns = box.columns;
+        if (!columns.length || !box.shownRows.length) return 0;
+        if (!box.selectedRow || box.selectedRow.item.shownIndex == -1) {
+            moveSelection(-Infinity, "only");
+            return 1;
+        }
+        let item = box.selectedRow.item;
+        let index = columns.indexOf(box.selectedColumn) + step;
+        let way = "keep";
+        if (index < 0 || index >= columns.length) {
+            if (!isWrapping) return 1;
+            const nextShown = item.shownIndex + ((step > 0) ? 1 : -1);
+            if (nextShown < 0 || nextShown >= box.shownRows.length) return 0;
+            item = box.shownRows[nextShown];
+            index = (step > 0) ? 0 : columns.length - 1;
+            way = "only";
+        }
+        scrollToItem(item);
+        selectItem(item, way, 0, columns[index]);
+        scrollToColumn(columns[index]);
+        return 1;
+    };
+
+    // Scrolls the rows to the side to show the cell of a column in the selected row
+    const scrollToColumn = function (column) {
+        if (!box.selectedRow) return;
+        const cell = box.selectedRow.cells[box.columns.indexOf(column)];
+        if (!cell) return;
+        const area = box.scrollBox.elem;
+        const cellLeft = cell.elem.offsetLeft;
+        const cellRight = cellLeft + cell.elem.offsetWidth;
+        if (cellLeft < area.scrollLeft) area.scrollLeft = cellLeft;
+        else if (cellRight > area.scrollLeft + area.clientWidth) area.scrollLeft = cellRight - area.clientWidth;
+    };
+
+    // The selected records in the order on the screen (only the ones that are seen)
+    const findSelectedItems = function () {
+        if (box.multiple == 1) return box.shownRows.filter(function (item) { return selectedItems.has(item); });
+        const item = box.selectedRow ? box.selectedRow.item : null;
+        return (item && item.shownIndex != -1) ? [item] : [];
     };
 
     // Scrolls only the rows (not the page around the table) to show a record; its row is made when it is not.
@@ -729,16 +973,60 @@ const DataTable = function (params = {}) {
     const onKeyDown = function (self, event) {
         if (event.target != box.elem) return; // (a key of the search box or of a title)
         if (!box.canSelect) return;
+        const isCommand = (event.metaKey || event.ctrlKey) && !event.altKey;
+        const letter = String(event.key).toLowerCase();
+        if (isCommand && !event.shiftKey && letter == "c") {
+            const text = findCopyText();
+            if (!text) return;
+            event.preventDefault();
+            DataTable.copyText(text).then(function () { box.onCopy(box, text); }, function () { });
+            return;
+        }
+        if (isCommand && letter == "a" && box.multiple == 1) {
+            event.preventDefault();
+            box.selectAll();
+            return;
+        }
         const steps = { ArrowDown: 1, ArrowUp: -1, PageDown: 10, PageUp: -10, End: Infinity, Home: -Infinity };
         if (steps[event.key] !== undefined) {
             event.preventDefault();
-            moveSelection(steps[event.key]);
+            moveSelection(steps[event.key], event.shiftKey ? "range" : "only");
             return;
         }
+        if (box.canSelectCell == 1 && onCellKey(event)) return;
         if (event.key == "Enter" && box.selectedRow) {
             event.preventDefault();
             box.onRowClick(box, box.selectedRow);
         }
+    };
+
+    // Left / Right, Tab and Shift + Tab (canSelectCell). Returns 1 when the key was used.
+    const onCellKey = function (event) {
+        const cellSteps = { ArrowLeft: -1, ArrowRight: 1 };
+        let isUsed = 0;
+        if (cellSteps[event.key] !== undefined) isUsed = moveCell(cellSteps[event.key], 0);
+        else if (event.key == "Tab" && !event.metaKey && !event.ctrlKey && !event.altKey) isUsed = moveCell(event.shiftKey ? -1 : 1, 1);
+        if (isUsed) event.preventDefault();
+        return isUsed;
+    };
+
+    // What Cmd / Ctrl + C copies: one row with canSelectCell, its selected cell as it is; else the selected rows (TSV)
+    const findCopyText = function () {
+        const selected = findSelectedItems();
+        const isOneCell = (box.canSelectCell == 1 && selected.length == 1 && box.selectedColumn);
+        if (isOneCell) return DataTable.toText(getValue(selected[0].data, box.selectedColumn));
+        return box.getSelectedText();
+    };
+
+    // The copy that the clipboard event of the browser asks for (the Copy of a menu). WHY the event too: Cmd / Ctrl + C
+    // is not the only way to copy.
+    const onCopyEvent = function (self, event) {
+        if (event.target != box.elem || !event.clipboardData) return;
+        const text = findCopyText();
+        if (!text) return;
+        event.preventDefault();
+        event.clipboardData.setData("text/plain", text);
+        box.onCopy(box, text);
     };
 
     // *** THE HEADER (a title and the search box)
@@ -915,20 +1203,45 @@ const DataTable = function (params = {}) {
     };
     // USAGE: table.setRowFilter(function (data) { return data.status == "open"; })
 
-    // silent: 1 -> onSelect is not called.
+    // silent: 1 -> onSelect is not called. With multiple: the row alone.
     box.select = function (id, silent = 0) {
         if (!box.canSelect) return 0;
         const item = findItem(id);
         if (!item || item.shownIndex == -1) return 0;
         scrollToItem(item);
-        setSelectedRow(item.row, silent);
+        selectItem(item, "only", silent);
         return 1;
     };
 
-    box.clearSelection = function (silent = 0) {
-        setSelectedRow(null, silent);
+    // canSelectCell: a row and the cell of a column in it
+    box.selectCell = function (id, key, silent = 0) {
+        const column = findColumn(key);
+        if (box.canSelectCell != 1 || !box.canSelect || !column) return 0;
+        const item = findItem(id);
+        if (!item || item.shownIndex == -1) return 0;
+        scrollToItem(item);
+        selectItem(item, "only", silent, column);
+        scrollToColumn(column);
+        return 1;
+    };
+    // USAGE: table.selectCell(5, "city")
+
+    // multiple: every row that is seen (the search). Cmd / Ctrl + A.
+    box.selectAll = function (silent = 0) {
+        if (box.multiple != 1 || !box.canSelect) return;
+        if (setSelectedItems(box.shownRows.slice()) && !silent) box.onSelect(box, box.selectedRow);
     };
 
+    box.clearSelection = function (silent = 0) {
+        const oldRow = box.selectedRow;
+        const isChanged = setSelectedItems([]) || Boolean(oldRow);
+        box.selectedRow = null;
+        anchorItem = null;
+        if (oldRow) paintRow(oldRow);
+        if (isChanged && !silent) box.onSelect(box, null);
+    };
+
+    // The row the keys move from (with multiple: the selected rows are getSelectedIds())
     box.getSelectedId = function () {
         return box.selectedRow ? box.selectedRow.id : null;
     };
@@ -936,6 +1249,52 @@ const DataTable = function (params = {}) {
     box.getSelectedData = function () {
         return box.selectedRow ? box.selectedRow.data : null;
     };
+
+    // The ids of the selected rows, in their order on the screen (only the ones that are seen)
+    box.getSelectedIds = function () {
+        return findSelectedItems().map(function (item) { return item.id; });
+    };
+
+    // The selected rows as TSV: a tab between the values, a line for each row, a value with a tab, a line break or a
+    // quote inside quotes. withTitles: 1, the titles in the first line. "": nothing is selected.
+    box.getSelectedText = function (withTitles = 0) {
+        const selected = findSelectedItems();
+        if (!selected.length) return "";
+        const lines = selected.map(function (item) {
+            return box.columns.map(function (column) { return DataTable.toTsvValue(getValue(item.data, column)); }).join("\t");
+        });
+        if (withTitles) lines.unshift(box.columns.map(function (column) { return DataTable.toTsvValue(column.title); }).join("\t"));
+        return lines.join("\n");
+    };
+
+    // The selected rows to the clipboard (getSelectedText), then onCopy. Returns a promise of the text ("": nothing).
+    box.copySelection = function (withTitles = 0) {
+        const text = box.getSelectedText(withTitles);
+        if (!text) return Promise.resolve("");
+        return DataTable.copyText(text).then(function () {
+            if (box && !box._isRemoved) box.onCopy(box, text);
+            return text;
+        });
+    };
+    // USAGE: table.copySelection(1).then(function (text) { println("Copied"); })
+
+    // Scrolls the rows to a record (its row is made); the selection does not change. Returns its row, or null.
+    box.scrollToRow = function (id) {
+        const item = findItem(id);
+        if (!item || item.shownIndex == -1) return null;
+        scrollToItem(item);
+        return item.row;
+    };
+
+    // The width of a column: a number, or "auto" (it shares the free width again)
+    box.setColumnWidth = function (key, width) {
+        const column = findColumn(key);
+        if (!column) return;
+        column.width = (width == "auto") ? "auto" : Number(width);
+        applyColumn(column);
+        afterColumnWidth();
+    };
+    // USAGE: table.setColumnWidth("name", 240)
 
     box.setTitleText = function (text) {
         box.titleText = text;
@@ -1023,6 +1382,7 @@ const DataTable = function (params = {}) {
     // *** OBJECT INIT CODE:
 
     box.on("keydown", onKeyDown);
+    box.on("copy", onCopyEvent);
     const startRows = box.rows;
     box.rows = [];
     box.setRows(startRows);
@@ -1046,6 +1406,7 @@ DataTable.fitColumns = function (columns) {
             minWidth: 100, // px: the least width of an "auto" column (a narrower table scrolls to the side)
             align: "left",
             sortable: 0,
+            resizable: 0,
             iconFile: "",
             cellColor: "",
             cellStyle: {},
@@ -1059,6 +1420,32 @@ DataTable.fitColumns = function (columns) {
 DataTable.toText = function (value) {
     if (value === undefined || value === null) return "";
     return String(value);
+};
+
+// A value of a TSV line: in quotes (a quote in it doubled) when it holds a tab, a line break or a quote
+DataTable.toTsvValue = function (value) {
+    const text = DataTable.toText(value);
+    if (!/[\t\r\n"]/.test(text)) return text;
+    return '"' + text.split('"').join('""') + '"';
+};
+
+// Copies a text. WHY the old way too: the Clipboard API is refused in a page that is not secure or not in focus.
+DataTable.copyText = function (text) {
+    if (navigator.clipboard && window.isSecureContext) {
+        return navigator.clipboard.writeText(text).catch(function () { return DataTable.copyTextOldWay(text); });
+    }
+    return DataTable.copyTextOldWay(text);
+};
+
+DataTable.copyTextOldWay = function (text) {
+    const area = document.createElement("textarea");
+    area.value = text;
+    document.body.appendChild(area);
+    area.select();
+    const isCopied = document.execCommand("copy");
+    area.remove();
+    if (!isCopied) return Promise.reject(new Error("The browser did not copy it."));
+    return Promise.resolve();
 };
 
 // Lower case, the Turkish letters without their marks: "İstanbul" is found with "istanbul".

@@ -2921,3 +2921,127 @@ test("DataTable: in a table narrower than its columns an \"auto\" column keeps i
         nameWidth === 100 && rowHeight < 100 && isWider && titleLeft === 80, // (the bug: a letter in a line, 300 px)
         "name " + nameWidth + " px, row " + rowHeight + " px, wider: " + isWider + ", titles at " + titleLeft);
 });
+
+// A drag of the edge of a title (dx: px to the side), then a click on it as the browser gives at the end of a drag
+const dragDataTableEdge = function (edge, dx) {
+    const rect = edge.elem.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    pointer(edge.elem, "pointerdown", x, y, "mouse");
+    pointer(edge.elem, "pointermove", x + dx, y, "mouse");
+    pointer(edge.elem, "pointerup", x + dx, y, "mouse");
+    edge.elem.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+};
+
+test("DataTable: the edge of a resizable title changes the width of its column, not under its title; a click on it does not sort; setColumnWidth", async function () {
+    const columns = [
+        { key: "id", title: "#", width: 60 },
+        { key: "name", title: "Name", sortable: 1, resizable: 1 },
+        { key: "city", title: "City", width: 120, resizable: 1 },
+    ];
+    let resized = "";
+    const table = DataTable({
+        left: 0, top: 0, width: 500, height: 200, columns: columns, rows: [[1, "Sofia Rodriguez", "Tokyo"], [2, "Ann", "Oslo"]],
+        onColumnResize: function (self, column) { resized += column.key + "=" + column.width + " "; },
+    });
+    await wait(30);
+    const cityTitle = table.titleCells[2];
+    const hasNoEdge = !table.titleCells[0].edge;
+    dragDataTableEdge(cityTitle.edge, 60);
+    const wider = cityTitle.elem.offsetWidth + "/" + table.rowList[0].cells[2].elem.offsetWidth;
+    dragDataTableEdge(cityTitle.edge, -400);
+    const narrowest = cityTitle.elem.offsetWidth; // the paddings of the title and 24 px of its text
+    const nameStart = table.titleCells[1].elem.offsetWidth;
+    dragDataTableEdge(table.titleCells[1].edge, -50);
+    const nameWidth = table.columns[1].width;
+    const isNotSorted = (table.sortKey === "");
+    table.setColumnWidth("city", 200);
+    const setWidth = table.titleCells[2].elem.offsetWidth + "/" + table.rowList[1].cells[2].elem.offsetWidth;
+    table.remove();
+    const result = [hasNoEdge, wider, narrowest, nameWidth == nameStart - 50, isNotSorted, setWidth, resized.trim()].join(" | ");
+    const expected = ["true", "180/180", 44, "true", "true", "200/200", "city=180 city=44 name=" + (nameStart - 50)].join(" | ");
+    check("DataTable: the edge of a resizable title changes the width of its column, not under its title; a click on it does not sort; setColumnWidth",
+        result === expected, result);
+});
+
+// A click on a made row of a DataTable (x: from the left of the table), with the keys of extra (shiftKey...)
+const clickDataTableRow = function (table, id, extra, x) {
+    const row = table.getRow(id);
+    const rect = row.elem.getBoundingClientRect();
+    const point = { bubbles: true, cancelable: true, clientX: rect.left + (x || 10), clientY: rect.top + 5 };
+    row.elem.dispatchEvent(new MouseEvent("click", Object.assign(point, extra || {})));
+};
+
+test("DataTable: multiple: Shift and Cmd / Ctrl with a click or an arrow, Cmd / Ctrl + A; the selected rows in their order, as TSV, to the copy event", async function () {
+    const rows = [[1, "Ann", "Oslo"], [2, "Bob", "Tab\there"], [3, "Cem", 'A "quote"'], [4, "Dan", "Two\nlines"], [5, "Eve", "Rome"]];
+    let copied = "";
+    const table = DataTable({
+        left: 0, top: 0, width: 400, height: 300, multiple: 1, rows: rows,
+        columns: [{ key: "id", title: "#", width: 60, type: "number", sortable: 1 }, { key: "name", title: "Name" }, { key: "city", title: "City" }],
+        onCopy: function (self, text) { copied = text; },
+    });
+    await wait(30);
+    clickDataTableRow(table, 2);
+    clickDataTableRow(table, 4, { shiftKey: true });
+    const range = table.getSelectedIds().join(",");
+    clickDataTableRow(table, 3, { metaKey: true });
+    const takenAway = table.getSelectedIds().join(",");
+    clickDataTableRow(table, 5, { ctrlKey: true });
+    const added = table.getSelectedIds().join(",");
+    const painted = [1, 2, 3, 4, 5].map(function (id) { return table.getRow(id).elem.getAttribute("aria-selected") == "true" ? 1 : 0; }).join("");
+    clickDataTableRow(table, 1);
+    key(table.elem, "keydown", "ArrowDown", { shiftKey: true });
+    key(table.elem, "keydown", "ArrowDown", { shiftKey: true });
+    const byKeys = table.getSelectedIds().join(",");
+    const tsv = table.getSelectedText();
+    table.sortBy("id", "desc");
+    const sorted = table.getSelectedIds().join(",");
+    table.search("ann");
+    table.search("");
+    const afterSearch = table.getSelectedIds().join(",");
+    key(table.elem, "keydown", "a", { metaKey: true });
+    const all = table.getSelectedIds().length;
+    const titles = table.getSelectedText(1).split("\n")[0];
+    const copyEvent = new ClipboardEvent("copy", { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
+    table.elem.dispatchEvent(copyEvent);
+    const isCopied = copyEvent.defaultPrevented && copyEvent.clipboardData.getData("text/plain") === table.getSelectedText() && copied === table.getSelectedText();
+    table.remove();
+    const result = [range, takenAway, added, painted, byKeys, JSON.stringify(tsv), sorted, afterSearch, all, JSON.stringify(titles), isCopied].join(" | ");
+    const expected = ["2,3,4", "2,4", "2,4,5", "01011", "1,2,3", JSON.stringify('1\tAnn\tOslo\n2\tBob\t"Tab\there"\n3\tCem\t"A ""quote"""'),
+        "3,2,1", "1", 5, JSON.stringify("#\tName\tCity"), "true"].join(" | ");
+    check("DataTable: multiple: Shift and Cmd / Ctrl with a click or an arrow, Cmd / Ctrl + A; the selected rows in their order, as TSV, to the copy event",
+        result === expected, result);
+});
+
+test("DataTable: canSelectCell: a click selects the cell under the mouse, Left / Right and Tab move it (Tab leaves at the end), one row copies its cell", async function () {
+    const table = DataTable({
+        left: 0, top: 0, width: 400, height: 300, canSelectCell: 1,
+        columns: [{ key: "id", title: "#", width: 60 }, { key: "name", title: "Name", width: 150 }, { key: "city", title: "City" }],
+        rows: [[1, "Ann", "Oslo"], [2, "Bob", "Rome"]],
+    });
+    await wait(30);
+    const cityLeft = table.getRow(1).cells[2].elem.getBoundingClientRect().left - table.elem.getBoundingClientRect().left;
+    clickDataTableRow(table, 1, {}, cityLeft + 5);
+    const ringOf = function (id, index) { return table.getRow(id).cells[index].elem.style.boxShadow.includes("inset") ? 1 : 0; };
+    const clicked = table.getSelectedId() + ":" + table.selectedColumn.key + ":" + ringOf(1, 2) + ringOf(1, 1);
+    key(table.elem, "keydown", "ArrowLeft");
+    const left = table.selectedColumn.key + ":" + ringOf(1, 1) + ringOf(1, 2);
+    key(table.elem, "keydown", "ArrowRight");
+    key(table.elem, "keydown", "Tab");
+    const tabbed = table.getSelectedId() + ":" + table.selectedColumn.key;
+    key(table.elem, "keydown", "Tab", { shiftKey: true });
+    const back = table.getSelectedId() + ":" + table.selectedColumn.key;
+    const copyEvent = new ClipboardEvent("copy", { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
+    table.elem.dispatchEvent(copyEvent);
+    const cellText = copyEvent.clipboardData.getData("text/plain");
+    const rowText = table.getSelectedText();
+    table.selectCell(2, "city");
+    const lastTab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    table.elem.dispatchEvent(lastTab);
+    const isLeaving = !lastTab.defaultPrevented && table.getSelectedId() == 2;
+    table.remove();
+    const result = [clicked, left, tabbed, back, cellText, JSON.stringify(rowText), isLeaving].join(" | ");
+    const expected = ["1:city:10", "name:10", "2:id", "1:city", "Oslo", JSON.stringify("1\tAnn\tOslo"), "true"].join(" | ");
+    check("DataTable: canSelectCell: a click selects the cell under the mouse, Left / Right and Tab move it (Tab leaves at the end), one row copies its cell",
+        result === expected, result);
+});
