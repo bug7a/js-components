@@ -556,7 +556,7 @@ test("EmailField: a fast typing that ends valid leaves no warning ball", async f
 test("CurrencyField: a number given in code or at the start is written in groups", async function () {
     const started = CurrencyField({ styleName: "modern", value: "1234567.5" });
     const comma = CurrencyField({ styleName: "modern", decimalSeparator: ",", groupSeparator: "." });
-    comma.setValue("9876543,215");
+    comma.setValue("9876543,21");
     const negative = CurrencyField({ styleName: "modern" });
     negative.setValue(-1234);
     const values = [started.getValue(), started.getValueAsNumber(), comma.getValue(), negative.getValue()];
@@ -567,7 +567,77 @@ test("CurrencyField: a number given in code or at the start is written in groups
     negative.remove();
 });
 
+test("CurrencyField: a decimal comma, a minus or more decimals stay as typed and warn; the groups of a typed number stay", async function () {
+    const typeInField = function (field, text) {
+        const el = field.input.inputElement;
+        el.value = text; // (typed, pasted or filled in: the field gets the whole text)
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        return el.value + " (" + field.status + ")";
+    };
+    const price = CurrencyField({ styleName: "minimal", titleText: "Price" });
+    const positive = CurrencyField({ styleName: "minimal", titleText: "Price", allowNegative: 0 });
+    const results = [
+        typeInField(price, "1,5"),
+        typeInField(price, "1,234.5"),
+        typeInField(price, "1,234"),
+        typeInField(price, "1,23"), // (the last digit deleted: its own separator goes, the groups are written again)
+        typeInField(price, "3.14159"),
+        typeInField(positive, "-5"),
+    ];
+    price.setValue("2.718");
+    results.push(price.getValue() + " (" + price.status + ")");
+    check("CurrencyField: a decimal comma, a minus or more decimals stay as typed and warn; the groups of a typed number stay",
+        results.join(" | ") === "1,5 (2) | 1,234.5 (0) | 1,234 (0) | 123 (0) | 3.14159 (2) | -5 (2) | 2.718 (2)", results.join(" | "));
+    price.remove();
+    positive.remove();
+});
+
+// *** NUMBER FIELD (comp/number-field.js)
+
+test("NumberField: a decimal comma is the decimal mark; a minus, an exponent or more decimals stay as typed and warn", async function () {
+    const typeInField = function (field, text) {
+        const el = field.input.inputElement;
+        el.value = text;
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        return el.value + " (" + field.status + ")";
+    };
+    const number = NumberField({ styleName: "minimal", titleText: "Number" });
+    const commaNumber = NumberField({ styleName: "minimal", titleText: "Number", decimalSeparator: "," });
+    const results = ["1,5", "-5", "1e-7", "3.14159", "0.000001", "12"].map(function (text) {
+        return typeInField(number, text);
+    });
+    results.push(typeInField(commaNumber, "1.5"));
+    check("NumberField: a decimal comma is the decimal mark; a minus, an exponent or more decimals stay as typed and warn",
+        results.join(" | ") === "1.5 (0) | -5 (2) | 1e-7 (2) | 3.14159 (2) | 0.000001 (2) | 12 (0) | 1,5 (0)", results.join(" | "));
+    number.remove();
+    commaNumber.remove();
+});
+
 // *** PHONE FIELD (comp/phone-field.js)
+
+test("PhoneField: a number with its national 0 loses no digit; one with more digits than the mask stays as typed and warns", async function () {
+    const phone = PhoneField({ styleName: "minimal", titleText: "Phone" });
+    const el = phone.input.inputElement;
+    const typeInField = function (text) {
+        el.value = text; // (typed, pasted or filled in: the field gets the whole text)
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        return el.value + " (" + phone.status + ")";
+    };
+    const results = [
+        typeInField("05321234567"),
+        typeInField("905321234567"),
+        typeInField("+90 (532) 123-45678"), // (a digit typed after a full number)
+        typeInField("+90 (905) 321-23456"), // (after the code its 90 is the number: not taken for the code again)
+    ];
+    const transfer = new DataTransfer();
+    transfer.setData("text", "+44 20 7946 0958");
+    el.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: transfer }));
+    results.push(el.value + " (" + phone.status + ")");
+    check("PhoneField: a number with its national 0 loses no digit; one with more digits than the mask stays as typed and warns",
+        results.join(" | ") === "+90 (532) 123-4567 (0) | +90 (532) 123-4567 (0) | +90 (532) 123-45678 (2) | +90 (905) 321-23456 (2) | +44 20 7946 0958 (2)", results.join(" | "));
+    phone.remove();
+});
+
 
 test("PhoneField: a pasted number keeps all its digits", async function () {
     const phone = PhoneField({ styleName: "modern", titleText: "Phone" });

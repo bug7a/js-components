@@ -2,7 +2,7 @@
 
 /*
 
-NumberField - v26.11
+NumberField - v26.12
 
 UI COMPONENT TEMPLATE
 - You can customize, this template code as you need:
@@ -16,6 +16,14 @@ Webpage: https://bug7a.github.io/js-components/
 Copyright 2020-2026 Bugra Ozden <bugra.ozden@gmail.com> (https://bug7a.github.io/)
 Licensed under the Apache License, Version 2.0
 SPDX-License-Identifier: Apache-2.0
+
+*/
+
+/*
+
+- A number the field can not take as it is (a "-" with allowNegative 0, more decimal digits than maxDecimalDigits,
+  a letter...) stays as it was typed or pasted, and the warning shows (status 2). The other decimal mark alone is
+  this one: "1,5" is "1.5" with decimalSeparator ".".
 
 */
 
@@ -61,39 +69,44 @@ const NumberField = function(params = {}) {
 
     };
 
+    const escapeForRegex = function(text) {
+        return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    };
+
+    // The number of a text as this field takes it, or null when it could only be taken by changing it: a "-" that is
+    // not allowed or not at the start, a decimal mark in a number without decimals, more decimal digits than
+    // maxDecimalDigits, any other character.
+    // WHY null: the characters it did not take were removed and the decimals cut, so the number was another one with
+    //     no warning: "1,5" became "15", "-5" "5", "1e-7" "17", "3.14159" "3.14"
+    const readNumberText = function(text) {
+        const separator = box.decimalSeparator;
+        let value = String(text).trim();
+
+        // The other decimal mark alone is this one: "1,5" is "1.5" (a decimal comma typed on a Turkish keyboard)
+        const otherMark = (separator === ".") ? "," : ".";
+        if (box.allowDecimal && value.split(otherMark).length === 2 && value.indexOf(separator) === -1) {
+            value = value.replace(otherMark, separator);
+        }
+
+        // A second decimal mark moves it: the first one stays, no digit goes
+        // WHY: the value was built again from two parts, so "12.5" with a "." typed after the 1 became "1.2"
+        const parts = value.split(separator);
+        if (box.allowDecimal && parts.length > 2) {
+            value = parts[0] + separator + parts.slice(1).join("");
+        }
+
+        const sign = (box.allowNegative) ? "-?" : "";
+        const decimalDigits = (box.maxDecimalDigits >= 0) ? "{0," + box.maxDecimalDigits + "}" : "*";
+        const fraction = (box.allowDecimal) ? "(" + escapeForRegex(separator) + "[0-9]" + decimalDigits + ")?" : "";
+        const isNumber = new RegExp("^" + sign + "[0-9]*" + fraction + "$").test(value);
+        return (isNumber) ? value : null;
+    };
+
     // *** PUBLIC FUNCTIONS:
     box.applyFormattedValueToInput = function() { // OVERRIDE
 
-        let value = box.getValue();
-
-        // 1. The characters that may be typed
-        let allowedChars = "0-9";
-        if (box.allowNegative) allowedChars += "-";
-        if (box.allowDecimal) allowedChars += "\\" + box.decimalSeparator;
-
-        const regex = new RegExp(`[^${allowedChars}]`, "g");
-        value = value.replace(regex, "");
-
-        // 2. "-" only at the start: the others go
-        if (box.allowNegative) {
-            value = value.replace(/(?!^)-/g, "");
-        }
-
-        // 3. The decimal mark only once
-        if (box.allowDecimal) {
-            const separator = box.decimalSeparator;
-            const parts = value.split(separator);
-            // WHY the first one stays and no digit goes: the value was built again from two parts, so "12.5" with a
-            //     "." typed after the 1 became "1.2", and a pasted "1.234.567" "1.23"
-            if (parts.length > 2) {
-                parts.splice(1, parts.length - 1, parts.slice(1).join(""));
-                value = parts[0] + separator + parts[1];
-            }
-            if (parts.length == 2 && box.maxDecimalDigits >= 0) {
-                parts[1] = parts[1].substring(0, box.maxDecimalDigits);
-                value = parts[0] + separator + parts[1];
-            }
-        }
+        let value = readNumberText(box.getValue());
+        if (value === null) return; // (as it was typed, with the warning: isValid())
 
         // More than one "0": "00*" -> "0"
         if (parseFloat(value) == 0 && !value.includes(box.decimalSeparator) && !value.includes("-")) {
@@ -113,6 +126,12 @@ const NumberField = function(params = {}) {
         box.setValue(value); // Put back formatted value.
 
     }
+
+    // WHY: a number the field can not take stays as it was typed, and the warning tells it
+    box.isValid = function() { // OVERRIDE
+        const value = box.getValue();
+        return (readNumberText(value) === value) ? 1 : 0;
+    };
     
     // *** OBJECT VIEW:
 
@@ -122,6 +141,8 @@ const NumberField = function(params = {}) {
     if (box.placeholder == "(auto)") {
         box.setPlaceholder(makeExamplePlaceholder());
     }
+
+    box.checkInputValue(); // WHY: TextField checked the start value before this isValid()
 
     return endExtendedObject(box);
 
