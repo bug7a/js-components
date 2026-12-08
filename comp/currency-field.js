@@ -2,7 +2,7 @@
 
 /*
 
-CurrencyField - v26.12
+CurrencyField - v26.11
 
 UI COMPONENT TEMPLATE
 - You can customize, this template code as you need:
@@ -23,10 +23,6 @@ SPDX-License-Identifier: Apache-2.0
 
 - input.getValueAsNumber();
 -- To get number with out groupSeparators
-
-- A number the field can not take as it is (a group separator where no group is, as the decimal comma of "1,5"
-  with groupSeparator ","; a "-" with allowNegative 0; more decimal digits than maxDecimalDigits; a letter...) stays
-  as it was typed or pasted, and the warning shows (status 2).
 
 */
 
@@ -53,8 +49,6 @@ const CurrencyField = function(params = {}) {
     // *** PRIVATE VARIABLES:
     const inputElem = box.input.inputElement;
     let charsAfterCursor = 0; // WHY: Counted from the end, because the separators added by the format are before the cursor.
-    let fieldText = ""; // the text the field wrote last: its group separators are the field's own
-    let isTextKept = 0; // 1: the field holds a text it could not take, as it was typed (isValid() says 0)
 
     // *** PRIVATE FUNCTIONS:
     const rememberCursorPosition = function() {
@@ -131,62 +125,39 @@ const CurrencyField = function(params = {}) {
 
     }
 
-    // Group separators only between groups of three digits of the whole part: "1,234", "-12,345,678.5"
-    const hasGroupsInPlace = function(value) {
-        const wholePart = value.split(box.decimalSeparator)[0].replace(/^-/, "");
-        const group = escapeForRegex(box.groupSeparator);
-        return new RegExp("^[0-9]{1,3}(" + group + "[0-9]{3})+$").test(wholePart);
-    };
-
-    // The text of the field without the group separators it wrote itself (an edit leaves them in wrong places:
-    // "1,234" -> "1,23"; they are written again). A separator that the edit put in is the user's.
-    // WHY: every group separator went, so a decimal comma typed or pasted joined the digits: "1,5" became "15"
-    const withoutOwnGroupSeparators = function(text) {
-        if (isTextKept) return text; // (a kept text is all the user's)
-        let start = 0;
-        while (start < text.length && start < fieldText.length && text[start] === fieldText[start]) start++;
-        let end = 0;
-        while (end < text.length - start && end < fieldText.length - start
-            && text[text.length - 1 - end] === fieldText[fieldText.length - 1 - end]) end++;
-        const before = text.substring(0, start);
-        const edited = text.substring(start, text.length - end);
-        const after = text.substring(text.length - end);
-        return clearGroupFormat(before) + edited + clearGroupFormat(after);
-    };
-
-    // The number of a text as this field takes it (no group separators), or null when it could only be taken by
-    // changing it: group separators where no groups are, a "-" that is not allowed or not at the start, more decimal
-    // digits than maxDecimalDigits, any other character.
-    // WHY null: the characters it did not take were removed and the decimals cut, so the number was another one with
-    //     no warning: "1,5" became "15", "-5" "5", "3.14159" "3.14"
-    const readNumberText = function(text) {
-        const separator = box.decimalSeparator;
-        let value = String(text).trim();
-
-        if (box.groupSeparator && value.indexOf(box.groupSeparator) !== -1) {
-            if (!hasGroupsInPlace(value)) return null;
-            value = clearGroupFormat(value);
-        }
-
-        // A second decimal mark moves it: the first one stays, no digit goes
-        // WHY: the value was built again from two parts, so "12.5" with a "." typed after the 1 became "1.2"
-        const parts = value.split(separator);
-        if (box.allowDecimal && parts.length > 2) {
-            value = parts[0] + separator + parts.slice(1).join("");
-        }
-
-        const sign = (box.allowNegative) ? "-?" : "";
-        const decimalDigits = (box.maxDecimalDigits >= 0) ? "{0," + box.maxDecimalDigits + "}" : "*";
-        const fraction = (box.allowDecimal) ? "(" + escapeForRegex(separator) + "[0-9]" + decimalDigits + ")?" : "";
-        const isNumber = new RegExp("^" + sign + "[0-9]*" + fraction + "$").test(value);
-        return (isNumber) ? value : null;
-    };
-
-    // The text of a number as this field writes it, in groups of three; null when it can not take it.
+    // The text of a number as this field writes it: only the characters it allows, the groups of three.
     const formatText = function(text) {
 
-        let value = readNumberText(text);
-        if (value === null) return null;
+        let value = clearGroupFormat(text);
+
+        // 1. The characters that may be typed
+        let allowedChars = "0-9";
+        if (box.allowNegative) allowedChars += "-";
+        if (box.allowDecimal) allowedChars += "\\" + box.decimalSeparator;
+
+        const regex = new RegExp(`[^${allowedChars}]`, "g");
+        value = value.replace(regex, "");
+
+        // 2. "-" only at the start: the others go
+        if (box.allowNegative) {
+            value = value.replace(/(?!^)-/g, "");
+        }
+
+        // 3. The decimal mark only once
+        if (box.allowDecimal) {
+            const separator = box.decimalSeparator;
+            const parts = value.split(separator);
+            // WHY the first one stays and no digit goes: the value was built again from two parts, so "12.5" with a
+            //     "." typed after the 1 became "1.2", and a pasted "1.234.567" "1.23"
+            if (parts.length > 2) {
+                parts.splice(1, parts.length - 1, parts.slice(1).join(""));
+                value = parts[0] + separator + parts[1];
+            }
+            if (parts.length === 2 && box.maxDecimalDigits >= 0) {
+                parts[1] = parts[1].substring(0, box.maxDecimalDigits);
+                value = parts[0] + separator + parts[1];
+            }
+        }
 
         // More than one "0": "00*" -> "0"
         if (parseFloat(value) == 0 && !value.includes(box.decimalSeparator) && !value.includes("-")) {
@@ -214,39 +185,15 @@ const CurrencyField = function(params = {}) {
 
     const superSetValue = box.setValue; // TextField: the text as it is
 
-    // isKept 1: a text the field can not take, as it was typed (the warning shows)
-    // WHY isTextKept first: TextField.setValue() asks isValid() at once
-    const writeFieldText = function(text, isKept) {
-        isTextKept = isKept;
-        fieldText = text;
-        superSetValue(text);
-    };
-
     box.applyFormattedValueToInput = function() { // OVERRIDE
-        const text = box.getValue();
-        const formatted = formatText(withoutOwnGroupSeparators(text));
-        if (formatted === null) {
-            writeFieldText(text, 1);
-            return;
-        }
         rememberCursorPosition();
-        writeFieldText(formatted, 0);
+        superSetValue(formatText(box.getValue()));
         restoreCursorPosition();
     };
 
     // WHY: a number given in code (or as the start value) was written as it is: "1234567.5", not "1,234,567.5"
     box.setValue = function(value) { // OVERRIDE
-        const text = String(value ?? "");
-        const formatted = formatText(text);
-        if (formatted === null) {
-            writeFieldText(text, 1);
-            return;
-        }
-        writeFieldText(formatted, 0);
-    };
-
-    box.isValid = function() { // OVERRIDE
-        return (isTextKept) ? 0 : 1;
+        superSetValue(formatText(String(value ?? "")));
     };
 
     // *** OBJECT INIT CODE:
@@ -257,7 +204,6 @@ const CurrencyField = function(params = {}) {
     }
 
     if (inputElem.value !== "") box.setValue(inputElem.value); // WHY: a start value is written in groups too (setValue)
-    box.checkInputValue(); // WHY: TextField checked the start value before this isValid()
 
     return endExtendedObject(box);
 };

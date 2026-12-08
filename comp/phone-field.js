@@ -2,7 +2,7 @@
 
 /*
 
-PhoneField - v26.12
+PhoneField - v26.11
 
 UI COMPONENT TEMPLATE
 - You can customize, this template code as you need:
@@ -25,9 +25,6 @@ SPDX-License-Identifier: Apache-2.0
 -- Returns "" while no digit is written. (The field holds only its mask: "+90 (___) ___-____")
 -- So an optional field with no number is not wrong, a required one shows "Required",
    and a form does not send the mask.
-
-- A number with more digits than the mask holds (after its country code and a leading 0) stays as it was
-  typed or pasted, and the warning shows (status 2): no digit is cut.
 
 */
 
@@ -85,7 +82,6 @@ const PhoneField = function(params = {}) {
     // The cursor goes to the first empty digit.
     const setCursorToFirstUnderscore = function() {
         if (!inputElem) return;
-        if (isNumberThatDoesNotFit(inputElem.value)) return; // WHY: its digits are not in the places of the mask
         if (inputElem.selectionStart === inputElem.value.indexOf("_")) return;
 
         const cursorPos = getFirstEmptyDigitPos();
@@ -133,46 +129,20 @@ const PhoneField = function(params = {}) {
         return result;
     };
 
-    const getMaxDigits = function() {
-        return (box.phoneMask.match(/_/g) || []).length;
-    };
-
-    // The digits of a number for the mask: "555 123 45 67", "(555) 123-4567", "0555 123 45 67", "05551234567",
-    // "+90 555 123 45 67" and "0090 555..." all give "5551234567". The country code and a leading 0 go only when the
-    // digits are more than the mask holds; no digit is cut here.
-    const getNumberDigits = function(text) {
-        const textWithoutCode = withoutCountryCode(String(text));
-        let digits = textWithoutCode.replace(/[^0-9]/g, "");
-        const maxDigits = getMaxDigits();
+    // The digits of a pasted number for the mask: "555 123 45 67", "(555) 123-4567", "0555 123 45 67",
+    // "+90 555 123 45 67" and "0090 555..." all give "5551234567". (The country code and a leading 0 go.)
+    const getPastedDigits = function(text) {
+        let digits = String(text).replace(/[^0-9]/g, "");
+        const maxDigits = (box.phoneMask.match(/_/g) || []).length;
         const codeDigits = String(box.countryCode || "").replace(/[^0-9]/g, "");
-        // WHY not after a code in front: those digits are the number ("+90 (905) ..." keeps its 90)
-        const hasCodeInFront = (textWithoutCode.length !== String(text).length);
-        if (!hasCodeInFront && digits.length > maxDigits && codeDigits && digits.indexOf("00" + codeDigits) === 0) digits = digits.substring(2 + codeDigits.length);
-        if (!hasCodeInFront && digits.length > maxDigits && codeDigits && digits.indexOf(codeDigits) === 0) digits = digits.substring(codeDigits.length);
+        if (digits.length > maxDigits && codeDigits && digits.indexOf("00" + codeDigits) === 0) digits = digits.substring(2 + codeDigits.length);
+        if (digits.length > maxDigits && codeDigits && digits.indexOf(codeDigits) === 0) digits = digits.substring(codeDigits.length);
         if (digits.length > maxDigits && digits[0] === "0") digits = digits.substring(1);
-        return digits;
-    };
-
-    // The text of the field for a number: countryCode + phoneMask with its digits, or null when they are more than
-    // the mask holds.
-    // WHY null, not the first digits: the ones that did not fit were cut, and a leading 0 typed or filled in became a
-    //     digit of the area code: "05321234567" became "+90 (053) 212-3456", a valid wrong number
-    const formatNumberText = function(text) {
-        const digits = getNumberDigits(text);
-        if (digits.length > getMaxDigits()) return null;
-        return fillMaskWithDigits(getFullMask(), digits);
-    };
-
-    // A number that does not fit the mask stays in the field as it was typed (isValid() says 0)
-    const isNumberThatDoesNotFit = function(text) {
-        return text !== "" && formatNumberText(text) === null;
+        return digits.substring(0, maxDigits);
     };
 
     // Backspace deletes only the digits: the country code and the fixed characters stay
     const deleteDigitBeforeCursor = function(event) {
-        // WHY the browser's own delete: the digits of a number that does not fit are not in the places of the mask
-        //     (the input event writes it into the mask once it fits)
-        if (isNumberThatDoesNotFit(inputElem.value)) return;
         const cursorPos = inputElem.selectionStart;
         const value = inputElem.value;
         const mask = getFullMask();
@@ -211,11 +181,19 @@ const PhoneField = function(params = {}) {
     // The typed number in the form of box.phoneMask.
     box.applyFormattedValueToInput = function() { // OVERRIDE
 
+        // 1. The country code at the start of the field goes.
         // WHY the field itself: also when it holds only the mask (getValue() is "" then)
-        const formatted = formatNumberText(inputElem.value);
-        if (formatted === null) return; // (more digits than the mask holds: as it was typed, with the warning)
+        const value = withoutCountryCode(inputElem.value);
 
-        superSetValue(formatted);
+        // 2. Only the digits stay (the characters of the mask go too)
+        let digits = value.replace(/[^0-9]/g, "");
+
+        // The digits that are too many are left out
+        const maxDigits = (box.phoneMask.match(/_/g) || []).length;
+        digits = digits.substring(0, maxDigits);
+
+        // 3. Fill countryCode + phoneMask with them
+        superSetValue(fillMaskWithDigits(getFullMask(), digits));
         codeInField = box.countryCode;
         setCursorToFirstUnderscore();
 
@@ -229,12 +207,7 @@ const PhoneField = function(params = {}) {
             superSetValue("");
             return;
         }
-        const formatted = formatNumberText(text);
-        if (formatted === null) {
-            superSetValue(text); // (more digits than the mask holds: as it was given, with the warning)
-            return;
-        }
-        superSetValue(formatted);
+        superSetValue(fillMaskWithDigits(getFullMask(), getPastedDigits(withoutCountryCode(text))));
         codeInField = box.countryCode;
     };
 
@@ -261,8 +234,7 @@ const PhoneField = function(params = {}) {
         if (!value || value.indexOf("_") !== -1) {
             return 0;
         }
-        // WHY not only the "_": a number that does not fit the mask stays as it was typed, with no "_"
-        return (formatNumberText(value) === value) ? 1 : 0;
+        return 1;
     };
 
     // Re make input value and show warning if needed 
@@ -335,8 +307,7 @@ const PhoneField = function(params = {}) {
             const text = (event.clipboardData) ? event.clipboardData.getData("text") : "";
             if (!text) return;
             event.preventDefault();
-            const formatted = formatNumberText(text);
-            superSetValue((formatted === null) ? text : formatted); // (a number that does not fit: as it was pasted)
+            superSetValue(fillMaskWithDigits(getFullMask(), getPastedDigits(text)));
             setCursorToFirstUnderscore();
             box.checkIfInputIsRequiredAndEmpty();
             box.showWarningIfNotValid(box.isValid());
