@@ -227,7 +227,53 @@ HomeView.createHero = function () {
 
         endGroup();
 
+        HomeView.createStartCommand();
+
     endGroup();
+
+};
+
+// GROUP: The command that starts a project with these components: a click copies it.
+HomeView.START_COMMAND = "npm create basicjs@latest my-app";
+HomeView.createStartCommand = function () {
+
+    const T = SITE.T;
+    const COMMAND_COLOR = "rgba(255, 255, 255, 0.92)";
+    const PRESSED_SCALE = "scale(0.97)";
+
+    HGroup({ width: "100%", height: "auto", align: "left center", gap: 10, wrap: 1 });
+    that.clipContent = 0;
+
+        SITE.label(T.startProject, { fontSize: 14, textColor: SITE.TEXT_SOFT });
+
+        // GROUP: The command (a button: Button can not hold objects)
+        const pill = HGroup({ width: "auto", height: 34, align: "left center", gap: 10, padding: [14, 0], color: SITE.INK, round: 100 });
+        pill.cursor = "pointer";
+        pill.role = "button";
+        pill.tabIndex = 0;
+        pill.elem.title = T.startCommandHint;
+        pill.setMotion("transform 0.12s");
+
+            SITE.mono(HomeView.START_COMMAND, COMMAND_COLOR, 13);
+            Label({ text: SITE.svg("copy", COMMAND_COLOR, 15), width: 15, height: 15 });
+
+        endGroup();
+
+    endGroup();
+
+    const copyCommand = function () {
+        SITE.copyText(HomeView.START_COMMAND, T.commandCopied);
+    };
+
+    pill.on("click", copyCommand);
+    pill.on("mousedown", function () { pill.elem.style.transform = PRESSED_SCALE; });
+    pill.on("mouseup", function () { pill.elem.style.transform = "scale(1)"; });
+    pill.on("mouseleave", function () { pill.elem.style.transform = "scale(1)"; });
+    pill.on("keydown", function (self, event) {
+        if (event.key != "Enter" && event.key != " ") return;
+        event.preventDefault();
+        copyCommand();
+    });
 
 };
 

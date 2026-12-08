@@ -43,6 +43,14 @@ CodeBlock.KIT = [
     { name: "SelectBox", file: "select-box.min.js", needs: [] },
 ];
 
+// The highlighter of a block: HTML, plain text (the commands of a terminal) or JavaScript.
+CodeBlock.TERMINAL_LANGUAGES = ["sh", "bash", "shell", "console", "text"];
+CodeBlock.highlightLanguage = function (blockLanguage) {
+    if (blockLanguage == "html" || blockLanguage == "htm") return "html";
+    if (CodeBlock.TERMINAL_LANGUAGES.includes(blockLanguage)) return "text";
+    return "js";
+};
+
 // The JavaScript examples that draw objects (or a component) can be run.
 // prefix: the code of the earlier blocks of the chapter that make what this block calls (CodeBlock.findPrefix).
 CodeBlock.isRunnable = function (block, prefix = "") {
@@ -128,7 +136,7 @@ CodeBlock.create = function (block, earlierBlocks = []) {
     const L = SITE.L;
     const prefix = CodeBlock.findPrefix(block, earlierBlocks);
     const runnable = CodeBlock.isRunnable(block, prefix);
-    const language = (block.language == "html" || block.language == "htm") ? "html" : "js";
+    const language = CodeBlock.highlightLanguage(block.language);
     let hasRun = 0;
     let consoleCount = 0;
     let noteShown = 0;

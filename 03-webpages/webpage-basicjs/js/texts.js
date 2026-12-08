@@ -113,7 +113,10 @@ const TEXTS = {
 
         // GET STARTED
         startEyebrow: "GET STARTED",
-        startTitle: "Start in three steps",
+        startTitle: "Start a project",
+        quickTitle: "With one command",
+        quickText: "A folder with your page, every component, the examples, the handbook and the rules for AI coding tools. npm only copies the files: the app has no dependencies and no build step. It needs Node.js 18 or newer.",
+        byHandTitle: "Or by hand, in three steps",
         steps: [
             { title: "Get the basic folder", text: "Copy the basic folder (basic.min.js, basic.min.css and the font folder) next to your page." },
             { title: "Create a page", text: "Load the two files, then your own script. The body stays empty." },
@@ -232,7 +235,10 @@ const TEXTS = {
 
         // GET STARTED
         startEyebrow: "BAŞLAYIN",
-        startTitle: "Üç adımda başlayın",
+        startTitle: "Bir proje başlatın",
+        quickTitle: "Tek komutla",
+        quickText: "Sayfanız, bütün bileşenler, örnekler, el kitabı ve yapay zekâ kodlama araçlarının kuralları tek bir klasörde. npm yalnızca dosyaları kopyalar: uygulamanın bağımlılığı ve derleme adımı yoktur. Node.js 18 veya üstü gerekir.",
+        byHandTitle: "Ya da elle, üç adımda",
         steps: [
             { title: "basic klasörünü alın", text: "basic klasörünü (basic.min.js, basic.min.css ve font klasörü) sayfanızın yanına kopyalayın." },
             { title: "Bir sayfa oluşturun", text: "İki dosyayı, sonra kendi kodunuzu yükleyin. body boş kalır." },

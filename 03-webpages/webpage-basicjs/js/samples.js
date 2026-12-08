@@ -287,6 +287,12 @@ SAMPLES.playground = {
 };
 
 // *** GET STARTED:
+SAMPLES.createCommand = [
+    "npm create basicjs@latest my-app",
+    "cd my-app",
+    "npx serve",
+].join("\n");
+
 SAMPLES.pageTemplate = [
     "<!DOCTYPE html>",
     "<html>",

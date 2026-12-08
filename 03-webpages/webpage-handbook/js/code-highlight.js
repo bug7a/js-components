@@ -76,7 +76,9 @@ CodeHighlight.span = function (type, text) {
 };
 
 CodeHighlight.highlight = function (text, language) {
-    return (language == "html") ? CodeHighlight.html(text) : CodeHighlight.js(text);
+    if (language == "html") return CodeHighlight.html(text);
+    if (language == "text") return CodeHighlight.escape(text); // A command of a terminal: no colors
+    return CodeHighlight.js(text);
 };
 
 // *** JAVASCRIPT:
