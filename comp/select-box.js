@@ -8,6 +8,8 @@ UI COMPONENT TEMPLATE
 - A dropdown select: a field that opens a list (popup) under or above it.
 - Single or multiple selection (multiple: 1). "Select all" and "Clear" for multiple.
 - Search in the list (searchable: "auto" -> when there are more than 8 options). Matches are highlighted.
+- The page searches (onSearch(self, text): a server, a list too big to give): it is called when the list opens and
+  when its search text changes, and the page gives the matches with setOptions() (the box does not search them again).
 - The search box is a SearchInput (comp/search-input.js, with its clear button) when that file is loaded
   before this one (useSearchInput: 1). Its look: style.searchInput (the params of SearchInput). Without it the
   search box is an own input (its look: style.search).
@@ -120,6 +122,7 @@ const SelectBoxDefaults = {
     onChange: function (self) { }, // self.value, self.getSelectedOptions()
     onOpen: function (self) { },
     onClose: function (self) { },
+    onSearch: null, // function (self, text) { } The page searches (a server, a big list): called when the list opens and when its search text changes; the box shows self.options as they are (no search of its own) and the page gives the matches with setOptions(). Searchable then.
     styleName: "light", // "light" ("classic": its old name), "dark", "ozden", "ozdenDark", "minimal", "minimalDark" or a name added to SelectBox.styles
     style: { // Light style package (default)
         field: {
@@ -365,7 +368,9 @@ const SelectBox = function (params = {}) {
         return box.multiple == 1;
     };
 
+    // (onSearch: the page searches, so the box is searchable whatever its options are)
     const isSearchable = function () {
+        if (typeof box.onSearch === "function") return 1;
         if (box.searchable === "auto") return box.options.length > box.autoSearchCount;
         return box.searchable == 1;
     };
@@ -415,7 +420,8 @@ const SelectBox = function (params = {}) {
 
     const getFilteredOptions = function () {
         const text = searchText.trim().toLocaleLowerCase();
-        if (!text) return box.options;
+        // WHY: with onSearch the options are the matches the page found
+        if (!text || typeof box.onSearch === "function") return box.options;
         return box.options.filter(function (option) {
             return (option.label + " " + option.description + " " + option.group).toLocaleLowerCase().includes(text);
         });
@@ -684,7 +690,8 @@ const SelectBox = function (params = {}) {
     const renderItemList = function () {
         if (!box.itemList) createItemList();
         syncListSelection(); // WHY: Also the cursors: the ItemList gives a hand only to a row that can be chosen.
-        box.itemList.search(searchText);
+        // (onSearch: the rows are the matches the page found)
+        box.itemList.search((typeof box.onSearch === "function") ? "" : searchText);
         rows = [];
         box.itemList.forEach(function (item, row) {
             if (row.visible == 1) rows.push({ row: row, option: item.option });
@@ -1205,6 +1212,7 @@ const SelectBox = function (params = {}) {
         searchText = box.searchInput.text;
         renderList();
         box.list.elem.scrollTop = 0;
+        if (typeof box.onSearch === "function") box.onSearch(box, searchText);
     };
 
     // *** PUBLIC FUNCTIONS:
@@ -1243,6 +1251,7 @@ const SelectBox = function (params = {}) {
 
         updateField();
         box.onOpen(box);
+        if (typeof box.onSearch === "function") box.onSearch(box, searchText);
 
     };
 

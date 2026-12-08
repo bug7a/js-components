@@ -270,6 +270,33 @@ test("SelectBox: a search box in a package of SearchInput (ozden) has its look, 
         ozden === "20 / 24 / 0.4 / ozden icon" && classic === "14 / 16 / 0.55 / classic icon", "ozden: " + ozden + ", classic: " + classic);
 });
 
+test("SelectBox: onSearch lets the page search (at open and at each text, its matches shown as given); a click on one chooses it", async function () {
+    const names = ["Ankara", "Berlin", "London", "Roma"];
+    const asked = [];
+    const select = SelectBox({
+        width: 240,
+        options: [],
+        onSearch: function (self, text) {
+            asked.push(text);
+            // (by a rule of the page, not the one of the box: the names that start with the text)
+            const matches = names.filter(function (name) { return name.toLowerCase().startsWith(text.toLowerCase()); });
+            self.setOptions(matches.map(function (name) { return { value: name, label: name, description: "a city" }; }));
+        },
+    });
+    select.open();
+    const shownAtOpen = select.list.elem.innerText.split("\n").filter(function (line) { return names.includes(line); }).join(",");
+    select.searchInput.text = "ro";
+    select.searchInput.inputElement.dispatchEvent(new Event("input", { bubbles: true }));
+    const shownAfterText = select.list.elem.innerText.split("\n").filter(function (line) { return names.includes(line); }).join(",");
+    const row = select.panel.elem.querySelector('[role="option"]');
+    if (row) row.click();
+    const chosen = select.value;
+    select.remove();
+    check("SelectBox onSearch: asked at open and at the text, all its matches shown, one chosen by a click",
+        asked.join("|") == "|ro" && shownAtOpen == "Ankara,Berlin,London,Roma" && shownAfterText == "Roma" && chosen == "Roma",
+        "asked: " + asked.join("|") + ", at open: " + shownAtOpen + ", after ro: " + shownAfterText + ", chosen: " + chosen);
+});
+
 test("SelectBox ozden: the selected row can not be chosen again (no look, the keys skip it, a click does nothing), classic can", async function () {
     const createRowView = function (option) { Label({ text: option.label }); };
     // The mouse on Apple, then on the selected Banana; the arrow down from Apple; a click on Banana.
