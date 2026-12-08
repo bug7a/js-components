@@ -128,8 +128,8 @@ const TEXTS = {
         // WHAT'S NEW
         newsEyebrow: "RELEASE",
         newsTitle: "New in v{version}",
-        newsText: "New since v26.09.18, for cleaner components and fitted pages. One change to check in older pages: since v26.10.25 five helpers are under basic.* (basic.num()…), and the old create* functions are gone.",
-        newsItems: ["basic.uiScale", "basic.scaleStyle()", "basic.applyStylePackage()", "basic.resolveTheme()", "basic.addCss()", "basic.isOn()", "Alpha()", "listenTo()", "onPageResize()", "after() / every()", "own()", "onHoverChange()", "setFocusRing()"],
+        newsText: "New since v26.09.18, for cleaner components, fitted pages and short ways for groups and borders. One change to check in older pages: since v26.10.25 five helpers are under basic.* (basic.num()…), and the old create* functions are gone.",
+        newsItems: ["basic.uiScale", "basic.scaleStyle()", "basic.applyStylePackage()", "basic.resolveTheme()", "basic.addCss()", "basic.isOn()", "Alpha()", "listenTo()", "onPageResize()", "after() / every()", "own()", "onHoverChange()", "setFocusRing()", "stretch: 1", "gap: [x, y]", "border: [0, 0, 0, 1]", "round: [12, 0]", "basic.zIndexAbove()"],
         newsLink: "Release notes",
 
         // COPY
@@ -250,8 +250,8 @@ const TEXTS = {
         // WHAT'S NEW
         newsEyebrow: "SÜRÜM",
         newsTitle: "v{version} ile gelenler",
-        newsText: "v26.09.18'den bu yana gelenler: daha temiz bileşenler ve page.fit ile sığdırılan sayfalar için. Eski sayfalarda bakılacak tek değişiklik: v26.10.25 ile beş yardımcı basic.* altına taşındı (basic.num()…), eski create* fonksiyonları kaldırıldı.",
-        newsItems: ["basic.uiScale", "basic.scaleStyle()", "basic.applyStylePackage()", "basic.resolveTheme()", "basic.addCss()", "basic.isOn()", "Alpha()", "listenTo()", "onPageResize()", "after() / every()", "own()", "onHoverChange()", "setFocusRing()"],
+        newsText: "v26.09.18'den bu yana gelenler: daha temiz bileşenler, page.fit ile sığdırılan sayfalar ve gruplar ile kenarlıklar için kısa yollar. Eski sayfalarda bakılacak tek değişiklik: v26.10.25 ile beş yardımcı basic.* altına taşındı (basic.num()…), eski create* fonksiyonları kaldırıldı.",
+        newsItems: ["basic.uiScale", "basic.scaleStyle()", "basic.applyStylePackage()", "basic.resolveTheme()", "basic.addCss()", "basic.isOn()", "Alpha()", "listenTo()", "onPageResize()", "after() / every()", "own()", "onHoverChange()", "setFocusRing()", "stretch: 1", "gap: [x, y]", "border: [0, 0, 0, 1]", "round: [12, 0]", "basic.zIndexAbove()"],
         newsLink: "Sürüm notları",
 
         // COPY
