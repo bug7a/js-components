@@ -736,6 +736,25 @@ test("ScrollBar: the bar follows a content that grows with no change of its DOM:
     box.remove();
 });
 
+test("ScrollBar: 1 px more than the box is not a scroll (the rounding of a zoomed page): no bar; 3 px more is one", async function () {
+    const box = Box(0, 0, 100, 200, { scrollY: 1 });
+    const bar = ScrollBar({ scrollableBox: box });
+    const block = document.createElement("div");
+    block.style.height = "201px";
+    box.elem.appendChild(block);
+    await wait(50);
+    bar.refreshScroll();
+    const isHiddenAtOne = (bar.boxScrollBarTop.visible != 1);
+    block.style.height = "203px";
+    await wait(50);
+    bar.refreshScroll();
+    const isShownAtThree = (bar.boxScrollBarTop.visible == 1);
+    check("ScrollBar: 1 px more than the box is not a scroll (the rounding of a zoomed page): no bar; 3 px more is one",
+        isHiddenAtOne && isShownAtThree, [isHiddenAtOne, isShownAtThree].join(" | "));
+    bar.remove();
+    box.remove();
+});
+
 // *** ACCORDION (comp/accordion.js)
 
 test("Accordion: a click and the keys open and close, onToggle says which; a disabled section does not; silent", async function () {

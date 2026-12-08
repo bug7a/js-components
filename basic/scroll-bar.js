@@ -165,6 +165,10 @@ const ScrollBar = function (params = {}) {
 
     // --- Bar geometry ---
 
+    // WHY: on a zoomed page (a text size of 125 %) a box of 419.5 px gives clientHeight 419 and scrollHeight 420 with
+    //      nothing under its content (WebKit rounds the two in different ways): 1 px more is not a scroll
+    const ROUNDING_PX = 1;
+
     // Bir barın uzunluğunu ve konumunu hesapla. Görünür olduysa 1 döner.
     const _layoutBar = function (isVertical) {
 
@@ -183,7 +187,7 @@ const ScrollBar = function (params = {}) {
         // Kaydırma yok ise gizle.
         // WHY: clientLen / scrollLen 0 olabiliyor (görünmeyen kutu). Bölme NaN üretip
         //      style e "NaNpx" yazıyordu.
-        if (!canScroll || clientLen <= 0 || scrollLen <= 0 || maxScroll <= 0 || trackLen < box.bar_minLength) {
+        if (!canScroll || clientLen <= 0 || scrollLen <= 0 || maxScroll <= ROUNDING_PX || trackLen < box.bar_minLength) {
             bar.visible = 0;
             return 0;
         }
