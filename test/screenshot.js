@@ -39,6 +39,7 @@ Options:
                       not true: an error (exit code 1), and the picture shows where the page stopped
     --click "text"    a click of the mouse on the element that shows this text (or has it as its aria-label, title or
                       placeholder), in the page or in one of its iframes of the same origin, brought into the window
+    --double-click "text"  the same, two clicks (a cell of a table that opens with a double-click)
     --type "text"     types the text with the keyboard into the field that has the focus (a --click on it before)
                       --click and --type run after --run, one after the other in the order they are given
     --clip "x"        only this part: a basic.js expression (BasicDesigner.ui.pageMenu, a box or its elem, or a list
@@ -481,7 +482,8 @@ const takePicture = async function (browser, url, options) {
                 log.push({ isError: true, text: "CLICK: nothing shows the text or the label \"" + action.text + "\"" });
                 continue;
             }
-            await page.mouse.click(point.x, point.y);
+            // WHY count: puppeteer sends two clicks one after the other, so the page gets its dblclick too
+            await page.mouse.click(point.x, point.y, { count: action.count });
             await sleep(options.wait);
         }
 
@@ -633,7 +635,8 @@ const readOptions = function (args) {
         else if (arg === "--init") options.init = args[++i];
         else if (arg === "--wait-for") options.waitFor = args[++i];
         else if (arg === "--run") options.run = args[++i];
-        else if (arg === "--click") options.actions.push({ kind: "click", text: args[++i] });
+        else if (arg === "--click") options.actions.push({ kind: "click", text: args[++i], count: 1 });
+        else if (arg === "--double-click") options.actions.push({ kind: "click", text: args[++i], count: 2 });
         else if (arg === "--type") options.actions.push({ kind: "type", text: args[++i] });
         else if (arg === "--clip") options.clips.push(args[++i]);
         else if (arg === "--clip-text") options.clips.push({ text: args[++i] });
