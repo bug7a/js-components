@@ -79,14 +79,16 @@
             code: { keyword: "#D7A2E8", string: "#8FD694", number: "#F0B56A", comment: "#8D939B", builtin: "#6FC6CD" },
         };
 
-        // A THIRD THEME, not in the app yet: minimalDark with color only where it means something. The components take
-        // the accent through MinimalAccent (ink: the selected row and tab, the main button, a checked box, the edge of
-        // a field while typing); the ground stays the one of minimalDark, so the dialogs and the menus of the components
-        // match the window. The meaning colors are the app's own (meaning); the yellow, green and red of a change, a
-        // new row and an error stay only for the state. Every color reads on the ground (5.6:1 to 11.2:1).
+        // A THIRD THEME, not in the app yet: a night blue ground in place of the black of minimalDark, and color only
+        // where it means something. The side is a tone darker than the main part. The components take the accent
+        // through MinimalAccent (ink: the selected row and tab, the main button, a checked box, the edge of a field
+        // while typing); their dialogs and menus need the night blue ground too (MinimalAccent gives only the ink). The
+        // meaning colors are the app's own (meaning); the yellow, green and red of a change, a new row and an error stay
+        // only for the state. Every color reads on the three grounds (the faint text 4.67:1 on the title bar at least).
         const COLOR_DARK = {
-            name: "colorDark (new: minimalDark + meaning)",
-            ground: "#1A1A19",
+            name: "colorDark (new: night blue ground + meaning)",
+            ground: "#161B27", // night blue, medium (between #191C24 and #121A2B)
+            sideGround: "#121722", // the side (the tree): a tone darker, so the main part comes forward
             text: White(0.88),
             softText: White(0.55),
             faintText: White(0.48),
@@ -102,7 +104,7 @@
             grid: White(0.07),
             cover: Black(0.6),
             frame: White(0.2),
-            titleBar: "#2B2B29",
+            titleBar: "#1E2433", // a tone lighter (on macOS a transparent title bar takes it; Windows draws its own)
             changed: "rgba(241, 199, 74, 0.2)",
             changedDot: "#F1C74A",
             ok: "#7FE3B5",
@@ -456,7 +458,7 @@
 
         // GROUP: A filter field over the tree of the databases (TreeView minimal)
         const drawSide = function (screen, theme, height) {
-            const side = VGroup({ width: SIDE.width, height: height, align: "left top", gap: SIDE.gap, padding: SIDE.padding });
+            const side = VGroup({ width: SIDE.width, height: height, align: "left top", gap: SIDE.gap, padding: SIDE.padding, color: theme.sideGround || "transparent" });
             side.css = lineAt("Right", theme);
                 if (screen.isEmpty) {
                     drawCaption("CONNECTIONS", theme);
@@ -799,6 +801,10 @@
 
         // The rows of the card: a color of the theme, what it says, a value drawn in it
         const MEANING_ROWS = [
+            { group: "Ground (night blue, medium)" },
+            { color: "ground", name: "The main part: the tabs, the rows, the code", sample: "#161B27", hasEdge: 1 },
+            { color: "sideGround", name: "The side: the tree (a tone darker)", sample: "#121722", hasEdge: 1 },
+            { color: "titleBar", name: "The title bar (a tone lighter)", sample: "#1E2433", hasEdge: 1 },
             { group: "Meaning (colorDark only)" },
             { color: "meaning.number", name: "A number", sample: "1,284" },
             { color: "meaning.date", name: "A date or a time", sample: "2026-11-02 09:14:00" },
@@ -841,10 +847,11 @@
         const drawMeaningRow = function (row, theme) {
             const color = getThemeColor(theme, row.color);
             const group = HGroup({ width: "100%", height: MEANING.rowHeight, align: "left center", gap: 10, padding: [8, 0] });
-                drawDot(color, MEANING.dotSize);
+                const dot = drawDot(color, MEANING.dotSize);
+                if (row.hasEdge) dot.props({ border: SIZE.line, borderColor: theme.lineHover });
                 Label({ width: MEANING.nameWidth, text: row.name, fontSize: SIZE.text, textColor: theme.text, ellipsis: 1 });
                 if (row.icon) drawIcon(row.icon, color);
-                if (row.sample) Label({ text: row.sample, fontSize: SIZE.text, fontFamily: FONT.code, textColor: color, css: { fontStyle: row.isSlanted ? "italic" : "normal", whiteSpace: "nowrap" } });
+                if (row.sample) Label({ text: row.sample, fontSize: SIZE.text, fontFamily: FONT.code, textColor: row.hasEdge ? theme.softText : color, css: { fontStyle: row.isSlanted ? "italic" : "normal", whiteSpace: "nowrap" } });
             endGroup();
             return group;
         };
