@@ -564,6 +564,7 @@ test("MinimalAccent: the minimal packages in a color of the page; minimal stays 
     const look = MinimalAccent.addPackages("minimalTestBlue", BLUE);
     MinimalAccent.addPackages("minimalTestYellow", "#F5C400");
     check("MinimalAccent: it returns the names of the two packages", look.light === "minimalTestBlue" && look.dark === "minimalTestBlueDark", JSON.stringify(look));
+    check("MinimalAccent: it finds a component without Function() or eval (a strict Content Security Policy, as of a Tauri app, refuses them)", MinimalAccent.findComponent("DataTable") === DataTable && MinimalAccent.findComponent("Tooltip") === Tooltip && MinimalAccent.findComponent("Nothing") === null && !/Function\(|eval\(/.test(MinimalAccent.findComponent.toString()), String(MinimalAccent.findComponent));
     check("MinimalAccent: the ink of a toggle is the color; minimal keeps its ink", Toggle.styles.minimalTestBlue.buttonStyle.selectedColor === BLUE && Toggle.styles.minimal.buttonStyle.selectedColor === "#1F1F1F", Toggle.styles.minimalTestBlue.buttonStyle.selectedColor);
     const darkInk = Toggle.styles.minimalTestBlueDark.buttonStyle.selectedColor;
     const darkContrast = MinimalAccent.contrast(MinimalAccent.toRgb(darkInk), MinimalAccent.toRgb("#1A1A19"));

@@ -47,14 +47,54 @@ SPDX-License-Identifier: Apache-2.0
 
 const MinimalAccent = {};
 
-// The components that have minimal packages, by name: one that is not loaded is skipped.
-MinimalAccent.COMPONENTS = [
-    "Accordion", "ChatView", "CheckBox", "CodeEditor", "ContextMenu", "DataTable", "Dialog", "TextField", "ItemList",
-    "JsonEditor", "LoadingScreen", "MenuBar", "ProgressBar", "RadioButton", "RangeSlider", "ScrollArea", "SearchInput",
-    "SelectBox", "ColorPicker", "DatePicker", "FilePicker", "TimePicker", "SidePanel", "Slider", "SliderField",
-    "SmartTable", "Splitter", "StatusBar", "StepBar", "Stepper", "Tabs", "TagInput", "TimeLine", "Toggle", "ToolBar",
-    "TreeView",
-];
+// The components that have minimal packages: a function for each gives it, or null when it is not loaded (it is
+// skipped). WHY a function written for each name: the components are top-level "const" (const Toggle =
+// function...), so they are not on window, and a page with a strict Content Security Policy (a Tauri app) refuses
+// Function() and eval, which could reach them by a name.
+MinimalAccent.COMPONENTS = {
+    Accordion: () => ((typeof Accordion !== "undefined") ? Accordion : null),
+    ChatView: () => ((typeof ChatView !== "undefined") ? ChatView : null),
+    CheckBox: () => ((typeof CheckBox !== "undefined") ? CheckBox : null),
+    CodeEditor: () => ((typeof CodeEditor !== "undefined") ? CodeEditor : null),
+    ContextMenu: () => ((typeof ContextMenu !== "undefined") ? ContextMenu : null),
+    DataTable: () => ((typeof DataTable !== "undefined") ? DataTable : null),
+    Dialog: () => ((typeof Dialog !== "undefined") ? Dialog : null),
+    TextField: () => ((typeof TextField !== "undefined") ? TextField : null),
+    ItemList: () => ((typeof ItemList !== "undefined") ? ItemList : null),
+    JsonEditor: () => ((typeof JsonEditor !== "undefined") ? JsonEditor : null),
+    LoadingScreen: () => ((typeof LoadingScreen !== "undefined") ? LoadingScreen : null),
+    MenuBar: () => ((typeof MenuBar !== "undefined") ? MenuBar : null),
+    ProgressBar: () => ((typeof ProgressBar !== "undefined") ? ProgressBar : null),
+    RadioButton: () => ((typeof RadioButton !== "undefined") ? RadioButton : null),
+    RangeSlider: () => ((typeof RangeSlider !== "undefined") ? RangeSlider : null),
+    ScrollArea: () => ((typeof ScrollArea !== "undefined") ? ScrollArea : null),
+    SearchInput: () => ((typeof SearchInput !== "undefined") ? SearchInput : null),
+    SelectBox: () => ((typeof SelectBox !== "undefined") ? SelectBox : null),
+    ColorPicker: () => ((typeof ColorPicker !== "undefined") ? ColorPicker : null),
+    DatePicker: () => ((typeof DatePicker !== "undefined") ? DatePicker : null),
+    FilePicker: () => ((typeof FilePicker !== "undefined") ? FilePicker : null),
+    TimePicker: () => ((typeof TimePicker !== "undefined") ? TimePicker : null),
+    SidePanel: () => ((typeof SidePanel !== "undefined") ? SidePanel : null),
+    Slider: () => ((typeof Slider !== "undefined") ? Slider : null),
+    SliderField: () => ((typeof SliderField !== "undefined") ? SliderField : null),
+    SmartTable: () => ((typeof SmartTable !== "undefined") ? SmartTable : null),
+    Splitter: () => ((typeof Splitter !== "undefined") ? Splitter : null),
+    StatusBar: () => ((typeof StatusBar !== "undefined") ? StatusBar : null),
+    StepBar: () => ((typeof StepBar !== "undefined") ? StepBar : null),
+    Stepper: () => ((typeof Stepper !== "undefined") ? Stepper : null),
+    Tabs: () => ((typeof Tabs !== "undefined") ? Tabs : null),
+    TagInput: () => ((typeof TagInput !== "undefined") ? TagInput : null),
+    TimeLine: () => ((typeof TimeLine !== "undefined") ? TimeLine : null),
+    Toggle: () => ((typeof Toggle !== "undefined") ? Toggle : null),
+    ToolBar: () => ((typeof ToolBar !== "undefined") ? ToolBar : null),
+    TreeView: () => ((typeof TreeView !== "undefined") ? TreeView : null),
+};
+// The others that take the color (their looks, tones and themes)
+MinimalAccent.OTHERS = {
+    SmartButton: () => ((typeof SmartButton !== "undefined") ? SmartButton : null),
+    Toast: () => ((typeof Toast !== "undefined") ? Toast : null),
+    Tooltip: () => ((typeof Tooltip !== "undefined") ? Tooltip : null),
+};
 MinimalAccent.WHITE = "#FFFFFF";
 MinimalAccent.DARK_GROUND = "#1A1A19"; // the ground of a dark minimal window, and the dark text on a light color
 MinimalAccent.READABLE_CONTRAST = 4.5; // WCAG for a text
@@ -74,7 +114,7 @@ MinimalAccent.addPackages = function (name, color, darkColor = "", darkGround = 
     const ground = darkGround || MinimalAccent.DARK_GROUND;
     const lightInk = MinimalAccent.createInk(color, "light");
     const darkInk = MinimalAccent.createInk(darkColor || MinimalAccent.lightenForDarkGround(color, ground), "dark");
-    for (const componentName of MinimalAccent.COMPONENTS) {
+    for (const componentName of Object.keys(MinimalAccent.COMPONENTS)) {
         const component = MinimalAccent.findComponent(componentName);
         if (!component || !component.styles || !component.styles.minimal) continue;
         component.styles[names.light] = MinimalAccent.createPackage(component, "light", lightInk, names, ground);
@@ -113,11 +153,10 @@ MinimalAccent.lightenForDarkGround = function (color, darkGround = MinimalAccent
 
 // *** PRIVATE FUNCTIONS:
 
-// A component by its name, or null when it is not loaded.
-// WHY Function(): the components are top-level "const" (const Toggle = function...), so they are not on window; only
-//      the fixed names of this file go in.
+// A component of COMPONENTS or OTHERS by its name, or null when it is not loaded.
 MinimalAccent.findComponent = function (name) {
-    return Function("return (typeof " + name + " !== \"undefined\") ? " + name + " : null;")();
+    const find = MinimalAccent.COMPONENTS[name] || MinimalAccent.OTHERS[name];
+    return find ? find() : null;
 };
 
 MinimalAccent.createPackage = function (component, theme, ink, names, darkGround) {
