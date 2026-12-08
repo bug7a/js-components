@@ -996,7 +996,7 @@ Dialog.createMinimalStyle = function (colors) {
         status: { fontSize: 12, errorColor: colors.danger, infoColor: colors.softText, successColor: colors.success },
         footer: { color: "transparent", lineColor: "transparent", padding: [16, 14], gap: 8, buttonHeight: 28, iconButtonWidth: 28 },
         fieldStyleName: colors.fieldName,
-        scrollBar: { bar_color: colors.text, bar_mouseOverColor: colors.text, bar_width: 3, bar_mouseOverWidth: 4, showDots: 0 },
+        scrollBar: { bar_color: colors.text, bar_mouseOverColor: colors.text, bar_width: 3, bar_mouseOverWidth: 10, bar_wideHitArea: 1, showGrip: 1, bar_gripColor: colors.ground, showDots: 0 },
         centered: {
             iconArea: { height: 76, color: colors.ground, round: 4 },
             iconCircle: { size: 56, color: colors.iconCircle },

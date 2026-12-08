@@ -1665,7 +1665,7 @@ DataTable.createMinimalStyle = function (colors) {
         sortIcon: { size: 14, opacity: 0.3, activeOpacity: 1, invert: colors.invertIcons },
         row: { padding: [10, 5], fontSize: 13, textColor: colors.text, fontFamily: "opensans", oddColor: colors.ground, evenColor: colors.ground, hoverColor: colors.hover, selectedColor: colors.selected, lineColor: colors.track },
         empty: { fontSize: 12, textColor: colors.softText, top: 30 },
-        scrollBar: { neverHide: 0, showDots: 0, bar_color: colors.scrollBar, bar_mouseOverColor: colors.scrollBar, bar_width: 3 },
+        scrollBar: { neverHide: 0, showDots: 0, bar_color: colors.scrollBar, bar_mouseOverColor: colors.scrollBar, bar_width: 3, bar_mouseOverWidth: 10, bar_wideHitArea: 1, showGrip: 1, bar_gripColor: colors.ground },
     };
 };
 DataTable.MINIMAL_COLORS = {

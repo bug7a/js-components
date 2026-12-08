@@ -212,6 +212,7 @@ const JsonEditorDefaults = {
             thumb: "#8A8A8A", // Behind a small picture: black and white icons both show on it
             scrollBar: Black(0.2),
             scrollBarHover: Black(0.35),
+            scrollBarGrip: "", // Three lines on the thumb under the mouse ("": none)
             placeholder: Black(0.38),
         },
         fontSize: 12,
@@ -220,6 +221,9 @@ const JsonEditorDefaults = {
         codeFontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace',
         rowHeight: 30,
         headHeight: 32,
+        scrollBarSize: 10,
+        scrollBarInset: 2, // The clear room at each side of the thumb (scrollBarHoverInset: under the mouse)
+        scrollBarHoverInset: 2,
         popupShadow: "0 6px 18px rgba(0, 0, 0, 0.18)", // The field of a new name
         searchStyleName: "ozden", // The package of the search (SearchInput.styles)
         search: { // Over that package
@@ -2357,15 +2361,23 @@ const JsonEditor = function (params = {}) {
         " resize: none; background: transparent; color: var(--json-editor-text); caret-color: var(--json-editor-text);" +
         " font-family: inherit; line-height: 18px; pointer-events: auto; user-select: text; -webkit-user-select: text; }" +
         ".json-editor-field::placeholder { color: var(--json-editor-placeholder); }" +
-        ".json-editor-scroll::-webkit-scrollbar { width: 10px; height: 10px; }" +
-        ".json-editor-scroll::-webkit-scrollbar-thumb { background: var(--json-editor-bar); border-radius: 6px; border: 2px solid transparent; background-clip: padding-box; }" +
-        ".json-editor-scroll::-webkit-scrollbar-thumb:hover { background: var(--json-editor-bar-hover); border: 2px solid transparent; background-clip: padding-box; }" +
+        ".json-editor-scroll::-webkit-scrollbar { width: var(--json-editor-bar-size); height: var(--json-editor-bar-size); }" +
+        ".json-editor-scroll::-webkit-scrollbar-thumb { background-color: var(--json-editor-bar); border-radius: 6px; border: var(--json-editor-bar-inset) solid transparent;" +
+        " background-clip: padding-box; background-repeat: no-repeat; background-position: center; }" +
+        ".json-editor-scroll::-webkit-scrollbar-thumb:hover, .json-editor-scroll::-webkit-scrollbar-thumb:active { background-color: var(--json-editor-bar-hover); border-width: var(--json-editor-bar-hover-inset); }" +
+        ".json-editor-scroll::-webkit-scrollbar-thumb:vertical:hover, .json-editor-scroll::-webkit-scrollbar-thumb:vertical:active { background-image: var(--json-editor-bar-grip-v); }" +
+        ".json-editor-scroll::-webkit-scrollbar-thumb:horizontal:hover, .json-editor-scroll::-webkit-scrollbar-thumb:horizontal:active { background-image: var(--json-editor-bar-grip-h); }" +
         ".json-editor-scroll::-webkit-scrollbar-corner { background: transparent; }" +
         ".json-editor-color { position: absolute; width: 1px; height: 1px; padding: 0; margin: 0; border: 0; opacity: 0; pointer-events: none; }");
     box.elem.style.setProperty("--json-editor-text", C.text);
     box.elem.style.setProperty("--json-editor-placeholder", C.placeholder);
     box.elem.style.setProperty("--json-editor-bar", C.scrollBar);
     box.elem.style.setProperty("--json-editor-bar-hover", C.scrollBarHover);
+    box.elem.style.setProperty("--json-editor-bar-size", _s.scrollBarSize + "px");
+    box.elem.style.setProperty("--json-editor-bar-inset", _s.scrollBarInset + "px");
+    box.elem.style.setProperty("--json-editor-bar-hover-inset", _s.scrollBarHoverInset + "px");
+    box.elem.style.setProperty("--json-editor-bar-grip-v", JsonEditor.gripImage(C.scrollBarGrip, _s.scrollBarSize - _s.scrollBarHoverInset * 2, 1));
+    box.elem.style.setProperty("--json-editor-bar-grip-h", JsonEditor.gripImage(C.scrollBarGrip, _s.scrollBarSize - _s.scrollBarHoverInset * 2, 0));
 
     content.on("click", onContentClick);
     content.on("mousemove", onContentMove);
@@ -3154,6 +3166,29 @@ JsonEditor.styles = {
 // faint row under the mouse, buttons of lines (Apply is the only filled one: ink), the minimal search and menus.
 // minimalDark: the same on a dark window.
 // WHY opaque fills for the rows: the numbers of the rows stay over the cells when the table moves to the side.
+// The three lines of a thumb under the mouse, as a CSS image: across a vertical bar (≡) or a horizontal one (|||); the
+// same lines as the grip of ScrollBar (half the thickness of the thumb, 1 px, 2 px apart). color "": none.
+JsonEditor.gripImage = function (color, thumbThickness, isVertical) {
+    if (!color) return "none";
+    const LINE_COUNT = 3;
+    const LINE_GAP = 2;
+    const lineLength = Math.max(3, Math.round(thumbThickness * 0.5));
+    const span = LINE_COUNT + (LINE_COUNT - 1) * LINE_GAP;
+    const width = isVertical ? lineLength : span;
+    const height = isVertical ? span : lineLength;
+    let lines = "";
+    for (let i = 0; i < LINE_COUNT; i++) {
+        const along = i * (1 + LINE_GAP);
+        const x = isVertical ? 0 : along;
+        const y = isVertical ? along : 0;
+        const lineWidth = isVertical ? lineLength : 1;
+        const lineHeight = isVertical ? 1 : lineLength;
+        lines += '<rect x="' + x + '" y="' + y + '" width="' + lineWidth + '" height="' + lineHeight + '" fill="' + color + '"/>';
+    }
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '">' + lines + '</svg>';
+    return 'url("data:image/svg+xml;utf8,' + encodeURIComponent(svg) + '")';
+};
+
 JsonEditor.createMinimalStyle = function (colors) {
     return {
         box: { color: colors.ground, border: 1, borderColor: colors.line, round: 4 },
@@ -3187,12 +3222,18 @@ JsonEditor.createMinimalStyle = function (colors) {
             thumb: "#8A8A8A",
             scrollBar: colors.scrollBar,
             scrollBarHover: colors.scrollBarHover,
+            scrollBarGrip: colors.ground,
             placeholder: colors.faintText,
         },
         fontSize: 13,
         headFontSize: 12,
         rowHeight: 28,
         headHeight: 30,
+        // WHY: as the ScrollBar of the minimal components, easy to grab with a mouse: a thumb of 4 px in a strip of 12 px
+        //      that all takes the mouse, 10 px with three lines under it
+        scrollBarSize: 12,
+        scrollBarInset: 4,
+        scrollBarHoverInset: 1,
         popupShadow: "none",
         searchStyleName: colors.minimalName,
         // WHY every key: the keys of the default search (made for its ozden package) would be over the minimal package too.

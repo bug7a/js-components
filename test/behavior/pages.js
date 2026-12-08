@@ -795,6 +795,47 @@ test("ScrollBar: bar_wideHitArea finds the thin bar in its wide area (widens it,
     box.remove();
 });
 
+test("ScrollBar: the minimal packages are easy to grab with a mouse (a wide hit area, the grip in the color of the ground, also on the ground of MinimalAccent); the editors: a strip of 12 px and the grip image; light stays as it was", async function () {
+    const styleOf = function (component, name) {
+        const found = component.styles[name] || {};
+        return found.style || found;
+    };
+    const barComponents = { DataTable, TreeView, ItemList, ScrollArea, SidePanel, Dialog, ChatView, Accordion };
+    const wrongBars = [];
+    Object.keys(barComponents).forEach(function (name) {
+        const light = styleOf(barComponents[name], "minimal").scrollBar;
+        const dark = styleOf(barComponents[name], "minimalDark").scrollBar;
+        const plain = styleOf(barComponents[name], "light").scrollBar || {};
+        const isRight = light.bar_wideHitArea == 1 && light.showGrip == 1 && light.bar_mouseOverWidth == 10
+            && light.bar_gripColor == "#FFFFFF" && dark.bar_gripColor == "#1A1A19" && !plain.bar_wideHitArea;
+        if (!isRight) wrongBars.push(name);
+    });
+
+    const names = MinimalAccent.addPackages("testEasyGrab", "#2F6FED", "", "#161B27");
+    const isOnAccentGround = styleOf(TreeView, names.dark).scrollBar.bar_gripColor == "#161B27"
+        && styleOf(DataTable, names.dark).scrollBar.bar_gripColor == "#161B27";
+
+    const editor = CodeEditor({ left: 0, top: 0, width: 300, height: 200, styleName: "minimal" });
+    const editorStyle = getComputedStyle(editor.elem);
+    const isEditorWide = editorStyle.getPropertyValue("--code-editor-bar-size").trim() == "12px"
+        && editorStyle.getPropertyValue("--code-editor-bar-grip-v").includes("%23FFFFFF");
+    editor.remove();
+    const plainEditor = CodeEditor({ left: 0, top: 0, width: 300, height: 200 });
+    const isPlainEditorAsBefore = getComputedStyle(plainEditor.elem).getPropertyValue("--code-editor-bar-size").trim() == "10px"
+        && getComputedStyle(plainEditor.elem).getPropertyValue("--code-editor-bar-grip-v").trim() == "none";
+    plainEditor.remove();
+
+    const json = JsonEditor({ left: 0, top: 0, width: 300, height: 200, styleName: "minimalDark", value: [{ a: 1 }] });
+    const jsonStyle = getComputedStyle(json.elem);
+    const isJsonWide = jsonStyle.getPropertyValue("--json-editor-bar-size").trim() == "12px"
+        && jsonStyle.getPropertyValue("--json-editor-bar-grip-h").includes("%231A1A19");
+    json.remove();
+
+    check("ScrollBar: the minimal packages are easy to grab with a mouse (a wide hit area, the grip in the color of the ground, also on the ground of MinimalAccent); the editors: a strip of 12 px and the grip image; light stays as it was",
+        wrongBars.length == 0 && isOnAccentGround && isEditorWide && isPlainEditorAsBefore && isJsonWide,
+        ["wrong: " + wrongBars.join(", "), isOnAccentGround, isEditorWide, isPlainEditorAsBefore, isJsonWide].join(" | "));
+});
+
 // *** ACCORDION (comp/accordion.js)
 
 test("Accordion: a click and the keys open and close, onToggle says which; a disabled section does not; silent", async function () {

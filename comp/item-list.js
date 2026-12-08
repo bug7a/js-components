@@ -1798,16 +1798,16 @@ ItemList.createMinimalStyle = function (colors) {
         check: { visible: 1, size: 14, color: "transparent", iconColor: colors.ink, borderColor: "transparent" },
         empty: { fontSize: 12, textColor: colors.softText },
         search: { styleName: colors.searchStyleName, height: 30, padding: [0, 0, 0, 0], color: "transparent", border: 0, round: 0, borderBottomStyle: "1px solid " + colors.line, searchIconLeft: 13 },
-        scrollBar: { bar_color: colors.scrollBar, bar_mouseOverColor: colors.scrollBar, bar_width: 3, bar_mouseOverWidth: 4, showDots: 0 },
+        scrollBar: { bar_color: colors.scrollBar, bar_mouseOverColor: colors.scrollBar, bar_width: 3, bar_mouseOverWidth: 10, bar_wideHitArea: 1, showGrip: 1, bar_gripColor: colors.scrollBarGrip, showDots: 0 },
     };
 };
 ItemList.MINIMAL_COLORS = {
     text: Black(0.85), softText: Black(0.55), faintText: Black(0.54), line: Black(0.2), lineHover: Black(0.45),
-    ink: "#1F1F1F", focus: "#3D8BD9", searchStyleName: "minimal", scrollBar: "#373836",
+    ink: "#1F1F1F", focus: "#3D8BD9", searchStyleName: "minimal", scrollBar: "#373836", scrollBarGrip: "#FFFFFF",
 };
 ItemList.styles.minimal = ItemList.createMinimalStyle(ItemList.MINIMAL_COLORS);
 ItemList.MINIMAL_DARK_COLORS = {
     text: White(0.88), softText: White(0.55), faintText: White(0.48), line: White(0.18), lineHover: White(0.42),
-    ink: "#EDEDEB", focus: "#7FB6DE", searchStyleName: "minimalDark", scrollBar: "#CFCFCD",
+    ink: "#EDEDEB", focus: "#7FB6DE", searchStyleName: "minimalDark", scrollBar: "#CFCFCD", scrollBarGrip: "#1A1A19",
 };
 ItemList.styles.minimalDark = ItemList.createMinimalStyle(ItemList.MINIMAL_DARK_COLORS);

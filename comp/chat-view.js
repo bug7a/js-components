@@ -812,7 +812,7 @@ ChatView.createMinimalStyle = function (colors) {
         },
         empty: { fontSize: 13, textColor: colors.softText },
         focus: { ringColor: colors.focus },
-        scrollBar: { bar_color: colors.scrollBar, bar_mouseOverColor: colors.scrollBar, bar_width: 3, bar_mouseOverWidth: 4, bar_round: 3, showDots: 0 },
+        scrollBar: { bar_color: colors.scrollBar, bar_mouseOverColor: colors.scrollBar, bar_width: 3, bar_mouseOverWidth: 10, bar_wideHitArea: 1, showGrip: 1, bar_gripColor: colors.ground, bar_round: 3, showDots: 0 },
     };
 };
 ChatView.MINIMAL_COLORS = {
