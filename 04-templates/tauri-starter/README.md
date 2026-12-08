@@ -30,6 +30,25 @@ The app is a small file browser. Each of its three parts is one way the page and
 
 A community template: it is not an official project of Tauri.
 
+## A real app built on this plan: Ozden DB
+
+<p align="center">
+  <a href="https://bug7a.github.io/ozden-db/"><img src="https://raw.githubusercontent.com/bug7a/ozden-db/main/docs/images/table-light.png"
+       width="640" alt="The window of Ozden DB: a tree of databases at the left, the rows of a table at the right; a changed cell, a deleted row and a new row wait for Save"></a>
+</p>
+
+[Ozden DB](https://bug7a.github.io/ozden-db/) is a small, free database editor for macOS, Windows and Linux. Its
+[source](https://github.com/bug7a/ozden-db) shows where an app started like this one goes when it grows:
+
+- the window is an OzdenUI page in the minimal look, light and dark: 19 components, one file for each tab and dialog;
+- only `ui/backend.js` calls Rust; in a browser it answers from `ui/sample.js`, so the same page is the live demo of
+  its website;
+- the work is done in a Rust core without Tauri: one driver for each database;
+- the same checks: `cargo test` and a window check of about 200 steps, on Linux, macOS and Windows at every push.
+
+What it taught came back into this template: a smaller `target/` folder, `try-deb.yml`, the password store on Linux
+(handbook 11).
+
 ## What you need (once)
 
 1. **Rust** 1.90 or newer: https://rustup.rs/
