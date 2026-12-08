@@ -17,8 +17,8 @@
         /* Bismillah */
 
         // DRAFT DESIGN of the main window of Ozden DB (__projects/ozden-db: a MySQL editor, Tauri, the minimal theme).
-        // A screen of the app per row, the packages (minimal, minimalDark, and colorDark: a third theme, dark with
-        // meaningful colors) in the columns. Drawn with plain
+        // A screen of the app per row, the packages (minimal, minimalDark, and two dark themes with meaningful colors:
+        // colorDark on night blue, colorWarm on warm brown) in the columns. Drawn with plain
         // basic.js objects (no component here): the window will be made of ToolBar, TreeView, Tabs, DataTable,
         // CodeEditor, Dialog and StatusBar in their minimal packages, so the values below are copies of
         // _designs/minimal-theme.htm; the tokens of the app itself (an unsaved change, a good result, the frame of
@@ -87,6 +87,7 @@
         // only for the state. Every color reads on the three grounds (the faint text 4.67:1 on the title bar at least).
         const COLOR_DARK = {
             name: "colorDark (new: night blue ground + meaning)",
+            groundName: "night blue, medium",
             ground: "#161B27", // night blue, medium (between #191C24 and #121A2B)
             sideGround: "#121722", // the side (the tree): a tone darker, so the main part comes forward
             text: White(0.88),
@@ -119,7 +120,20 @@
             },
         };
 
-        const THEMES = [MINIMAL, MINIMAL_DARK, COLOR_DARK];
+        // A FOURTH THEME, not in the app yet: colorDark on a warm brown ground (the side a tone darker, the title bar a
+        // tone lighter); every other color is the same. Every color reads on the three grounds (the faint text 4.65:1 on
+        // the title bar at least, the accent 8.2:1 on the ground). The orange of a number and the gold of the key are
+        // near the hue of the ground: they stand out less than on night blue.
+        const COLOR_WARM = {
+            ...COLOR_DARK,
+            name: "colorWarm (new: warm brown ground + meaning)",
+            groundName: "warm brown, medium",
+            ground: "#201B15", // warm brown, medium (between #1E1B18 and #231A10)
+            sideGround: "#1A1611", // the side (the tree): a tone darker
+            titleBar: "#2A241C", // a tone lighter
+        };
+
+        const THEMES = [MINIMAL, MINIMAL_DARK, COLOR_DARK, COLOR_WARM];
 
         // The color of a meaning: the theme's own, or the color the minimal themes use for it
         const getMeaningColor = function (theme, kind, minimalColor) {
@@ -255,7 +269,7 @@
 
                 VGroup({ width: "max-content", height: "auto", align: "left top", gap: GRID_GAP, padding: 40, clipContent: 0 });
 
-                    Label({ text: "Ozden DB · draft of the main window (minimal theme; the third column: a dark theme with meaningful colors)", fontSize: 20, fontFamily: FONT.bold, textColor: Black(0.8) });
+                    Label({ text: "Ozden DB · draft of the main window (minimal theme; the third and fourth columns: dark themes with meaningful colors)", fontSize: 20, fontFamily: FONT.bold, textColor: Black(0.8) });
 
                     // GROUP: The names of the packages over their column
                     HGroup({ width: "auto", height: "auto", align: "left top", gap: GRID_GAP });
@@ -265,9 +279,9 @@
                         });
                     endGroup();
 
-                    // GROUP: The colors of the third theme and what each says (the other columns have none)
+                    // GROUP: The colors of the colored themes and what each says (the other columns have none)
                     HGroup({ width: "auto", height: "auto", align: "left top", gap: GRID_GAP, clipContent: 0 });
-                        Label({ width: STATE_WIDTH, text: "colorDark: what each color says", fontSize: 12, textColor: CAPTION_COLOR, lineHeight: "1.45" });
+                        Label({ width: STATE_WIDTH, text: "The colored themes: what each color says", fontSize: 12, textColor: CAPTION_COLOR, lineHeight: "1.45" });
                         THEMES.forEach(function (theme) {
                             if (theme.meaning) drawMeaningCard(theme);
                             if (!theme.meaning) Box({ width: WINDOW.width, height: 1, color: "transparent", position: "relative" });
@@ -624,7 +638,7 @@
             return Label({ text: String(value), fontSize: SIZE.text, textColor: getValueColor(column, theme), ellipsis: 1, css: { minWidth: "0" } });
         };
 
-        // The kind of a column says the color of its values (colorDark); text stays the color of the text
+        // The kind of a column says the color of its values (the colored themes); text stays the color of the text
         const getValueColor = function (column, theme) {
             if (column.isNumber) return getMeaningColor(theme, "number", theme.text);
             if (column.kind == "date") return getMeaningColor(theme, "date", theme.text);
@@ -797,15 +811,15 @@
             return footer;
         };
 
-        // *** THE COLORS OF THE THIRD THEME (a card over its column)
+        // *** THE COLORS OF THE COLORED THEMES (a card over each of their columns)
 
-        // The rows of the card: a color of the theme, what it says, a value drawn in it
+        // The rows of the card: a color of the theme, what it says, a value drawn in it (a ground: its own value)
         const MEANING_ROWS = [
-            { group: "Ground (night blue, medium)" },
-            { color: "ground", name: "The main part: the tabs, the rows, the code", sample: "#161B27", hasEdge: 1 },
-            { color: "sideGround", name: "The side: the tree (a tone darker)", sample: "#121722", hasEdge: 1 },
-            { color: "titleBar", name: "The title bar (a tone lighter)", sample: "#1E2433", hasEdge: 1 },
-            { group: "Meaning (colorDark only)" },
+            { group: "Ground", hasGroundName: 1 },
+            { color: "ground", name: "The main part: the tabs, the rows, the code", isGround: 1 },
+            { color: "sideGround", name: "The side: the tree (a tone darker)", isGround: 1 },
+            { color: "titleBar", name: "The title bar (a tone lighter)", isGround: 1 },
+            { group: "Meaning (the colored themes only)" },
             { color: "meaning.number", name: "A number", sample: "1,284" },
             { color: "meaning.date", name: "A date or a time", sample: "2026-11-02 09:14:00" },
             { color: "meaning.json", name: "A JSON value", sample: '{"vip": true}' },
@@ -832,11 +846,17 @@
             return path.split(".").reduce(function (part, key) { return part[key]; }, theme);
         };
 
+        // "Ground" -> "Ground (warm brown, medium)"
+        const getCardGroupTitle = function (row, theme) {
+            if (!row.hasGroundName) return row.group;
+            return row.group + " (" + theme.groundName + ")";
+        };
+
         // GROUP: A card on the ground of the theme: a row for each color
         const drawMeaningCard = function (theme) {
             const card = VGroup({ width: MEANING.width, height: "auto", align: "left top", gap: 0, padding: MEANING.padding, color: theme.ground, round: WINDOW.round, border: SIZE.line, borderColor: theme.frame });
                 MEANING_ROWS.forEach(function (row) {
-                    if (row.group) drawCaption(row.group.toUpperCase(), theme);
+                    if (row.group) drawCaption(getCardGroupTitle(row, theme).toUpperCase(), theme);
                     if (!row.group) drawMeaningRow(row, theme);
                 });
             endGroup();
@@ -848,10 +868,11 @@
             const color = getThemeColor(theme, row.color);
             const group = HGroup({ width: "100%", height: MEANING.rowHeight, align: "left center", gap: 10, padding: [8, 0] });
                 const dot = drawDot(color, MEANING.dotSize);
-                if (row.hasEdge) dot.props({ border: SIZE.line, borderColor: theme.lineHover });
+                if (row.isGround) dot.props({ border: SIZE.line, borderColor: theme.lineHover });
                 Label({ width: MEANING.nameWidth, text: row.name, fontSize: SIZE.text, textColor: theme.text, ellipsis: 1 });
                 if (row.icon) drawIcon(row.icon, color);
-                if (row.sample) Label({ text: row.sample, fontSize: SIZE.text, fontFamily: FONT.code, textColor: row.hasEdge ? theme.softText : color, css: { fontStyle: row.isSlanted ? "italic" : "normal", whiteSpace: "nowrap" } });
+                if (row.isGround) Label({ text: color, fontSize: SIZE.text, fontFamily: FONT.code, textColor: theme.softText });
+                if (row.sample) Label({ text: row.sample, fontSize: SIZE.text, fontFamily: FONT.code, textColor: color, css: { fontStyle: row.isSlanted ? "italic" : "normal", whiteSpace: "nowrap" } });
             endGroup();
             return group;
         };
