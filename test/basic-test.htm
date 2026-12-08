@@ -53,7 +53,7 @@
         const runTests = async function () {
 
             // *** LIBRARY INFO
-            check("basic.version", basic.version === "26.11.10", basic.version);
+            check("basic.version", basic.version === "26.12.08", basic.version);
             check("basic.library", basic.library === "basic.js", basic.library);
             check("basic.isReady", basic.isReady === 1);
 
@@ -596,6 +596,25 @@
             endGroup();
             check("gap: a number in the props (as before)", numberGroup.elem.style.gap === "9px" && numberGroup.gap === "9px", numberGroup.gap);
             numberGroup.remove();
+
+            // *** v26.12.08: an Input keeps its text in its place on focus, with a border of the page too
+            const ownBorderInput = createIn(page, function () { return Input(0, 0, 200, 40, { border: 1, borderColor: "gray" }); });
+            const plainInput = createIn(page, function () { return Input(0, 50, 200, 40); });
+            const textLeftOf = function (input) {
+                const style = getComputedStyle(input.inputElement);
+                return parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
+            };
+            const ownBefore = textLeftOf(ownBorderInput);
+            const plainBefore = textLeftOf(plainInput);
+            ownBorderInput.inputElement.focus();
+            const ownFocused = textLeftOf(ownBorderInput);
+            plainInput.inputElement.focus();
+            const plainFocused = textLeftOf(plainInput);
+            plainInput.inputElement.blur();
+            check("Input: the text stays in its place on focus, with the border of the page and with the default one",
+                ownBefore === ownFocused && plainBefore === plainFocused, ownBefore + " / " + ownFocused + ", " + plainBefore + " / " + plainFocused);
+            ownBorderInput.remove();
+            plainInput.remove();
 
             // *** v26.11.10: stretch: 1 of a group
             const stretchColumn = createIn(page, function () {
