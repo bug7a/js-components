@@ -27,6 +27,7 @@ const HomeView = {
     items: [],              // { comp, card, view, searchText, state, visible, section }
     sections: [],           // { cat, box, items }
     featured: null,         // { box, grid, items }: öne çıkanlar (listenin başında)
+    madeWith: null,         // { box, card, picture, info }: an app made with these components (over the family)
     contentBoxes: [],       // Genişliği L.content olan gruplar (yeniden boyutlamada güncellenir)
     heroTexts: [],          // Genişliği en fazla 760 olan yazılar
 
@@ -85,6 +86,7 @@ HomeView.build = function () {
 
             endGroup();
 
+            HomeView.createMadeWith();
             HomeView.createFamily();
             HomeView.createFooter();
 
@@ -634,6 +636,225 @@ HomeView.createEmptyState = function () {
 
 };
 
+// *** MADE WITH OZDENUI: an app made with these components (CONFIG.madeWith): its picture, a few lines, the
+// components of its window (each opens its page in this catalog), its live demo and its source.
+HomeView.MADE_WITH_SIDE_BY_SIDE = 860;  // the content width from which the picture and the texts are side by side
+HomeView.MADE_WITH_PICTURE_SHARE = 0.56; // the part of the card the picture takes, side by side
+HomeView.MADE_WITH_CHIPS = 8;            // the components shown by name; the others are counted
+HomeView.MADE_WITH_LOGO = 44;
+HomeView.MADE_WITH_CHIP_HEIGHT = 30;
+
+HomeView.createMadeWith = function () {
+
+    const T = SITE.T;
+    const madeWith = { box: null, card: null, picture: null, info: null };
+
+    madeWith.box = HomeView.startContent({ gap: 16, padding: [0, 20] });
+    that.css = { marginTop: "28px" };
+    that.clipContent = 0;
+
+        // GROUP: Title
+        HGroup({ width: "100%", height: "auto", align: "left center", gap: 10, wrap: 1 });
+
+            SITE.label(T.madeWithTitle, { bold: 1, fontSize: SITE.L.h2, textColor: SITE.INK });
+            SITE.label(T.madeWithNote, { fontSize: 14, textColor: SITE.TEXT_FAINT });
+            that.css = { whiteSpace: "normal" }; // WHY: on a phone it is longer than the screen
+
+        endGroup();
+
+        // GROUP: The card (side by side, or one under the other: HomeView.layoutMadeWith)
+        // WHY stretch: the line between the picture and the texts goes down to the end of the taller one
+        madeWith.card = HGroup({
+            width: "100%",
+            height: "auto",
+            align: "left top",
+            gap: 0,
+            stretch: 1,
+            color: SITE.CARD,
+            round: 14,
+            border: 1,
+            borderColor: SITE.LINE,
+        });
+
+            madeWith.picture = HomeView.createMadeWithPicture();
+            madeWith.info = HomeView.createMadeWithInfo();
+
+        endGroup();
+
+    endGroup();
+
+    HomeView.madeWith = madeWith;
+    HomeView.layoutMadeWith();
+
+};
+
+// ICON: The picture of the app, a link to its website
+HomeView.createMadeWithPicture = function () {
+
+    const app = CONFIG.madeWith;
+
+    const picture = Icon({ width: app.pictureWidth, height: app.pictureHeight, color: "#FFFFFF" });
+    picture.load(app.pictureFile);
+    picture.alt = SITE.T.madeWithAlt;
+    picture.imageFit = "cover";
+    picture.css = { flexShrink: "0" };
+    HomeView.makeLink(picture, SITE.T.madeWithDemoHint, function () { HomeView.openAddress(app.siteURL); });
+
+    return picture;
+
+};
+
+// GROUP: The name of the app, its lines, its components and its buttons
+HomeView.createMadeWithInfo = function () {
+
+    const app = CONFIG.madeWith;
+    const T = SITE.T;
+    const restCount = app.components.length - HomeView.MADE_WITH_CHIPS;
+
+    const info = VGroup({ width: "100%", height: "auto", align: "left top", gap: 14, padding: SITE.L.mobile ? 18 : 28 });
+    info.css = { minWidth: "0" };
+
+        // GROUP: Logo and name
+        HGroup({ width: "100%", height: "auto", align: "left center", gap: 12 });
+
+            Icon({ width: HomeView.MADE_WITH_LOGO, height: HomeView.MADE_WITH_LOGO, color: "transparent" });
+            that.load(app.logoFile);
+            that.alt = "";
+            that.css = { flexShrink: "0" };
+
+            VGroup({ width: "auto", height: "auto", align: "left top", gap: 2 });
+            that.css = { flex: "1 1 0", minWidth: "0" }; // WHY: the room beside the logo, so its lines wrap on a phone
+
+                SITE.label(app.name, { bold: 1, fontSize: 20, textColor: SITE.INK });
+                SITE.label(T.madeWithKind, { fontSize: 13, textColor: SITE.TEXT_FAINT });
+                that.css = { whiteSpace: "normal" };
+
+            endGroup();
+
+        endGroup();
+
+        SITE.text(T.madeWithText, "100%", 15);
+
+        SITE.label(T.madeWithUses.replace("{count}", app.components.length), { fontSize: 13, textColor: SITE.TEXT_FAINT });
+        that.css = { whiteSpace: "normal" };
+
+        // GROUP: The components, each a link to its page here
+        HGroup({ width: "100%", height: "auto", align: "left center", gap: 6, wrap: 1 });
+        that.clipContent = 0;
+
+            app.components.slice(0, HomeView.MADE_WITH_CHIPS).forEach(function (key) {
+                HomeView.createComponentChip(key);
+            });
+            if (restCount > 0) {
+                SITE.label(T.madeWithMore.replace("{count}", restCount), { fontSize: 13, textColor: SITE.TEXT_FAINT });
+                that.css = { marginLeft: "4px" };
+            }
+
+        endGroup();
+
+        // GROUP: Buttons
+        HGroup({ width: "100%", height: "auto", align: "left center", gap: 10, wrap: 1 });
+        that.css = { marginTop: "6px" };
+        that.clipContent = 0;
+
+            SITE.button({
+                text: T.madeWithDemo,
+                icon: "open",
+                kind: "dark",
+                hint: T.madeWithDemoHint,
+                onClick: function () { HomeView.openAddress(app.siteURL); },
+            });
+
+            SITE.button({
+                text: T.madeWithSource,
+                icon: "github",
+                kind: "ghost",
+                onClick: function () { HomeView.openAddress(app.sourceURL); },
+            });
+
+        endGroup();
+
+    endGroup();
+
+    return info;
+
+};
+
+// GROUP: The name of a component of the app; it opens its page in this catalog
+HomeView.createComponentChip = function (key) {
+
+    const comp = CATALOG.find(key);
+    if (!comp) return null;
+
+    const chip = HGroup({
+        width: "auto",
+        height: HomeView.MADE_WITH_CHIP_HEIGHT,
+        align: "center center",
+        padding: [12, 0],
+        color: SITE.CARD,
+        round: 100,
+        border: 1,
+        borderColor: SITE.LINE,
+    });
+    chip.css = { flexShrink: "0" };
+
+        SITE.label(comp.name, { fontSize: 13, textColor: SITE.TEXT });
+
+    endGroup();
+
+    chip.setMotion("background-color 0.15s, border-color 0.15s");
+    chip.on("mouseenter", function () {
+        chip.color = SITE.BG;
+        chip.borderColor = SITE.LINE_STRONG;
+    });
+    chip.on("mouseleave", function () {
+        chip.color = SITE.CARD;
+        chip.borderColor = SITE.LINE;
+    });
+    HomeView.makeLink(chip, comp.name + " – " + SITE.T.openExample, function () { SiteApp.openComponent(key); });
+
+    return chip;
+
+};
+
+// A box that works as a link: the mouse, the Enter key and a screen reader
+HomeView.makeLink = function (box, label, open) {
+
+    box.role = "link";
+    box.aria = { label: label };
+    box.tabIndex = 0;
+    box.cursor = "pointer";
+    box.setFocusRing();
+    box.on("click", open);
+    box.on("keydown", function (self, event) {
+        if (event.key == "Enter") open();
+    });
+
+};
+
+HomeView.openAddress = function (url) {
+    window.open(url, "_blank", "noopener");
+};
+
+// Side by side on a wide screen, the picture over the texts on a narrow one; the picture keeps its ratio
+HomeView.layoutMadeWith = function () {
+
+    const madeWith = HomeView.madeWith;
+    const app = CONFIG.madeWith;
+    const isSideBySide = (SITE.L.content >= HomeView.MADE_WITH_SIDE_BY_SIDE);
+    const innerWidth = SITE.L.content - 2; // WHY: the border of the card takes 1 px at each side
+    const pictureWidth = isSideBySide ? Math.round(innerWidth * HomeView.MADE_WITH_PICTURE_SHARE) : innerWidth;
+    const line = "1px solid " + SITE.LINE;
+
+    madeWith.card.flow = isSideBySide ? "horizontal" : "vertical";
+    madeWith.picture.width = pictureWidth;
+    madeWith.picture.height = Math.round(pictureWidth * app.pictureHeight / app.pictureWidth);
+    madeWith.info.width = isSideBySide ? "auto" : "100%";
+    // WHY flex only side by side: in a column, a basis of 0 would leave the texts no height
+    madeWith.info.css = isSideBySide ? { flex: "1 1 0", borderLeft: line, borderTop: "none" } : { flex: "0 0 auto", borderLeft: "none", borderTop: line };
+
+};
+
 // *** FAMILY: the logos of the family of OzdenUI in rows of three (two on a phone), each a link to its site (this site
 // is not a link). The sites of the family have the same strip (their js/sections/family.js).
 // WHY over the footer and not in it: the footer has its own words, and a line of links there left them no room.
@@ -794,6 +1015,7 @@ HomeView.applyFilter = function () {
     // Öne çıkanlar: sadece "Tümü" sekmesinde ve arama yokken.
     // WHY: they are in their categories too; with a search or a category every component is shown once
     HomeView.featured.box.visible = (!query && HomeView.category == "all") ? 1 : 0;
+    HomeView.madeWith.box.visible = (!query && HomeView.category == "all") ? 1 : 0;
 
 };
 
@@ -926,6 +1148,7 @@ HomeView.relayout = function () {
         section.grid.gap = L.gap;
     });
     HomeView.featured.grid.gap = L.gap;
+    HomeView.layoutMadeWith();
 
     HomeView.items.forEach(function (item) {
         item.card.width = L.cardWidth;

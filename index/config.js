@@ -50,6 +50,24 @@ const CONFIG = {
     // Saniye. Bu sürede yüklenmeyen önizleme bırakılır, sıradaki başlar.
     previewTimeout: 15,
 
+    // *** MADE WITH OZDENUI:
+    // An app made with these components, on the home page over the family strip (HomeView.createMadeWith).
+    madeWith: {
+        name: "Ozden DB",
+        pictureFile: "index/made-with/ozden-db.png", // the README picture of Ozden DB
+        pictureWidth: 1100,
+        pictureHeight: 700,
+        logoFile: "index/made-with/ozden-db-logo.png",
+        siteURL: "https://bug7a.github.io/ozden-db/", // its website, with a live demo of its real window
+        sourceURL: "https://github.com/bug7a/ozden-db",
+        // The components of its window (ui/comp/_sources.txt of Ozden DB); the first ones are shown
+        components: [
+            "data-table", "code-editor", "tree-view", "tabs", "dialog", "context-menu", "json-editor", "splitter",
+            "status-bar", "select-box", "smart-button", "check-box", "search-input", "tooltip", "text-field",
+            "text-area-field", "password-field", "scrolling-text", "loading-screen",
+        ],
+    },
+
     // *** DETAIL VIEW:
     // Canlı örneğin genişliği (ekranın yüzdesi). Aradaki çizgi sürüklenerek değiştirilebilir.
     splitRatio: 0.5,
