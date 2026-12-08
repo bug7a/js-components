@@ -17,7 +17,8 @@
         /* Bismillah */
 
         // DRAFT DESIGN of the main window of Ozden DB (__projects/ozden-db: a MySQL editor, Tauri, the minimal theme).
-        // A screen of the app per row, the two packages (minimal, minimalDark) in the columns. Drawn with plain
+        // A screen of the app per row, the packages (minimal, minimalDark, and colorDark: a third theme, dark with
+        // meaningful colors) in the columns. Drawn with plain
         // basic.js objects (no component here): the window will be made of ToolBar, TreeView, Tabs, DataTable,
         // CodeEditor, Dialog and StatusBar in their minimal packages, so the values below are copies of
         // _designs/minimal-theme.htm; the tokens of the app itself (an unsaved change, a good result, the frame of
@@ -78,7 +79,51 @@
             code: { keyword: "#D7A2E8", string: "#8FD694", number: "#F0B56A", comment: "#8D939B", builtin: "#6FC6CD" },
         };
 
-        const THEMES = [MINIMAL, MINIMAL_DARK];
+        // A THIRD THEME, not in the app yet: minimalDark with color only where it means something. The components take
+        // the accent through MinimalAccent (ink: the selected row and tab, the main button, a checked box, the edge of
+        // a field while typing); the ground stays the one of minimalDark, so the dialogs and the menus of the components
+        // match the window. The meaning colors are the app's own (meaning); the yellow, green and red of a change, a
+        // new row and an error stay only for the state. Every color reads on the ground (5.6:1 to 11.2:1).
+        const COLOR_DARK = {
+            name: "colorDark (new: minimalDark + meaning)",
+            ground: "#1A1A19",
+            text: White(0.88),
+            softText: White(0.55),
+            faintText: White(0.48),
+            line: White(0.18),
+            lineHover: White(0.42),
+            edge: White(0.42),
+            ink: "#7AB8FF", // the accent (MinimalAccent.addPackages("minimalColor", ..., "#7AB8FF")): 8.4:1 on the ground
+            onInk: "#1A1A19", // the text on the accent: dark reads (8.4:1), white does not (2.1:1)
+            track: White(0.14),
+            danger: "#FF9F93",
+            focus: "#7AB8FF",
+            hover: White(0.07),
+            grid: White(0.07),
+            cover: Black(0.6),
+            frame: White(0.2),
+            titleBar: "#2B2B29",
+            changed: "rgba(241, 199, 74, 0.2)",
+            changedDot: "#F1C74A",
+            ok: "#7FE3B5",
+            code: { keyword: "#D7A2E8", string: "#8FD694", number: "#F0B56A", comment: "#8D939B", builtin: "#6FC6CD" },
+            // What a color says (only this theme has it: the other two draw these in their text colors)
+            meaning: {
+                number: "#F0B56A", // a number in the grid: the color of a number in the code
+                date: "#6FC6CD", // a date or a time
+                json: "#F2A2C8", // a JSON value
+                key: "#E5C07B", // the key of the primary key in the head of the grid
+                database: "#C3A6FF", // a database (a schema of PostgreSQL) in the tree
+            },
+        };
+
+        const THEMES = [MINIMAL, MINIMAL_DARK, COLOR_DARK];
+
+        // The color of a meaning: the theme's own, or the color the minimal themes use for it
+        const getMeaningColor = function (theme, kind, minimalColor) {
+            if (!theme.meaning) return minimalColor;
+            return theme.meaning[kind];
+        };
 
         // *** THE SIZES (SIZE, BUTTON, FIELD of the minimal draft; the window's own below them)
 
@@ -149,7 +194,7 @@
             { title: "name", width: 140 },
             { title: "email", width: 190 },
             { title: "city", width: 110 },
-            { title: "created_at", grow: 1 },
+            { title: "created_at", grow: 1, kind: "date" },
         ];
 
         const CUSTOMER_ROWS = [
@@ -208,13 +253,22 @@
 
                 VGroup({ width: "max-content", height: "auto", align: "left top", gap: GRID_GAP, padding: 40, clipContent: 0 });
 
-                    Label({ text: "Ozden DB · draft of the main window (minimal theme)", fontSize: 20, fontFamily: FONT.bold, textColor: Black(0.8) });
+                    Label({ text: "Ozden DB · draft of the main window (minimal theme; the third column: a dark theme with meaningful colors)", fontSize: 20, fontFamily: FONT.bold, textColor: Black(0.8) });
 
                     // GROUP: The names of the packages over their column
                     HGroup({ width: "auto", height: "auto", align: "left top", gap: GRID_GAP });
                         Label({ width: STATE_WIDTH, text: "screen", fontSize: 12, textColor: CAPTION_COLOR });
                         THEMES.forEach(function (theme) {
                             Label({ width: WINDOW.width, text: theme.name, fontSize: 13, fontFamily: FONT.bold, textColor: Black(0.6) });
+                        });
+                    endGroup();
+
+                    // GROUP: The colors of the third theme and what each says (the other columns have none)
+                    HGroup({ width: "auto", height: "auto", align: "left top", gap: GRID_GAP, clipContent: 0 });
+                        Label({ width: STATE_WIDTH, text: "colorDark: what each color says", fontSize: 12, textColor: CAPTION_COLOR, lineHeight: "1.45" });
+                        THEMES.forEach(function (theme) {
+                            if (theme.meaning) drawMeaningCard(theme);
+                            if (!theme.meaning) Box({ width: WINDOW.width, height: 1, color: "transparent", position: "relative" });
                         });
                     endGroup();
 
@@ -439,10 +493,16 @@
             const group = HGroup({ width: "100%", height: SIZE.control, align: "left center", gap: 4, padding: [8 + row.level * SIDE.indent, 0, 8, 0], color: "transparent", round: SIDE.rowRound, border: SIZE.line, borderColor: row.selected ? theme.ink : "transparent" });
                 const chevron = drawIcon("chevronDown", isFolder ? theme.softText : "transparent", SIDE.chevronSize);
                 if (isFolder && !row.isOpen) chevron.css = { transform: "rotate(-90deg)" };
-                drawIcon(row.icon, row.selected ? theme.ink : theme.softText);
+                drawIcon(row.icon, getTreeIconColor(row, theme));
                 Label({ text: row.title, fontSize: SIZE.text, textColor: row.selected ? theme.ink : theme.text, grow: 1, padding: [4, 0, 0, 0] });
             endGroup();
             return group;
+        };
+
+        const getTreeIconColor = function (row, theme) {
+            if (row.selected) return theme.ink;
+            if (row.icon == "database") return getMeaningColor(theme, "database", theme.softText);
+            return theme.softText;
         };
 
         // *** THE MAIN PART: the tabs and the open one
@@ -521,7 +581,7 @@
                 columns.forEach(function (column) {
                     const title = HGroup({ width: column.width || "auto", height: "100%", align: column.isNumber ? "right center" : "left center", gap: 4, padding: GRID.cellPadding, grow: column.grow || 0 });
                     title.css = { borderRight: SIZE.line + "px solid " + theme.grid };
-                        if (column.isKey) drawIcon("key", theme.softText, GRID.keySize);
+                        if (column.isKey) drawIcon("key", getMeaningColor(theme, "key", theme.softText), GRID.keySize);
                         Label({ text: column.title, fontSize: SIZE.small, fontFamily: FONT.bold, textColor: theme.softText });
                     endGroup();
                 });
@@ -551,15 +611,23 @@
             const cell = HGroup({ width: column.width || "auto", height: "100%", align: column.isNumber ? "right center" : "left center", gap: 0, padding: GRID.cellPadding, grow: column.grow || 0, color: cellState.isChanged ? theme.changed : "transparent" });
             cell.css = { borderRight: SIZE.line + "px solid " + theme.grid, minWidth: "0" };
             if (cellState.isEditing) cell.props({ border: SIZE.line, borderColor: theme.ink, round: 2 });
-                drawCellValue(value, theme);
+                drawCellValue(value, column, theme);
                 if (cellState.isEditing) drawCaret(theme);
             endGroup();
             return cell;
         };
 
-        const drawCellValue = function (value, theme) {
+        const drawCellValue = function (value, column, theme) {
             if (value === null) return Label({ text: "NULL", fontSize: SIZE.small, textColor: theme.faintText, css: { fontStyle: "italic" } });
-            return Label({ text: String(value), fontSize: SIZE.text, textColor: theme.text, ellipsis: 1, css: { minWidth: "0" } });
+            return Label({ text: String(value), fontSize: SIZE.text, textColor: getValueColor(column, theme), ellipsis: 1, css: { minWidth: "0" } });
+        };
+
+        // The kind of a column says the color of its values (colorDark); text stays the color of the text
+        const getValueColor = function (column, theme) {
+            if (column.isNumber) return getMeaningColor(theme, "number", theme.text);
+            if (column.kind == "date") return getMeaningColor(theme, "date", theme.text);
+            if (column.kind == "json") return getMeaningColor(theme, "json", theme.text);
+            return theme.text;
         };
 
         // BOX: The text cursor right after the text
@@ -725,6 +793,60 @@
                 drawButton("primary", "Save", "", theme);
             endGroup();
             return footer;
+        };
+
+        // *** THE COLORS OF THE THIRD THEME (a card over its column)
+
+        // The rows of the card: a color of the theme, what it says, a value drawn in it
+        const MEANING_ROWS = [
+            { group: "Meaning (colorDark only)" },
+            { color: "meaning.number", name: "A number", sample: "1,284" },
+            { color: "meaning.date", name: "A date or a time", sample: "2026-11-02 09:14:00" },
+            { color: "meaning.json", name: "A JSON value", sample: '{"vip": true}' },
+            { color: "meaning.key", name: "The primary key", icon: "key" },
+            { color: "meaning.database", name: "A database in the tree", icon: "database" },
+            { color: "faintText", name: "NULL, a binary value", sample: "NULL", isSlanted: 1 },
+            { group: "Interaction (MinimalAccent)" },
+            { color: "ink", name: "Selected row and tab, main button, a field while typing", sample: "Run" },
+            { group: "State (as in minimalDark)" },
+            { color: "changedDot", name: "A change not saved", sample: "2 changes" },
+            { color: "ok", name: "Connected, a new row, a test that passed", sample: "MySQL 8.4.3" },
+            { color: "danger", name: "An error, a row to delete", sample: "Error 1054" },
+            { group: "Code (as in minimalDark)" },
+            { color: "code.keyword", name: "A word of SQL", sample: "SELECT" },
+            { color: "code.string", name: "A text", sample: "'İzmir'" },
+            { color: "code.number", name: "A number (the same as in the grid)", sample: "5" },
+            { color: "code.builtin", name: "A function", sample: "COUNT" },
+            { color: "code.comment", name: "A comment", sample: "-- by city" },
+        ];
+        const MEANING = { width: 560, padding: 16, rowHeight: 26, dotSize: 12, nameWidth: 330 };
+
+        // "meaning.number" -> theme.meaning.number
+        const getThemeColor = function (theme, path) {
+            return path.split(".").reduce(function (part, key) { return part[key]; }, theme);
+        };
+
+        // GROUP: A card on the ground of the theme: a row for each color
+        const drawMeaningCard = function (theme) {
+            const card = VGroup({ width: MEANING.width, height: "auto", align: "left top", gap: 0, padding: MEANING.padding, color: theme.ground, round: WINDOW.round, border: SIZE.line, borderColor: theme.frame });
+                MEANING_ROWS.forEach(function (row) {
+                    if (row.group) drawCaption(row.group.toUpperCase(), theme);
+                    if (!row.group) drawMeaningRow(row, theme);
+                });
+            endGroup();
+            return card;
+        };
+
+        // GROUP: A dot of the color, what it says, a value or an icon drawn in it
+        const drawMeaningRow = function (row, theme) {
+            const color = getThemeColor(theme, row.color);
+            const group = HGroup({ width: "100%", height: MEANING.rowHeight, align: "left center", gap: 10, padding: [8, 0] });
+                drawDot(color, MEANING.dotSize);
+                Label({ width: MEANING.nameWidth, text: row.name, fontSize: SIZE.text, textColor: theme.text, ellipsis: 1 });
+                if (row.icon) drawIcon(row.icon, color);
+                if (row.sample) Label({ text: row.sample, fontSize: SIZE.text, fontFamily: FONT.code, textColor: color, css: { fontStyle: row.isSlanted ? "italic" : "normal", whiteSpace: "nowrap" } });
+            endGroup();
+            return group;
         };
 
         // *** FIRST START: no connection yet
