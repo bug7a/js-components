@@ -262,7 +262,7 @@ const Tabs = function (params = {}) {
     // paintTab()        -> the look of one tab (active, hover, disabled)         (the mouse on it)
     // showActiveTab()   -> after box.value or the list changed: the look of all the tabs, the indicator,
     //                      the active panel and the Tab order                     (setValue, add, remove...)
-    // refreshLayout()   -> the indicator and the arrows follow the sizes          (resize, fonts)
+    // refreshLayout()   -> the indicator and the arrows follow the sizes, still   (resize, fonts, shown again)
     // drawAll()         -> the content of every tab + showActiveTab()            (box.refresh)
 
     const findItem = function (key) {
@@ -351,6 +351,8 @@ const Tabs = function (params = {}) {
         }
 
         const tabElement = item.group.elem;
+        // WHY: a bar under display: none measures 0; its indicator keeps its last place until it is shown again
+        if (!tabElement.offsetParent) return;
         const thickness = _s.indicator.thickness;
 
         if (isPill) {
@@ -414,10 +416,20 @@ const Tabs = function (params = {}) {
 
     };
 
-    // The indicator and the arrows after a size change (texts, fonts, window).
-    const refreshLayout = function () {
+    // The indicator and the arrows at the active tab.
+    const placeIndicator = function () {
         moveIndicator();
         paintArrows();
+    };
+
+    // The indicator and the arrows after a size change (texts, fonts, window, the bar shown again).
+    // WHY still (dontMotion): only a change of the tab moves the indicator with a motion. A bar that was hidden (its
+    //     sizes 0 under display: none) and shown again drew its indicator growing from nothing (the Rows | Structure
+    //     of Ozden DB, after another tab of its window).
+    const refreshLayout = function () {
+        // WHY only when it moves: before the first change it has no motion (and its DOM stays as it was)
+        if (isIndicatorMoving) box.indicator.dontMotion();
+        placeIndicator();
     };
 
     const showActivePanel = function () {
@@ -454,7 +466,7 @@ const Tabs = function (params = {}) {
         paintTabs();
         if (shownValue !== null && shownValue !== box.value) startIndicatorMotion();
         shownValue = box.value;
-        refreshLayout();
+        placeIndicator();
         showActivePanel();
         makeTabbable(findItem(box.value));
     };

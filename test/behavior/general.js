@@ -56,6 +56,33 @@ test("Tabs: the indicator has no motion before the first change of the tab (a la
     tabs.remove();
 });
 
+// 2026-12-08 (the user): the frame of Rows (Ozden DB) grew from nothing when its tab of the window was shown again
+test("Tabs: a bar hidden and shown again draws its indicator at once, at its place; a change of the tab still moves it", async function () {
+    const tabs = Tabs({ variant: "pill", tabs: [{ key: "a", text: "Rows" }, { key: "b", text: "Structure" }], value: "a" });
+    await wait(80); // (after the first view)
+    tabs.setValue("b"); // the motion of the indicator is on from the first change
+    await wait(400);
+    tabs.visible = 0;
+    await wait(100);
+    tabs.visible = 1;
+    await wait(60);
+    const indicator = tabs.indicator.elem;
+    const isMoving = function () {
+        return indicator.getAnimations().some(function (motion) { return motion.playState == "running"; });
+    };
+    const movedWhenShown = isMoving();
+    const tabWidth = tabs.elem.querySelectorAll("[role=tab]")[1].offsetWidth;
+    const widthWhenShown = indicator.offsetWidth;
+    await wait(60);
+    tabs.setValue("a");
+    await wait(30);
+    const movedOnChange = isMoving();
+    check("Tabs: a bar hidden and shown again draws its indicator at once, at its place; a change of the tab still moves it",
+        !movedWhenShown && widthWhenShown == tabWidth && movedOnChange,
+        "moving when shown: " + movedWhenShown + ", width " + widthWhenShown + " / tab " + tabWidth + " | moving on a change: " + movedOnChange);
+    tabs.remove();
+});
+
 test("Tabs: on a zoomed page (zoom 0.5, basic.uiScale 2) the bar keeps its size on the screen", async function () {
     await document.fonts.ready;
     const measureTabs = function () {
