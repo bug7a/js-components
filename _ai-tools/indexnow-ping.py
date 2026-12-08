@@ -6,6 +6,7 @@ of bug7a.github.io changed, and lists the GitHub Pages sites that no search engi
     python3 _ai-tools/indexnow-ping.py --check              the sites with Pages and no sitemap in robots.txt
     python3 _ai-tools/indexnow-ping.py --since 2026-11-05   sends the addresses whose <lastmod> is that day or later
     python3 _ai-tools/indexnow-ping.py --all                sends every address of every sitemap
+    --only ozden-db                                          only the addresses of that site (bug7a.github.io/ozden-db/...)
     --dry-run                                                prints the addresses, sends nothing
 
 The addresses come from the live sitemaps listed in the live https://bug7a.github.io/robots.txt; an address with
@@ -111,6 +112,7 @@ def main():
     parser.add_argument("--all", action="store_true", help="send every address")
     parser.add_argument("--check", action="store_true", help="list the Pages sites missing in robots.txt")
     parser.add_argument("--dry-run", action="store_true", help="print, do not send")
+    parser.add_argument("--only", help="only the addresses of this site (Ex: ozden-db for https://bug7a.github.io/ozden-db/)")
     args = parser.parse_args()
 
     sitemaps = sitemap_urls()
@@ -126,6 +128,9 @@ def main():
             if is_private(url):
                 continue
             if args.since and lastmod and lastmod < args.since:
+                continue
+            # WHY: the sitemap of another site changed the same day is not part of this job
+            if args.only and not url.startswith("https://" + HOST + "/" + args.only.strip("/") + "/"):
                 continue
             urls.append(url)
     urls = sorted(set(urls))
