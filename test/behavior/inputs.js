@@ -567,6 +567,22 @@ test("CurrencyField: a number given in code or at the start is written in groups
     negative.remove();
 });
 
+test("TextField: maxLength 0 is no limit (at create time and with setMaxLength); a number still limits", async function () {
+    const free = TextField({ styleName: "minimal", titleText: "Free", maxLength: 0, value: "a long value of more than thirty letters" });
+    const limited = TextField({ styleName: "minimal", titleText: "Limited", maxLength: 5 });
+    const freeElem = free.input.inputElement;
+    const isFreeAtStart = !freeElem.hasAttribute("maxlength");
+    free.setMaxLength(3);
+    const isLimitedLater = (freeElem.maxLength == 3);
+    free.setMaxLength(0);
+    const isFreeAgain = !freeElem.hasAttribute("maxlength");
+    const isLimited = (limited.input.inputElement.maxLength == 5);
+    check("TextField: maxLength 0 is no limit (at create time and with setMaxLength); a number still limits",
+        isFreeAtStart && isLimitedLater && isFreeAgain && isLimited, [isFreeAtStart, isLimitedLater, isFreeAgain, isLimited].join(" "));
+    free.remove();
+    limited.remove();
+});
+
 // *** PHONE FIELD (comp/phone-field.js)
 
 test("PhoneField: a pasted number keeps all its digits", async function () {

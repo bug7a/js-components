@@ -2,7 +2,7 @@
 
 /*
 
-TextField - v26.11
+TextField - v26.12
 
 UI COMPONENT TEMPLATE
 - You can customize, this template code as you need:
@@ -45,7 +45,7 @@ SPDX-License-Identifier: Apache-2.0
 
 - input.setRequired(1);                   // Mark as required
 
-- input.setMaxLength(40);                 // The most letters of the value
+- input.setMaxLength(40);                 // The most letters of the value (0: no limit)
 
 - input.setWarningText("Warning text");  // Set invalid input warning
 
@@ -110,7 +110,7 @@ const TextFieldDefaults = {
     titleText: "INPUT NAME",
     placeholder: "input value",
     value: "",
-    maxLength: 30,
+    maxLength: 30, // 0: no limit (as TextAreaField)
     showDescription: 0,
     descriptionText: "",
     allowHtml: 0, // 1: titleText, descriptionText and unitText are HTML (only for your own texts)
@@ -390,7 +390,8 @@ const TextField = function(params = {}) {
     // Sets the maximum number of characters allowed in the input
     box.setMaxLength = function(count) {
         box.maxLength = count;
-        box.input.inputElement.maxLength = count;
+        // WHY the prop of Input: 0 is no limit there (maxLength 0 on the element let nothing be typed)
+        box.input.maxLength = count;
     };
 
     // Sets the placeholder text for the input field
@@ -588,7 +589,7 @@ const TextField = function(params = {}) {
                 that.inputElement.style.padding = "0px 0px";
                 that.inputElement.placeholder = box.placeholder;
                 box.applyTextColors(that.inputElement);
-                that.inputElement.maxLength = box.maxLength;
+                that.maxLength = box.maxLength;
                 that.inputElement.setAttribute("aria-label", box.titleText);
             } else {
                 box.inputBox = Box({
