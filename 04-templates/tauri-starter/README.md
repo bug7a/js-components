@@ -41,8 +41,8 @@ A community template: it is not an official project of Tauri.
 [source](https://github.com/bug7a/ozden-db) shows where an app started like this one goes when it grows:
 
 - the window is an OzdenUI page in the minimal look, light and dark: 19 components, one file for each tab and dialog;
-- only `ui/backend.js` calls Rust; in a browser it answers from `ui/sample.js`, so the same page is the live demo of
-  its website;
+- only `ui/backend.js` calls Rust; in a browser it answers from a file of sample data, so the same page is the live
+  demo of its website;
 - the work is done in a Rust core without Tauri: one driver for each database;
 - the same checks: `cargo test` and a window check of about 200 steps, on Linux, macOS and Windows at every push.
 

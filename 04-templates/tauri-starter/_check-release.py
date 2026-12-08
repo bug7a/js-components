@@ -86,12 +86,13 @@ def check_documents():
     for path in markdown_files():
         text = path.read_text(encoding="utf-8")
         for number, line in enumerate(text.splitlines(), 1):
-            # WHY not these: a row of a table, a command, a badge or the text of a picture can not be cut
-            can_be_cut = not line.startswith(("|", "[![")) and "sudo apt" not in line and "alt=" not in line
+            # WHY not these: a row of a table, a command, a badge, the address or the text of a picture can not be cut
+            can_be_cut = not line.startswith(("|", "[![")) and "sudo apt" not in line and "alt=" not in line and "src=" not in line
             if len(line) > MAX_LINE and can_be_cut:
                 fail(f"{relative(path)}:{number}: a line of {len(line)} characters (at most {MAX_LINE})")
         for named in PATH_PATTERN.findall(text):
-            if "*" in named or "<" in named or named.endswith("..."):
+            # WHY src-tauri/target/: the build output of cargo, never in git (there only after a build)
+            if "*" in named or "<" in named or named.endswith("...") or named.startswith("src-tauri/target"):
                 continue
             if not (ROOT / named).exists() and not (ROOT / named.rstrip("/")).exists():
                 fail(f"{relative(path)}: names `{named}`, which is not in the template")
