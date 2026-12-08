@@ -31,6 +31,9 @@ UI COMPONENT
   Its look: the keys completionList, completionRow, completionActive, completionMatch, completionNote of the style.
 - Style packages: "light" (default), "dark", "minimal", "minimalDark" (the minimal theme, _designs/minimal-theme.htm).
   Select with styleName (CodeEditor.styles), or later with setTheme().
+- CodeEditor.colorHtml(text, language, styleName): the same colors without an editor, as HTML for a Label (its parts
+  escaped): a short code that is only read and must wrap (an editor keeps a long line on one line and has a height of
+  its own). The text without a kind takes the color of the Label.
 
 USAGE:
 const editor = CodeEditor({
@@ -1162,6 +1165,39 @@ const CodeEditor = function (params = {}) {
 // *** STATIC VARIABLES AND FUNCTIONS:
 
 CodeEditor.KIND_NAMES = ["keyword", "string", "number", "comment", "builtin", "function", "property", "tag", "attribute", "variable"];
+
+// *** COLORED HTML (no editor):
+
+// A code text as HTML in the colors of its language and of the package styleName, every part escaped.
+// USAGE: Label({ width: 400, text: CodeEditor.colorHtml(sqlText, "sql", "minimalDark"), css: { whiteSpace: "pre-wrap" } });
+CodeEditor.colorHtml = function (text, language = "text", styleName = "light") {
+    const definition = CodeEditor.languages[language] || CodeEditor.languages.text;
+    const kinds = CodeEditor.kindsOf(styleName);
+    let state = null;
+    return String(text).split("\n").map(function (line) {
+        const colored = line.slice(0, CodeEditor.MAX_COLORED_LETTERS);
+        const result = CodeEditor.tokenizeLine(colored, state, definition);
+        state = result.state;
+        const html = result.parts.map(function (part) { return CodeEditor.coloredPartHtml(part, kinds); }).join("");
+        return html + basic.escapeHtml(line.slice(CodeEditor.MAX_COLORED_LETTERS));
+    }).join("\n");
+};
+CodeEditor.MAX_COLORED_LETTERS = 2000; // A longer line is colored up to here
+
+// The colors of the kinds of a package: the ones of light, the package's own over them (a package has only its changes)
+CodeEditor.kindsOf = function (styleName) {
+    const stylePackage = CodeEditor.styles[styleName] || {};
+    const style = stylePackage.style || stylePackage;
+    return Object.assign({}, CodeEditorDefaults.style.kinds, style.kinds);
+};
+
+// [kind, text] as HTML with its color on the span. WHY not a class: the CSS of the classes comes with an editor
+CodeEditor.coloredPartHtml = function (part, kinds) {
+    const text = basic.escapeHtml(part[1]);
+    const color = (part[0]) ? kinds[part[0]] : "";
+    if (!color) return text;
+    return '<span style="color: ' + basic.escapeHtml(color) + '">' + text + "</span>";
+};
 
 // *** CODE COMPLETION:
 

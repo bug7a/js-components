@@ -714,39 +714,10 @@ DetailView.showMessage = function (text, color) {
 
 DetailView.copyCode = function () {
 
-    const T = SITE.T;
     const text = DetailView.currentText;
     if (!text) return;
 
-    const done = function () {
-        if (typeof Toast === "function") Toast.show({ key: "copy", type: "success", messageText: T.copied });
-    };
-
-    const fail = function () {
-        if (typeof Toast === "function") Toast.show({ key: "copy", type: "error", messageText: T.copyFailed });
-    };
-
-    if (navigator.clipboard && window.isSecureContext) {
-        navigator.clipboard.writeText(text).then(done, fail);
-        return;
-    }
-
-    // Eski yol: (http:// ile açılan sayfalarda clipboard API yok)
-    const area = document.createElement("textarea");
-    area.value = text;
-    area.style.cssText = "position: fixed; left: -9999px; top: 0px;";
-    document.body.appendChild(area);
-    area.select();
-
-    let ok = false;
-    try {
-        ok = document.execCommand("copy");
-    } catch (error) {
-        ok = false;
-    }
-
-    area.remove();
-    if (ok) done(); else fail();
+    SITE.copyText(text, SITE.T.copied);
 
 };
 

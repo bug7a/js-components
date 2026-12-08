@@ -279,6 +279,41 @@ SITE.spacer = function () {
 
 };
 
+// Copies a text and says so in a toast (doneText: "The code is copied.").
+SITE.copyText = function (text, doneText) {
+
+    const done = function () {
+        if (typeof Toast === "function") Toast.show({ key: "copy", type: "success", messageText: doneText });
+    };
+
+    const fail = function () {
+        if (typeof Toast === "function") Toast.show({ key: "copy", type: "error", messageText: SITE.T.copyFailed });
+    };
+
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(done, fail);
+        return;
+    }
+
+    // The old way: a page opened over http:// has no clipboard API
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.style.cssText = "position: fixed; left: -9999px; top: 0px;";
+    document.body.appendChild(area);
+    area.select();
+
+    let ok = false;
+    try {
+        ok = document.execCommand("copy");
+    } catch (error) {
+        ok = false;
+    }
+
+    area.remove();
+    if (ok) done(); else fail();
+
+};
+
 // BOX: İnce ayırıcı çizgi
 SITE.divider = function (vertical = 0, color = SITE.LINE) {
 

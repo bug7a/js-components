@@ -40,6 +40,9 @@ const TEXTS = {
         statSamples: "live examples",
         statDependencies: "dependencies",
         statLicense: "license",
+        startProject: "Start a project:",
+        startCommandHint: "Copy the command. It makes a folder with basic.js, every component and the rules for AI coding tools (Node.js 18 or newer; npm only copies the files).",
+        commandCopied: "The command is copied.",
 
         // TOOLBAR
         searchPlaceholder: "Search components",
@@ -111,6 +114,9 @@ const TEXTS = {
         statSamples: "canlı örnek",
         statDependencies: "bağımlılık",
         statLicense: "lisans",
+        startProject: "Bir proje başlatın:",
+        startCommandHint: "Komutu kopyalayın. basic.js, bütün bileşenler ve yapay zekâ kodlama araçlarının kurallarıyla bir klasör oluşturur (Node.js 18 veya üstü; npm yalnızca dosyaları kopyalar).",
+        commandCopied: "Komut kopyalandı.",
 
         // TOOLBAR
         searchPlaceholder: "Bileşen ara",
