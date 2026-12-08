@@ -586,6 +586,25 @@ test("MinimalAccent: the minimal packages in a color of the page; minimal stays 
     [toggle, button, yellowButton].forEach(function (object) { object.remove(); });
 });
 
+test("MinimalAccent darkGround: the dark packages on another ground (its surfaces a step over it), the color reads on it; minimalDark stays", async function () {
+    const NIGHT = "#161B27";
+    const look = MinimalAccent.addPackages("minimalTestNight", "#2A78D6", "", NIGHT);
+    const tableText = JSON.stringify(DataTable.styles[look.dark]);
+    check("MinimalAccent darkGround: a table is on the new ground, no #1A1A19 left", tableText.includes(NIGHT) && !tableText.includes("#1A1A19"), tableText.slice(0, 120));
+    const jsonText = JSON.stringify(JsonEditor.styles[look.dark]);
+    const rowHover = JsonEditor.styles[look.dark].colors.hover;
+    check("MinimalAccent darkGround: the surfaces of the JSON table (#232322, #2C2C2B) move onto it", !jsonText.includes("#232322") && !jsonText.includes("#2C2C2B") && rowHover !== NIGHT && MinimalAccent.toDarkGround("#232322", NIGHT) === rowHover, rowHover);
+    check("MinimalAccent darkGround: a Tooltip of the dark package is on it; minimalDark keeps #1A1A19", Tooltip.looks[look.dark].color === NIGHT && Tooltip.looks.minimalDark.color === "#1A1A19" && DataTable.styles.minimalDark !== DataTable.styles[look.dark], Tooltip.looks[look.dark].color);
+    const darkInk = Toggle.styles[look.dark].buttonStyle.selectedColor;
+    const contrast = MinimalAccent.contrast(MinimalAccent.toRgb(darkInk), MinimalAccent.toRgb(NIGHT));
+    check("MinimalAccent darkGround: the color of the dark window reads on the new ground (4.5:1); a line stays an alpha", contrast >= 4.5 && MinimalAccent.toDarkGround(White(0.18), NIGHT) === White(0.18) && MinimalAccent.toDarkGround("#EDEDEB", NIGHT) === "#EDEDEB", darkInk + " " + contrast.toFixed(2));
+    const table = DataTable({ left: 0, top: 0, width: 200, height: 100, styleName: look.dark, columns: [{ key: "a", title: "A" }], rows: [{ a: "1" }] });
+    await basic.nextFrame();
+    const ground = getComputedStyle(table.elem).backgroundColor;
+    check("MinimalAccent darkGround: a DataTable of the package is drawn on it", ground === "rgb(22, 27, 39)", ground);
+    table.remove();
+});
+
 // *** HOLD TO CONFIRM (comp/hold-to-confirm-button.js)
 
 test("HoldToConfirmButton: a right click or a cancelled touch does not confirm", async function () {
