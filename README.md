@@ -173,6 +173,9 @@ It fits admin panels, dashboards, internal tools, forms, mobile apps and prototy
 
 ## Built with This Technology
 
+[![Ozden DB: the rows of a table; a changed cell, a deleted row and a new row wait for Save](index/made-with/ozden-db.png)](https://bug7a.github.io/ozden-db/)
+
+* **Desktop App:** [Ozden DB](https://bug7a.github.io/ozden-db/), a small, free database editor for macOS, Windows and Linux. Its whole window is an OzdenUI page (19 components in their minimal look, light and dark); the work with the database is done in Rust, as in [OzdenUI for Tauri](https://bug7a.github.io/ozdenui-tauri-template/). The website has a live demo of its real window. [Source code](https://github.com/bug7a/ozden-db)
 * **UI Components:** [Browse Components](https://bug7a.github.io/js-components/)
 * **Mobile App Templates:** [Shop, booking, coffee shop, starter and classic](04-templates/mobile-app-template/)
 * **Mobile App on Web:** [Expense Showcase App](https://bug7a.github.io/expense/)

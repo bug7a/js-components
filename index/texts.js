@@ -76,6 +76,17 @@ const TEXTS = {
         fileNotice: "This page is opened as a file (file://). The previews and the code need a web server: open it with VS Code Live Server.",
 
         // FOOTER
+        madeWithTitle: "Made with OzdenUI",
+        madeWithNote: "A real app: its whole window is made of these components",
+        madeWithKind: "Desktop app · macOS, Windows, Linux · free",
+        madeWithText: "A small database editor with defaults that keep your data safe. Its window is a page written with basic.js and the OzdenUI components in their minimal look, light and dark; the work with the database is done in Rust (Tauri, as in OzdenUI for Tauri).",
+        madeWithUses: "{count} components in its window, among them:",
+        madeWithMore: "+{count} more",
+        madeWithDemo: "Live demo",
+        madeWithDemoHint: "The website of Ozden DB, with a live demo of its real window",
+        madeWithSource: "Source code",
+        madeWithAlt: "Ozden DB: the rows of a table; a changed cell, a deleted row and a new row wait for Save",
+
         footerText: "basic.js and the components are open source (Apache 2.0).",
         footerMade: "This site is built with basic.js and the components it shows.",
         footerHelp: "Developed with the help of Claude Code (Anthropic).",
@@ -136,6 +147,17 @@ const TEXTS = {
         fileNotice: "Bu sayfa dosya olarak (file://) açıldı. Önizlemeler ve kodlar için bir web sunucusu gerekir: VS Code Live Server ile açın.",
 
         // FOOTER
+        madeWithTitle: "OzdenUI ile yapıldı",
+        madeWithNote: "Gerçek bir uygulama: bütün penceresi bu bileşenlerden",
+        madeWithKind: "Masaüstü uygulaması · macOS, Windows, Linux · ücretsiz",
+        madeWithText: "Verinizi koruyan varsayılanlarıyla küçük bir veritabanı editörü. Penceresi basic.js ve OzdenUI bileşenlerinin minimal görünümüyle (açık ve koyu) yazılmış bir sayfa; veritabanıyla yapılan iş Rust'ta (Tauri, OzdenUI for Tauri'deki gibi).",
+        madeWithUses: "Penceresindeki {count} bileşenden bazıları:",
+        madeWithMore: "+{count} tane daha",
+        madeWithDemo: "Canlı demo",
+        madeWithDemoHint: "Ozden DB'nin sitesi, gerçek penceresinin canlı demosuyla",
+        madeWithSource: "Kaynak kodu",
+        madeWithAlt: "Ozden DB: bir tablonun satırları; değişen bir hücre, silinen bir satır ve yeni bir satır Save'i bekliyor",
+
         footerText: "basic.js ve bileşenler açık kaynaktır (Apache 2.0).",
         footerMade: "Bu site, basic.js ve gösterdiği bileşenlerle yapılmıştır.",
         footerHelp: "Claude Code (Anthropic) yardımıyla geliştirildi.",

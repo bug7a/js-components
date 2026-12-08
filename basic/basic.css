@@ -193,6 +193,13 @@ body {
     
 }
 
+/* WHY: a border the page gives (Input({ border: 1 })) stays on focus, so the padding stays too: the text does not move */
+.basic_textbox.basic_textbox-own-border:focus {
+
+    padding: 12px 15px;
+
+}
+
 .basic_textbox:disabled {
     
     opacity: 0.6 !important;
