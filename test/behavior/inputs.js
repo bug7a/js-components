@@ -1540,6 +1540,21 @@ test("CodeEditor: the colors of a line by its language; a string or a comment of
         [isPython, python, isUnicode, words, isMultiLine, isJs, isJson, json, isSql, sql, isCss, css, isHtml, htmlKinds, isText, isBash, bash].join(" | "));
 });
 
+test("CodeEditor.colorHtml: a code as HTML in the colors of a package, escaped, a comment of many lines goes on; no editor", async function () {
+    const html = CodeEditor.colorHtml("ALTER TABLE `<b>x</b>` ADD note text DEFAULT 'a&b' /* one\ntwo */ -- 5", "sql", "minimalDark");
+    const keyword = CodeEditor.styles.minimalDark.kinds.keyword;
+    const comment = CodeEditor.styles.minimalDark.kinds.comment;
+    const isColored = html.includes('<span style="color: ' + keyword + '">ALTER</span>') && html.includes("&#39;a&amp;b&#39;") && html.includes("&lt;b&gt;x&lt;/b&gt;") && !html.includes("<b>");
+    const isComment = html.includes('<span style="color: ' + comment + '">two */</span>');
+    const lightComment = CodeEditor.colorHtml("-- c", "sql", "minimal");
+    const isMerged = lightComment.includes(CodeEditor.MINIMAL_COLORS.kinds.comment) && CodeEditor.colorHtml("SELECT", "sql", "minimal").includes(CodeEditorDefaults.style.kinds.keyword);
+    const label = Label({ left: 0, top: 0, width: 300, text: html });
+    const isSameText = label.elem.textContent === "ALTER TABLE `<b>x</b>` ADD note text DEFAULT 'a&b' /* one\ntwo */ -- 5";
+    check("CodeEditor.colorHtml: a code as HTML in the colors of a package, escaped, a comment of many lines goes on; no editor",
+        isColored && isComment && isMerged && isSameText && CodeEditor.colorHtml("x", "nothing") === "x", html.slice(0, 160));
+    label.remove();
+});
+
 test("CodeEditor: the words of a transaction are keywords of SQL (START TRANSACTION, BEGIN, COMMIT, ROLLBACK)", async function () {
     const kinds = kindsOf("sql", "START TRANSACTION; BEGIN; UPDATE t SET a = 1; COMMIT; ROLLBACK;");
     const expected = "keyword:START keyword:TRANSACTION keyword:BEGIN keyword:UPDATE keyword:SET number:1 keyword:COMMIT keyword:ROLLBACK";
