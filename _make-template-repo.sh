@@ -6,7 +6,8 @@
 #
 # The mobile templates are developed here, in 04-templates/mobile-app-template/. The repository
 # javascript-mobile-app-template holds their ready copies: every template in its own folder, with its own
-# basic/ and comp/ (made by _make-standalone.sh) and an index.html, so that one folder works alone.
+# basic/ and comp/ (made by _make-standalone.sh, with the files of comp/ its code names through
+# AppSettings.componentPath) and an index.html, so that one folder works alone.
 #
 # This script writes those files into a local clone of that repository. It never commits or pushes: look at
 # the changes in GitHub Desktop and commit them there.
@@ -83,9 +84,22 @@ fs.readdirSync(output, { withFileTypes: true }).filter((entry) => entry.isDirect
 NODE
 }
 
+# The files of comp/ that the code of a template names through AppSettings.componentPath ("search-input/search.svg").
+# WHY: _make-standalone.sh copies only the icons a component names itself; in the copy componentPath is "comp/",
+#     so without these the search boxes of the published templates showed a broken picture.
+copyComponentFiles() {
+    local name="$1" copy="$2" file
+    while IFS= read -r file; do
+        [ -f "comp/$file" ] || fail "$name names comp/$file (AppSettings.componentPath), but it is not in comp/"
+        mkdir -p "$copy/comp/$(dirname "$file")"
+        cp "comp/$file" "$copy/comp/$file"
+    done < <(grep -rhoE 'componentPath \+ "[^"]+"' "$TEMPLATE_DIR/$name" --include=*.js | sed -E 's/.*"([^"]+)"/\1/' | sort -u)
+}
+
 makeTemplate() {
     local name="$1" output="$2"
     ./_make-standalone.sh "$TEMPLATE_DIR/$name" --out "$output/$name" | grep '^Done' | sed 's/, in .*//' | sed "s/^Done/   $name/"
+    copyComponentFiles "$name" "$output/$name"
     sed -i.bak 's#"../../../comp/"#"comp/"#' "$output/$name/app/settings.js"
     rm "$output/$name/app/settings.js.bak"
     mv "$output/$name/index.htm" "$output/$name/index.html"
