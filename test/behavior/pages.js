@@ -755,6 +755,46 @@ test("ScrollBar: 1 px more than the box is not a scroll (the rounding of a zoome
     box.remove();
 });
 
+test("ScrollBar: bar_wideHitArea finds the thin bar in its wide area (widens it, drags, the wheel scrolls the box); showGrip shows three lines only on the wide bar; neither is made by default", async function () {
+    const box = Box(0, 0, 200, 200, { scrollY: 1 });
+    const block = document.createElement("div");
+    block.style.height = "1000px";
+    box.elem.appendChild(block);
+    const plainBar = ScrollBar({ scrollableBox: box });
+    const isPlainAsBefore = !plainBar.hitAreaTop && !plainBar.gripTop && plainBar.elem.children.length == 5;
+    plainBar.remove();
+
+    const bar = ScrollBar({ scrollableBox: box, bar_width: 4, bar_mouseOverWidth: 14, bar_wideHitArea: 1, showGrip: 1 });
+    await wait(50);
+    bar.refreshScroll();
+    const hit = bar.hitAreaTop;
+    const thumb = bar.boxScrollBarTop;
+    const isHitWide = Boolean(hit) && hit.width == 14 && thumb.width == 4;
+    const isHitOnBar = Boolean(hit) && hit.visible == 1 && hit.top == thumb.top && hit.height == thumb.height;
+    const isGripHiddenAtRest = bar.gripTop.opacity == 0;
+
+    hit.elem.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    const isWideOnHover = thumb.width == 14 && bar.gripTop.opacity == 1;
+    hit.elem.dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
+    const isThinAfter = thumb.width == 4 && bar.gripTop.opacity == 0;
+
+    hit.elem.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, clientX: 190, clientY: 20 }));
+    const dragLayer = document.elementFromPoint(100, 100);
+    dragLayer.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: 190, clientY: 60 }));
+    dragLayer.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    const scrollAfterDrag = box.elem.scrollTop;
+
+    box.elem.scrollTop = 0;
+    hit.elem.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 120 }));
+    const scrollAfterWheel = box.elem.scrollTop;
+
+    check("ScrollBar: bar_wideHitArea finds the thin bar in its wide area (widens it, drags, the wheel scrolls the box); showGrip shows three lines only on the wide bar; neither is made by default",
+        isPlainAsBefore && isHitWide && isHitOnBar && isGripHiddenAtRest && isWideOnHover && isThinAfter && scrollAfterDrag > 0 && scrollAfterWheel == 120,
+        [isPlainAsBefore, isHitWide, isHitOnBar, isGripHiddenAtRest, isWideOnHover, isThinAfter, scrollAfterDrag, scrollAfterWheel].join(" | "));
+    bar.remove();
+    box.remove();
+});
+
 // *** ACCORDION (comp/accordion.js)
 
 test("Accordion: a click and the keys open and close, onToggle says which; a disabled section does not; silent", async function () {

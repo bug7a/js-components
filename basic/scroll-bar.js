@@ -8,6 +8,9 @@ UI COMPONENT TEMPLATE
 - You can customize, this template code as you need:
 - ScrollBar.whenNeeded(box, { contentBox, params, onCreate }): the bar is made only when the box first scrolls.
   For a box that rarely scrolls (the body of a dialog, a list of suggestions): nothing is made before.
+- Easy to grab with a mouse (both off by default): bar_wideHitArea: 1 gives the bar the area of bar_mouseOverWidth
+  under the mouse, also while it is thin (or hidden); showGrip: 1 draws three small lines on the wide bar (bar_gripColor):
+  it can be dragged.
 
 
 Webpage: https://bug7a.github.io/js-components/
@@ -41,6 +44,9 @@ const ScrollBar = function (params = {}) {
         bar_minLength: 16,
         neverHide: 1,
         showDots: 1,
+        bar_wideHitArea: 0, // 1: the mouse finds the bar in its wide area (bar_mouseOverWidth), also while it is thin
+        showGrip: 0,        // 1: three lines on the bar while it is wide (the mouse on it, a drag)
+        bar_gripColor: "rgba(255, 255, 255, 0.9)",
     };
 
     box.props(defaults, params);
@@ -113,6 +119,133 @@ const ScrollBar = function (params = {}) {
         bar[prop] = highlight ? box.bar_mouseOverWidth : box.bar_width;
         bar.color = highlight ? box.bar_mouseOverColor : box.bar_color;
         bar.opacity = highlight ? box.bar_mouseOverOpacity : box.bar_opacity;
+
+        _isWide[isTop ? "top" : "left"] = highlight;
+        _refreshGrip(isTop);
+
+    };
+
+    // --- Grip (showGrip) ---
+
+    const GRIP_LINE_COUNT = 3;
+    const GRIP_LINE_GAP = 2;
+    const GRIP_MIN_BAR_WIDTH = 6;  // A thinner wide bar has no room for the lines.
+    const GRIP_END_ROOM = 6;       // The room the lines leave at the two ends of the bar.
+
+    const _isWide = { top: false, left: false };
+
+    const _gripLineThickness = function () {
+        return (box.bar_mouseOverWidth >= 12) ? 2 : 1;
+    };
+
+    // The length of the lines, across the bar: half of its wide thickness.
+    const _gripLineLength = function () {
+        return Math.max(3, Math.round(box.bar_mouseOverWidth * 0.5));
+    };
+
+    // The size of the three lines together, along the bar.
+    const _gripSpan = function () {
+        return GRIP_LINE_COUNT * _gripLineThickness() + (GRIP_LINE_COUNT - 1) * GRIP_LINE_GAP;
+    };
+
+    // The lines show only on a wide bar that is long enough for them.
+    const _refreshGrip = function (isVertical) {
+
+        const grip = isVertical ? box.gripTop : box.gripLeft;
+        if (!grip) return;
+
+        const bar = isVertical ? box.boxScrollBarTop : box.boxScrollBarLeft;
+        const barLength = isVertical ? bar.height : bar.width;
+        const hasRoom = (barLength >= _gripSpan() + GRIP_END_ROOM * 2) && (box.bar_mouseOverWidth >= GRIP_MIN_BAR_WIDTH);
+        const isShown = _isWide[isVertical ? "top" : "left"] && hasRoom;
+
+        grip.opacity = isShown ? 1 : 0;
+
+    };
+
+    // GROUP: Three lines in the middle of a bar, across it (≡ on the vertical bar, ||| on the horizontal one).
+    const _createGrip = function (bar, isVertical) {
+
+        let grip = null;
+
+        createIn(bar, function () {
+
+            const groupParams = { left: 0, top: 0, align: "center", gap: GRIP_LINE_GAP, opacity: 0 };
+            grip = isVertical ? VGroup(groupParams) : HGroup(groupParams);
+            grip.setMotion("opacity 0.2s");
+
+                for (let i = 0; i < GRIP_LINE_COUNT; i++) {
+                    Box({
+                        width: isVertical ? _gripLineLength() : _gripLineThickness(),
+                        height: isVertical ? _gripLineThickness() : _gripLineLength(),
+                        round: 1,
+                        color: box.bar_gripColor,
+                    });
+                }
+
+            endGroup();
+
+        });
+
+        return grip;
+
+    };
+
+    // --- Wide hit area (bar_wideHitArea) ---
+
+    // BOX: A clear box as wide as the wide bar, over the bar: the mouse finds the bar in it while the bar is thin.
+    const _createHitArea = function (isVertical) {
+
+        const thickness = Math.max(box.bar_width, box.bar_mouseOverWidth);
+
+        const hitArea = Box({
+            color: "transparent",
+            visible: 0,
+        });
+
+        if (isVertical) {
+            hitArea.props({ right: box.bar_padding, width: thickness });
+        } else {
+            hitArea.props({ bottom: box.bar_padding, height: thickness });
+        }
+
+        return hitArea;
+
+    };
+
+    // The hit area follows the place and the length of its bar.
+    const _syncHitArea = function (isVertical) {
+
+        const hitArea = isVertical ? box.hitAreaTop : box.hitAreaLeft;
+        if (!hitArea) return;
+
+        const bar = isVertical ? box.boxScrollBarTop : box.boxScrollBarLeft;
+        hitArea.visible = bar.visible;
+        if (!bar.visible) return;
+
+        if (isVertical) {
+            hitArea.top = bar.top;
+            hitArea.height = bar.height;
+        } else {
+            hitArea.left = bar.left;
+            hitArea.width = bar.width;
+        }
+
+    };
+
+    // The wheel over the hit area scrolls the box under it.
+    // WHY: the hit area is not in the box that scrolls, so the wheel stopped there, at the edge of the content.
+    const WHEEL_LINE_PX = 16;
+    const _scrollByWheel = function (self, event) {
+
+        const elem = box.scrollableBox.elem;
+        let unit = 1;
+        if (event.deltaMode == 1) unit = WHEEL_LINE_PX;
+        if (event.deltaMode == 2) unit = elem.clientHeight;
+
+        elem.scrollLeft += event.deltaX * unit;
+        elem.scrollTop += event.deltaY * unit;
+        event.preventDefault();
 
     };
 
@@ -249,6 +382,11 @@ const ScrollBar = function (params = {}) {
 
         _layoutBar(true);  // Dikey
         _layoutBar(false); // Yatay
+
+        _syncHitArea(true);
+        _syncHitArea(false);
+        _refreshGrip(true);
+        _refreshGrip(false);
 
         box.refreshDotButtons();
         _scheduleAutoHide();
@@ -391,6 +529,18 @@ const ScrollBar = function (params = {}) {
     box.bottomRightDot = Box({ ..._dotDefaults, right: box.bar_padding, bottom: 2 });
     box.bottomLeftDot = Box({ ..._dotDefaults, left: 2, bottom: box.bar_padding });
 
+    // WHY only with their params: a page that does not ask for them gets the same objects as before.
+    if (box.showGrip) {
+        box.gripTop = _createGrip(box.boxScrollBarTop, true);
+        box.gripLeft = _createGrip(box.boxScrollBarLeft, false);
+    }
+
+    // (made last: over the bars and the dots)
+    if (box.bar_wideHitArea) {
+        box.hitAreaTop = _createHitArea(true);
+        box.hitAreaLeft = _createHitArea(false);
+    }
+
     endBox();
 
     // --- Init ---
@@ -454,6 +604,38 @@ const ScrollBar = function (params = {}) {
         _setBarState(false, true);
         _enterDragging(event);
     });
+
+    // The hit areas do what their bars do (the bars are under them).
+    const _listenToHitArea = function (hitArea, isTop) {
+
+        if (!hitArea) return;
+
+        const dragName = isTop ? "top" : "left";
+        hitArea.clickable = 1;
+
+        hitArea.on("mouseover", function () {
+            _setBarState(isTop, true);
+            _cancelAutoHide();
+        });
+
+        hitArea.on("mouseout", function () {
+            if (_dragScrollBar != dragName) _setBarState(isTop, false);
+            _scheduleAutoHide();
+        });
+
+        hitArea.on("mousedown", function (self, event) {
+            if (event && event.preventDefault) event.preventDefault();
+            _dragScrollBar = dragName;
+            _setBarState(isTop, true);
+            _enterDragging(event);
+        });
+
+        hitArea.on("wheel", _scrollByWheel);
+
+    };
+
+    _listenToHitArea(box.hitAreaTop, true);
+    _listenToHitArea(box.hitAreaLeft, false);
 
     // Scroll alanı hover
     _eventRemovers.push(box.scrollableBox.on("mouseover", function () {
