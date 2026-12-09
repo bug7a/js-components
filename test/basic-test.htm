@@ -53,9 +53,18 @@
         const runTests = async function () {
 
             // *** LIBRARY INFO
-            check("basic.version", basic.version === "26.12.08", basic.version);
+            check("basic.version", basic.version === "26.12.09", basic.version);
             check("basic.library", basic.library === "basic.js", basic.library);
             check("basic.isReady", basic.isReady === 1);
+
+            // *** THE BAR OF THE BROWSER IS HIDDEN ALSO IN FIREFOX (it knows no ::-webkit-scrollbar)
+            const hidesFirefoxBar = [...document.styleSheets].some(function (sheet) {
+                return [...sheet.cssRules].some(function (rule) {
+                    return (rule instanceof CSSSupportsRule) && rule.conditionText.includes("::-webkit-scrollbar")
+                        && rule.cssText.includes(".basic_box") && rule.cssText.includes("scrollbar-width: none");
+                });
+            });
+            check("basic.css: scrollbar-width none on .basic_box where ::-webkit-scrollbar is not known", hidesFirefoxBar);
 
             // *** OLD API STILL WORKS
             const work = startBox(0, 0, 400, 300, { color: "transparent" });

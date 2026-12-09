@@ -2368,6 +2368,8 @@ const JsonEditor = function (params = {}) {
         ".json-editor-scroll::-webkit-scrollbar-thumb:vertical:hover, .json-editor-scroll::-webkit-scrollbar-thumb:vertical:active { background-image: var(--json-editor-bar-grip-v); }" +
         ".json-editor-scroll::-webkit-scrollbar-thumb:horizontal:hover, .json-editor-scroll::-webkit-scrollbar-thumb:horizontal:active { background-image: var(--json-editor-bar-grip-h); }" +
         ".json-editor-scroll::-webkit-scrollbar-corner { background: transparent; }" +
+        // WHY: Firefox knows no ::-webkit-scrollbar; basic.css hides the bar of a Box there, and this one is the editor's bar
+        "@supports not selector(::-webkit-scrollbar) { .json-editor-scroll { scrollbar-width: thin; scrollbar-color: var(--json-editor-bar) transparent; } }" +
         ".json-editor-color { position: absolute; width: 1px; height: 1px; padding: 0; margin: 0; border: 0; opacity: 0; pointer-events: none; }");
     box.elem.style.setProperty("--json-editor-text", C.text);
     box.elem.style.setProperty("--json-editor-placeholder", C.placeholder);

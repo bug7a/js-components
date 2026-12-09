@@ -2,12 +2,16 @@
 
 /*
 
-basic.js (v26.12.08) A lightweight JavaScript library for building web-based applications with simple code. No need to write HTML or CSS — just use basic JavaScript.
+basic.js (v26.12.09) A lightweight JavaScript library for building web-based applications with simple code. No need to write HTML or CSS — just use basic JavaScript.
 - Project Site: https://bug7a.github.io/basic.js/
 
-v26.12.08 is v26.09.18 plus the additions below. Every page and component written for the
+v26.12.09 is v26.09.18 plus the additions below. Every page and component written for the
 previous versions works unchanged (same defaults, same DOM), except the global names moved under
 basic.* in v26.10.25 (see below).
+
+WHAT IS NEW IN v26.12.09 (see basic/basic-what-is-new.md):
+- Fix:        Firefox shows no bar of its own on a Box that scrolls (basic.css hid it only with ::-webkit-scrollbar:
+              the bar of the browser was seen next to the ScrollBar); Chrome and Safari are unchanged
 
 WHAT IS NEW IN v26.12.08 (see basic/basic-what-is-new.md):
 - Fix:        an Input whose border the page gives (border: 1) keeps its text in its place on focus (it moved
@@ -85,7 +89,7 @@ SPDX-License-Identifier: Apache-2.0
 "use strict";
 const basic = {};
 
-basic.version = "26.12.08";
+basic.version = "26.12.09";
 basic.library = "basic.js";
 basic.isReady = 0; // 1 after the page object is created (before start() runs).
 

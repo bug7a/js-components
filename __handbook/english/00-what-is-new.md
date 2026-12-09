@@ -4,6 +4,12 @@ This document contains new features, updates, and changes added to the basic.js 
 
 ---
 
+## Version 26.12.09
+
+*   **Fix: Firefox shows no bar of its own on a `Box` that scrolls:** in Firefox the bar of the browser was seen next to the `ScrollBar` of basic.js (`basic.css` hid it only with `::-webkit-scrollbar`, which Firefox does not know). Chrome and Safari are unchanged. Reference: `basic/basic-what-is-new.md`.
+
+---
+
 ## Version 26.12.08
 
 *   **Fix: an `Input` with its own border keeps its text in its place on focus:** with `Input({ border: 1 })` the text and the placeholder moved 1px to the left when the field was clicked (the focus took 1px of the padding for a 2px border that the page's border replaced). An `Input` without `border` is unchanged. Reference: `basic/basic-what-is-new.md`.
