@@ -66,6 +66,9 @@ Options:
     --print "expr"    writes the value of a JavaScript expression of the page in the terminal, after --run (await
                       works; more than one --print: each one): a check without reading a picture
     --no-picture      only the --print values and the errors: no picture is saved
+    --scroll-bars     scroll bars that take room, as WebKit with "Show scroll bars: Always" (a mouse on a Mac) and
+                      Windows: headless Chrome hides them, so a bar of the browser seen twice with a ScrollBar is not
+                      in the picture without it
     --cut             the texts cut at this width, after --run: by the left edge of the window or of a box of the
                       page (a card narrower than what is in it): they can not be reached; by the right edge of a box
                       (a title wider than its card, a label narrower than its text), with no "..." (an ellipsis is
@@ -642,6 +645,7 @@ const readOptions = function (args) {
         else if (arg === "--clip-text") options.clips.push({ text: args[++i] });
         else if (arg === "--print") options.prints.push(args[++i]);
         else if (arg === "--no-picture") options.isNoPicture = true;
+        else if (arg === "--scroll-bars") options.scrollBars = true;
         else if (arg === "--cut") options.isCut = true;
         else if (arg === "--name") options.name = args[++i];
         else if (arg === "--og") options.og = args[++i];
@@ -693,7 +697,7 @@ const main = async function () {
     fs.mkdirSync(SCREENSHOTS_FOLDER, { recursive: true });
 
     const server = await chrome.startServer({ commit: options.before, listFolders: true });
-    const browser = await chrome.launchChrome();
+    const browser = await chrome.launchChrome({ scrollBars: options.scrollBars });
     // WHY --live: Live Server changes what it serves (its script), and a page can break only there
     const origin = (options.isLive) ? LIVE_SERVER : "http://127.0.0.1:" + server.address().port;
     // WHY --og into the repository: the link preview is a file of the site (assets/og-image.jpg)
