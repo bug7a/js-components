@@ -795,6 +795,36 @@ test("ScrollBar: bar_wideHitArea finds the thin bar in its wide area (widens it,
     box.remove();
 });
 
+test("ScrollBar: a scroll under the mouse keeps the bar bright and shown (it flickered: every scroll dimmed it, the wait hid it); the grip is one SVG of whole pixels", async function () {
+    const box = Box(0, 0, 200, 200, { scrollY: 1 });
+    const block = document.createElement("div");
+    block.style.height = "1000px";
+    box.elem.appendChild(block);
+    const bar = ScrollBar({ scrollableBox: box, neverHide: 0, bar_width: 3, bar_mouseOverWidth: 10, bar_wideHitArea: 1, showGrip: 1 });
+    await wait(50);
+    bar.refreshScroll();
+    const thumb = bar.boxScrollBarTop;
+    bar.hitAreaTop.elem.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    box.elem.scrollTop = 100;
+    bar.refreshScroll();
+    const isBrightAfterScroll = thumb.opacity == bar.bar_mouseOverOpacity;
+    const AUTO_HIDE_WAIT = 2100; // ms: a little more than the wait of the bar
+    await wait(AUTO_HIDE_WAIT);
+    const isShownAfterWait = thumb.opacity == bar.bar_mouseOverOpacity;
+    bar.hitAreaTop.elem.dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
+    const isDimAfterLeave = thumb.opacity == bar.bar_opacity;
+
+    bar.hitAreaTop.elem.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    const lines = Array.from(bar.gripTop.elem.querySelectorAll("svg rect"));
+    const tops = lines.map(function (line) { return Number(line.getAttribute("y")); });
+    const isOneSvg = lines.length == 3 && tops.every(Number.isInteger) && (tops[1] - tops[0]) == (tops[2] - tops[1]);
+    check("ScrollBar: a scroll under the mouse keeps the bar bright and shown (it flickered: every scroll dimmed it, the wait hid it); the grip is one SVG of whole pixels",
+        isBrightAfterScroll && isShownAfterWait && isDimAfterLeave && isOneSvg,
+        [isBrightAfterScroll, isShownAfterWait, isDimAfterLeave, isOneSvg, tops.join(",")].join(" | "));
+    bar.remove();
+    box.remove();
+});
+
 test("ScrollBar: the minimal packages are easy to grab with a mouse (a wide hit area, the grip in the color of the ground, also on the ground of MinimalAccent); the editors: a strip of 12 px and the grip image; light stays as it was", async function () {
     const styleOf = function (component, name) {
         const found = component.styles[name] || {};
