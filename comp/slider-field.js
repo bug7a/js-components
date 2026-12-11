@@ -172,7 +172,10 @@ const SliderField = function (params = {}) {
     let isKeyboardFocus = 0; // WHY: The focus border is only for the keyboard, not after a click.
     let isPointerFocusing = 0;
     let drag = null; // { pointerId, startX, isMoving, startValue }
-    const SLIDE_TIME = "0.12s"; // The fill and the handle move to a new value (0s while dragging)
+    let isFirstViewDone = 0;
+    let slideMotions = []; // The slide of the fill and of the handle (Web Animations)
+    const SLIDE_TIMING = { duration: 120, easing: "ease" }; // The fill and the handle slide to a new place (not while dragging)
+    const FIRST_VIEW_TIME = 40; // ms: what changes this moment after it is made is its first view: it does not slide
     const FADE_TIME = "0.15s"; // Colors, the border, the dots
     const DRAG_START_DISTANCE = 4; // px: a smaller move is still a click
     const PAGE_STEPS = 10; // PageUp / PageDown
@@ -332,9 +335,12 @@ const SliderField = function (params = {}) {
         const fillWidth = getFillWidth(getRatio(), track);
         const handleLeft = fillWidth - _s.handle.inset - _s.handle.width;
 
+        const seenPlace = (canSlide()) ? readSlidePlace() : null;
+        stopSlide();
         box.fill.width = fillWidth;
         setFillCorners(fillWidth, width);
         box.handle.left = handleLeft;
+        if (seenPlace) slideFrom(seenPlace, fillWidth, handleLeft);
         buildTicks(track.end - track.start);
 
         // Areas that hide the dots
@@ -391,21 +397,38 @@ const SliderField = function (params = {}) {
         refreshLayout();
     };
 
-    // The motion of the fill and of the handle. slideTime: they move to a new value in it (0s while dragging).
-    const getFillMotion = function (slideTime) {
-        return "width " + slideTime + ", background-color " + FADE_TIME;
+    // THE SLIDE: the fill and the handle slide to a new place (a click, a key, a new value or size), SliderField's own
+    // motion (Web Animations).
+    // WHY not setMotion(): a drag follows the pointer at once, with no motion, and a slide that is cut goes on from
+    //     where it is. Not at the first view, not while dragging, not when the system asks for less motion.
+    const canSlide = function () {
+        if (!isFirstViewDone || (drag && drag.isMoving)) return false;
+        return !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     };
 
-    const getHandleMotion = function (slideTime) {
-        return "left " + slideTime + ", background-color " + FADE_TIME + ", opacity " + FADE_TIME;
+    // Where the fill ends and the handle is seen now (also in the middle of a slide).
+    const readSlidePlace = function () {
+        return {
+            fillWidth: getComputedStyle(box.fill.elem).width,
+            handleLeft: getComputedStyle(box.handle.elem).left,
+        };
     };
 
-    // Motion is off while dragging, so the fill follows the pointer.
-    // WHY setMotionNow(): a drag follows the pointer from its first move (setMotion() puts a motion on a moment later)
-    const setSlideMotion = function (isOn) {
-        const slideTime = (isOn) ? SLIDE_TIME : "0s";
-        box.fill.setMotionNow(getFillMotion(slideTime));
-        box.handle.setMotionNow(getHandleMotion(slideTime));
+    const stopSlide = function () {
+        slideMotions.forEach(function (motion) { motion.cancel(); });
+        slideMotions = [];
+    };
+
+    // They are at their new place already; the slide shows the way there from where they were seen.
+    const slideFrom = function (seenPlace, fillWidth, handleLeft) {
+        const fillEnd = fillWidth + "px";
+        const handleEnd = handleLeft + "px";
+        if (seenPlace.fillWidth !== fillEnd) {
+            slideMotions.push(box.fill.elem.animate({ width: [seenPlace.fillWidth, fillEnd] }, SLIDE_TIMING));
+        }
+        if (seenPlace.handleLeft !== handleEnd) {
+            slideMotions.push(box.handle.elem.animate({ left: [seenPlace.handleLeft, handleEnd] }, SLIDE_TIMING));
+        }
     };
 
     // Changes the value; onChange if it changed. Returns 1 when the value changed.
@@ -542,7 +565,6 @@ const SliderField = function (params = {}) {
             if (Math.abs(x - drag.startX) < DRAG_START_DISTANCE) return; // WHY: A small move is still a click.
             drag.isMoving = 1;
             drag.startValue = box.value;
-            setSlideMotion(0);
             paintState();
         }
         changeValue(getValueAt(x), 0);
@@ -555,7 +577,6 @@ const SliderField = function (params = {}) {
         const x = getPointerX(event);
         drag = null;
         try { box.elem.releasePointerCapture(event.pointerId); } catch (e) { }
-        setSlideMotion(1);
         paintState();
         if (wasMoving) {
             if (box.value !== startValueOfDrag) box.onChangeEnd(box);
@@ -576,7 +597,6 @@ const SliderField = function (params = {}) {
         const wasMoving = drag.isMoving;
         const startValueOfDrag = drag.startValue;
         drag = null;
-        setSlideMotion(1);
         paintState();
         if (wasMoving && box.value !== startValueOfDrag) box.onChangeEnd(box);
     };
@@ -659,7 +679,6 @@ const SliderField = function (params = {}) {
         const isEnabled = (box.enabled == 1);
         if (!isEnabled) {
             endEdit(0);
-            if (drag) setSlideMotion(1); // WHY: a drag cut here had turned the slide off
             drag = null;
         }
         box.css.opacity = (isEnabled) ? "1" : String(_s.disabled.opacity);
@@ -712,7 +731,7 @@ const SliderField = function (params = {}) {
         borderColor: _s.fill.borderColor,
         boxShadow: _s.fill.boxShadow,
     });
-    box.fill.setMotion(getFillMotion(SLIDE_TIME));
+    box.fill.setMotion("background-color " + FADE_TIME);
 
     // BOX: Layer of the step dots
     box.tickLayer = Box({ left: 0, top: 0, width: "100%", height: "100%", color: "transparent" });
@@ -730,7 +749,7 @@ const SliderField = function (params = {}) {
         boxShadow: _s.handle.boxShadow,
     });
     box.handle.css.top = "calc(50% - " + (_s.handle.height / 2) + "px)";
-    box.handle.setMotion(getHandleMotion(SLIDE_TIME));
+    box.handle.setMotion("background-color " + FADE_TIME + ", opacity " + FADE_TIME);
 
     // LABEL: Name at the left
     box.lblLabel = Label({
@@ -846,6 +865,7 @@ const SliderField = function (params = {}) {
     box.value = clampValue(startValue);
     box.setEnabled(box.enabled);
     updateView();
+    box.after(FIRST_VIEW_TIME, function () { isFirstViewDone = 1; });
 
     return endObject(box);
 

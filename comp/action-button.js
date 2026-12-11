@@ -139,6 +139,7 @@ const ActionButton = function (params = {}) {
     let isHovered = 0;
     let isPressed = 0;
     let wasAnimated = 0;
+    let menuMotion = null; // animated: the open or the close of the menu (Web Animations)
 
     // *** PUBLIC VARIABLES:
     box.menuOpened = 0;
@@ -244,27 +245,53 @@ const ActionButton = function (params = {}) {
         });
     };
 
+    // The look of the menu, open or closed.
+    const getMenuLook = function (isOpen) {
+        if (isOpen) return { opacity: 1, transform: "scale(1)" };
+        return { opacity: 0, transform: getHiddenMenuTransform() };
+    };
+
+    const paintMenu = function (isOpen) {
+        const look = getMenuLook(isOpen);
+        box.menu.opacity = look.opacity;
+        box.menu.css.transform = look.transform;
+    };
+
+    const stopMenuMotion = function () {
+        if (!menuMotion) return;
+        menuMotion.cancel();
+        menuMotion = null;
+    };
+
+    // animated: the menu goes from what is seen now to its open or closed look.
+    // WHY its own motion (Web Animations), not setMotion(): the menu closes faster than it opens, so the time is
+    //     chosen at the change, and an open that is cut goes on from where it is.
+    const moveMenu = function (isOpen, seconds) {
+        const seen = getComputedStyle(box.menu.elem);
+        const seenLook = { opacity: seen.opacity, transform: seen.transform };
+        stopMenuMotion();
+        paintMenu(isOpen);
+        menuMotion = box.menu.elem.animate([seenLook, getMenuLook(isOpen)], { duration: seconds * 1000, easing: MOTION_EASE });
+    };
+
     // The menu: from small and see-through to its size (and back).
-    // WHY setMotion() before withMotion(): the motion of the open is on before the open look comes.
+    // WHY withMotion(): the actions were hidden with the menu; they change after they are drawn, and the menu with them.
     const showMenu = function () {
         if (cancelHide) cancelHide();
         cancelHide = null;
-        if (isMotionOn()) box.menu.setMotion(motionOf(["opacity", "transform"], MOTION_TIME));
         box.menu.visible = 1;
         box.menu.withMotion(function () {
             if (!box.menuOpened) return; // WHY: closed again before the open look came
-            box.menu.opacity = 1;
-            box.menu.css.transform = "scale(1)";
+            if (isMotionOn()) moveMenu(1, MOTION_TIME);
+            else paintMenu(1);
             showItems();
         });
     };
 
     const hideMenu = function () {
         const isMotion = isMotionOn();
-        // WHY setMotionNow(): the close is faster than the open and starts now (setMotion() puts it on a moment later)
-        if (isMotion) box.menu.setMotionNow(motionOf(["opacity", "transform"], CLOSE_TIME));
-        box.menu.opacity = 0;
-        box.menu.css.transform = getHiddenMenuTransform();
+        if (isMotion) moveMenu(0, CLOSE_TIME);
+        else paintMenu(0);
         if (cancelHide) cancelHide();
         const hideTime = (isMotion) ? CLOSE_TIME * 1000 : MENU_MOTION_MS;
         cancelHide = box.after(hideTime, function () {
@@ -289,6 +316,7 @@ const ActionButton = function (params = {}) {
         box.btnAction.boxShadow = _s.button.shadow;
         box.imgIcon.setMotion(ICON_MOTION);
         box.imgIcon.opacity = _s.button.iconOpacity;
+        stopMenuMotion();
         box.menu.setMotion(MENU_MOTION);
         box.menu.css.transformOrigin = "";
         if (!box.menuOpened) box.menu.css.transform = getHiddenMenuTransform();
@@ -310,6 +338,9 @@ const ActionButton = function (params = {}) {
         box.btnAction.setMotion(motionOf(["background-color", "transform", "box-shadow"], MOTION_TIME));
         box.imgIcon.setMotion("transform " + SPRING_TIME + "s " + SPRING_EASE + ", " + motionOf(["opacity"], MOTION_TIME));
         box.menu.css.transformOrigin = "right bottom"; // WHY: The menu grows out of the button.
+        // WHY no transition: the menu opens and closes in its own motion (moveMenu)
+        box.menu.setMotion("");
+        box.menu.dontMotion();
         if (!box.menuOpened) box.menu.css.transform = getHiddenMenuTransform();
         prepareItems();
         paintMotion();

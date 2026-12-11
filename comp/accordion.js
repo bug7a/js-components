@@ -109,6 +109,7 @@ const Accordion = function (params = {}) {
     const SPRING_EASE = "cubic-bezier(0.34, 1.56, 0.64, 1)"; // a small overshoot, then back
     const CLOSE_TIME = 0.15; // s: a section closes faster than it opens
     const CONTENT_SHIFT = 6; // px: the objects come from this far when a section opens
+    const FIRST_VIEW_TIME = 40; // ms: a section made this moment ago is not drawn yet: its first look does not move
     const OPEN_ARROW = "rotate(180deg)";
     const partsOf = new Map(); // section -> the objects of its row and its content
     const startedSections = []; // the containers startSection() goes back to
@@ -206,30 +207,47 @@ const Accordion = function (params = {}) {
         });
     };
 
-    // The objects of a section fade and move when it opens and closes (with animated: 1).
+    // The look of the objects of a section, open or closed (with animated: 1).
+    const getContentLook = function (isOpen) {
+        if (isOpen) return { opacity: 1, transform: "none" };
+        return { opacity: 0, transform: "translateY(" + (-CONTENT_SHIFT) + "px)" };
+    };
+
+    // The objects of a section take the look of its state at once.
     const paintContentMotion = function (section) {
         if (!isMotionOn()) return;
         const parts = partsOf.get(section);
-        const isOpen = (section.opened === 1);
-        parts.content.opacity = (isOpen) ? 1 : 0;
-        parts.content.css.transform = (isOpen) ? "none" : "translateY(" + (-CONTENT_SHIFT) + "px)";
+        const look = getContentLook(section.opened === 1);
+        parts.content.opacity = look.opacity;
+        parts.content.css.transform = look.transform;
     };
 
-    const getContentMotion = function (seconds) {
-        return "opacity " + seconds + "s " + MOTION_EASE + ", transform " + seconds + "s " + MOTION_EASE;
+    // What is seen of the objects of a section now (also in the middle of their motion).
+    const readContentLook = function (parts) {
+        const seen = getComputedStyle(parts.content.elem);
+        return { opacity: seen.opacity, transform: seen.transform };
     };
 
-    // A section closes faster than it opens.
-    // WHY setMotionNow(): the time changes for the change in the same moment (setMotion() waits 40 ms)
-    const setContentTime = function (section) {
+    const stopContentMotion = function (parts) {
+        if (!parts.contentMotion) return;
+        parts.contentMotion.cancel();
+        parts.contentMotion = null;
+    };
+
+    // A section opens or closes: its objects go from what is seen to the look of its state.
+    // WHY its own motion (Web Animations), not setMotion(): a section closes faster than it opens, so the time is
+    //     chosen at the change, and a fold that is cut goes on from where it is.
+    const moveContent = function (section) {
         if (!isMotionOn()) return;
-        const content = partsOf.get(section).content;
-        // WHY: getMotion() is "none" until setMotion() puts the motion on: a section opened right after it is made
-        //     (open() after the Accordion) must not move at the first view
-        const motion = content.getMotion();
-        if (!motion || motion === "none") return;
-        const seconds = (section.opened === 1) ? MOTION_TIME : CLOSE_TIME;
-        content.setMotionNow(getContentMotion(seconds));
+        const parts = partsOf.get(section);
+        const seenLook = (parts.isDrawn) ? readContentLook(parts) : null;
+        stopContentMotion(parts);
+        paintContentMotion(section);
+        if (!seenLook) return;
+        const isOpen = (section.opened === 1);
+        const seconds = (isOpen) ? MOTION_TIME : CLOSE_TIME;
+        const endLook = getContentLook(isOpen);
+        parts.contentMotion = parts.content.elem.animate([seenLook, endLook], { duration: seconds * 1000, easing: MOTION_EASE });
     };
 
     const cancelClosing = function (parts) {
@@ -266,7 +284,7 @@ const Accordion = function (params = {}) {
         if (isOpen) parts.frame.elem.removeAttribute("inert");
         else parts.frame.elem.setAttribute("inert", ""); // WHY: Tab must not reach the objects of a closed section.
         parts.arrow.css.transform = (isOpen) ? OPEN_ARROW : "none";
-        paintContentMotion(section);
+        moveContent(section);
         placeFrame(section);
         refreshScroll();
     };
@@ -274,15 +292,13 @@ const Accordion = function (params = {}) {
     const applySectionMotion = function (section) {
         const parts = partsOf.get(section);
         parts.arrow.setMotion("transform " + SPRING_TIME + "s " + SPRING_EASE);
-        parts.content.setMotion(getContentMotion(MOTION_TIME));
         paintContentMotion(section);
     };
 
     const removeSectionMotion = function (section) {
         const parts = partsOf.get(section);
         parts.arrow.setMotion("");
-        parts.content.setMotion("");
-        parts.content.dontMotion();
+        stopContentMotion(parts);
         parts.content.opacity = 1;
         parts.content.css.transform = "";
         placeFrame(section);
@@ -302,7 +318,6 @@ const Accordion = function (params = {}) {
     const setOpened = function (section, opened, silent) {
         if (section.opened === opened) return;
         section.opened = opened;
-        setContentTime(section);
         showOpenState(section);
         if (!silent) box.onToggle(box, section);
     };
@@ -382,7 +397,7 @@ const Accordion = function (params = {}) {
 
     // The objects of a section, at the end of the list.
     const createSectionView = function (section) {
-        const parts = { isHovered: 0, cancelClosing: null };
+        const parts = { isHovered: 0, cancelClosing: null, isDrawn: 0, contentMotion: null };
 
         // GROUP: A section
         parts.group = VGroup({ width: "100%", height: "auto", align: "left top", shrink: 0 });
@@ -421,6 +436,8 @@ const Accordion = function (params = {}) {
         endGroup();
 
         partsOf.set(section, parts);
+        // WHY: a section opened right after it is made (open() after the Accordion) must not move at its first view
+        box.after(FIRST_VIEW_TIME, function () { parts.isDrawn = 1; });
     };
 
     const addSectionToList = function (given) {

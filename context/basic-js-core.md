@@ -112,7 +112,7 @@ Objects created directly on `page` from inside another object (without `own`) ar
 
 ## Motion
 - `obj.setMotion("left 0.3s, opacity 0.2s")` when the object is made (its transition comes on after 40 ms: the first view does not move), then change the props.
-- `obj.withMotion(function (self) { ... })`: a change right after the object is made or shown moves (it runs after 50 ms, with the transition on). `obj.dontMotion()` right before a change that must not move (off for 40 ms). Shown again from a start look: `dontMotion()`, the start look, then `withMotion()` with the end look. Not `setMotionNow()` + `void elem.offsetHeight`. More: `context/basic-js-animated-rules.md`, "The motion helpers".
+- `obj.withMotion(function (self) { ... })`: a change right after the object is made or shown moves (it runs after 50 ms, with the transition on). `obj.dontMotion()` right before a change that must not move (off for 40 ms). Shown again from a start look: `dontMotion()`, the start look, then `withMotion()` with the end look. One owner for the motion of a property: a time chosen at the change is the code's own motion (`elem.animate()` from the look seen now, the new value set at once). Never `setMotionNow()` (the inside of `setMotion()`), never `void elem.offsetHeight`. More: `context/basic-js-animated-rules.md`, "The motion helpers".
 - `obj.animate({ left: 100, opacity: 0 }, 300)`: a Promise.
 
 ## Helpers

@@ -578,8 +578,12 @@
             });
         };
 
-        // WHY: a copy of a component carries the name and the license of its maker (Apache 2.0, 4c)
-        const checkHeader = async function (file) {
+        // The text of the file: its header and the rules that are read in the code.
+        // WHY the header: a copy of a component carries the name and the license of its maker (Apache 2.0, 4c)
+        // WHY no setMotionNow(): one owner for the motion of a property. setMotionNow() is the inside of setMotion(); its
+        //     40 ms, the write-back of dontMotion() and withMotion() overwrite a time set with it
+        //     (context/basic-js-animated-rules.md)
+        const checkSource = async function (file) {
             let text = "";
             try {
                 const response = await fetch("../" + file);
@@ -587,16 +591,18 @@
             } catch (e) { }
             const hasCopyright = /^\s*Copyright 2020-\d{4} Bugra Ozden <bugra\.ozden@gmail\.com>/m.test(text);
             const hasLicense = text.indexOf("SPDX-License-Identifier: Apache-2.0") >= 0;
+            const callsSetMotionNow = /\.setMotionNow\s*\(/.test(text);
             return [
                 { name: "starts with /* Bismillah */", ok: text.startsWith("/* Bismillah */"), info: "the first line of the file", level: "fail" },
                 { name: "has the license header", ok: hasCopyright && hasLicense, info: "the block of _component-template.js", level: "fail" },
+                { name: "calls no setMotionNow()", ok: !callsSetMotionNow, info: "a fixed time: setMotion(); a time chosen at the change: its own motion (elem.animate)", level: "fail" },
             ];
         };
 
         // WHY only the source: the components have no .min.js twins in the repository any more
         const testComponent = async function (test) {
             const result = await runInFrame(test, test.file);
-            result.steps = (await checkHeader(test.file)).concat(result.steps);
+            result.steps = (await checkSource(test.file)).concat(result.steps);
             return result;
         };
 

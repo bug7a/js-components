@@ -327,6 +327,8 @@ const CompName = function (params = {}) {
     box.props(_s.box);
     box.clickable = 1;
     box.clipContent = 0; // WHY: The badge stands out of the top right corner.
+    // NOTE: A fixed time: setMotion() once, here. A time chosen at the change (a faster close): the component's own
+    //       motion (elem.animate() from the look seen now), and that property is not in setMotion(). Never setMotionNow().
     box.setMotion("background-color 0.2s, border-color 0.2s, opacity 0.2s");
     box.role = "button";
 

@@ -249,7 +249,7 @@ const ItemList = function (params = {}) {
 
     // *** PRIVATE VARIABLES:
     const _s = box.style;
-    let entries = []; // { key, item, data, row, isShown, isHover, isSection, isPressed, isLeaving, isComing }
+    let entries = []; // { key, item, data, row, isShown, isHover, isSection, isPressed, isLeaving, isDrawn, fadeMotion, moveMotion }
     let removedEntries = []; // animated: the removed items whose rows still fade out (they leave after the motion)
     let selectedKeys = []; // Strings, in the order they were selected
     let focusedKey = null;
@@ -261,6 +261,7 @@ const ItemList = function (params = {}) {
     let searchText = "";
     let wasAnimated = 0;
     const EMPTY_TEXT_TOP = 24; // The "No results" text under the top of the list
+    // WHY longer than the 40 ms of dontMotion(): the color that goes back after it moves with the row motion again
     const PRESS_HOLD_TIME = 50; // ms: the pressed color stays this long, then it fades back with the row motion
     const TYPE_AHEAD_TIME = 600; // ms: the letters typed in this time make one word
 
@@ -268,9 +269,9 @@ const ItemList = function (params = {}) {
     const MOTION_TIME = 0.25; // s
     const MOTION_MS = MOTION_TIME * 1000;
     const MOTION_EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)"; // a fast start and a soft stop
-    const FADE_MOTION = "opacity " + MOTION_TIME + "s " + MOTION_EASE;
-    const MOVE_MOTION = "transform " + MOTION_TIME + "s " + MOTION_EASE;
+    const ROW_TIMING = { duration: MOTION_MS, easing: MOTION_EASE }; // the fade and the move of a row
     const COMING_ROW_SHIFT = 6; // px: a new row comes from a little higher
+    const FIRST_VIEW_TIME = 40; // ms: a row made this moment ago is not drawn yet: a change of its look does not fade
 
     // *** PUBLIC VARIABLES:
     // NOTE: Default values are also public variables. (box.layout, box.selection, box.enabled...)
@@ -414,7 +415,7 @@ const ItemList = function (params = {}) {
         row.borderColor = look.borderColor;
         paintLines(row, look.lineColor || "");
         row.cursor = isEntryChoosable(entry) ? "pointer" : "default";
-        row.css.opacity = String(isEntryEnabled(entry) ? look.opacity : _s.disabled.opacity);
+        setRowOpacity(entry, isEntryEnabled(entry) ? look.opacity : _s.disabled.opacity);
         row.aria = { selected: isOn ? "true" : "false", disabled: isEntryEnabled(entry) ? "false" : "true" };
 
         if (row.lblTitle) row.lblTitle.textColor = (isOn && _s.title.selectedTextColor) ? _s.title.selectedTextColor : _s.title.textColor;
@@ -633,15 +634,18 @@ const ItemList = function (params = {}) {
         return row;
     };
 
+    // The motion of the look of a row (style.row.motion: its colors). Its fade and its move are the list's own (animated).
     // WHY: setMotion() waits a moment: the first paint (a row selected at create time) does not move.
     //      Before createItemView, so a row motion set there wins.
     const setStartMotion = function (row, entry) {
-        const motion = getRowMotion(entry, "rest");
-        if (motion) row.setMotion(motion);
+        if (_s.row.motion && !entry.isSection) row.setMotion(_s.row.motion);
+        row.after(FIRST_VIEW_TIME, function () { entry.isDrawn = 1; });
     };
 
     const createRow = function (entry) {
         entry.isHover = 0; // WHY: A new row is not under the mouse yet (its mouseleave would never come).
+        entry.isDrawn = 0;
+        stopRowMotion(entry); // (a motion of the row it had before)
         if (entry.isSection) {
             entry.row = createSectionRow(entry);
             return entry.row;
@@ -783,13 +787,12 @@ const ItemList = function (params = {}) {
         if (!_s.pressed.color) return;
         if (entry.cancelFlash) entry.cancelFlash();
         entry.isPressed = 1;
-        setRowMotion(entry, "rest");
+        entry.row.dontMotion(); // WHY: the pressed color comes at once (its fade and its move are not stopped by it)
         paintRow(entry);
         entry.cancelFlash = box.after(PRESS_HOLD_TIME, function () {
             entry.cancelFlash = null;
             entry.isPressed = 0;
             if (entry.row.isRemoved) return;
-            setRowMotion(entry, "rest");
             paintRow(entry);
         });
     };
@@ -803,19 +806,58 @@ const ItemList = function (params = {}) {
         return !reduceMotion;
     };
 
-    // The transition of a row: the motion of its look (style.row.motion) and, when animated, its fade and its move.
-    // mode: "rest" (all of them), "placing" (no move: the row jumps to its start place, a fade goes on).
-    // WHY: A pressed row has no motion of its look: the pressed color comes at once.
-    const getRowMotion = function (entry, mode) {
-        const parts = [];
-        if (_s.row.motion && !entry.isSection && !entry.isPressed) parts.push(_s.row.motion);
-        if (isMotionOn()) parts.push(FADE_MOTION);
-        if (isMotionOn() && mode === "rest") parts.push(MOVE_MOTION);
-        return parts.join(", ");
+    // The fade and the move of a row are the list's own motion (Web Animations), not setMotion().
+    // WHY: a row that moves jumps to where it was seen and moves from there while its fade goes on, and a fade or a
+    //     move that a next change cuts goes on from where it is.
+
+    const stopRowFade = function (entry) {
+        if (!entry.fadeMotion) return;
+        entry.fadeMotion.cancel();
+        entry.fadeMotion = null;
     };
 
-    const setRowMotion = function (entry, mode) {
-        entry.row.setMotionNow(getRowMotion(entry, mode));
+    const stopRowMove = function (entry) {
+        if (!entry.moveMotion) return;
+        entry.moveMotion.cancel();
+        entry.moveMotion = null;
+    };
+
+    const stopRowMotion = function (entry) {
+        stopRowFade(entry);
+        stopRowMove(entry);
+    };
+
+    const isRowFading = function (entry) {
+        return !!entry.fadeMotion && entry.fadeMotion.playState === "running";
+    };
+
+    // The opacity of a row (its state, or 0 while it fades out). animated: it fades there from what is seen now. A row
+    // that is hidden, or made this moment ago (not drawn yet), takes it at once.
+    const setRowOpacity = function (entry, opacity) {
+        const row = entry.row;
+        const value = String(opacity);
+        if (row.elem.style.opacity === value) return;
+        const canFade = isMotionOn() && row.visible == 1 && (entry.isDrawn || isRowFading(entry));
+        const seenOpacity = (canFade) ? getComputedStyle(row.elem).opacity : null;
+        stopRowFade(entry);
+        row.css.opacity = value;
+        if (!canFade) return;
+        entry.fadeMotion = row.elem.animate({ opacity: [seenOpacity, value] }, ROW_TIMING);
+    };
+
+    // The row is seen at fromTransform (from its place) and moves to its place. "": it is at its place.
+    const moveRowFrom = function (entry, fromTransform) {
+        stopRowMove(entry);
+        if (!fromTransform) return;
+        entry.moveMotion = entry.row.elem.animate({ transform: [fromTransform, "none"] }, ROW_TIMING);
+    };
+
+    // A row that comes (it was not on the screen): it fades in from a little higher.
+    const bringRowIn = function (entry) {
+        stopRowFade(entry);
+        const restOpacity = entry.row.elem.style.opacity || "1";
+        entry.fadeMotion = entry.row.elem.animate({ opacity: ["0", restOpacity] }, ROW_TIMING);
+        moveRowFrom(entry, "translateY(" + (-COMING_ROW_SHIFT) + "px)");
     };
 
     // How far the list is scrolled. (An "auto" height list does not scroll in itself.)
@@ -868,14 +910,12 @@ const ItemList = function (params = {}) {
 
     // The rest look of a row: the opacity of its state (an item) or 1 (a section).
     const showRowLook = function (entry) {
-        entry.row.css.opacity = "";
-        paintRow(entry);
+        if (entry.isSection) setRowOpacity(entry, 1);
+        else paintRow(entry);
     };
 
-    // FLIP, after a change: every row jumps back to where it was seen (no move), then moves to its new place.
+    // FLIP, after a change: every row on the screen moves from where it was seen to its new place (a fade goes on).
     // A row that was not on the screen comes: it fades in from a little higher.
-    // WHY "placing" and not dontMotion() for the rows that move: a row that fades (a removed row fades out in its
-    //     place) must go on fading; dontMotion() would end its fade at once.
     const playRowMoves = function (firstPlaces) {
         if (!firstPlaces) return;
         const displayed = getDisplayedEntries();
@@ -884,29 +924,9 @@ const ItemList = function (params = {}) {
         const lastPlaces = moving.map(getLayoutPlace); // WHY: All the places are read before the writes: one layout.
 
         moving.forEach(function (e, i) {
-            setRowMotion(e, "placing");
-            e.row.css.transform = getMoveBack(firstPlaces.get(e), lastPlaces[i]);
+            moveRowFrom(e, getMoveBack(firstPlaces.get(e), lastPlaces[i]));
         });
-        coming.forEach(function (e) {
-            e.isComing = 1;
-            e.row.dontMotion();
-            e.row.css.opacity = "0";
-            e.row.css.transform = "translateY(" + (-COMING_ROW_SHIFT) + "px)";
-        });
-        box.wrapper.withMotion(playRowEnds);
-    };
-
-    // FLIP, last (the start places are drawn): the rows move to their places, a row that came fades in.
-    // WHY every row, not the rows of one change: the one withMotion() of the wrapper is taken by a change in its wait,
-    //     so the rows of both changes end here (and a row hidden in the wait gets its place and its look back too).
-    const playRowEnds = function () {
-        getLiveEntries().forEach(function (e) {
-            setRowMotion(e, "rest");
-            e.row.css.transform = "";
-            if (!e.isComing) return;
-            e.isComing = 0;
-            if (!e.isLeaving) showRowLook(e);
-        });
+        coming.forEach(bringRowIn);
     };
 
     // FLIP: change() moves rows in the layout; the rows on the screen move there from where they were seen.
@@ -923,8 +943,7 @@ const ItemList = function (params = {}) {
         entry.isLeaving = 1;
         entry.row.clickable = 0;
         entry.row.aria = { hidden: "true" };
-        setRowMotion(entry, "rest");
-        entry.row.css.opacity = "0";
+        setRowOpacity(entry, 0);
         entry.cancelLeave = box.after(MOTION_MS, function () {
             entry.cancelLeave = null;
             if (entry.row.isRemoved) return; // WHY: setItems() or setLayout() made the rows again in the meantime.
@@ -980,18 +999,17 @@ const ItemList = function (params = {}) {
         removedEntries = [];
     };
 
-    // The transitions of the rows (setAnimated). Off: the rows that fade out go at once, the moves end.
+    // setAnimated. Off: the rows that fade out go at once, the fades and the moves end.
     const applyAnimated = function () {
         const isOn = isMotionOn();
         if (!isOn && !wasAnimated) return; // WHY: animated: 0 writes nothing.
         wasAnimated = isOn ? 1 : 0;
-        if (!isOn) removeFadingRows();
+        if (isOn) return;
+        removeFadingRows();
         entries.forEach(function (e) {
-            if (!e.row) return;
-            setRowMotion(e, "rest");
-            if (!isOn) e.row.css.transform = "";
+            if (e.row) stopRowMotion(e);
         });
-        if (!isOn) applySearch(); // WHY: A section that was fading out is hidden at once.
+        applySearch(); // WHY: A section that was fading out is hidden at once.
     };
 
     // *** SELECTION
@@ -1574,7 +1592,7 @@ const ItemList = function (params = {}) {
     selectedKeys = cleanKeys(startKeys);
     createRows();
     box.setEnabled(box.enabled);
-    wasAnimated = isMotionOn() ? 1 : 0; // WHY: The rows were made with the transitions of the motion.
+    wasAnimated = isMotionOn() ? 1 : 0; // WHY: setAnimated(0) stops the motions of the rows only when they can have one.
     // WHY: After the page has placed the list: the sizes are not known while it is created.
     box.after(0, scrollToFirstSelected);
 

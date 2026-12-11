@@ -84,12 +84,38 @@ for 40 ms, `withMotion()` runs its function after 50 ms (`WITH_MOTION_TIME`, lon
   ```
 
   The model: `showWithMotion()` of `comp/dialog.js`.
-- Not `setMotionNow()` + `void elem.offsetHeight` for it: a browser trick, it reads as if basic.js were not known.
-  `setMotionNow()` stays only where the helpers can not do the job, with a `// WHY:` line: a drag that must follow
-  the pointer from its first move, a close or a hide that changes its time in the same moment. One that can run
-  right after the object is made (a page that calls `open()` at once) first checks `getMotion()`: it is "none" until
-  `setMotion()` has put the motion on, and the first view must not move (`setContentTime()` of `comp/accordion.js`).
-  The kit was moved to the helpers on 2026-12-07 (`context/repo-map.md`).
+- **One owner for the motion of a property of an object: basic.js or the code itself, never both** (2026-12-11).
+  A fixed time is basic.js's: `setMotion()` once, `withMotion()` / `dontMotion()` at the change.
+- A time or a curve chosen at the moment of the change (a fast show and a soft hide), a sequence (a pop, a shake), a
+  motion that must go on from where it is when it is cut, a drag that must follow the pointer: the component gives
+  that motion itself, in plain JS with the Web Animations API (`elem.animate(keyframes, { duration, easing })`):
+  - the object takes its new look at once, through the props of basic.js: what the code reads back is the real value;
+  - the animation shows the way there from what is seen now (`getComputedStyle()` read before the change; no `fill`
+    that holds the end);
+  - it is cancelled before the next one of the same property and on `remove()` (or it ends by itself before);
+  - nothing runs with `prefers-reduced-motion` (or `animated: 0`), and not at the first view: a flag set by
+    `box.after(FIRST_VIEW_TIME, ...)` (40 ms, the wait of `setMotion()`);
+  - a property moved this way has no entry in the `setMotion()` of that object.
+
+  ```js
+  const fadeTo = function (opacity, ms) {                    // ms: chosen at the change (in fast, out soft)
+      const seenOpacity = getComputedStyle(tip.elem).opacity;  // what is seen now, also in the middle of a motion
+      if (tipMotion) tipMotion.cancel();
+      tip.opacity = opacity;                                   // the real value, at once
+      if (!isMotionOn() || !isFirstViewDone) return;
+      tipMotion = tip.elem.animate({ opacity: [seenOpacity, String(opacity)] }, { duration: ms, easing: MOTION_EASE });
+  };
+  ```
+
+  The models: `moveContent()` of `comp/accordion.js` (opens in 0.25 s, closes in 0.15 s), `slideIndicator()` of
+  `comp/tabs.js`. A drag has no motion while it drags; the motion of the release is the component's own
+  (`comp/sortable-list.js`). WHY not CSS classes with `@keyframes`: a time chosen at the change needs no class for
+  each time, a cut motion goes on from what is seen, and it never fights the `transition` of basic.js.
+- Never `setMotionNow()` in a component, a sample or a page: it is the inside of `setMotion()`. The 40 ms of
+  `setMotion()`, the write-back of `dontMotion()` and the 50 ms of `withMotion()` write the transition again, so a
+  time set by hand is lost or a change jumps. Never a `transition` written by hand with a forced redraw
+  (`void elem.offsetHeight`) either. `test/components-test.htm` fails a `comp/` file that calls it.
+- No helper file for it: each component stays alone and writes the few lines it needs in small named functions.
 - A component that waits for the end of a motion started in `withMotion()` (a removal, a timer) adds its 50 ms: a
   named constant of its own (`WITH_MOTION_WAIT = 50`), because `motionController` is private to basic.js.
 - A raw element that is not a basic.js object (an SVG path of a chart, a span made with `createElement`) has no
@@ -104,7 +130,8 @@ for 40 ms, `withMotion()` runs its function after 50 ms (`WITH_MOTION_TIME`, lon
 
 - Only `transform`, `opacity` and `box-shadow` change (the exceptions are above). Never `width`, `height`, `left`,
   `top`, `padding`, `font-size` (they move the layout).
-- CSS transitions (`obj.setMotion(...)`) only: no `requestAnimationFrame` loop, no `every()` timer.
+- CSS transitions (`obj.setMotion(...)`) or the Web Animations of the component (above): no `requestAnimationFrame`
+  loop, no `every()` timer.
 - A line around a field is an **inset** box-shadow (`inset 0 0 0 1px color`): it does not move the layout and a
   group that clips its content does not cut it. Don't change `borderColor` for it: it also overwrites a
   `border-bottom` shade.

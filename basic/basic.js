@@ -1617,6 +1617,10 @@ class Basic_UIComponent {
         return this._motionString;
     }
 
+    // The inside of setMotion(): the transition at once. Not for new code (a component, a sample, a page): the 40 ms of
+    // setMotion(), the write-back of dontMotion() and withMotion() write the transition again, so a time set here is
+    // lost or a change jumps. A time chosen at the change is the code's own motion (elem.animate). It stays for
+    // setMotion() and for older pages.
     setMotionNow($motionString) {
 
         this._motionString = $motionString;

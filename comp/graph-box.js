@@ -296,6 +296,7 @@ const GraphBox = function (params = {}) {
     let addedValueShift = null; // A number: addValue() is waiting to be drawn; so many old values went out at the left.
     let isTooltipShown = 0;
     let cancelTooltipHide = null;
+    let tooltipFade = null; // animated: the fade in or out of the tooltip (Web Animations)
 
     // *** PUBLIC VARIABLES:
     // [var] { labels, datasets } A copy of the data of the page. After a change: box.update()
@@ -2434,16 +2435,29 @@ const GraphBox = function (params = {}) {
 
     };
 
-    // It comes where it must be and fades in: it does not fly from where it was the last time.
-    // WHY setMotion: hideTooltip() gave it its shorter fade. WHY isTooltipShown: a hide before the fade starts wins.
+    const stopTooltipFade = function () {
+        if (!tooltipFade) return;
+        tooltipFade.cancel();
+        tooltipFade = null;
+    };
+
+    // animated: the tooltip takes its opacity at once, and the fade shows the way there from fromOpacity.
+    // WHY its own motion (Web Animations), not setMotion(): it fades out faster than it fades in, so the time is chosen
+    //     at the change.
+    const fadeTooltip = function (fromOpacity, toOpacity, seconds) {
+        stopTooltipFade();
+        box.tooltip.opacity = toOpacity;
+        const keyframes = { opacity: [String(fromOpacity), String(toOpacity)] };
+        tooltipFade = box.tooltip.elem.animate(keyframes, { duration: seconds * 1000, easing: MOTION_EASE });
+    };
+
+    // It comes where it must be and fades in from nothing: it does not fly from where it was the last time.
+    // WHY setMotion() here: setAnimated() can turn the motion on at any time; its transform follows the mouse.
     const fadeInTooltip = function () {
-        box.tooltip.setMotion(toMotionText("transform") + ", " + toMotionText("opacity"));
+        box.tooltip.setMotion(toMotionText("transform"));
         box.tooltip.dontMotion();
-        box.tooltip.opacity = 0;
         placeTooltip();
-        box.tooltip.withMotion(function (self) {
-            if (isTooltipShown) self.opacity = 1;
-        });
+        fadeTooltip(0, 1, MOTION_TIME);
     };
 
     const hideTooltip = function () {
@@ -2456,9 +2470,8 @@ const GraphBox = function (params = {}) {
             return;
         }
 
-        // WHY setMotionNow: the shown look is drawn, so the shorter fade starts now (setMotion() would wait)
-        box.tooltip.setMotionNow(toMotionText("opacity", TOOLTIP_CLOSE_TIME));
-        box.tooltip.opacity = 0;
+        const seenOpacity = getComputedStyle(box.tooltip.elem).opacity;
+        fadeTooltip(seenOpacity, 0, TOOLTIP_CLOSE_TIME);
         cancelTooltipHide = box.after(TOOLTIP_CLOSE_TIME * 1000, function () {
             cancelTooltipHide = null;
             box.tooltip.visible = 0;
@@ -3377,7 +3390,8 @@ const GraphBox = function (params = {}) {
     box.setAnimated = function (value) {
         box.animated = (basic.isOn(value)) ? 1 : 0;
         if (box.animated == 1) return;
-        // WHY: The tooltip goes back to left and top, with no transform and no transition.
+        // WHY: The tooltip goes back to left and top, with no transform and no motion.
+        stopTooltipFade();
         box.tooltip.setMotion("");
         box.tooltip.dontMotion();
         box.tooltip.css = { transform: "" };

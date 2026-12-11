@@ -1012,10 +1012,11 @@ test("Accordion: animated: the arrow turns and the objects fade; animated: 0 wri
     const arrowOf = (one) => one.list.elem.querySelector('[role="button"]').lastElementChild;
     const stillOpacity = getComputedStyle(contentOf(still).elem).opacity;
     const movingOpacity = getComputedStyle(contentOf(moving).elem).opacity;
-    const hasMotion = arrowOf(moving).style.transition.includes("transform") && contentOf(moving).elem.style.transition.includes("opacity");
     const stillHasNone = (arrowOf(still).style.transition === "" && contentOf(still).elem.style.transition === "");
     moving.open("A");
     const openNow = (frameOf(moving).style.height === "auto");
+    // WHY the objects in their own motion (Web Animations): a section closes faster than it opens
+    const hasMotion = arrowOf(moving).style.transition.includes("transform") && contentOf(moving).elem.getAnimations().length > 0;
     moving.close("A");
     const waitsToClose = (frameOf(moving).offsetHeight > 0);
     for (let i = 0; i < 40 && frameOf(moving).offsetHeight > 0; i++) await wait(25); // WHY: a busy page runs its timers late
@@ -1033,13 +1034,14 @@ test("Accordion: animated: a section opened right after it is made does not move
     const accordion = Accordion({ left: 0, top: 0, width: 300, sections: ["A"], animated: 1 });
     const content = accordion.getContent("A").elem;
     accordion.open("A");
-    const isStillAtFirst = !content.style.transition.includes("opacity");
+    const motionsAtFirst = content.getAnimations().length;
     await wait(300);
     accordion.close("A");
-    const closesWithMotion = content.style.transition.includes("0.15s");
-    const isRight = isStillAtFirst && closesWithMotion;
+    const closeMotion = content.getAnimations()[0];
+    const closeTime = (closeMotion) ? closeMotion.effect.getTiming().duration : 0;
+    const isRight = motionsAtFirst === 0 && closeTime === 150;
     check("Accordion: animated: a section opened right after it is made does not move; later a close moves, in its shorter time", isRight,
-        "transition after open(): \"" + (isStillAtFirst ? "" : "has opacity") + "\" | after close(): " + content.style.transition);
+        "motions after open(): " + motionsAtFirst + " | the time of the close: " + closeTime + " ms");
     accordion.remove();
 });
 

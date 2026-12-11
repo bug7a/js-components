@@ -236,7 +236,7 @@ const Tabs = function (params = {}) {
     const isFullWidth = basic.isOn(box.fullWidth);
     let items = []; // [{ tab, group, label, countLabel, badgeDot, closeButton, icon, panel, isHovered }]
     let panelStack = []; // startPanel() / endPanel()
-    let isIndicatorMoving = 0; // the indicator moves with a motion (startIndicatorMotion: the first change of the tab)
+    let indicatorMotions = []; // a change of the tab: the slide of the indicator (Web Animations)
     let isFirstViewDone = 0; // the bar has been drawn once
     let shownValue = null; // the tab the indicator shows
     const scale = box.scale; // The px of the code below are multiplied by it, like the style.
@@ -245,7 +245,9 @@ const Tabs = function (params = {}) {
     const ARROW_PASSIVE_OPACITY = 0.3; // An arrow that can not scroll more.
     const SCROLL_STEP_RATIO = 0.6; // An arrow click scrolls 60% of the strip,
     const MIN_SCROLL_STEP = 80 * scale; // but at least this.
-    const FADE_TIME = "0.15s"; // The color and opacity changes of hover and active.
+    const FADE_MS = 150; // The color and opacity changes of hover and active.
+    const FADE_TIME = (FADE_MS / 1000) + "s";
+    const INDICATOR_PLACE_KEYS = ["left", "top", "width", "height", "backgroundColor"];
     const ADD_BUTTON_SPACE = 4 * scale; // Between the strip and the add button.
 
     // *** PUBLIC VARIABLES:
@@ -378,23 +380,49 @@ const Tabs = function (params = {}) {
 
     };
 
-    // The indicator moves with a motion from one tab to another, after the first view.
-    // WHY not from its first place: the tab of the login pages grew with a motion when the
-    //     page opened: the first size was measured before the fonts and the page were ready, and the motion that was
-    //     on followed the right size. Its first place and the sizes before the first change are drawn at once.
-    // WHY setMotionNow(), not setMotion(): the move comes in the same moment (setMotion() waits 40 ms).
-    const startIndicatorMotion = function () {
-        if (isIndicatorMoving || !isFirstViewDone) return;
-        isIndicatorMoving = 1;
-        box.indicator.setMotionNow(getIndicatorMotion());
+    // THE SLIDE OF THE INDICATOR: Tabs' own motion (Web Animations), not setMotion().
+    // WHY: only a change of the tab moves the indicator. A new size (a font, the window, a bar shown again) draws it at
+    //     its place at once: the tab of the login pages grew with a motion when the page opened (its first size was
+    //     measured before the fonts were ready), and a bar shown again drew its indicator growing from nothing (the
+    //     Rows | Structure of Ozden DB). A slide that runs goes on to the new place.
+
+    const isIndicatorSliding = function () {
+        return indicatorMotions.some(function (motion) { return motion.playState === "running"; });
     };
 
-    const getIndicatorMotion = function () {
+    const stopIndicatorSlide = function () {
+        indicatorMotions.forEach(function (motion) { motion.cancel(); });
+        indicatorMotions = [];
+    };
+
+    // The look of the indicator as it is seen now (also in the middle of its slide).
+    const readIndicatorLook = function () {
+        const seen = getComputedStyle(box.indicator.elem);
+        const look = { opacity: seen.opacity };
+        INDICATOR_PLACE_KEYS.forEach(function (key) { look[key] = seen[key]; });
+        return look;
+    };
+
+    const canSlideIndicator = function () {
         const seconds = (isPill) ? _s.pillIndicator.motion : _s.indicator.motion;
-        if (!seconds) return "none";
-        const moving = ["left", "top", "width", "height", "background-color"];
-        const motions = moving.map(function (name) { return name + " " + seconds + "s"; });
-        return motions.join(", ") + ", opacity " + FADE_TIME;
+        if (!seconds) return false;
+        return !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    };
+
+    // The indicator takes its place at the active tab at once; the slide shows the way there from where it was seen.
+    const slideIndicator = function () {
+        const seenLook = (canSlideIndicator()) ? readIndicatorLook() : null;
+        stopIndicatorSlide();
+        moveIndicator();
+        if (!seenLook) return;
+        const endLook = readIndicatorLook();
+        const seconds = (isPill) ? _s.pillIndicator.motion : _s.indicator.motion;
+        const placeFrames = {};
+        INDICATOR_PLACE_KEYS.forEach(function (key) { placeFrames[key] = [seenLook[key], endLook[key]]; });
+        const elem = box.indicator.elem;
+        indicatorMotions.push(elem.animate(placeFrames, { duration: seconds * 1000, easing: "ease" }));
+        if (seenLook.opacity === endLook.opacity) return;
+        indicatorMotions.push(elem.animate({ opacity: [seenLook.opacity, endLook.opacity] }, { duration: FADE_MS, easing: "ease" }));
     };
 
     // The arrows are shown when the tabs do not fit; an arrow that can not scroll more is pale.
@@ -416,20 +444,17 @@ const Tabs = function (params = {}) {
 
     };
 
-    // The indicator and the arrows at the active tab.
-    const placeIndicator = function () {
-        moveIndicator();
+    // The indicator and the arrows at the active tab. isTabChange: the indicator slides to it (after the first view).
+    const placeIndicator = function (isTabChange) {
+        const isSlide = (isTabChange && isFirstViewDone) || isIndicatorSliding();
+        if (isSlide) slideIndicator();
+        else moveIndicator();
         paintArrows();
     };
 
-    // The indicator and the arrows after a size change (texts, fonts, window, the bar shown again).
-    // WHY still (dontMotion): only a change of the tab moves the indicator with a motion. A bar that was hidden (its
-    //     sizes 0 under display: none) and shown again drew its indicator growing from nothing (the Rows | Structure
-    //     of Ozden DB, after another tab of its window).
+    // The indicator and the arrows after a size change (texts, fonts, window, the bar shown again): at once.
     const refreshLayout = function () {
-        // WHY only when it moves: before the first change it has no motion (and its DOM stays as it was)
-        if (isIndicatorMoving) box.indicator.dontMotion();
-        placeIndicator();
+        placeIndicator(false);
     };
 
     const showActivePanel = function () {
@@ -464,9 +489,9 @@ const Tabs = function (params = {}) {
     // WHY: One place, so a change can not forget its panel or its place in the Tab order.
     const showActiveTab = function () {
         paintTabs();
-        if (shownValue !== null && shownValue !== box.value) startIndicatorMotion();
+        const isTabChange = (shownValue !== null && shownValue !== box.value);
         shownValue = box.value;
-        placeIndicator();
+        placeIndicator(isTabChange);
         showActivePanel();
         makeTabbable(findItem(box.value));
     };
@@ -477,11 +502,10 @@ const Tabs = function (params = {}) {
         showActiveTab();
     };
 
-    // WHY: New tabs: the indicator jumps to its first place, it does not fly from the old one. Off until the next
-    //     change of the tab (setMotionNow(): setMotion("") turns it off 40 ms later, also after a change in that time).
+    // WHY: New tabs: the indicator jumps to its first place, it does not fly from the old one.
     const resetIndicator = function () {
-        isIndicatorMoving = 0;
-        box.indicator.setMotionNow("none");
+        stopIndicatorSlide();
+        shownValue = null;
     };
 
     // SCROLL:
@@ -1234,7 +1258,7 @@ const Tabs = function (params = {}) {
     box.setEnabled(box.enabled);
     showActiveTab();
     requestAnimationFrame(function () {
-        isFirstViewDone = 1; // (a change of the tab before it is not a move: startIndicatorMotion)
+        isFirstViewDone = 1; // (a change of the tab before it is not a slide: placeIndicator)
     });
 
     return endObject(box);

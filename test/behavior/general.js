@@ -48,11 +48,46 @@ const measureOnZoomedPage = function (zoom, measure) {
 test("Tabs: the indicator has no motion before the first change of the tab (a late size is drawn at once); a change moves it", async function () {
     const tabs = Tabs({ variant: "pill", tabs: [{ key: "a", text: "A" }, { key: "b", text: "B" }], value: "a" });
     await wait(80); // (after the first view)
-    const motionAtStart = tabs.indicator.elem.style.transition;
+    const indicator = tabs.indicator.elem;
+    tabs.updateTab("a", { text: "A longer name" }); // a late size
+    const motionsAtStart = indicator.getAnimations().length;
+    const widthAtStart = indicator.offsetWidth;
+    const tabWidth = tabs.elem.querySelectorAll("[role=tab]")[0].offsetWidth;
     tabs.setValue("b");
-    const motionAfterChange = tabs.indicator.elem.style.transition;
+    const motionsAfterChange = indicator.getAnimations().length;
     check("Tabs: the indicator has no motion before the first change of the tab (a late size is drawn at once); a change moves it",
-        !/left/.test(motionAtStart) && /left/.test(motionAfterChange), "at the start: " + motionAtStart + " | after a change: " + motionAfterChange);
+        motionsAtStart === 0 && widthAtStart === tabWidth && motionsAfterChange > 0,
+        "motions at the start: " + motionsAtStart + ", width " + widthAtStart + " / tab " + tabWidth + " | after a change: " + motionsAfterChange);
+    tabs.remove();
+});
+
+// 2026-12-11: refreshLayout() stopped the motion of the indicator for 40 ms (dontMotion): a change of the tab in them jumped
+test("Tabs: a change of the tab right after a new size of the bar still moves the indicator", async function () {
+    const tabs = Tabs({ variant: "pill", width: 300, tabs: [{ key: "a", text: "A" }, { key: "b", text: "B" }], value: "a" });
+    await wait(80); // (after the first view)
+    tabs.setValue("b");
+    await wait(400);
+    tabs.width = 320; // a new size: the bar draws its indicator again (its ResizeObserver, at the next frame)
+    await basic.nextFrame();
+    await basic.nextFrame();
+    tabs.setValue("a");
+    const isMoving = tabs.indicator.elem.getAnimations().some(function (motion) { return motion.playState == "running"; });
+    check("Tabs: a change of the tab right after a new size of the bar still moves the indicator", isMoving, "moving: " + isMoving);
+    tabs.remove();
+});
+
+// 2026-12-11: setTabs() without the active key: the indicator flew from the place of a tab that was gone
+test("Tabs: new tabs (setTabs) draw the indicator at its first place at once, also when the active tab is gone", async function () {
+    const tabs = Tabs({ variant: "pill", tabs: [{ key: "a", text: "A" }, { key: "b", text: "B" }], value: "a" });
+    await wait(80); // (after the first view)
+    tabs.setValue("b");
+    await wait(400);
+    tabs.setTabs([{ key: "c", text: "Third" }, { key: "d", text: "Fourth" }]);
+    const motions = tabs.indicator.elem.getAnimations().length;
+    const width = tabs.indicator.elem.offsetWidth;
+    const tabWidth = tabs.elem.querySelectorAll("[role=tab]")[0].offsetWidth;
+    check("Tabs: new tabs (setTabs) draw the indicator at its first place at once, also when the active tab is gone",
+        tabs.value === "c" && motions === 0 && width === tabWidth, "value: " + tabs.value + ", motions: " + motions + ", width " + width + " / tab " + tabWidth);
     tabs.remove();
 });
 
@@ -793,6 +828,26 @@ test("UIEffects spotlight: quick passes of the mouse leave no light in the objec
     }
     await wait(500);
     check("UIEffects spotlight: quick passes of the mouse leave no light in the object", button.elem.querySelectorAll("span").length === 0 && button.text === "Save", "spans: " + button.elem.querySelectorAll("span").length + ", text: " + button.text.slice(0, 40));
+    button.remove();
+});
+
+// 2026-12-11: the effects wrote their properties into the transition of the object (and left them there after off()):
+//     a later transform or shadow of the page moved too
+test("UIEffects: an effect moves its own properties; the transition of the object stays the page's, also after off()", async function () {
+    const button = Button(20, 20, 160, 40, { text: "Save" });
+    button.setMotion("background-color 0.2s");
+    const off = UIEffects.press(button, "lift");
+    await wait(80); // (the motion of the page is on)
+    button.elem.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse", clientX: 40, clientY: 30 }));
+    const motionOnHover = button.elem.style.transition;
+    const isLifting = button.elem.getAnimations().length > 0;
+    off();
+    await wait(400); // (it moves back)
+    button.elem.style.transform = "translateX(10px)"; // a change of the page
+    const pageMotions = button.elem.getAnimations().length;
+    check("UIEffects: an effect moves its own properties; the transition of the object stays the page's, also after off()",
+        motionOnHover === "background-color 0.2s" && isLifting && pageMotions === 0,
+        "transition on hover: " + motionOnHover + ", lifting: " + isLifting + ", motions of a later change of the page: " + pageMotions);
     button.remove();
 });
 
