@@ -2903,6 +2903,22 @@ test("DataTable: the sort, the search, the End key and select() reach the rows t
     table.remove();
 });
 
+test("DataTable: numbers JavaScript rounds to the same one are sorted by all their digits", async function () {
+    const columns = [{ key: "n", title: "n", valueIndex: 0, type: "number", sortable: 1 }];
+    const values = ["9007199254740993", "9007199254740992", "-9007199254740993", "-9007199254740992", "0.12345678901234567891",
+        "0.1234567890123456789", "10", "9.50", null, "-0.5", 3];
+    const table = DataTable({ left: 0, top: 0, width: 300, height: 300, columns: columns, rows: values.map(function (value) { return [value]; }) });
+    const shown = function () { return table.shownRows.map(function (item) { return item.data[0]; }).join(" "); };
+    table.sortBy("n", "asc");
+    const up = shown();
+    table.sortBy("n", "desc");
+    const down = shown();
+    const expected = "-9007199254740993 -9007199254740992 -0.5  0.1234567890123456789 0.12345678901234567891 3 9.50 10 9007199254740992 9007199254740993";
+    check("DataTable: numbers JavaScript rounds to the same one are sorted by all their digits",
+        up === expected && down === expected.split(" ").reverse().join(" "), up + " | " + down);
+    table.remove();
+});
+
 test("DataTable: setRowFilter shows the rows its function accepts, together with the search; null shows them all", async function () {
     const table = createBigDataTable(10000);
     await wait(30);

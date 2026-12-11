@@ -62,7 +62,7 @@ A COLUMN:
     title: "Age",         // the text of the title ("": an empty title)
     valueIndex: 3,        // the index of the value in a row array (no value: the index of the column).
                           // A row object: row[key].
-    type: "number",       // "text" (default) or "number": how it is sorted
+    type: "number",       // "text" (default) or "number": how it is sorted (a text of a long number by all its digits)
     width: 100,           // a number or "auto" (default): the "auto" columns share the width that is left
     minWidth: 100,        // an "auto" column is never narrower (default 100); a narrower table scrolls to the side
     align: "left",        // "left" (default), "center", "right"
@@ -689,7 +689,7 @@ const DataTable = function (params = {}) {
     const compareRows = function (rowA, rowB, column) {
         const a = getValue(rowA.data, column);
         const b = getValue(rowB.data, column);
-        if (column.type == "number") return (parseFloat(a) || 0) - (parseFloat(b) || 0);
+        if (column.type == "number") return DataTable.compareNumbers(a, b);
         // WHY numeric: "10" comes after "9"; sensitivity base: "a" and "A" are sorted together
         return DataTable.toText(a).localeCompare(DataTable.toText(b), undefined, { numeric: true, sensitivity: "base" });
     };
@@ -1555,6 +1555,25 @@ DataTable.toText = function (value) {
     if (value === undefined || value === null) return "";
     return String(value);
 };
+
+// Two values of a "number" column: numbers, or texts that start with one (a text without one counts as 0).
+// WHY the digits too: JavaScript rounds a long number of a database ("9007199254740993" is read as ...992)
+DataTable.compareNumbers = function (a, b) {
+    const difference = (parseFloat(a) || 0) - (parseFloat(b) || 0);
+    if (difference || a === b) return difference || 0;
+    const partsA = DataTable.PLAIN_NUMBER.exec(DataTable.toText(a));
+    const partsB = DataTable.PLAIN_NUMBER.exec(DataTable.toText(b));
+    if (!partsA || !partsB) return 0;
+    const fractionA = partsA[2] || "";
+    const fractionB = partsB[2] || "";
+    const digitCount = Math.max(fractionA.length, fractionB.length);
+    const wholeA = BigInt(partsA[1] + fractionA.padEnd(digitCount, "0"));
+    const wholeB = BigInt(partsB[1] + fractionB.padEnd(digitCount, "0"));
+    if (wholeA === wholeB) return 0;
+    return (wholeA < wholeB) ? -1 : 1;
+};
+// "-12.50": "-12" and "50"
+DataTable.PLAIN_NUMBER = /^(-?\d+)(?:\.(\d+))?$/;
 
 // The rule of the keyboard focus (style.focus.ringColor): the ring box shows only for :focus-visible.
 DataTable.addFocusCss = function () {
