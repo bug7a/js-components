@@ -117,6 +117,8 @@ if [ -x "$REPO/04-templates/tauri-starter/_make-repo.sh" ]; then
     # WHY: npm leaves a .gitignore out of a package (the command puts the dot back)
     mv "$TAURI/.gitignore" "$TAURI/gitignore"
     mv "$TAURI/src-tauri/.gitignore" "$TAURI/src-tauri/gitignore"
+    # WHY: the mark says "a copy of the script"; here it would go into the app of the person
+    rm -f "$TAURI/.tauri-starter-copy"
 else
     echo "No 04-templates/tauri-starter: the package has no tauri template."
 fi
