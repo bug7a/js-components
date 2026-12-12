@@ -3075,6 +3075,36 @@ const clickDataTableRow = function (table, id, extra, x) {
     row.elem.dispatchEvent(new MouseEvent("click", Object.assign(point, extra || {})));
 };
 
+test("DataTable: onCopy gets the cell that was selected at the press, though another one is selected when the clipboard answers; an empty cell is copied too", async function () {
+    const told = [];
+    const table = DataTable({
+        left: 0, top: 0, width: 400, height: 300, canSelectCell: 1, rows: [[1, "Ann", "Oslo"], [2, "Bob", "Rome"], [3, "", "Paris"]],
+        columns: [{ key: "id", title: "#", width: 60 }, { key: "name", title: "Name" }, { key: "city", title: "City" }],
+        onCopy: function (self, text, copied) { told.push(text + " " + copied.ids.join(",") + " " + (copied.column ? copied.column.key : "rows")); },
+    });
+    await wait(30);
+    const copyText = DataTable.copyText;
+    let answer = null;
+    DataTable.copyText = function () { return new Promise(function (resolve) { answer = resolve; }); };
+    clickDataTableRow(table, 1, {}, 100);
+    key(table.elem, "keydown", "c", { metaKey: true });
+    key(table.elem, "keydown", "ArrowDown");
+    answer();
+    await wait(10);
+    table.copySelection();
+    key(table.elem, "keydown", "ArrowDown");
+    answer();
+    await wait(10);
+    key(table.elem, "keydown", "c", { metaKey: true });
+    answer();
+    await wait(10);
+    DataTable.copyText = copyText;
+    const result = told.join(" | ");
+    table.remove();
+    const expected = "Ann 1 name | 2\tBob\tRome 2 rows |  3 name";
+    check("DataTable: onCopy gets the cell that was selected at the press, though another one is selected when the clipboard answers; an empty cell is copied too", result === expected, result);
+});
+
 test("DataTable: multiple: Shift and Cmd / Ctrl with a click or an arrow, Cmd / Ctrl + A; the selected rows in their order, as TSV, to the copy event", async function () {
     const rows = [[1, "Ann", "Oslo"], [2, "Bob", "Tab\there"], [3, "Cem", 'A "quote"'], [4, "Dan", "Two\nlines"], [5, "Eve", "Rome"]];
     let copied = "";

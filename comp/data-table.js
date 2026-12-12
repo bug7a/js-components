@@ -141,7 +141,9 @@ const DataTableDefaults = {
     // or the selected cell (canSelectCell: self.selectedColumn). Not with silent: 1
     onSelect: function (self, row) {},
     onSort: function (self) {}, // self.sortKey, self.sortDirection
-    onCopy: function (self, text) {}, // The selection went to the clipboard (Cmd / Ctrl + C, copySelection())
+    // The selection went to the clipboard (Cmd / Ctrl + C, copySelection()). copied: what was selected at the press,
+    // { ids, column } (column: the one of the copied cell, null when rows were copied); the selection may be another one now
+    onCopy: function (self, text, copied) {},
     onColumnResize: function (self, column) {}, // A drag changed the width of a column (column.width: a number now)
     onRowDoubleClick: function (self, row, column, event) {}, // column: the column of the cell under the mouse, or null
     // function (self, row, column, x, y, event): a right click on a row, or the menu key on the selected one; open your
@@ -1087,10 +1089,10 @@ const DataTable = function (params = {}) {
         const isCommand = (event.metaKey || event.ctrlKey) && !event.altKey;
         const letter = String(event.key).toLowerCase();
         if (isCommand && !event.shiftKey && letter == "c") {
-            const text = findCopyText();
-            if (!text) return;
+            const copied = findCopied();
+            if (!copied.text && !copied.column) return;
             event.preventDefault();
-            DataTable.copyText(text).then(function () { box.onCopy(box, text); }, function () { });
+            writeCopied(copied).catch(function () { });
             return;
         }
         if (isCommand && letter == "a" && box.multiple == 1) {
@@ -1121,23 +1123,33 @@ const DataTable = function (params = {}) {
         return isUsed;
     };
 
-    // What Cmd / Ctrl + C copies: one row with canSelectCell, its selected cell as it is; else the selected rows (TSV)
-    const findCopyText = function () {
+    // What Cmd / Ctrl + C copies, { text, ids, column }: one row with canSelectCell, its selected cell as it is (WHY an
+    // empty one too: the next paste would write what was copied before it); else the selected rows (TSV)
+    const findCopied = function () {
         const selected = findSelectedItems();
         const isOneCell = (box.canSelectCell == 1 && selected.length == 1 && box.selectedColumn);
-        if (isOneCell) return DataTable.toText(getValue(selected[0].data, box.selectedColumn));
-        return box.getSelectedText();
+        if (!isOneCell) return { text: box.getSelectedText(), ids: box.getSelectedIds(), column: null };
+        const text = DataTable.toText(getValue(selected[0].data, box.selectedColumn));
+        return { text: text, ids: box.getSelectedIds(), column: box.selectedColumn };
+    };
+
+    // WHY copied goes on to onCopy: the clipboard answers later, and an arrow pressed meanwhile selects another cell
+    const writeCopied = function (copied) {
+        return DataTable.copyText(copied.text).then(function () {
+            if (box && !box._isRemoved) box.onCopy(box, copied.text, { ids: copied.ids, column: copied.column });
+            return copied.text;
+        });
     };
 
     // The copy that the clipboard event of the browser asks for (the Copy of a menu). WHY the event too: Cmd / Ctrl + C
     // is not the only way to copy.
     const onCopyEvent = function (self, event) {
         if (event.target != box.elem || !event.clipboardData) return;
-        const text = findCopyText();
-        if (!text) return;
+        const copied = findCopied();
+        if (!copied.text && !copied.column) return;
         event.preventDefault();
-        event.clipboardData.setData("text/plain", text);
-        box.onCopy(box, text);
+        event.clipboardData.setData("text/plain", copied.text);
+        box.onCopy(box, copied.text, { ids: copied.ids, column: copied.column });
     };
 
     // *** THE HEADER (a title and the search box)
@@ -1382,10 +1394,7 @@ const DataTable = function (params = {}) {
     box.copySelection = function (withTitles = 0) {
         const text = box.getSelectedText(withTitles);
         if (!text) return Promise.resolve("");
-        return DataTable.copyText(text).then(function () {
-            if (box && !box._isRemoved) box.onCopy(box, text);
-            return text;
-        });
+        return writeCopied({ text: text, ids: box.getSelectedIds(), column: null });
     };
     // USAGE: table.copySelection(1).then(function (text) { println("Copied"); })
 
