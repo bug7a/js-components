@@ -606,6 +606,29 @@ test("MinimalAccent darkGround: the dark packages on another ground (its surface
     table.remove();
 });
 
+test("MinimalAccent darkFocus: every dark package, the main button and a delete have the ring in it; without it and in minimalDark the ring stays blue", async function () {
+    const GOLD = "#E3C15A";
+    const RING_BLUE = "#7FB6DE";
+    const INFO_TONE = JSON.stringify({ text: RING_BLUE, dot: RING_BLUE });
+    const look = MinimalAccent.addPackages("minimalTestGold", GOLD, GOLD, "#14211A", GOLD);
+    const plain = MinimalAccent.addPackages("minimalTestPlain", GOLD, GOLD, "#14211A");
+    const namesWithBlue = Object.keys(MinimalAccent.COMPONENTS).filter(function (name) {
+        const component = MinimalAccent.findComponent(name);
+        if (!component || !component.MINIMAL_DARK_COLORS) return false;
+        // WHY without INFO_TONE: the "info" of StatusBar is this blue too, and it is a meaning, not the ring
+        return JSON.stringify(component.styles[look.dark]).split(INFO_TONE).join("").includes(RING_BLUE);
+    });
+    check("MinimalAccent darkFocus: no dark package keeps the blue ring", namesWithBlue.length === 0, namesWithBlue.join(", "));
+    const ringOf = (name) => DataTable.styles[name].focus.ringColor;
+    check("MinimalAccent darkFocus: without it and in minimalDark the ring stays blue", ringOf(look.dark) === GOLD && ringOf(plain.dark) === RING_BLUE && ringOf("minimalDark") === RING_BLUE, [ringOf(look.dark), ringOf(plain.dark), ringOf("minimalDark")].join(" "));
+    const buttonRing = (name) => SmartButton.styles[name] && SmartButton.styles[name].style.focus.ringColor;
+    const deleteName = Dialog.styles[look.dark].buttons.danger.styleName;
+    check("MinimalAccent darkFocus: a button and the delete of a Dialog have it, the templates of the kit do not change",
+        buttonRing(look.dark) === GOLD && buttonRing(deleteName) === GOLD && SmartButton.styles[deleteName].style.label.textColor === "#FF9F93" && buttonRing("minimalDark") === RING_BLUE && buttonRing("minimalDangerDark") === RING_BLUE,
+        [buttonRing(look.dark), deleteName, buttonRing(deleteName)].join(" "));
+    check("MinimalAccent darkFocus: without it a delete stays minimalDangerDark", Dialog.styles[plain.dark].buttons.danger.styleName === "minimalDangerDark", Dialog.styles[plain.dark].buttons.danger.styleName);
+});
+
 // *** HOLD TO CONFIRM (comp/hold-to-confirm-button.js)
 
 test("HoldToConfirmButton: a right click or a cancelled touch does not confirm", async function () {

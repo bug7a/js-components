@@ -17,6 +17,9 @@ HELPER
   row under the mouse) move onto it by the same step. The lines and the texts are alphas of white: they need nothing.
   The light window takes the color as it is: choose one that reads on white (4.5:1, Ex: "#2A78D6"), it is the text of
   a selected tab too.
+- darkFocus gives the rings of the dark window (the keyboard focus, the selected cell of a table) and the selection of
+  the code another color than the blue of the theme (Ex: the accent itself, on a ground where the blue looks foreign).
+  A delete button of a Dialog takes it too: the template name + "DarkDanger".
 - SmartButton: the templates name / name + "Dark" (the minimal ones) and the tones name / name + "Dark" (the main
   action in the color). Toast: the themes (the action text in the color). Tooltip: the looks. GraphBox keeps its
   minimal theme (its series have their own colors).
@@ -33,6 +36,7 @@ SmartButton({ styleName: "minimalBlue", tone: "minimalBlue", labelText: "Save" }
 Toast.show({ messageText: "Saved", theme: "minimalBlue" });
 MinimalAccent.addPackages("minimalGreen", "#1F7A5C", "#7FE3B5"); // the color of the dark window too
 MinimalAccent.addPackages("minimalNight", "#2A78D6", "#7AB8FF", "#161B27"); // minimalNightDark: a night blue window
+MinimalAccent.addPackages("minimalForest", "#8A6A00", "#E3C15A", "#14211A", "#E3C15A"); // a green window, gold rings too
 
 Started Date: November 2026
 Webpage: https://bug7a.github.io/js-components/
@@ -108,12 +112,13 @@ MinimalAccent.GREY_SPREAD = 0.01; // the parts of a grey are lifted by the same 
 // *** PUBLIC FUNCTIONS:
 
 // Makes the packages name and name + "Dark" and returns their names: { light, dark }. darkGround: the ground of the
-// dark window ("": #1A1A19).
-MinimalAccent.addPackages = function (name, color, darkColor = "", darkGround = "") {
+// dark window ("": #1A1A19). darkFocus: the rings of the dark window ("": the blue of the theme).
+MinimalAccent.addPackages = function (name, color, darkColor = "", darkGround = "", darkFocus = "") {
     const names = { light: name, dark: name + "Dark" };
     const ground = darkGround || MinimalAccent.DARK_GROUND;
     const lightInk = MinimalAccent.createInk(color, "light");
     const darkInk = MinimalAccent.createInk(darkColor || MinimalAccent.lightenForDarkGround(color, ground), "dark");
+    if (darkFocus) darkInk.focus = darkFocus; // every color table calls the color of its ring "focus"
     for (const componentName of Object.keys(MinimalAccent.COMPONENTS)) {
         const component = MinimalAccent.findComponent(componentName);
         if (!component || !component.styles || !component.styles.minimal) continue;
@@ -126,7 +131,7 @@ MinimalAccent.addPackages = function (name, color, darkColor = "", darkGround = 
     return names;
 };
 
-// The colors a package takes from one color: { ink, inkHover, onInk }.
+// The colors a package takes from one color: { ink, inkHover, onInk } (addPackages adds focus with darkFocus).
 MinimalAccent.createInk = function (color, theme) {
     const rgb = MinimalAccent.toRgb(color);
     const isVeryDark = (MinimalAccent.luminance(rgb) < MinimalAccent.VERY_DARK);
@@ -199,13 +204,15 @@ MinimalAccent.liftOverDarkGround = function (color) {
 };
 
 // The colors of a component with the new ink. A package or a tone of the theme that they name (the fields of a Dialog,
-// its main button "ink", the search box of a list) becomes the new one; "minimalDanger" stays.
+// its main button "ink", the search box of a list) becomes the new one; "minimalDanger" stays (a ring of its own color:
+// the new one, MinimalAccent.addButtonLooks makes it).
 MinimalAccent.withInk = function (colors, ink, isDark, names) {
     const newName = isDark ? names.dark : names.light;
     const oldNames = isDark ? ["minimalDark", "inkDark"] : ["minimal", "ink"];
     const result = Object.assign({}, colors, ink);
     for (const key of Object.keys(colors)) {
         if (oldNames.includes(colors[key])) result[key] = newName;
+        if (ink.focus && colors[key] === "minimalDangerDark") result[key] = newName + "Danger";
     }
     return result;
 };
@@ -214,9 +221,17 @@ MinimalAccent.addButtonLooks = function (names, lightInk, darkInk) {
     const button = MinimalAccent.findComponent("SmartButton");
     if (!button || !button.styles.minimal) return;
     button.styles[names.light] = button.styles.minimal;
-    button.styles[names.dark] = button.styles.minimalDark;
+    button.styles[names.dark] = MinimalAccent.withButtonRing(button.styles.minimalDark, darkInk.focus);
+    if (darkInk.focus) button.styles[names.dark + "Danger"] = MinimalAccent.withButtonRing(button.styles.minimalDangerDark, darkInk.focus);
     button.tones[names.light] = MinimalAccent.createButtonTone(button, lightInk);
     button.tones[names.dark] = MinimalAccent.createButtonTone(button, darkInk);
+};
+
+// A template of SmartButton with another ring (no color: the template itself).
+MinimalAccent.withButtonRing = function (template, ringColor) {
+    if (!ringColor) return template;
+    const style = Object.assign({}, template.style, { focus: { ringColor: ringColor } });
+    return Object.assign({}, template, { style: style });
 };
 
 // The tone of the main action: filled with the color, its edge in it too (as the tone "ink").

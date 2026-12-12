@@ -441,8 +441,8 @@ CATALOG.COMPONENTS = [
     {
         key: "minimal-accent", name: "MinimalAccent", cat: "styles",
         source: "comp/minimal-accent.js", samples: ["02-comp-examples/minimal-accent.htm"],
-        en: "The minimal theme in a color of the page: MinimalAccent.addPackages(\"minimalBlue\", \"#2A78D6\") gives every minimal component a light and a dark package in that color (an on toggle, a checked box, the selected tab, the main button). The lines and the texts stay as they are. A fourth value puts the dark package on another dark ground (Ex: a night blue \"#161B27\").",
-        tr: "Minimal tema sayfanın bir rengiyle: MinimalAccent.addPackages(\"minimalBlue\", \"#2A78D6\") her minimal bileşene o renkte açık ve koyu bir paket verir (açık anahtar, işaretli kutu, seçili sekme, ana düğme). Çizgiler ve yazılar olduğu gibi kalır. Dördüncü değer koyu paketi başka bir koyu zemine koyar (Ör: gece mavisi \"#161B27\").",
+        en: "The minimal theme in a color of the page: MinimalAccent.addPackages(\"minimalBlue\", \"#2A78D6\") gives every minimal component a light and a dark package in that color (an on toggle, a checked box, the selected tab, the main button). The lines and the texts stay as they are. A fourth value puts the dark package on another dark ground (Ex: a night blue \"#161B27\"), a fifth one colors its focus rings.",
+        tr: "Minimal tema sayfanın bir rengiyle: MinimalAccent.addPackages(\"minimalBlue\", \"#2A78D6\") her minimal bileşene o renkte açık ve koyu bir paket verir (açık anahtar, işaretli kutu, seçili sekme, ana düğme). Çizgiler ve yazılar olduğu gibi kalır. Dördüncü değer koyu paketi başka bir koyu zemine koyar (Ör: gece mavisi \"#161B27\"), beşincisi onun odak halkalarını renklendirir.",
     },
     {
         key: "app-bar", name: "AppBar", cat: "navigation",
