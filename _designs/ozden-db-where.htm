@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <title>Ozden DB: the window of the conditions, draft</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- LIBRARY FILES (a draft: no component, only basic.js objects) -->
+    <link rel="preload" href="../basic/font/open-sans/OpenSans-Regular.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+    <link rel="preload" href="../basic/font/open-sans/OpenSans-Bold.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+    <link rel="stylesheet" type="text/css" href="../basic/basic.css">
+    <script src="../basic/basic.js" type="text/javascript" charset="utf-8"></script>
+
+    <script>
+
+        /* Bismillah */
+
+        // DRAFT DESIGN of the window of the conditions of Ozden DB (__projects/ozden-db): the WHERE of a table, made with
+        // rows in place of SQL. It opens from a button in the WHERE field and from the menu of a cell.
+        // - A condition is a row, changed in its place: AND / OR, the column, what is asked, the value, a cross.
+        // - What can be asked comes from the type of the column (OPERATORS).
+        // - Rust writes the SQL; the preview shows it while the rows change. Apply puts it into the WHERE field.
+        // A state per row, a theme per column. The colors are copies of _designs/ozden-db.htm (the themes of the app).
+        // http://127.0.0.1:5505/_basic-designer/index.htm?page=_designs/ozden-db-where.htm
+
+        // *** THE THEMES (copies of MINIMAL, MINIMAL_DARK and DEEP_TEAL of _designs/ozden-db.htm)
+
+        const LIGHT = {
+            name: "Light",
+            ground: "#FFFFFF",
+            text: Black(0.85),
+            softText: Black(0.55),
+            faintText: Black(0.54),
+            line: Black(0.2),
+            lineHover: Black(0.45),
+            edge: Black(0.45),
+            ink: "#1F1F1F",
+            onInk: "#FFFFFF",
+            danger: "#C24A36",
+            hover: Black(0.05),
+            code: { keyword: "#8A2F8E", string: "#1F7A3D", number: "#A85A00" },
+        };
+
+        const DARK = {
+            name: "Dark",
+            ground: "#1A1A19",
+            text: White(0.88),
+            softText: White(0.55),
+            faintText: White(0.48),
+            line: White(0.18),
+            lineHover: White(0.42),
+            edge: White(0.42),
+            ink: "#EDEDEB",
+            onInk: "#1A1A19",
+            danger: "#FF9F93",
+            hover: White(0.07),
+            code: { keyword: "#D7A2E8", string: "#8FD694", number: "#F0B56A" },
+        };
+
+        const DEEP_TEAL = {
+            ...DARK,
+            name: "Deep teal (the other colored themes are drawn the same way)",
+            ground: "#0D2A35",
+            ink: "#D9B656",
+            code: { keyword: "#D7A2E8", string: "#8FD694", number: "#8FC0F5" },
+        };
+
+        const THEMES = [LIGHT, DARK, DEEP_TEAL];
+
+        // *** THE SIZES (SIZE, BUTTON, FIELD of the minimal theme; the window's own below them)
+
+        const FONT = { regular: "opensans", bold: "opensans-bold", code: 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace' };
+
+        const SIZE = { control: 28, round: 4, line: 1, text: 13, small: 12, icon: 14 };
+        const BUTTON = { padding: [10, 0], gap: 6 };
+        const FIELD = { padding: [8, 0], gap: 6, caretHeight: 14, chevronSize: 12 };
+        const LIST = { padding: 4, rowPadding: [8, 0], rowRound: 3, gap: 8 };
+        const CHECK = { size: 14, round: 3, tickSize: 10, tickStroke: 3 };
+
+        const DIALOG = { width: 700, round: 6, padding: 16, gap: 12, titleSize: 14 };
+        // The parts of a row: AND / OR, the column, what is asked; the value takes what is left
+        const ROW = { gap: 6, joinWidth: 66, columnWidth: 130, operatorWidth: 116, removeSize: 28, rowGap: 8 };
+        const GROUP = { padding: 8, gap: 8 }; // the frame of the conditions that go together
+        const PREVIEW = { padding: [10, 8], lineHeight: "1.5" };
+        const MANY_ROWS = { height: 284, barWidth: 3, barHeight: 190 }; // more rows than this scroll; the preview stays
+        const WHERE_FIELD = { buttonSize: 22, buttonGap: 2, margin: 3 };
+        const MENU = { width: 250, separatorMargin: 4 };
+        const OPERATOR_LIST_WIDTH = 217;
+        const VALUE_LIST = { width: 326, gap: 16 };
+        const COLUMN_LIST_WIDTH = 250;
+
+        const PAGE_COLOR = "#EDEDEB";
+        const GRID_GAP = 28;
+        const STATE_WIDTH = 190;
+        const CAPTION_COLOR = Black(0.5);
+
+        // *** THE ICONS (24 x 24 lines; the color is in the drawing)
+
+        const ICON_PATHS = {
+            filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
+            enter: '<path d="M20 5v6a3 3 0 0 1-3 3H5"/><path d="m9 10-4 4 4 4"/>',
+            cross: '<path d="M6 6l12 12M18 6 6 18"/>',
+            plus: '<path d="M12 5v14M5 12h14"/>',
+            check: '<path d="m5 12 5 5 9-10"/>',
+            search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+            chevronDown: '<path d="m6 9 6 6 6-6"/>',
+            calendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>',
+            key: '<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.2-8.2M17 6l3 3M15 8l2 2"/>',
+        };
+
+        const svgIcon = function (color, paths, strokeWidth = 2) {
+            return "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="' + strokeWidth + '" stroke-linecap="round" stroke-linejoin="round">' + paths + "<\/svg>");
+        };
+
+        // *** WHAT CAN BE ASKED, by the type of the column (a name of the list: how it stands in the row)
+
+        const OPERATORS = [
+            { title: "Text", items: ["=", "≠", "contains", "starts with", "ends with", "in a list", "not in a list", "is NULL", "is not NULL"], selected: 2 },
+            { title: "Number, date, time", items: ["=", "≠", "<", "≤", ">", "≥", "between", "in a list", "not in a list", "is NULL", "is not NULL"], selected: 6 },
+            { title: "JSON, bytes", items: ["is NULL", "is not NULL"], selected: 1 },
+        ];
+
+        // *** THE CONDITIONS OF THE STATES
+        // join: the word before the row ("" the first one); operator "": not chosen yet; value: a text, two texts
+        // (between), a list of texts (isList) or none; isSql: a text of the person, kept as it is
+
+        const CITY_IN = { column: "city", operator: "in a list", values: ["Ankara", "İzmir", "London"], isList: 1 };
+        const BALANCE = { column: "balance", operator: ">", value: "100" };
+        const CREATED = { column: "created_at", operator: "between", values: ["2026-11-01", "2026-11-30"], isDate: 1, note: "To the end of 2026-11-30: its hours are in." };
+        const HAS_EMAIL = { column: "email", operator: "is not NULL" };
+
+        const FOUR_CONDITIONS = [
+            { ...CITY_IN, join: "" },
+            { ...BALANCE, join: "AND", isWriting: 1 },
+            { ...CREATED, join: "AND" },
+            { ...HAS_EMAIL, join: "AND", isHover: 1 },
+        ];
+
+        const MANY_CONDITIONS = [
+            { ...CITY_IN, join: "" },
+            { ...BALANCE, join: "AND" },
+            { ...HAS_EMAIL, join: "AND" },
+            { join: "AND", column: "name", operator: "contains", value: "smith" },
+            { join: "AND", column: "is_active", operator: "=", value: "1" },
+            { join: "AND", column: "id", operator: "between", values: ["1", "5000"] },
+            { join: "AND", column: "external_id", operator: "is NULL" },
+            { join: "AND", column: "preferences", operator: "is not NULL" },
+        ];
+
+        // The SQL of a preview: a list of [kind, text] ("" is plain)
+        const CITY_SQL = [["", "`city` "], ["keyword", "IN"], ["", " ("], ["string", "'Ankara'"], ["", ", "], ["string", "'İzmir'"], ["", ", "], ["string", "'London'"], ["", ")"]];
+        const BALANCE_SQL = [["", "`balance` > "], ["number", "100"]];
+        const CREATED_SQL = [["", "`created_at` >= "], ["string", "'2026-11-01'"], ["keyword", " AND "], ["", "`created_at` < "], ["string", "'2026-12-01'"]];
+        const HAS_EMAIL_SQL = [["", "`email` "], ["keyword", "IS NOT NULL"]];
+        const AND_SQL = ["keyword", " AND "];
+        const OR_SQL = ["keyword", " OR "];
+
+        // *** THE STATES (a row of the grid each)
+
+        const STATES = [
+            { name: "The WHERE field: empty, a text not applied yet (Enter in the main color), applied. The first button opens the window; the name of each is in its bubble.", draw: "field" },
+            { name: "Opened from an empty WHERE: one row that waits for its column. Nothing to apply yet.", draw: "dialog", rows: [{ join: "", operator: "" }], sql: [], isApplyOff: 1 },
+            {
+                name: "Four conditions joined with AND: a list, a value being written, two dates (the last day is whole), no value to write (the row under the mouse)",
+                draw: "dialog",
+                rows: FOUR_CONDITIONS,
+                sql: [...CITY_SQL, AND_SQL, ...BALANCE_SQL, AND_SQL, ...CREATED_SQL, AND_SQL, ...HAS_EMAIL_SQL],
+            },
+            {
+                name: "AND and OR together: the rows joined with AND stand in a frame, and a frame is a pair of parentheses in the SQL. An OR starts a new frame.",
+                draw: "dialog",
+                groups: [
+                    [{ ...CITY_IN, join: "" }, { ...BALANCE, join: "AND" }],
+                    [{ column: "is_active", operator: "=", value: "0", join: "OR" }, { ...HAS_EMAIL, join: "AND" }],
+                ],
+                sql: [["", "("], ...CITY_SQL, AND_SQL, ...BALANCE_SQL, ["", ")"], OR_SQL, ["", "(`is_active` = "], ["number", "0"], AND_SQL, ...HAS_EMAIL_SQL, ["", ")"]],
+            },
+            { name: "The list of the columns: their types at the right, the last choice writes SQL by hand", draw: "columns" },
+            { name: "What can be asked, by the type of the column", draw: "operators" },
+            { name: "In a list: the values of the column, read when the list opens (the first 200; the search asks the server for the others). A long read says so and can be stopped.", draw: "values" },
+            {
+                name: "Not equal leaves out the rows with NULL: the window says so, and one press takes them in",
+                draw: "dialog",
+                rows: [{ join: "", column: "email", operator: "≠", value: "john@example.com", note: "The rows whose email is NULL are not shown.", action: "Show them too" }],
+                sql: [["", "`email` <> "], ["string", "'john@example.com'"]],
+            },
+            {
+                name: "A condition written by hand that is not a simple row: it stays as it was written, in a row of SQL",
+                draw: "dialog",
+                rows: [
+                    { isSql: 1, join: "", value: "id IN (SELECT customer_id FROM orders WHERE status = 'paid')" },
+                    { ...BALANCE, join: "AND" },
+                ],
+                sql: [["", "(id "], ["keyword", "IN"], ["", " ("], ["keyword", "SELECT"], ["", " customer_id "], ["keyword", "FROM"], ["", " orders "], ["keyword", "WHERE"], ["", " status = "], ["string", "'paid'"], ["", "))"], AND_SQL, ...BALANCE_SQL],
+            },
+            {
+                name: "A value the column can not take: said under its row before anything is asked; Apply waits",
+                draw: "dialog",
+                rows: [{ ...CITY_IN, join: "" }, { join: "AND", column: "balance", operator: ">", value: "1oo", error: "balance is a number: \"1oo\" is not one." }],
+                sql: [],
+                emptySqlText: "The preview comes when every row is right.",
+                isApplyOff: 1,
+            },
+            { name: "Many conditions: the rows scroll, the preview and the buttons stay", draw: "dialog", rows: MANY_CONDITIONS, isScrolling: 1, sql: [...CITY_SQL, AND_SQL, ...BALANCE_SQL, AND_SQL, ...HAS_EMAIL_SQL, AND_SQL, ["", "`name` "], ["keyword", "LIKE"], ["", " "], ["string", "'%smith%'"], AND_SQL, ["", "`is_active` = "], ["number", "1"], ["", " …"]] },
+            { name: "From the menu of a cell: the window opens with the row ready, next to the conditions there are", draw: "menu" },
+        ];
+
+        const start = function () {
+
+            page.color = PAGE_COLOR;
+
+            // BOX: Scrolling page
+            startBox(0, 0, "100%", "100%", { color: "transparent", scrollY: 1, scrollX: 1 });
+
+                VGroup({ width: "max-content", height: "auto", align: "left top", gap: GRID_GAP, padding: 40, clipContent: 0 });
+
+                    Label({ text: "Ozden DB · draft of the window of the conditions (WHERE)", fontSize: 20, fontFamily: FONT.bold, textColor: Black(0.8) });
+
+                    // GROUP: The names of the themes over their column
+                    HGroup({ hug: 1, align: "left top", gap: GRID_GAP });
+                        Label({ width: STATE_WIDTH, text: "state", fontSize: 12, textColor: CAPTION_COLOR });
+                        THEMES.forEach(function (theme) {
+                            Label({ width: DIALOG.width, text: theme.name, fontSize: 13, fontFamily: FONT.bold, textColor: Black(0.6) });
+                        });
+                    endGroup();
+
+                    STATES.forEach(drawStateRow);
+
+                endGroup();
+
+            endBox();
+
+        };
+
+        // GROUP: A state in every theme
+        const drawStateRow = function (state) {
+            const row = HGroup({ hug: 1, align: "left top", gap: GRID_GAP, clipContent: 0 });
+                Label({ width: STATE_WIDTH, text: state.name, fontSize: 12, textColor: CAPTION_COLOR, lineHeight: "1.45" });
+                THEMES.forEach(function (theme) {
+                    if (state.draw == "field") drawFieldStates(theme);
+                    if (state.draw == "dialog") drawDialog(state, theme);
+                    if (state.draw == "columns") drawColumnChoice(theme);
+                    if (state.draw == "operators") drawOperatorLists(theme);
+                    if (state.draw == "values") drawValueLists(theme);
+                    if (state.draw == "menu") drawCellMenuState(theme);
+                });
+            endGroup();
+            return row;
+        };
+
+        // *** SMALL PARTS
+
+        // ICON: A line icon in one color
+        const drawIcon = function (name, color, size = SIZE.icon, strokeWidth = 2) {
+            const icon = Icon({ width: size, height: size, shrink: 0 });
+            icon.load(svgIcon(color, ICON_PATHS[name], strokeWidth));
+            return icon;
+        };
+
+        // BOX: The room that pushes the next objects to the right
+        const drawSpace = function () {
+            return Box({ width: 1, height: 1, color: "transparent", position: "relative", grow: 1 });
+        };
+
+        // BOX: The text cursor right after the text
+        const drawCaret = function (theme) {
+            const caret = Box({ width: 1, height: FIELD.caretHeight, color: theme.ink, position: "relative", shrink: 0 });
+            caret.css = { marginLeft: "-5px" };
+            return caret;
+        };
+
+        // GROUP: A button of the minimal theme: "line", "primary", "quiet"; no text: an icon button
+        const drawButton = function (kind, text, iconName, theme) {
+            const isIconOnly = (text == "");
+            const isPrimary = (kind == "primary");
+            const button = HGroup({
+                width: isIconOnly ? SIZE.control : "auto",
+                height: SIZE.control,
+                align: "center center",
+                gap: BUTTON.gap,
+                padding: isIconOnly ? 0 : BUTTON.padding,
+                color: isPrimary ? theme.ink : "transparent",
+                round: SIZE.round,
+                border: SIZE.line,
+                borderColor: getButtonLine(kind, theme),
+                shrink: 0,
+            });
+                const textColor = isPrimary ? theme.onInk : theme.text;
+                if (iconName) drawIcon(iconName, textColor);
+                if (!isIconOnly) Label({ text: text, fontSize: SIZE.text, textColor: textColor, css: { whiteSpace: "nowrap" } });
+            endGroup();
+            return button;
+        };
+
+        const getButtonLine = function (kind, theme) {
+            if (kind == "primary") return theme.ink;
+            if (kind == "quiet") return "transparent";
+            return theme.line;
+        };
+
+        // GROUP: A field or a select (a chevron at its end). look: { placeholder, iconName, isWriting, isHover, hasError }
+        const drawField = function (width, text, look, theme) {
+            const isFree = (width == "grow");
+            const field = HGroup({
+                width: isFree ? "auto" : width,
+                height: SIZE.control,
+                align: "left center",
+                gap: FIELD.gap,
+                padding: FIELD.padding,
+                color: "transparent",
+                round: SIZE.round,
+                border: SIZE.line,
+                borderColor: getFieldLine(look, theme),
+                grow: isFree ? 1 : 0,
+                shrink: isFree ? 1 : 0,
+            });
+                if (isFree) field.css = { flexBasis: "0px", minWidth: "0px" };
+                const isPlaceholder = (text == "");
+                const label = Label({ text: isPlaceholder ? look.placeholder : text, fontSize: SIZE.text, textColor: isPlaceholder ? theme.faintText : theme.text, grow: look.isWriting ? 0 : 1 });
+                label.css = { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: "0px" };
+                if (look.isCode) label.props({ fontSize: SIZE.small, fontFamily: FONT.code });
+                if (look.isWriting) drawCaret(theme);
+                if (look.isWriting) drawSpace();
+                if (look.iconName) drawIcon(look.iconName, theme.softText, (look.iconName == "chevronDown") ? FIELD.chevronSize : SIZE.icon);
+            endGroup();
+            return field;
+        };
+
+        const getFieldLine = function (look, theme) {
+            if (look.hasError) return theme.danger;
+            if (look.isWriting) return theme.ink;
+            if (look.isHover) return theme.text;
+            return theme.edge;
+        };
+
+        const drawSelect = function (width, text, theme, look = {}) {
+            return drawField(width, text, { iconName: "chevronDown", placeholder: "", ...look }, theme);
+        };
+
+        // LABEL: A small line of text (a title over a part, a note under a row)
+        const drawNote = function (text, color) {
+            return Label({ text: text, fontSize: SIZE.small, textColor: color, lineHeight: "1.4" });
+        };
+
+        // *** THE WINDOW
+
+        // GROUP: The title, the rows, "Add a condition", the preview, the buttons
+        const drawDialog = function (state, theme) {
+            const card = VGroup({ width: DIALOG.width, height: "auto", align: "left top", gap: DIALOG.gap, padding: DIALOG.padding, color: theme.ground, round: DIALOG.round, border: SIZE.line, borderColor: theme.lineHover });
+                Label({ text: "The rows of customers where…", fontSize: DIALOG.titleSize, fontFamily: FONT.bold, textColor: theme.text });
+                if (state.groups) drawGroups(state.groups, theme);
+                if (state.rows) drawRows(state, theme);
+                drawButton("quiet", "Add a condition", "plus", theme).css = { marginLeft: "-10px" };
+                drawPreview(state, theme);
+                drawDialogFooter(state, theme);
+            endGroup();
+            return card;
+        };
+
+        // GROUP: The conditions, one under the other; more than fit: they scroll (the thin bar of the app)
+        const drawRows = function (state, theme) {
+            const height = state.isScrolling ? MANY_ROWS.height : "auto";
+            const frame = HGroup({ width: "100%", height: height, align: "left top", gap: GROUP.gap });
+                VGroup({ width: "auto", height: "auto", align: "left top", gap: ROW.rowGap, grow: 1, css: { flexBasis: "0px", minWidth: "0px" } });
+                    state.rows.forEach(function (row) {
+                        drawCondition(row, theme);
+                    });
+                endGroup();
+                if (state.isScrolling) Box({ width: MANY_ROWS.barWidth, height: MANY_ROWS.barHeight, color: theme.lineHover, round: 2, position: "relative", shrink: 0 });
+            endGroup();
+            return frame;
+        };
+
+        // The frames of the conditions that go together; the first row of a frame after the first one starts with OR
+        const drawGroups = function (groups, theme) {
+            groups.forEach(function (rows) {
+                VGroup({ width: "100%", height: "auto", align: "left top", gap: ROW.rowGap, padding: GROUP.padding, round: SIZE.round, border: SIZE.line, borderColor: theme.line });
+                    rows.forEach(function (row) {
+                        drawCondition(row, theme);
+                    });
+                endGroup();
+            });
+        };
+
+        // GROUP: A condition and what is said about it under its value
+        const drawCondition = function (row, theme) {
+            const box = VGroup({ width: "100%", height: "auto", align: "left top", gap: 4 });
+                HGroup({ width: "100%", height: "auto", align: "left center", gap: ROW.gap, color: row.isHover ? theme.hover : "transparent", round: SIZE.round });
+                    drawJoin(row, theme);
+                    if (row.isSql) drawSqlParts(row, theme);
+                    if (!row.isSql) drawConditionParts(row, theme);
+                    drawRemove(row, theme);
+                endGroup();
+                if (row.note || row.error) drawConditionNote(row, theme);
+            endGroup();
+            return box;
+        };
+
+        // The word before a condition: WHERE at the first one, else AND / OR to choose
+        const drawJoin = function (row, theme) {
+            if (row.join) return drawSelect(ROW.joinWidth, row.join, theme);
+            return Label({ width: ROW.joinWidth, text: "WHERE", fontSize: SIZE.small, fontFamily: FONT.code, textColor: theme.code.keyword, shrink: 0 });
+        };
+
+        const drawConditionParts = function (row, theme) {
+            drawSelect(ROW.columnWidth, row.column || "", theme, { placeholder: "Column" });
+            if (!row.column) return drawSpace();
+            drawSelect(ROW.operatorWidth, row.operator, theme);
+            drawConditionValue(row, theme);
+        };
+
+        const drawConditionValue = function (row, theme) {
+            const iconName = row.isDate ? "calendar" : "";
+            if (row.isList) return drawSelect("grow", row.values.join(", "), theme);
+            if (row.values) return drawTwoValues(row, iconName, theme);
+            if (row.value === undefined) return drawSpace(); // is NULL: nothing to write
+            return drawField("grow", row.value, { iconName: iconName, isWriting: row.isWriting, hasError: Boolean(row.error) }, theme);
+        };
+
+        const drawTwoValues = function (row, iconName, theme) {
+            drawField("grow", row.values[0], { iconName: iconName }, theme);
+            drawNote("and", theme.softText);
+            drawField("grow", row.values[1], { iconName: iconName, placeholder: "", isWriting: row.isWritingLast }, theme);
+        };
+
+        // A condition of the person's own: the word SQL in place of the column, the text as it was written
+        const drawSqlParts = function (row, theme) {
+            drawSelect(ROW.joinWidth, "SQL", theme);
+            drawField("grow", row.value, { isCode: 1 }, theme);
+        };
+
+        const drawRemove = function (row, theme) {
+            const button = HGroup({ width: ROW.removeSize, height: ROW.removeSize, align: "center center", round: SIZE.round, border: SIZE.line, borderColor: row.isHover ? theme.lineHover : "transparent", shrink: 0 });
+                drawIcon("cross", row.isHover ? theme.text : theme.softText, FIELD.chevronSize);
+            endGroup();
+            return button;
+        };
+
+        // GROUP: A note or an error, under the column of its condition
+        const drawConditionNote = function (row, theme) {
+            const line = HGroup({ width: "100%", height: "auto", align: "left center", gap: ROW.gap });
+            line.css = { paddingLeft: (ROW.joinWidth + ROW.gap) + "px" };
+                drawNote(row.error || row.note, row.error ? theme.danger : theme.softText);
+                if (row.action) drawLink(row.action, theme);
+            endGroup();
+            return line;
+        };
+
+        const drawLink = function (text, theme) {
+            const link = Label({ text: text, fontSize: SIZE.small, textColor: theme.text });
+            link.css = { textDecoration: "underline", textUnderlineOffset: "3px" };
+            return link;
+        };
+
+        // GROUP: The SQL Rust wrote from the rows
+        const drawPreview = function (state, theme) {
+            const preview = VGroup({ width: "100%", height: "auto", align: "left top", gap: 4, padding: PREVIEW.padding, color: theme.hover, round: SIZE.round });
+                if (!state.sql.length) drawNote(state.emptySqlText || "No condition yet: every row is shown.", theme.softText);
+                if (state.sql.length) drawSql(state.sql, theme);
+            endGroup();
+            return preview;
+        };
+
+        const drawSql = function (parts, theme) {
+            const html = parts.map(function (part) {
+                return getCodeSpan(part[0], part[1], theme);
+            }).join("");
+            const label = Label({ width: "100%", text: html, fontSize: SIZE.small, fontFamily: FONT.code, textColor: theme.text, lineHeight: PREVIEW.lineHeight });
+            label.css = { whiteSpace: "pre-wrap" };
+            return label;
+        };
+
+        const getCodeSpan = function (kind, text, theme) {
+            const safeText = text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+            if (kind == "") return safeText;
+            const wrap = (kind == "string") ? "; white-space: nowrap" : ""; // a date is not cut at its "-"
+            return '<span style="color: ' + theme.code[kind] + wrap + '">' + safeText + "<\/span>";
+        };
+
+        const drawDialogFooter = function (state, theme) {
+            const footer = HGroup({ width: "100%", height: "auto", align: "left center", gap: 8 });
+                drawButton("quiet", "Clear all", "", theme).css = { marginLeft: "-10px" };
+                drawSpace();
+                drawButton("quiet", "Cancel", "", theme);
+                drawButton("primary", "Apply", "", theme).opacity = state.isApplyOff ? 0.4 : 1;
+            endGroup();
+            return footer;
+        };
+
+        // *** THE LISTS
+
+        // GROUP: A list that opens (the ground of the window and a line)
+        const startList = function (width, theme) {
+            return VGroup({ width: width, height: "auto", align: "left top", gap: 0, padding: LIST.padding, color: theme.ground, round: SIZE.round, border: SIZE.line, borderColor: theme.lineHover, shrink: 0 });
+        };
+
+        // GROUP: A row of a list: a line under the mouse, ink around the selected one
+        const startListRow = function (lineColor) {
+            return HGroup({ width: "100%", height: SIZE.control, align: "left center", gap: LIST.gap, padding: LIST.rowPadding, color: "transparent", round: LIST.rowRound, border: SIZE.line, borderColor: lineColor });
+        };
+
+        const drawListRow = function (text, look, theme) {
+            const row = startListRow(getListRowLine(look, theme));
+                if (look.iconName) drawIcon(look.iconName, theme.softText, FIELD.chevronSize);
+                Label({ text: text, fontSize: SIZE.text, textColor: look.isFaint ? theme.softText : theme.text, grow: 1 });
+                if (look.note) drawNote(look.note, theme.faintText);
+            endGroup();
+            return row;
+        };
+
+        const getListRowLine = function (look, theme) {
+            if (look.isSelected) return theme.ink;
+            if (look.isHover) return theme.lineHover;
+            return "transparent";
+        };
+
+        const drawSeparator = function (theme) {
+            const line = Box({ width: "100%", height: SIZE.line, color: theme.line, position: "relative", shrink: 0 });
+            line.css = { margin: MENU.separatorMargin + "px 0" };
+            return line;
+        };
+
+        const drawListSearch = function (placeholder, theme) {
+            const search = HGroup({ width: "100%", height: SIZE.control, align: "left center", gap: LIST.gap, padding: LIST.rowPadding });
+                drawIcon("search", theme.softText);
+                Label({ text: placeholder, fontSize: SIZE.text, textColor: theme.faintText });
+            endGroup();
+            drawSeparator(theme);
+            return search;
+        };
+
+        // GROUP: A card of the ground of the theme, for the lists that stand beside each other
+        const startCard = function (theme) {
+            return VGroup({ width: DIALOG.width, height: "auto", align: "left top", gap: DIALOG.gap, padding: DIALOG.padding, color: theme.ground, round: DIALOG.round });
+        };
+
+        // GROUP: The column of a new row, its list open
+        const drawColumnChoice = function (theme) {
+            const card = startCard(theme);
+                drawCondition({ join: "AND", operator: "" }, theme);
+                const list = startList(COLUMN_LIST_WIDTH, theme);
+                list.css = { marginLeft: (ROW.joinWidth + ROW.gap) + "px" };
+                    drawListSearch("Search", theme);
+                    drawListRow("id", { iconName: "key", note: "int" }, theme);
+                    drawListRow("name", { note: "varchar(80)" }, theme);
+                    drawListRow("email", { note: "varchar(120)" }, theme);
+                    drawListRow("city", { note: "varchar(60)", isHover: 1 }, theme);
+                    drawListRow("created_at", { note: "datetime" }, theme);
+                    drawListRow("balance", { note: "decimal(12,2)" }, theme);
+                    drawSeparator(theme);
+                    drawListRow("Write SQL…", { isFaint: 1 }, theme);
+                endGroup();
+            endGroup();
+            return card;
+        };
+
+        // GROUP: The lists of what can be asked, side by side
+        const drawOperatorLists = function (theme) {
+            const card = startCard(theme);
+                HGroup({ width: "100%", height: "auto", align: "left top", gap: 8 });
+                    OPERATORS.forEach(function (kind) {
+                        VGroup({ width: OPERATOR_LIST_WIDTH, height: "auto", align: "left top", gap: 6 });
+                            drawNote(kind.title, theme.softText);
+                            startList("100%", theme);
+                                kind.items.forEach(function (item, index) {
+                                    drawListRow(item, { isSelected: index == kind.selected }, theme);
+                                });
+                            endGroup();
+                        endGroup();
+                    });
+                endGroup();
+            endGroup();
+            return card;
+        };
+
+        // GROUP: The values of a column to choose from: read, and while they are read
+        const drawValueLists = function (theme) {
+            const card = startCard(theme);
+                drawCondition({ ...CITY_IN, join: "AND" }, theme);
+                HGroup({ width: "100%", height: "auto", align: "left top", gap: VALUE_LIST.gap });
+                    drawValueList(theme);
+                    drawReadingList(theme);
+                endGroup();
+            endGroup();
+            return card;
+        };
+
+        const drawValueList = function (theme) {
+            const list = startList(VALUE_LIST.width, theme);
+                drawListSearch("Search the values", theme);
+                drawCheckRow("Ankara", 1, 0, theme);
+                drawCheckRow("Antalya", 0, 0, theme);
+                drawCheckRow("Berlin", 0, 1, theme);
+                drawCheckRow("Bursa", 0, 0, theme);
+                drawCheckRow("İzmir", 1, 0, theme);
+                drawCheckRow("London", 1, 0, theme);
+                drawCheckRow("NULL", 0, 0, theme);
+                drawSeparator(theme);
+                drawListFoot("3 chosen · the first 200 values", "Clear", theme);
+            endGroup();
+            return list;
+        };
+
+        const drawReadingList = function (theme) {
+            const list = startList(VALUE_LIST.width, theme);
+                drawListSearch("Search the values", theme);
+                drawCheckRow("Ankara", 1, 0, theme);
+                drawCheckRow("İzmir", 1, 0, theme);
+                drawCheckRow("London", 1, 0, theme);
+                drawSeparator(theme);
+                drawListFoot("Reading the values… 3 s", "Stop", theme);
+            endGroup();
+            return list;
+        };
+
+        const drawCheckRow = function (text, isOn, isHover, theme) {
+            const isNull = (text == "NULL");
+            const row = startListRow(isHover ? theme.lineHover : "transparent");
+                HGroup({ width: CHECK.size, height: CHECK.size, align: "center center", color: isOn ? theme.ink : "transparent", border: SIZE.line, borderColor: isOn ? theme.ink : theme.edge, round: CHECK.round, shrink: 0 });
+                    if (isOn) drawIcon("check", theme.onInk, CHECK.tickSize, CHECK.tickStroke);
+                endGroup();
+                const label = Label({ text: text, fontSize: SIZE.text, textColor: isNull ? theme.faintText : theme.text, grow: 1 });
+                if (isNull) label.css = { fontStyle: "italic" };
+            endGroup();
+            return row;
+        };
+
+        const drawListFoot = function (text, action, theme) {
+            const foot = HGroup({ width: "100%", height: SIZE.control, align: "left center", gap: LIST.gap, padding: LIST.rowPadding });
+                drawNote(text, theme.softText).props({ grow: 1 });
+                drawLink(action, theme);
+            endGroup();
+            return foot;
+        };
+
+        // *** THE WHERE FIELD
+
+        // GROUP: The field and its buttons: empty, written but not applied, applied
+        const drawFieldStates = function (theme) {
+            const card = startCard(theme);
+                drawWhereField("", 0, theme);
+                drawWhereField("city = 'İzmir' AND balance > 1", 0, theme);
+                drawWhereField("city = 'İzmir' AND balance > 100", 1, theme);
+            endGroup();
+            return card;
+        };
+
+        const drawWhereField = function (text, isApplied, theme) {
+            const isWriting = (text != "" && !isApplied);
+            const bar = HGroup({ width: "100%", height: "auto", align: "left center", gap: 8 });
+                Label({ text: "WHERE", fontSize: SIZE.small, fontFamily: FONT.code, textColor: theme.code.keyword });
+                HGroup({ width: "auto", height: SIZE.control, align: "left center", gap: WHERE_FIELD.buttonGap, round: SIZE.round, border: SIZE.line, borderColor: isWriting ? theme.ink : theme.edge, grow: 1, css: { paddingLeft: "10px", paddingRight: (WHERE_FIELD.margin - 1) + "px" } });
+                    Label({ text: text || "a condition, Ex: city = 'İzmir' AND email IS NOT NULL", fontSize: SIZE.small, fontFamily: FONT.code, textColor: text ? theme.text : theme.faintText });
+                    if (isWriting) drawCaret(theme).css = { marginLeft: "-1px" };
+                    drawSpace();
+                    drawWhereButton("filter", 0, theme);
+                    if (text) drawWhereButton("cross", 0, theme);
+                    drawWhereButton("enter", isWriting, theme);
+                endGroup();
+            endGroup();
+            return bar;
+        };
+
+        // GROUP: A small button in the field; the main color while its text is not applied
+        const drawWhereButton = function (iconName, isPrimary, theme) {
+            const button = HGroup({ width: WHERE_FIELD.buttonSize, height: WHERE_FIELD.buttonSize, align: "center center", color: isPrimary ? theme.ink : "transparent", round: SIZE.round - 1, shrink: 0 });
+                drawIcon(iconName, isPrimary ? theme.onInk : theme.softText, SIZE.icon);
+            endGroup();
+            return button;
+        };
+
+        // *** FROM THE MENU OF A CELL
+
+        // GROUP: The menu of a cell (its part of the filters) and the rows the two new lines make
+        const drawCellMenuState = function (theme) {
+            const card = startCard(theme);
+                drawCellMenu(theme);
+                drawNote("Filter between… the value of the cell is the first one, the second waits for you:", theme.softText);
+                drawCondition({ join: "AND", column: "created_at", operator: "between", values: ["2026-11-02", ""], isDate: 1, isWritingLast: 1 }, theme);
+                drawNote("Filter by a list… the value of the cell is chosen, the list is open:", theme.softText);
+                drawCondition({ join: "AND", column: "city", operator: "in a list", values: ["Ankara"], isList: 1 }, theme);
+            endGroup();
+            return card;
+        };
+
+        const drawCellMenu = function (theme) {
+            const menu = startList(MENU.width, theme);
+                drawListRow("Copy the value", {}, theme);
+                drawSeparator(theme);
+                drawListRow("Filter by this value", {}, theme);
+                drawListRow("Filter between…", { isHover: 1 }, theme);
+                drawListRow("Filter by a list…", {}, theme);
+                drawSeparator(theme);
+                drawListRow("Add a row", {}, theme);
+            endGroup();
+            return menu;
+        };
+
+    </script>
+</head>
+
+<body>
+    <!-- HTML content -->
+</body>
+
+</html>
