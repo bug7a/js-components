@@ -50,7 +50,7 @@ Never change the file in `_basic/`: an update replaces it. Your copy keeps worki
 - A group clips its content. Around things that move or lift, use `clipContent: 0`.
 - **A group with a fixed height cuts what is taller than it.** Give a row `height: "auto"`, or give its objects a height that fits. A SmartButton is 44 px high: in a 40 px row give it `height: 40`.
 - **The page must work from 360 px wide.** Do not use a fixed width for a card or a page column: use `width: "100%"` with `css: { maxWidth: "480px" }`, and keep the side padding small (16 px).
-- **A group is 100% wide and 100% high by default.** Inside a row it pushes its neighbours out of the screen, and nothing warns you. Always give a group in a row its width. To take the free space of a row: `VGroup({ width: "auto", height: "auto", grow: 1, css: { minWidth: "0px" } })`.
+- **A group is 100% wide and 100% high by default.** Inside a row it pushes its neighbours out of the screen, and nothing warns you. Always give a group in a row its width. To take the free space of a row: `VGroup({ width: 0, height: "auto", grow: 1, align: "left top", css: { minWidth: "0px" } })`, with its text at `width: "100%"`. Not `width: "auto"` there: such a group never gets narrower than its text, so a long text stays in one line and pushes the next objects out of the row.
 - Use `hug: 1` for a group as big as its content.
 - Use `scrollY` / `scrollX`, never `overflow` in `css`.
 - Use the props of basic.js (`color`, `textColor`, `round`, `border`), not `elem.style`.
