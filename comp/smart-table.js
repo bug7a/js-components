@@ -1965,18 +1965,18 @@ SmartTable.createMinimalStyle = function (colors) {
         }, colors.icons),
         // WHY its sizes: the filter box of the default is 36 px high, more than the 28 px line of the minimal table
         searchInputParams: { styleName: colors.minimalName, height: 22, fontSize: 12, searchIconSize: 12, searchIconLeft: 8 },
-        scrollBarParams: { bar_color: colors.scrollBar, bar_mouseOverColor: colors.scrollBar, bar_width: 3 },
+        scrollBarParams: { bar_color: colors.scrollBar, bar_mouseOverColor: colors.scrollBar, bar_width: 3, bar_mouseOverWidth: 10, bar_wideHitArea: 1, showGrip: 1, bar_gripColor: colors.ground, showDots: 0, neverHide: 1 },
         searchTitleMenuParams: { styleName: colors.minimalName },
     };
 };
 SmartTable.MINIMAL_COLORS = {
     ground: "#FFFFFF", text: Black(0.85), softText: Black(0.55), line: Black(0.2), track: Black(0.08), hover: Black(0.03),
-    selected: Black(0.06), ink: "#1F1F1F", focus: "#3D8BD9", scrollBar: "#9A9A98", invertIcons: 0, minimalName: "minimal", icons: {},
+    selected: Black(0.06), ink: "#1F1F1F", focus: "#3D8BD9", scrollBar: "#373836", invertIcons: 0, minimalName: "minimal", icons: {},
 };
 SmartTable.styles.minimal = SmartTable.createMinimalStyle(SmartTable.MINIMAL_COLORS);
 SmartTable.MINIMAL_DARK_COLORS = {
     ground: "#1A1A19", text: White(0.88), softText: White(0.55), line: White(0.18), track: White(0.08), hover: White(0.04),
-    selected: White(0.08), ink: "#EDEDEB", focus: "#7FB6DE", scrollBar: "#A0A0A0", invertIcons: 1, minimalName: "minimalDark",
+    selected: White(0.08), ink: "#EDEDEB", focus: "#7FB6DE", scrollBar: "#CFCFCD", invertIcons: 1, minimalName: "minimalDark",
     // WHY the icons of dark: invertIconColor turns only the sort and the up / down arrows
     icons: { btnScrollCenterIconFile: SmartTable.styles.dark.style.btnScrollCenterIconFile, searchTitleCheckIconFile: SmartTable.styles.dark.style.searchTitleCheckIconFile },
 };

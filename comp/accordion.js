@@ -690,10 +690,10 @@ Accordion.createMinimalStyle = function (colors) {
         content: { color: "transparent", padding: [10, 10], gap: 10 },
         disabled: { opacity: 0.4 },
         focus: { ringColor: colors.focus },
-        scrollBar: { bar_color: colors.scrollBar, bar_mouseOverColor: colors.scrollBar, bar_width: 3, bar_round: 2, bar_mouseOverWidth: 10, bar_wideHitArea: 1, showGrip: 1, bar_gripColor: colors.scrollBarGrip },
+        scrollBar: { bar_color: colors.scrollBar, bar_mouseOverColor: colors.scrollBar, bar_width: 3, bar_mouseOverWidth: 10, bar_wideHitArea: 1, showGrip: 1, bar_gripColor: colors.scrollBarGrip, showDots: 0, neverHide: 1 },
     };
 };
-Accordion.MINIMAL_COLORS = { text: Black(0.85), softText: Black(0.55), line: Black(0.2), hover: Black(0.04), focus: "#3D8BD9", scrollBar: "#9A9A98", scrollBarGrip: "#FFFFFF" };
+Accordion.MINIMAL_COLORS = { text: Black(0.85), softText: Black(0.55), line: Black(0.2), hover: Black(0.04), focus: "#3D8BD9", scrollBar: "#373836", scrollBarGrip: "#FFFFFF" };
 Accordion.styles.minimal = Accordion.createMinimalStyle(Accordion.MINIMAL_COLORS);
-Accordion.MINIMAL_DARK_COLORS = { text: White(0.88), softText: White(0.55), line: White(0.18), hover: White(0.06), focus: "#7FB6DE", scrollBar: "#A0A0A0", scrollBarGrip: "#1A1A19" };
+Accordion.MINIMAL_DARK_COLORS = { text: White(0.88), softText: White(0.55), line: White(0.18), hover: White(0.06), focus: "#7FB6DE", scrollBar: "#CFCFCD", scrollBarGrip: "#1A1A19" };
 Accordion.styles.minimalDark = Accordion.createMinimalStyle(Accordion.MINIMAL_DARK_COLORS);

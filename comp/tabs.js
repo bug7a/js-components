@@ -1416,11 +1416,11 @@ Tabs.createMinimalStyle = function (colors) {
         arrow: { color: colors.softText, background: colors.ground, size: 14 },
         focus: { outlineColor: colors.focus },
         panel: { color: "transparent", padding: [0, 12], round: 0, border: 0, borderColor: "transparent" },
-        scrollBar: { bar_color: colors.text, bar_mouseOverColor: colors.text, bar_width: 3, bar_mouseOverWidth: 4, showDots: 0 },
+        scrollBar: { bar_color: colors.scrollBar, bar_mouseOverColor: colors.scrollBar, bar_width: 3, bar_mouseOverWidth: 10, bar_wideHitArea: 1, showGrip: 1, bar_gripColor: colors.ground, showDots: 0 },
         disabled: { opacity: 0.4 },
     };
 };
-Tabs.MINIMAL_COLORS = { ground: "#FFFFFF", ink: "#1F1F1F", onInk: "#FFFFFF", text: Black(0.85), softText: Black(0.55), line: Black(0.2), danger: "#C24A36", focus: "#3D8BD9" };
+Tabs.MINIMAL_COLORS = { ground: "#FFFFFF", ink: "#1F1F1F", onInk: "#FFFFFF", text: Black(0.85), softText: Black(0.55), line: Black(0.2), danger: "#C24A36", focus: "#3D8BD9", scrollBar: "#373836" };
 Tabs.styles.minimal = Tabs.createMinimalStyle(Tabs.MINIMAL_COLORS);
-Tabs.MINIMAL_DARK_COLORS = { ground: "#1A1A19", ink: "#EDEDEB", onInk: "#1A1A19", text: White(0.88), softText: White(0.55), line: White(0.18), danger: "#FF9F93", focus: "#7FB6DE" };
+Tabs.MINIMAL_DARK_COLORS = { ground: "#1A1A19", ink: "#EDEDEB", onInk: "#1A1A19", text: White(0.88), softText: White(0.55), line: White(0.18), danger: "#FF9F93", focus: "#7FB6DE", scrollBar: "#CFCFCD" };
 Tabs.styles.minimalDark = Tabs.createMinimalStyle(Tabs.MINIMAL_DARK_COLORS);

@@ -122,8 +122,8 @@ const CodeEditorDefaults = {
         activeLine: { color: "rgba(91, 186, 193, 0.1)" },
         selection: { color: "rgba(91, 186, 193, 0.35)" },
         placeholder: { color: Black(0.4) },
-        // inset: the clear room at each side of the thumb (hoverInset: under the mouse); gripColor: three lines on the
-        // thumb under the mouse ("": none)
+        // inset: the clear room at each side of the thumb, or [toward the text, toward the edge] (hoverInset: under the
+        // mouse); gripColor: three lines on the thumb under the mouse ("": none)
         scrollBar: { color: Black(0.22), hoverColor: Black(0.4), size: 10, inset: 2, hoverInset: 2, gripColor: "" },
         // The list of code completion (on the page, under the line of the caret)
         completionList: {
@@ -594,6 +594,16 @@ const CodeEditor = function (params = {}) {
                 bar_mouseOverOpacity: 1,
                 showDots: 0,
             };
+            const hasGrip = Boolean(_s.scrollBar.gripColor); // (the bar of the minimal look: easy to grab)
+            if (hasGrip) {
+                Object.assign(barLook, {
+                    bar_width: CodeEditor.thumbThickness(_s.scrollBar.size, _s.scrollBar.inset),
+                    bar_mouseOverWidth: CodeEditor.thumbThickness(_s.scrollBar.size, _s.scrollBar.hoverInset),
+                    bar_wideHitArea: 1,
+                    showGrip: 1,
+                    bar_gripColor: _s.scrollBar.gripColor,
+                });
+            }
             completionBarWatch = ScrollBar.whenNeeded(box.completionRows, { params: barLook });
         }
 
@@ -948,10 +958,7 @@ const CodeEditor = function (params = {}) {
             tabSize: box.tabSize,
         });
         const variables = { "--code-editor-selection": _s.selection.color, "--code-editor-placeholder": _s.placeholder.color,
-            "--code-editor-active-number": _s.gutter.activeTextColor, "--code-editor-bar": _s.scrollBar.color,
-            "--code-editor-bar-hover": _s.scrollBar.hoverColor, "--code-editor-bar-size": _s.scrollBar.size + "px",
-            "--code-editor-bar-inset": _s.scrollBar.inset + "px", "--code-editor-bar-hover-inset": _s.scrollBar.hoverInset + "px",
-            "--code-editor-bar-grip-v": CodeEditor.gripImage(_s.scrollBar, 1), "--code-editor-bar-grip-h": CodeEditor.gripImage(_s.scrollBar, 0) };
+            "--code-editor-active-number": _s.gutter.activeTextColor, ...CodeEditor.barVariables(_s.scrollBar) };
         Object.keys(_s.kinds).forEach(function (kind) { variables["--code-editor-" + kind] = _s.kinds[kind]; });
         Object.keys(variables).forEach(function (name) { box.elem.style.setProperty(name, variables[name]); });
         refreshGutterWidth();
@@ -1094,11 +1101,15 @@ const CodeEditor = function (params = {}) {
         ".code-editor-textarea::selection { background: var(--code-editor-selection); }" +
         ".code-editor-textarea::placeholder { color: var(--code-editor-placeholder); -webkit-text-fill-color: var(--code-editor-placeholder); }" +
         ".code-editor-textarea::-webkit-scrollbar { width: var(--code-editor-bar-size); height: var(--code-editor-bar-size); }" +
-        ".code-editor-textarea::-webkit-scrollbar-thumb { background-color: var(--code-editor-bar); border-radius: 6px; border: var(--code-editor-bar-inset) solid transparent;" +
+        ".code-editor-textarea::-webkit-scrollbar-thumb { background-color: var(--code-editor-bar); border: 0 solid transparent;" +
         " background-clip: padding-box; background-repeat: no-repeat; background-position: center; }" +
-        ".code-editor-textarea::-webkit-scrollbar-thumb:hover, .code-editor-textarea::-webkit-scrollbar-thumb:active { background-color: var(--code-editor-bar-hover); border-width: var(--code-editor-bar-hover-inset); }" +
-        ".code-editor-textarea::-webkit-scrollbar-thumb:vertical:hover, .code-editor-textarea::-webkit-scrollbar-thumb:vertical:active { background-image: var(--code-editor-bar-grip-v); }" +
-        ".code-editor-textarea::-webkit-scrollbar-thumb:horizontal:hover, .code-editor-textarea::-webkit-scrollbar-thumb:horizontal:active { background-image: var(--code-editor-bar-grip-h); }" +
+        ".code-editor-textarea::-webkit-scrollbar-thumb:hover, .code-editor-textarea::-webkit-scrollbar-thumb:active { background-color: var(--code-editor-bar-hover); }" +
+        ".code-editor-textarea::-webkit-scrollbar-track:vertical { margin: var(--code-editor-bar-ends-v); }" +
+        ".code-editor-textarea::-webkit-scrollbar-thumb:vertical { border-width: var(--code-editor-bar-border-v); border-radius: var(--code-editor-bar-round-v); }" +
+        ".code-editor-textarea::-webkit-scrollbar-thumb:vertical:hover, .code-editor-textarea::-webkit-scrollbar-thumb:vertical:active { border-width: var(--code-editor-bar-hover-border-v); border-radius: var(--code-editor-bar-hover-round-v); background-image: var(--code-editor-bar-grip-v); }" +
+        ".code-editor-textarea::-webkit-scrollbar-track:horizontal { margin: var(--code-editor-bar-ends-h); }" +
+        ".code-editor-textarea::-webkit-scrollbar-thumb:horizontal { border-width: var(--code-editor-bar-border-h); border-radius: var(--code-editor-bar-round-h); }" +
+        ".code-editor-textarea::-webkit-scrollbar-thumb:horizontal:hover, .code-editor-textarea::-webkit-scrollbar-thumb:horizontal:active { border-width: var(--code-editor-bar-hover-border-h); border-radius: var(--code-editor-bar-hover-round-h); background-image: var(--code-editor-bar-grip-h); }" +
         ".code-editor-textarea::-webkit-scrollbar-corner { background: transparent; }" +
         ".code-editor-layer { white-space: pre; font-variant-ligatures: none; overflow: visible; width: max-content; }" +
         ".code-editor-active-number { color: var(--code-editor-active-number); }" +
@@ -1834,19 +1845,72 @@ CodeEditor.styles = {
 // the minimal ContextMenu: on the ground of the window with a line and no shadow, 28 px rows with a 13 px text, a line
 // around the chosen row, the typed letters in the ink and bold. minimalDark: the same on a dark window.
 CodeEditor.MINIMAL_SELECTION_ALPHA = 0.28; // WHY: the selection is drawn over the code: the code stays readable under it
-// The bar of the minimal look is easy to grab with a mouse, as the ScrollBar of the minimal components: a thumb of 4 px
-// in a strip of 12 px that all takes the mouse; under it the thumb is 10 px with three lines in the color of the ground.
+// The bar of the minimal look is the one of ScrollArea ("minimal"): a thumb of 3 px, 2 px from the edge, in a strip of
+// 12 px that all takes the mouse; under it the thumb is 10 px with three lines in the color of the ground.
 CodeEditor.MINIMAL_SCROLL_BAR_SIZE = 12;
-CodeEditor.MINIMAL_SCROLL_BAR_INSET = 4;
-CodeEditor.MINIMAL_SCROLL_BAR_HOVER_INSET = 1;
+CodeEditor.MINIMAL_SCROLL_BAR_INSET = [7, 2];
+CodeEditor.MINIMAL_SCROLL_BAR_HOVER_INSET = [0, 2];
+
+// The CSS of a thumb in its strip (the names of the variables of the bar): its borders are the clear room around it.
+// inset: the room at both sides, or [toward the text, toward the edge of the box]: the thumb stands at the edge then, its
+// ends stay away from the ends of the strip and its corners are round, as the bar of ScrollBar.
+CodeEditor.thumbCss = function (size, inset, isVertical) {
+    if (!Array.isArray(inset)) return { border: inset + "px", round: "6px", ends: "0px" };
+    const MAX_ROUND = 3;
+    const ENDS_ROOM = 6; // px from an end of the strip to the thumb
+    const [inner, outer] = inset;
+    const round = Math.min(MAX_ROUND, (size - inner - outer) / 2);
+    const px = (...values) => values.map((value) => value + "px").join(" ");
+    const endsRoom = px(ENDS_ROOM - outer);
+    // WHY the border added to each corner: a corner of the fill is the one of the border box less the border beside it
+    const nearText = px(round + inner);
+    const nearEdge = px(round + outer);
+    if (isVertical) {
+        return {
+            border: px(outer, outer, outer, inner),
+            round: [nearText, nearEdge, nearEdge, nearText].join(" ") + " / " + nearEdge,
+            ends: endsRoom + " 0px",
+        };
+    }
+    return {
+        border: px(inner, outer, outer, outer),
+        round: nearEdge + " / " + [nearText, nearText, nearEdge, nearEdge].join(" "),
+        ends: "0px " + endsRoom,
+    };
+};
+
+// The thickness of a thumb: the strip less the room at its sides.
+CodeEditor.thumbThickness = function (size, inset) {
+    return Array.isArray(inset) ? size - inset[0] - inset[1] : size - inset * 2;
+};
+
+// The variables of the bar: { "--code-editor-bar-border-v": "2px"... }
+CodeEditor.barVariables = function (bar) {
+    const variables = {
+        "--code-editor-bar": bar.color,
+        "--code-editor-bar-hover": bar.hoverColor,
+        "--code-editor-bar-size": bar.size + "px",
+    };
+    [1, 0].forEach(function (isVertical) {
+        const axis = isVertical ? "v" : "h";
+        const thumb = CodeEditor.thumbCss(bar.size, bar.inset, isVertical);
+        const hoverThumb = CodeEditor.thumbCss(bar.size, bar.hoverInset, isVertical);
+        variables["--code-editor-bar-border-" + axis] = thumb.border;
+        variables["--code-editor-bar-round-" + axis] = thumb.round;
+        variables["--code-editor-bar-ends-" + axis] = thumb.ends;
+        variables["--code-editor-bar-hover-border-" + axis] = hoverThumb.border;
+        variables["--code-editor-bar-hover-round-" + axis] = hoverThumb.round;
+        variables["--code-editor-bar-grip-" + axis] = CodeEditor.gripImage(bar.gripColor, CodeEditor.thumbThickness(bar.size, bar.hoverInset), isVertical);
+    });
+    return variables;
+};
 
 // The three lines of a thumb under the mouse, as a CSS image: across a vertical bar (≡) or a horizontal one (|||).
 // The size follows the thumb under the mouse, as the grip of ScrollBar (lines of half its thickness, 1 px, 2 px apart).
-CodeEditor.gripImage = function (scrollBar, isVertical) {
-    if (!scrollBar.gripColor) return "none";
+CodeEditor.gripImage = function (color, thumbThickness, isVertical) {
+    if (!color) return "none";
     const LINE_COUNT = 3;
     const LINE_GAP = 2;
-    const thumbThickness = scrollBar.size - scrollBar.hoverInset * 2;
     const lineLength = Math.max(3, Math.round(thumbThickness * 0.5));
     const span = LINE_COUNT + (LINE_COUNT - 1) * LINE_GAP;
     const width = isVertical ? lineLength : span;
@@ -1858,7 +1922,7 @@ CodeEditor.gripImage = function (scrollBar, isVertical) {
         const y = isVertical ? along : 0;
         const lineWidth = isVertical ? lineLength : 1;
         const lineHeight = isVertical ? 1 : lineLength;
-        lines += '<rect x="' + x + '" y="' + y + '" width="' + lineWidth + '" height="' + lineHeight + '" fill="' + scrollBar.gripColor + '"/>';
+        lines += '<rect x="' + x + '" y="' + y + '" width="' + lineWidth + '" height="' + lineHeight + '" fill="' + color + '"/>';
     }
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '">' + lines + '</svg>';
     return 'url("data:image/svg+xml;utf8,' + encodeURIComponent(svg) + '")';
@@ -1883,13 +1947,13 @@ CodeEditor.createMinimalStyle = function (colors) {
 };
 CodeEditor.MINIMAL_COLORS = {
     ground: "#FFFFFF", text: Black(0.85), faintText: Black(0.54), line: Black(0.2), lineHover: Black(0.45), hover: Black(0.05),
-    ink: "#1F1F1F", focus: "#3D8BD9", scrollBar: Black(0.2), scrollBarHover: Black(0.35),
+    ink: "#1F1F1F", focus: "#3D8BD9", scrollBar: Alpha("#373836", 0.4), scrollBarHover: Alpha("#373836", 0.9),
     kinds: { comment: "#686D75" }, // WHY: the comment of light is 4.0:1 on white; this one is 4.5:1 on the line of the cursor too
 };
 CodeEditor.styles.minimal = CodeEditor.createMinimalStyle(CodeEditor.MINIMAL_COLORS);
 CodeEditor.MINIMAL_DARK_COLORS = {
     ground: "#1A1A19", text: White(0.88), faintText: White(0.48), line: White(0.18), lineHover: White(0.42), hover: White(0.07),
-    ink: "#EDEDEB", focus: "#7FB6DE", scrollBar: White(0.22), scrollBarHover: White(0.35),
+    ink: "#EDEDEB", focus: "#7FB6DE", scrollBar: Alpha("#CFCFCD", 0.4), scrollBarHover: Alpha("#CFCFCD", 0.9),
     kinds: CodeEditor.styles.dark.kinds,
 };
 CodeEditor.styles.minimalDark = CodeEditor.createMinimalStyle(CodeEditor.MINIMAL_DARK_COLORS);

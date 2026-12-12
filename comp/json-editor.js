@@ -224,7 +224,8 @@ const JsonEditorDefaults = {
         rowHeight: 30,
         headHeight: 32,
         scrollBarSize: 10,
-        scrollBarInset: 2, // The clear room at each side of the thumb (scrollBarHoverInset: under the mouse)
+        // The clear room at each side of the thumb, or [toward the content, toward the edge] (scrollBarHoverInset: under the mouse)
+        scrollBarInset: 2,
         scrollBarHoverInset: 2,
         popupShadow: "0 6px 18px rgba(0, 0, 0, 0.18)", // The field of a new name
         searchStyleName: "ozden", // The package of the search (SearchInput.styles)
@@ -2407,24 +2408,30 @@ const JsonEditor = function (params = {}) {
         " font-family: inherit; line-height: 18px; pointer-events: auto; user-select: text; -webkit-user-select: text; }" +
         ".json-editor-field::placeholder { color: var(--json-editor-placeholder); }" +
         ".json-editor-scroll::-webkit-scrollbar { width: var(--json-editor-bar-size); height: var(--json-editor-bar-size); }" +
-        ".json-editor-scroll::-webkit-scrollbar-thumb { background-color: var(--json-editor-bar); border-radius: 6px; border: var(--json-editor-bar-inset) solid transparent;" +
+        ".json-editor-scroll::-webkit-scrollbar-thumb { background-color: var(--json-editor-bar); border: 0 solid transparent;" +
         " background-clip: padding-box; background-repeat: no-repeat; background-position: center; }" +
-        ".json-editor-scroll::-webkit-scrollbar-thumb:hover, .json-editor-scroll::-webkit-scrollbar-thumb:active { background-color: var(--json-editor-bar-hover); border-width: var(--json-editor-bar-hover-inset); }" +
-        ".json-editor-scroll::-webkit-scrollbar-thumb:vertical:hover, .json-editor-scroll::-webkit-scrollbar-thumb:vertical:active { background-image: var(--json-editor-bar-grip-v); }" +
-        ".json-editor-scroll::-webkit-scrollbar-thumb:horizontal:hover, .json-editor-scroll::-webkit-scrollbar-thumb:horizontal:active { background-image: var(--json-editor-bar-grip-h); }" +
+        ".json-editor-scroll::-webkit-scrollbar-thumb:hover, .json-editor-scroll::-webkit-scrollbar-thumb:active { background-color: var(--json-editor-bar-hover); }" +
+        ".json-editor-scroll::-webkit-scrollbar-track:vertical { margin: var(--json-editor-bar-ends-v); }" +
+        ".json-editor-scroll::-webkit-scrollbar-thumb:vertical { border-width: var(--json-editor-bar-border-v); border-radius: var(--json-editor-bar-round-v); }" +
+        ".json-editor-scroll::-webkit-scrollbar-thumb:vertical:hover, .json-editor-scroll::-webkit-scrollbar-thumb:vertical:active { border-width: var(--json-editor-bar-hover-border-v); border-radius: var(--json-editor-bar-hover-round-v); background-image: var(--json-editor-bar-grip-v); }" +
+        ".json-editor-scroll::-webkit-scrollbar-track:horizontal { margin: var(--json-editor-bar-ends-h); }" +
+        ".json-editor-scroll::-webkit-scrollbar-thumb:horizontal { border-width: var(--json-editor-bar-border-h); border-radius: var(--json-editor-bar-round-h); }" +
+        ".json-editor-scroll::-webkit-scrollbar-thumb:horizontal:hover, .json-editor-scroll::-webkit-scrollbar-thumb:horizontal:active { border-width: var(--json-editor-bar-hover-border-h); border-radius: var(--json-editor-bar-hover-round-h); background-image: var(--json-editor-bar-grip-h); }" +
         ".json-editor-scroll::-webkit-scrollbar-corner { background: transparent; }" +
         // WHY: Firefox knows no ::-webkit-scrollbar; basic.css hides the bar of a Box there, and this one is the editor's bar
         "@supports not selector(::-webkit-scrollbar) { .json-editor-scroll { scrollbar-width: thin; scrollbar-color: var(--json-editor-bar) transparent; } }" +
         ".json-editor-color { position: absolute; width: 1px; height: 1px; padding: 0; margin: 0; border: 0; opacity: 0; pointer-events: none; }");
     box.elem.style.setProperty("--json-editor-text", C.text);
     box.elem.style.setProperty("--json-editor-placeholder", C.placeholder);
-    box.elem.style.setProperty("--json-editor-bar", C.scrollBar);
-    box.elem.style.setProperty("--json-editor-bar-hover", C.scrollBarHover);
-    box.elem.style.setProperty("--json-editor-bar-size", _s.scrollBarSize + "px");
-    box.elem.style.setProperty("--json-editor-bar-inset", _s.scrollBarInset + "px");
-    box.elem.style.setProperty("--json-editor-bar-hover-inset", _s.scrollBarHoverInset + "px");
-    box.elem.style.setProperty("--json-editor-bar-grip-v", JsonEditor.gripImage(C.scrollBarGrip, _s.scrollBarSize - _s.scrollBarHoverInset * 2, 1));
-    box.elem.style.setProperty("--json-editor-bar-grip-h", JsonEditor.gripImage(C.scrollBarGrip, _s.scrollBarSize - _s.scrollBarHoverInset * 2, 0));
+    const barVariables = JsonEditor.barVariables({
+        color: C.scrollBar,
+        hoverColor: C.scrollBarHover,
+        gripColor: C.scrollBarGrip,
+        size: _s.scrollBarSize,
+        inset: _s.scrollBarInset,
+        hoverInset: _s.scrollBarHoverInset,
+    });
+    Object.keys(barVariables).forEach(function (name) { box.elem.style.setProperty(name, barVariables[name]); });
 
     content.on("click", onContentClick);
     content.on("mousemove", onContentMove);
@@ -3244,11 +3251,6 @@ JsonEditor.styles = {
 
 };
 
-// The minimal theme (_designs/minimal-theme.htm), as SmartTable "minimal": small (28 px rows, a 13 px text) on the ground of
-// the window with a line around it: thin lines between the rows and none between the columns, soft titles over a line, a
-// faint row under the mouse, buttons of lines (Apply is the only filled one: ink), the minimal search and menus.
-// minimalDark: the same on a dark window.
-// WHY opaque fills for the rows: the numbers of the rows stay over the cells when the table moves to the side.
 // The three lines of a thumb under the mouse, as a CSS image: across a vertical bar (≡) or a horizontal one (|||); the
 // same lines as the grip of ScrollBar (half the thickness of the thumb, 1 px, 2 px apart). color "": none.
 JsonEditor.gripImage = function (color, thumbThickness, isVertical) {
@@ -3272,6 +3274,65 @@ JsonEditor.gripImage = function (color, thumbThickness, isVertical) {
     return 'url("data:image/svg+xml;utf8,' + encodeURIComponent(svg) + '")';
 };
 
+// The CSS of a thumb in its strip (the names of the variables of the bar): its borders are the clear room around it.
+// inset: the room at both sides, or [toward the text, toward the edge of the box]: the thumb stands at the edge then, its
+// ends stay away from the ends of the strip and its corners are round, as the bar of ScrollBar.
+JsonEditor.thumbCss = function (size, inset, isVertical) {
+    if (!Array.isArray(inset)) return { border: inset + "px", round: "6px", ends: "0px" };
+    const MAX_ROUND = 3;
+    const ENDS_ROOM = 6; // px from an end of the strip to the thumb
+    const [inner, outer] = inset;
+    const round = Math.min(MAX_ROUND, (size - inner - outer) / 2);
+    const px = (...values) => values.map((value) => value + "px").join(" ");
+    const endsRoom = px(ENDS_ROOM - outer);
+    // WHY the border added to each corner: a corner of the fill is the one of the border box less the border beside it
+    const nearText = px(round + inner);
+    const nearEdge = px(round + outer);
+    if (isVertical) {
+        return {
+            border: px(outer, outer, outer, inner),
+            round: [nearText, nearEdge, nearEdge, nearText].join(" ") + " / " + nearEdge,
+            ends: endsRoom + " 0px",
+        };
+    }
+    return {
+        border: px(inner, outer, outer, outer),
+        round: nearEdge + " / " + [nearText, nearText, nearEdge, nearEdge].join(" "),
+        ends: "0px " + endsRoom,
+    };
+};
+
+// The thickness of a thumb: the strip less the room at its sides.
+JsonEditor.thumbThickness = function (size, inset) {
+    return Array.isArray(inset) ? size - inset[0] - inset[1] : size - inset * 2;
+};
+
+// The variables of the bar: { "--json-editor-bar-border-v": "2px"... }
+JsonEditor.barVariables = function (bar) {
+    const variables = {
+        "--json-editor-bar": bar.color,
+        "--json-editor-bar-hover": bar.hoverColor,
+        "--json-editor-bar-size": bar.size + "px",
+    };
+    [1, 0].forEach(function (isVertical) {
+        const axis = isVertical ? "v" : "h";
+        const thumb = JsonEditor.thumbCss(bar.size, bar.inset, isVertical);
+        const hoverThumb = JsonEditor.thumbCss(bar.size, bar.hoverInset, isVertical);
+        variables["--json-editor-bar-border-" + axis] = thumb.border;
+        variables["--json-editor-bar-round-" + axis] = thumb.round;
+        variables["--json-editor-bar-ends-" + axis] = thumb.ends;
+        variables["--json-editor-bar-hover-border-" + axis] = hoverThumb.border;
+        variables["--json-editor-bar-hover-round-" + axis] = hoverThumb.round;
+        variables["--json-editor-bar-grip-" + axis] = JsonEditor.gripImage(bar.gripColor, JsonEditor.thumbThickness(bar.size, bar.hoverInset), isVertical);
+    });
+    return variables;
+};
+
+// The minimal theme (_designs/minimal-theme.htm), as SmartTable "minimal": small (28 px rows, a 13 px text) on the ground of
+// the window with a line around it: thin lines between the rows and none between the columns, soft titles over a line, a
+// faint row under the mouse, buttons of lines (Apply is the only filled one: ink), the minimal search and menus.
+// minimalDark: the same on a dark window.
+// WHY opaque fills for the rows: the numbers of the rows stay over the cells when the table moves to the side.
 JsonEditor.createMinimalStyle = function (colors) {
     return {
         box: { color: colors.ground, border: 1, borderColor: colors.line, round: 4 },
@@ -3312,11 +3373,11 @@ JsonEditor.createMinimalStyle = function (colors) {
         headFontSize: 12,
         rowHeight: 28,
         headHeight: 30,
-        // WHY: as the ScrollBar of the minimal components, easy to grab with a mouse: a thumb of 4 px in a strip of 12 px
-        //      that all takes the mouse, 10 px with three lines under it
+        // WHY: the bar of ScrollArea ("minimal"), easy to grab with a mouse: a thumb of 3 px, 2 px from the edge, in a
+        //      strip of 12 px that all takes the mouse; 10 px with three lines under it
         scrollBarSize: 12,
-        scrollBarInset: 4,
-        scrollBarHoverInset: 1,
+        scrollBarInset: [7, 2],
+        scrollBarHoverInset: [0, 2],
         popupShadow: "none",
         searchStyleName: colors.minimalName,
         // WHY every key: the keys of the default search (made for its ozden package) would be over the minimal package too.
@@ -3341,12 +3402,12 @@ JsonEditor.createMinimalStyle = function (colors) {
 JsonEditor.MINIMAL_COLORS = {
     ground: "#FFFFFF", text: Black(0.85), softText: Black(0.55), faintText: Black(0.54), line: Black(0.2), lineHover: Black(0.45),
     edge: Black(0.45), track: Black(0.08), hover: "#F7F7F7", selected: "#F0F0F0", ink: "#1F1F1F", inkHover: "#3A3A3A",
-    onInk: "#FFFFFF", focus: "#3D8BD9", scrollBar: Black(0.2), scrollBarHover: Black(0.35), cover: Black(0.3), minimalName: "minimal",
+    onInk: "#FFFFFF", focus: "#3D8BD9", scrollBar: Alpha("#373836", 0.4), scrollBarHover: Alpha("#373836", 0.9), cover: Black(0.3), minimalName: "minimal",
 };
 JsonEditor.styles.minimal = JsonEditor.createMinimalStyle(JsonEditor.MINIMAL_COLORS);
 JsonEditor.MINIMAL_DARK_COLORS = {
     ground: "#1A1A19", text: White(0.88), softText: White(0.55), faintText: White(0.48), line: White(0.18), lineHover: White(0.42),
     edge: White(0.42), track: White(0.08), hover: "#232322", selected: "#2C2C2B", ink: "#EDEDEB", inkHover: "#FFFFFF",
-    onInk: "#1A1A19", focus: "#7FB6DE", scrollBar: White(0.22), scrollBarHover: White(0.35), cover: Black(0.6), minimalName: "minimalDark",
+    onInk: "#1A1A19", focus: "#7FB6DE", scrollBar: Alpha("#CFCFCD", 0.4), scrollBarHover: Alpha("#CFCFCD", 0.9), cover: Black(0.6), minimalName: "minimalDark",
 };
 JsonEditor.styles.minimalDark = JsonEditor.createMinimalStyle(JsonEditor.MINIMAL_DARK_COLORS);

@@ -871,45 +871,88 @@ test("ScrollBar: a drag that ends on the bar leaves it wide (it went thin and wi
     box.remove();
 });
 
-test("ScrollBar: the minimal packages are easy to grab with a mouse (a wide hit area, the grip in the color of the ground, also on the ground of MinimalAccent); the editors: a strip of 12 px and the grip image; light stays as it was", async function () {
-    const styleOf = function (component, name) {
-        const found = component.styles[name] || {};
-        return found.style || found;
+test("ScrollBar: every component has the bar of ScrollArea in its minimal packages (the same size, colors, grip, always shown), also on the ground of MinimalAccent; the two editors draw the same shape; light stays as it was", async function () {
+    const LOOK_KEYS = ["bar_color", "bar_mouseOverColor", "bar_width", "bar_mouseOverWidth", "bar_wideHitArea", "bar_opacity", "bar_mouseOverOpacity",
+        "bar_round", "bar_padding", "bar_border", "showGrip", "bar_gripColor", "showDots", "neverHide"];
+    const lookOf = function (bar) {
+        return bar ? LOOK_KEYS.map((name) => name + " " + bar[name]).join(", ") : "no bar";
     };
-    const barComponents = { DataTable, TreeView, ItemList, ScrollArea, SidePanel, Dialog, ChatView, Accordion };
+    const words = Array.from({ length: 60 }, (unused, index) => "Item " + (index + 1));
+    const rows = words.map((word, index) => ({ a: word, b: index }));
+    const items = words.map((word) => ({ key: word, text: word, title: word }));
+    const place = { left: 0, top: 0, width: 240, height: 160 };
+    const fillArea = function (styleName) {
+        const area = ScrollArea({ ...place, styleName: styleName });
+            VGroup({ height: 800 });
+            endGroup();
+        endGroup();
+        return area;
+    };
+    // Each makes a component that scrolls and says where its bar is
+    const makers = {
+        DataTable: (styleName) => [DataTable({ ...place, styleName, columns: [{ key: "a", title: "A" }], rows }), (table) => table.scrollBar],
+        TreeView: (styleName) => [TreeView({ ...place, styleName, items }), (tree) => tree.scrollBar],
+        ItemList: (styleName) => [ItemList({ ...place, styleName, items }), (list) => list.scrollBar],
+        Accordion: (styleName) => [Accordion({ ...place, styleName, sections: items }), (accordion) => accordion.scrollBar],
+        SmartTable: (styleName) => [SmartTable({ ...place, styleName }), (table) => table.scrollBar],
+        TimePicker: (styleName) => [TimePicker({ left: 0, top: 0, styleName, inline: 1 }), (picker) => picker.hoursColumn.scrollBar],
+        TextAreaField: (styleName) => [TextAreaField({ ...place, styleName, value: words.join("\n") }), (field) => field.inputBox.scrollBar],
+        SelectBox: (styleName) => [SelectBox({ left: 0, top: 0, width: 240, styleName, options: words }), (select) => select.scrollBar],
+        ChatView: (styleName) => [ChatView({ ...place, styleName }), (chat) => chat.messageArea.scrollBar],
+    };
+    const accent = MinimalAccent.addPackages("testOneBar", "#2F6FED", "", "#161B27");
+    const styleNames = ["minimal", "minimalDark", accent.dark];
     const wrongBars = [];
-    Object.keys(barComponents).forEach(function (name) {
-        const light = styleOf(barComponents[name], "minimal").scrollBar;
-        const dark = styleOf(barComponents[name], "minimalDark").scrollBar;
-        const plain = styleOf(barComponents[name], "light").scrollBar || {};
-        const isRight = light.bar_wideHitArea == 1 && light.showGrip == 1 && light.bar_mouseOverWidth == 10
-            && light.bar_gripColor == "#FFFFFF" && dark.bar_gripColor == "#1A1A19" && !plain.bar_wideHitArea;
-        if (!isRight) wrongBars.push(name);
-    });
+    for (const styleName of styleNames) {
+        const area = fillArea(styleName);
+        const rightLook = lookOf(area.scrollBar);
+        area.remove();
+        for (const name of Object.keys(makers)) {
+            const [component, findBar] = makers[name](styleName);
+            if (name === "SelectBox") component.open();
+            await wait(80);
+            const look = lookOf(findBar(component));
+            if (look !== rightLook) wrongBars.push(name + " " + styleName + ": " + look);
+            component.remove();
+        }
+        // These make their bar with the params of the package as they are, the first time they scroll
+        const barParams = ScrollArea.styles[styleName].scrollBar;
+        [["Dialog", Dialog], ["SidePanel", SidePanel], ["Tabs", Tabs], ["TagInput", TagInput]].forEach(function ([name, component]) {
+            const params = (component.styles[styleName].style || component.styles[styleName]).scrollBar;
+            if (JSON.stringify(params) !== JSON.stringify(barParams)) wrongBars.push(name + " " + styleName + ": " + JSON.stringify(params));
+        });
+    }
 
-    const names = MinimalAccent.addPackages("testEasyGrab", "#2F6FED", "", "#161B27");
-    const isOnAccentGround = styleOf(TreeView, names.dark).scrollBar.bar_gripColor == "#161B27"
-        && styleOf(DataTable, names.dark).scrollBar.bar_gripColor == "#161B27";
+    const chart = GraphBox({ left: 0, top: 0, width: 300, height: 160, theme: "minimalDark", labels: words, values: words.map((word, index) => index), tableView: 1 });
+    await wait(80);
+    const darkArea = fillArea("minimalDark");
+    if (lookOf(chart.tableScrollBar) !== lookOf(darkArea.scrollBar)) wrongBars.push("GraphBox: " + lookOf(chart.tableScrollBar));
+    darkArea.remove();
+    chart.remove();
 
-    const editor = CodeEditor({ left: 0, top: 0, width: 300, height: 200, styleName: "minimal" });
-    const editorStyle = getComputedStyle(editor.elem);
-    const isEditorWide = editorStyle.getPropertyValue("--code-editor-bar-size").trim() == "12px"
-        && editorStyle.getPropertyValue("--code-editor-bar-grip-v").includes("%23FFFFFF");
+    // THE EDITORS: the bar of the browser in the same shape (3 px, 2 px from the edge; 10 px under the mouse)
+    const variable = (component, name) => getComputedStyle(component.elem).getPropertyValue(name).trim();
+    const readShape = function (component, prefix) {
+        return ["size", "border-v", "border-h", "hover-border-v", "hover-border-h", "ends-v"].map((name) => variable(component, prefix + name)).join(" | ");
+    };
+    const RIGHT_SHAPE = "12px | 2px 2px 2px 7px | 7px 2px 2px 2px | 2px 2px 2px 0px | 0px 2px 2px 2px | 4px 0px";
+    const editor = CodeEditor({ ...place, styleName: "minimal" });
+    const isEditorRight = readShape(editor, "--code-editor-bar-") === RIGHT_SHAPE && variable(editor, "--code-editor-bar") === "rgba(55,56,54,0.4)"
+        && variable(editor, "--code-editor-bar-grip-v").includes("%23FFFFFF");
     editor.remove();
-    const plainEditor = CodeEditor({ left: 0, top: 0, width: 300, height: 200 });
-    const isPlainEditorAsBefore = getComputedStyle(plainEditor.elem).getPropertyValue("--code-editor-bar-size").trim() == "10px"
-        && getComputedStyle(plainEditor.elem).getPropertyValue("--code-editor-bar-grip-v").trim() == "none";
+    const json = JsonEditor({ ...place, styleName: accent.dark, value: [{ a: 1 }] });
+    const isJsonRight = readShape(json, "--json-editor-bar-") === RIGHT_SHAPE && variable(json, "--json-editor-bar-hover") === "rgba(207,207,205,0.9)"
+        && variable(json, "--json-editor-bar-grip-h").includes("%23161B27");
+    json.remove();
+    const plainEditor = CodeEditor({ ...place });
+    const isPlainAsBefore = readShape(plainEditor, "--code-editor-bar-") === "10px | 2px | 2px | 2px | 2px | 0px"
+        && variable(plainEditor, "--code-editor-bar-round-v") === "6px" && variable(plainEditor, "--code-editor-bar-grip-v") === "none"
+        && !DataTable.styles.light.scrollBar.bar_wideHitArea;
     plainEditor.remove();
 
-    const json = JsonEditor({ left: 0, top: 0, width: 300, height: 200, styleName: "minimalDark", value: [{ a: 1 }] });
-    const jsonStyle = getComputedStyle(json.elem);
-    const isJsonWide = jsonStyle.getPropertyValue("--json-editor-bar-size").trim() == "12px"
-        && jsonStyle.getPropertyValue("--json-editor-bar-grip-h").includes("%231A1A19");
-    json.remove();
-
-    check("ScrollBar: the minimal packages are easy to grab with a mouse (a wide hit area, the grip in the color of the ground, also on the ground of MinimalAccent); the editors: a strip of 12 px and the grip image; light stays as it was",
-        wrongBars.length == 0 && isOnAccentGround && isEditorWide && isPlainEditorAsBefore && isJsonWide,
-        ["wrong: " + wrongBars.join(", "), isOnAccentGround, isEditorWide, isPlainEditorAsBefore, isJsonWide].join(" | "));
+    check("ScrollBar: every component has the bar of ScrollArea in its minimal packages (the same size, colors, grip, always shown), also on the ground of MinimalAccent; the two editors draw the same shape; light stays as it was",
+        wrongBars.length == 0 && isEditorRight && isJsonRight && isPlainAsBefore,
+        ["wrong: " + wrongBars.join(" // "), isEditorRight, isJsonRight, isPlainAsBefore].join(" | "));
 });
 
 // *** ACCORDION (comp/accordion.js)

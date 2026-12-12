@@ -1684,16 +1684,16 @@ DataTable.createMinimalStyle = function (colors) {
         sortIcon: { size: 14, opacity: 0.3, activeOpacity: 1, invert: colors.invertIcons },
         row: { padding: [10, 5], fontSize: 13, textColor: colors.text, fontFamily: "opensans", oddColor: colors.ground, evenColor: colors.ground, hoverColor: colors.hover, selectedColor: colors.selected, lineColor: colors.track },
         empty: { fontSize: 12, textColor: colors.softText, top: 30 },
-        scrollBar: { neverHide: 0, showDots: 0, bar_color: colors.scrollBar, bar_mouseOverColor: colors.scrollBar, bar_width: 3, bar_mouseOverWidth: 10, bar_wideHitArea: 1, showGrip: 1, bar_gripColor: colors.ground },
+        scrollBar: { bar_color: colors.scrollBar, bar_mouseOverColor: colors.scrollBar, bar_width: 3, bar_mouseOverWidth: 10, bar_wideHitArea: 1, showGrip: 1, bar_gripColor: colors.ground, showDots: 0, neverHide: 1 },
     };
 };
 DataTable.MINIMAL_COLORS = {
     ground: "#FFFFFF", text: Black(0.85), softText: Black(0.55), line: Black(0.2), track: Black(0.08), hover: Black(0.03),
-    selected: Black(0.06), focus: "#3D8BD9", scrollBar: "#9A9A98", invertIcons: 0, minimalName: "minimal",
+    selected: Black(0.06), focus: "#3D8BD9", scrollBar: "#373836", invertIcons: 0, minimalName: "minimal",
 };
 DataTable.styles.minimal = DataTable.createMinimalStyle(DataTable.MINIMAL_COLORS);
 DataTable.MINIMAL_DARK_COLORS = {
     ground: "#1A1A19", text: White(0.88), softText: White(0.55), line: White(0.18), track: White(0.08), hover: White(0.04),
-    selected: White(0.08), focus: "#7FB6DE", scrollBar: "#A0A0A0", invertIcons: 1, minimalName: "minimalDark",
+    selected: White(0.08), focus: "#7FB6DE", scrollBar: "#CFCFCD", invertIcons: 1, minimalName: "minimalDark",
 };
 DataTable.styles.minimalDark = DataTable.createMinimalStyle(DataTable.MINIMAL_DARK_COLORS);

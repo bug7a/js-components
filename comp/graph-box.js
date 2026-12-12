@@ -225,6 +225,9 @@ const GraphBoxDefaults = {
             cellPadding: 8,
             headFontFamily: "opensans-bold",
         },
+        // The params of ScrollBar (basic/scroll-bar.js) of the legend and the table. Its colors are those of the theme:
+        // scrollBarColor (without it: mutedTextColor) and scrollBarGripColor.
+        scrollBar: { showDots: 0 },
         tooltip: {
             fontSize: 12,
             round: 6,
@@ -2783,16 +2786,22 @@ const GraphBox = function (params = {}) {
             keepBar(bar);
             paintScrollBar(bar);
         };
-        return ScrollBar.whenNeeded(scrollableBox, { params: { showDots: 0 }, onCreate: onCreate });
+        return ScrollBar.whenNeeded(scrollableBox, { params: _s.scrollBar, onCreate: onCreate });
     };
 
-    // The muted text color of the theme: a dark bar on a light chart, a light one on a dark chart
+    // A dark bar on a light chart, a light one on a dark chart
     const paintScrollBar = function (bar) {
         if (!bar || !colors) return;
-        bar.bar_color = colors.mutedTextColor;
-        bar.bar_mouseOverColor = colors.mutedTextColor;
-        bar.boxScrollBarTop.color = colors.mutedTextColor;
-        bar.boxScrollBarLeft.color = colors.mutedTextColor;
+        const barColor = colors.scrollBarColor || colors.mutedTextColor;
+        bar.bar_color = barColor;
+        bar.bar_mouseOverColor = barColor;
+        bar.boxScrollBarTop.color = barColor;
+        bar.boxScrollBarLeft.color = barColor;
+        if (colors.scrollBarGripColor) bar.bar_gripColor = colors.scrollBarGripColor;
+        // WHY: the lines keep the color they were drawn with; a new theme draws them again
+        [bar.gripTop, bar.gripLeft].forEach(function (grip) {
+            if (grip) grip.drawnRatio = 0;
+        });
     };
 
     // THE TABLE:
@@ -3638,6 +3647,7 @@ GraphBox.MINIMAL_SHAPES = {
     line: { width: 1.5, pointRadius: 3, pointRing: 1.5 },
     pie: { centerFontSize: 20 },
     table: { fontSize: 11, rowHeight: 24 },
+    scrollBar: { bar_width: 3, bar_mouseOverWidth: 10, bar_wideHitArea: 1, showGrip: 1, showDots: 0 }, // as ScrollArea "minimal"
     tooltip: { fontSize: 11, round: 4, padding: [8, 6], shadow: "none" },
 };
 GraphBox.THEMES.minimal = {
@@ -3655,6 +3665,8 @@ GraphBox.THEMES.minimal = {
     tooltipColor: "#1F1F1F",
     tooltipTextColor: "#FFFFFF",
     tooltipMutedColor: White(0.65),
+    scrollBarColor: "#373836",
+    scrollBarGripColor: "#FFFFFF",
     colors: GraphBox.THEMES.light.colors,
     style: GraphBox.MINIMAL_SHAPES,
 };
@@ -3673,6 +3685,8 @@ GraphBox.THEMES.minimalDark = {
     tooltipColor: "#EDEDEB",
     tooltipTextColor: "#1A1A19",
     tooltipMutedColor: Black(0.6),
+    scrollBarColor: "#CFCFCD",
+    scrollBarGripColor: "#1A1A19",
     colors: GraphBox.THEMES.dark.colors,
     style: GraphBox.MINIMAL_SHAPES,
 };
