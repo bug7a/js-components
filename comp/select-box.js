@@ -1867,6 +1867,14 @@ SelectBox.createMinimalStyle = function (colors) {
             footerButton: { fontSize: 12, textColor: colors.ink },
             divider: { color: colors.line },
             itemListStyleName: colors.itemListStyleName,
+            // createItemView: the rows are the ones of this package (option, optionActive, optionSelected), not gray ones.
+            itemList: {
+                list: { gap: 2 },
+                row: { padding: [8, 4], gap: 8, border: 1, borderColor: "transparent", round: 3 },
+                hover: { color: "transparent", borderColor: colors.lineHover },
+                selected: { color: "transparent", borderColor: colors.ink },
+                check: { color: colors.ink, iconColor: colors.onInk, borderColor: colors.edge },
+            },
             scrollBar: { bar_color: colors.scrollBar, bar_mouseOverColor: colors.scrollBar, bar_width: 3, bar_mouseOverWidth: 10, bar_wideHitArea: 1, showGrip: 1, bar_gripColor: colors.ground, showDots: 0, neverHide: 1 },
         },
     };

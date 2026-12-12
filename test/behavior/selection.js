@@ -256,6 +256,30 @@ test("SelectBox ozden: the active row gets a line above and under it (its own ro
         "own rows: " + ownRows.join(" | ") + " ;; ItemList rows: " + listRows.join(" | ") + " ;; classic: " + classicRows.join(" | "));
 });
 
+test("SelectBox minimal: the rows of createItemView have the lines of the package, not a gray fill", async function () {
+    const createRowView = function (option) { Label({ text: option.label }); };
+    const lookOf = (row) => row.style.backgroundColor + " " + row.style.borderColor;
+    const probe = document.createElement("div");
+    const asWritten = function (color) {
+        probe.style.borderColor = color;
+        return probe.style.borderColor;
+    };
+    const results = ["minimal", "minimalDark"].map(function (styleName) {
+        const colors = (styleName === "minimal") ? SelectBox.MINIMAL_COLORS : SelectBox.MINIMAL_DARK_COLORS;
+        const select = SelectBox({ width: 240, options: ["Apple", "Banana"], value: "Banana", styleName: styleName, createItemView: createRowView });
+        select.open();
+        const rows = [...select.panel.elem.querySelectorAll('[role="option"]')];
+        rows[0].dispatchEvent(new MouseEvent("mousemove"));
+        const looks = rows.map(lookOf).join(" | ");
+        select.close();
+        select.remove();
+        const expected = "transparent " + asWritten(colors.lineHover) + " | transparent " + asWritten(colors.ink);
+        return { isOk: looks === expected, text: styleName + ": " + looks + " (expected " + expected + ")" };
+    });
+    check("SelectBox minimal: the rows of createItemView have the lines of the package, not a gray fill",
+        results.every((result) => result.isOk), results.map((result) => result.text).join(" ;; "));
+});
+
 test("SelectBox: a search box in a package of SearchInput (ozden) has its look, not the classic keys of SelectBox", async function () {
     const lookOf = function (params) {
         const select = SelectBox(Object.assign({ width: 240, options: ["Apple", "Banana"], searchable: 1 }, params));
