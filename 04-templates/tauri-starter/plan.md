@@ -158,3 +158,8 @@ npm, ve Linux'un ilk sonucu (iş akışlarının ilk çalışması).
     --with-site --push`, yayın deposunda `a12de8d`. Site kitin o günkü haliyle (woff2 fontlar, hareket yardımcıları,
     geç gelen fontu izleyen kaydırma çubuğu). `try-deb.yml` yayın deposunda ilk kez koştu (`-f from=v0.1.0`): v0.1.0'ın
     `.deb`'i temiz Ubuntu 24.04 ve 22.04'te kuruldu, 15 sn sonra çalışıyordu; Tests ve Pages da yeşil.
+- 2026-12-12 (Buğra, Ozden DB'nin CI işinden): `tests.yml` macOS'ta pencere kontrolünden önce zamanlayıcıların toplu
+  çalışmasını kapatır (`sysctl kern.timer.coalescing_enabled=0`). Ozden DB'nin kontrolü GitHub'ın macOS makinesinde 30
+  denemenin 22'sinde takılıyordu, bu ayarla 48 denemenin hiçbirinde; şablonda takılma görülmedi, önlem. Yayın deposuna
+  yalnız bu dosya gitti (`_make-repo.sh --push`, sitesiz). 8 Aralık koşusunun düşmesi bizden değil: GitHub macOS makinesi
+  bulamadı, iş hiç başlamadı. `_make-repo.sh` artık `hata-rapor*.md` dosyalarını yayına almaz.

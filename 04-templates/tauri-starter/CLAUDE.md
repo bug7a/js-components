@@ -31,7 +31,7 @@ This file is private: `_make-repo.sh` writes a one-line `CLAUDE.md` (`@AGENTS.md
 - `checks/window-check.js`, `.github/workflows/` (`tests.yml`, `build.yml`, `try-deb.yml`), `handbook/` (English,
   `turkce/`), `images/app.png` (the picture of the README), `README.md`, `AGENTS.md` (the rules for the AI assistant of
   a user), `LICENSE`, `NOTICE`.
-- Private: `plan.md`, this file, `_make-repo.sh`, `_check-release.py`, `_notes*.md`.
+- Private: `plan.md`, this file, `_make-repo.sh`, `_check-release.py`, `_notes*.md`, `hata-rapor*.md` (reports of faults).
 
 ## Commands
 

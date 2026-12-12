@@ -99,7 +99,7 @@ RSYNC_OPTIONS="-a --delete"
 # shellcheck disable=SC2086
 rsync $RSYNC_OPTIONS \
     --exclude ".git" --exclude "/docs" --exclude ".DS_Store" --exclude "Thumbs.db" \
-    --exclude "/plan.md" --exclude "/_notes*.md" --exclude "/_make-repo.sh" --exclude "/_check-release.py" \
+    --exclude "/plan.md" --exclude "/_notes*.md" --exclude "/hata-rapor*.md" --exclude "/_make-repo.sh" --exclude "/_check-release.py" \
     --exclude "/CLAUDE.md" --exclude "/src-tauri/target" --exclude "/src-tauri/gen" \
     ./ "$TARGET/"
 

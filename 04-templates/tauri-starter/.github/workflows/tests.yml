@@ -74,6 +74,13 @@ jobs:
       - name: The tests
         run: cargo test
 
+      # WHY: macOS puts the timers of a program together, and on the macOS machines of GitHub a wait of 8 ms takes 30.
+      # WebKit waits so in every frame it draws: the waits queue up, and the answers of the commands come too late (the
+      # window check of a larger app made from this template hung in most of its runs, in none with this setting)
+      - name: Timers that come when they are asked for (macOS)
+        if: runner.os == 'macOS'
+        run: sudo sysctl -w kern.timer.coalescing_enabled=0
+
       - name: The window check
         if: runner.os != 'Linux'
         run: cargo run --features window-check
