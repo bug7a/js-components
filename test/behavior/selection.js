@@ -321,6 +321,35 @@ test("SelectBox: onSearch lets the page search (at open and at each text, its ma
         "asked: " + asked.join("|") + ", at open: " + shownAtOpen + ", after ro: " + shownAfterText + ", chosen: " + chosen);
 });
 
+test("SelectBox onSearch: the matches that come after the list opened keep it in the page, at its field", async function () {
+    const many = Array.from({ length: 40 }, function (item, index) { return "City " + index; });
+    const placeOf = function (select) {
+        const panel = select.panel.elem.getBoundingClientRect();
+        const field = select.elem.getBoundingClientRect();
+        const isInPage = panel.top >= 0 && panel.bottom <= window.innerHeight;
+        const isAtField = Math.abs(panel.top - field.bottom) < 10 || Math.abs(field.top - panel.bottom) < 10;
+        return (isInPage ? "in the page" : "out of the page") + (isAtField ? ", at the field" : ", away");
+    };
+    // A field with room for one row under it, and one with less room above than under it
+    const placesAt = function (top) {
+        const select = SelectBox({ left: 20, top: top, width: 240, position: "fixed", options: ["Ankara"], onSearch: function () { } });
+        const places = [];
+        select.open();
+        [many, ["City 1"], many].forEach(function (options) {
+            select.setOptions(options);
+            places.push(placeOf(select));
+        });
+        select.close();
+        select.remove();
+        return places.join(" / ");
+    };
+    const low = placesAt(window.innerHeight - 190);
+    const high = placesAt(Math.round(window.innerHeight * 0.3));
+    const GOOD = "in the page, at the field";
+    const expected = [GOOD, GOOD, GOOD].join(" / ");
+    check("SelectBox onSearch: the matches that come after the list opened keep it in the page, at its field", low === expected && high === expected, "low: " + low + " ;; high: " + high);
+});
+
 test("SelectBox ozden: the selected row can not be chosen again (no look, the keys skip it, a click does nothing), classic can", async function () {
     const createRowView = function (option) { Label({ text: option.label }); };
     // The mouse on Apple, then on the selected Banana; the arrow down from Apple; a click on Banana.

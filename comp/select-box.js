@@ -326,6 +326,7 @@ const SelectBox = function (params = {}) {
     let searchText = "";
     let rows = []; // Drawn option rows: [{ row, option }]
     let activeIndex = -1; // Index in rows
+    let isPanelAbove = 0; // 1: the open panel is above the field (no room under it)
     const scale = box.scale; // The px of the code below are multiplied by it, like the style.
     const PANEL_GAP = 6 * scale; // px between the field and the panel
     const SCREEN_MARGIN = 8 * scale; // px: the panel stays this far from the edges of the page
@@ -958,6 +959,7 @@ const SelectBox = function (params = {}) {
 
     const positionPanel = function () {
 
+        isPanelAbove = 0;
         const rect = box.elem.getBoundingClientRect();
         const width = Math.max(withPageZoom(rect.width), box.panelMinWidth);
 
@@ -979,22 +981,39 @@ const SelectBox = function (params = {}) {
         const below = page.height - withPageZoom(rect.bottom) - PANEL_GAP - SCREEN_MARGIN;
         const above = withPageZoom(rect.top) - PANEL_GAP - SCREEN_MARGIN;
 
-        let top = withPageZoom(rect.bottom) + PANEL_GAP;
-        if (panelHeight > below && above > below) {
-            // Open above. Make the list shorter if there is not enough space.
-            const extra = panelHeight - above;
-            if (extra > 0) shortenList(extra);
-            top = withPageZoom(rect.top) - box.panel.elem.offsetHeight - PANEL_GAP;
-        } else if (panelHeight > below) {
-            shortenList(panelHeight - below);
-        }
-
         let left = withPageZoom(rect.left);
         left = Math.max(SCREEN_MARGIN, Math.min(left, page.width - width - SCREEN_MARGIN));
-
         box.panel.left = left;
-        box.panel.top = Math.max(SCREEN_MARGIN, top);
 
+        isPanelAbove = (panelHeight > below && above > below) ? 1 : 0;
+        if (isPanelAbove) {
+            placePanelAbove(rect);
+            return;
+        }
+        if (panelHeight > below) shortenList(panelHeight - below);
+        box.panel.top = Math.max(SCREEN_MARGIN, withPageZoom(rect.bottom) + PANEL_GAP);
+
+    };
+
+    // The bottom of the panel at the field; the list is made shorter when there is not enough space.
+    const placePanelAbove = function (rect) {
+        const above = withPageZoom(rect.top) - PANEL_GAP - SCREEN_MARGIN;
+        const extra = box.panel.elem.offsetHeight - above;
+        if (extra > 0) shortenList(extra);
+        const top = withPageZoom(rect.top) - box.panel.elem.offsetHeight - PANEL_GAP;
+        box.panel.top = Math.max(SCREEN_MARGIN, top);
+    };
+
+    // New options while the list is open (onSearch: the matches come after it opened): the panel stays in the page.
+    // WHY a panel above its field stays there: it would jump to the other side with every text of a search.
+    const refitPanel = function () {
+        if (isPanelAbove) {
+            box.list.css.maxHeight = box.panelMaxHeight + "px";
+            placePanelAbove(box.elem.getBoundingClientRect());
+        } else {
+            positionPanel();
+        }
+        refreshScrollBar();
     };
 
     // style.panel.coverField: the panel opens over the field: from its top down to the bottom of the page, or
@@ -1303,7 +1322,10 @@ const SelectBox = function (params = {}) {
         box.value = normalizeValue(box.value);
         if (box.itemList) fillItemList();
         updateField();
-        if (isOpen) renderList();
+        if (isOpen) {
+            renderList();
+            refitPanel();
+        }
         if (!silent && JSON.stringify(box.value) != oldValue) box.onChange(box);
     };
 
