@@ -17,8 +17,9 @@
         /* Bismillah */
 
         // DRAFT DESIGN of the main window of Ozden DB (__projects/ozden-db: a MySQL editor, Tauri, the minimal theme).
-        // A screen of the app per row, its themes in the columns: the two newest first (WARM_CADET: warm brown with the
-        // cadet accent; FOREST_GOLD: forest green), then warm brown as it was (the blue accent, not in the app any more),
+        // A screen of the app per row, its themes in the columns: first the one that waits for a decision (DEEP_TEAL, from a
+        // picture of an editor), then the two newest of the app (WARM_CADET: warm brown with the cadet accent; FOREST_GOLD:
+        // forest green), then warm brown as it was (the blue accent, not in the app any more),
         // night blue, dark and light. Under the screens: the accents and the grounds that were weighed, each beside the colors it must not be
         // mistaken for. Drawn with plain basic.js objects (no component here): the window is made of ToolBar, TreeView, Tabs,
         // DataTable, CodeEditor, Dialog and StatusBar in their minimal packages, so the values below are copies of
@@ -105,7 +106,7 @@
             line: White(0.18),
             lineHover: White(0.42),
             edge: White(0.42),
-            ink: "#7AB8FF", // the accent (MinimalAccent.addPackages("minimalColor", ..., "#7AB8FF")): 8.4:1 on the ground
+            ink: "#7AB8FF", // the accent (MinimalAccent.addPackages: dark.accent): 8.4:1 on the ground
             onInk: "#1A1A19", // the text on the accent: dark reads (8.4:1), white does not (2.1:1)
             track: White(0.14),
             danger: "#FF9F93",
@@ -183,7 +184,33 @@
             meaning: { ...COLOR_DARK.meaning, number: FOREST_BLUE },
         };
 
-        const THEMES = [WARM_CADET, FOREST_GOLD, COLOR_WARM, COLOR_DARK, MINIMAL_DARK, MINIMAL];
+        // DEEP TEAL WITH A CORAL ACCENT, not in the app: the colors of a picture of the user (a dark teal editor). The three
+        // grounds are its own (the editor, the side panel, the find bar); the accent is the orange spark in it (#CC7C5E),
+        // lighter, of the same hue: as it is it is dim (4.7:1 on the ground; here 6.8:1). What was near the coral moves: a
+        // number is blue (it was orange), an error is a rosier red, so Save is never mistaken for a delete. The faint text
+        // reads 4.56:1 on the ground (the title bar holds no faint text).
+        const TEAL_BLUE = "#8FC0F5";
+        const DEEP_TEAL = {
+            ...COLOR_DARK,
+            name: "NEW (a draft): Deep teal, the coral accent",
+            groundName: "deep teal, from the picture",
+            ground: "#0D2A35", // the editor of the picture
+            sideGround: "#09202A", // its side panel
+            titleBar: "#143746", // its find bar
+            ink: "#EE9A7A",
+            focus: "#EE9A7A",
+            cellRing: "#EE9A7A",
+            danger: "#FF6E8C",
+            // WHY stronger and warmer than in the other themes: over teal a thin yellow turns green (as a new row) and a thin
+            // red gray (as a row under the mouse)
+            changed: "rgba(255, 180, 60, 0.26)",
+            deleted: "rgba(255, 80, 70, 0.3)",
+            added: "rgba(127, 227, 140, 0.18)",
+            code: { ...COLOR_DARK.code, number: TEAL_BLUE },
+            meaning: { ...COLOR_DARK.meaning, number: TEAL_BLUE },
+        };
+
+        const THEMES = [DEEP_TEAL, WARM_CADET, FOREST_GOLD, COLOR_WARM, COLOR_DARK, MINIMAL_DARK, MINIMAL];
 
         // *** THE ACCENTS THAT WERE WEIGHED: each is drawn with the other colors of the theme as they are now; theme: the
         // colors that move with the chosen one. note: why it is chosen or not.
@@ -204,6 +231,15 @@
             { name: "Cream", ink: "#E8D5B5", theme: COLOR_DARK, note: "Quiet (11.6:1), but almost the color of the text, and less of a theme of its own." },
             { name: "Copper", ink: "#DE9B76", theme: COLOR_DARK, note: "Beautiful on the green, but near the red of an error and the orange of a number." },
             { name: "Mint", ink: "#8FD6B4", theme: COLOR_DARK, note: "Green on green: the same color as connected, a new row and a text in the code." },
+        ];
+
+        const TEAL_ACCENTS = [
+            { name: "Coral", ink: "#EE9A7A", theme: DEEP_TEAL, isChosen: 1, note: "The orange of the picture, lighter (6.8:1): opposite to the teal, and no other theme has it. Numbers become blue, an error a rosier red." },
+            { name: "The orange as it is", ink: "#CC7C5E", theme: DEEP_TEAL, note: "It reads (4.7:1), but it is dimmer than the text beside it: the selected tab and row step back." },
+            { name: "Coral, nothing moved", ink: "#EE9A7A", theme: COLOR_DARK, note: "With the colors of today: a number, the accent and an error are three oranges; Save looks like a delete." },
+            { name: "Aqua", ink: "#5CC4D6", theme: COLOR_DARK, note: "Tone on tone, the calmest, but the color of a date, and near the cadet of Warm brown." },
+            { name: "Yellow, lighter", ink: "#D9B656", theme: DEEP_TEAL, note: "The yellow of the picture: reads well (7.7:1), but it is the gold of Forest green, and near a change." },
+            { name: "Sand", ink: "#E6CFA5", theme: DEEP_TEAL, note: "Quiet (9.9:1), but near the color of the text: only the line shows what is selected." },
         ];
 
         // THE GROUNDS OF A GREEN THEME (the accent of FOREST_GOLD on each): the main part, the side, the title bar
@@ -353,7 +389,7 @@
 
                 VGroup({ width: "max-content", height: "auto", align: "left top", gap: GRID_GAP, padding: 40, clipContent: 0 });
 
-                    Label({ text: "Ozden DB · draft of the main window (the third column: Warm brown as it was; the others are in the app)", fontSize: 20, fontFamily: FONT.bold, textColor: Black(0.8) });
+                    Label({ text: "Ozden DB · draft of the main window (the first column waits for a decision; the fourth is Warm brown as it was; the others are in the app)", fontSize: 20, fontFamily: FONT.bold, textColor: Black(0.8) });
 
                     // GROUP: The names of the packages over their column
                     HGroup({ width: "auto", height: "auto", align: "left top", gap: GRID_GAP });
@@ -374,6 +410,7 @@
                     });
 
                     drawCardRow("The accents that were weighed, beside the colors they must not be mistaken for", function (theme) {
+                        if (theme == DEEP_TEAL) drawAccentCard(TEAL_ACCENTS, theme);
                         if (theme == WARM_CADET) drawAccentCard(WARM_ACCENTS, theme);
                         if (theme == FOREST_GOLD) drawAccentCard(FOREST_ACCENTS, theme);
                     });
@@ -1007,7 +1044,7 @@
             return group;
         };
 
-        // *** THE ACCENTS THAT WERE WEIGHED (a card under the screens of the two newest themes)
+        // *** THE ACCENTS THAT WERE WEIGHED (a card under the screens of the newest themes)
 
         const ACCENT = { padding: 16, gap: 6, rowPadding: [10, 8], nameWidth: 138, treeWidth: 100, fieldWidth: 64, demoGap: 8 };
 
