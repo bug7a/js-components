@@ -17,9 +17,9 @@
         /* Bismillah */
 
         // DRAFT DESIGN of the main window of Ozden DB (__projects/ozden-db: a MySQL editor, Tauri, the minimal theme).
-        // A screen of the app per row, its themes in the columns: first the two that wait for a decision (WARM_CADET: warm
-        // brown with another accent; FOREST_GOLD: a green theme), then the four of the app (light, dark, night blue, warm
-        // brown). Under the screens: the accents and the grounds that were weighed, each beside the colors it must not be
+        // A screen of the app per row, its themes in the columns: the two newest first (WARM_CADET: warm brown with the
+        // cadet accent; FOREST_GOLD: forest green), then warm brown as it was (the blue accent, not in the app any more),
+        // night blue, dark and light. Under the screens: the accents and the grounds that were weighed, each beside the colors it must not be
         // mistaken for. Drawn with plain basic.js objects (no component here): the window is made of ToolBar, TreeView, Tabs,
         // DataTable, CodeEditor, Dialog and StatusBar in their minimal packages, so the values below are copies of
         // _designs/minimal-theme.htm; the tokens of the app itself (an unsaved change, a good result, the frame of
@@ -137,14 +137,14 @@
         // color is the same. The faint text reads 4.65:1 on the title bar at least, the accent 8.2:1 on the ground.
         const COLOR_WARM = {
             ...COLOR_DARK,
-            name: "Warm brown (in the app: the blue accent)",
+            name: "Warm brown as it was (the blue accent)",
             groundName: "warm brown, medium",
             ground: "#201B15", // warm brown, medium (between #1E1B18 and #231A10)
             sideGround: "#1A1611", // the side (the tree): a tone darker
             titleBar: "#2A241C", // a tone lighter
         };
 
-        // *** THE TWO THEMES THAT WAIT FOR A DECISION
+        // *** THE TWO NEWEST THEMES
 
         // WARM BROWN WITH A CADET ACCENT: cadetblue (#5F9EA0) is the color opposite to the brown, so it stands out without
         // the cold of the blue. As it is it is dim (5.6:1 on the ground, under the text beside it): here it is lighter, of
@@ -152,7 +152,7 @@
         const WARM_BLUE = "#8AB4F8";
         const WARM_CADET = {
             ...COLOR_WARM,
-            name: "NEW: Warm brown, the cadet accent",
+            name: "Warm brown (in the app: the cadet accent)",
             ink: "#7FBFC2",
             focus: "#7FBFC2",
             cellRing: "#7FBFC2",
@@ -167,7 +167,7 @@
         const FOREST_BLUE = "#8FC0F5";
         const FOREST_GOLD = {
             ...COLOR_DARK,
-            name: "NEW: Forest green, the gold accent",
+            name: "Forest green (in the app: the gold accent)",
             groundName: "forest green, medium",
             ground: "#14211A",
             sideGround: "#101B15",
@@ -195,7 +195,7 @@
             { name: "Camel", ink: "#D9B48A", theme: COLOR_WARM, note: "Tone on tone, elegant, but a number and the key are the same color: every number looks selected." },
             { name: "Cream", ink: "#E8D5B5", theme: COLOR_WARM, note: "The quietest one (11.9:1), but almost the color of the text: only the line shows what is selected." },
             { name: "Sage", ink: "#A9C29A", theme: COLOR_WARM, note: "Soft and warm, but near the green of connected and of a new row." },
-            { name: "Blue (now)", ink: "#7AB8FF", theme: COLOR_WARM, note: "Reads well, but it is the color of Night blue: cold on the brown." },
+            { name: "Blue (before)", ink: "#7AB8FF", theme: COLOR_WARM, note: "Reads well, but it is the color of Night blue: cold on the brown." },
         ];
         const FOREST_ACCENTS = [
             { name: "Gold", ink: "#E3C15A", theme: FOREST_GOLD, isChosen: 1, note: "Warm on the green, 9.5:1. The numbers become blue and a change orange, so each color says one thing." },
@@ -353,7 +353,7 @@
 
                 VGroup({ width: "max-content", height: "auto", align: "left top", gap: GRID_GAP, padding: 40, clipContent: 0 });
 
-                    Label({ text: "Ozden DB · draft of the main window (the first two columns wait for a decision, the others are in the app)", fontSize: 20, fontFamily: FONT.bold, textColor: Black(0.8) });
+                    Label({ text: "Ozden DB · draft of the main window (the third column: Warm brown as it was; the others are in the app)", fontSize: 20, fontFamily: FONT.bold, textColor: Black(0.8) });
 
                     // GROUP: The names of the packages over their column
                     HGroup({ width: "auto", height: "auto", align: "left top", gap: GRID_GAP });
@@ -1007,7 +1007,7 @@
             return group;
         };
 
-        // *** THE ACCENTS THAT WERE WEIGHED (a card under the screens of a new theme)
+        // *** THE ACCENTS THAT WERE WEIGHED (a card under the screens of the two newest themes)
 
         const ACCENT = { padding: 16, gap: 6, rowPadding: [10, 8], nameWidth: 138, treeWidth: 100, fieldWidth: 64, demoGap: 8 };
 
