@@ -54,11 +54,13 @@ Never change the file in `_basic/`: an update replaces it. Your copy keeps worki
 - Use `hug: 1` for a group as big as its content.
 - Use `scrollY` / `scrollX`, never `overflow` in `css`.
 - Use the props of basic.js (`color`, `textColor`, `round`, `border`), not `elem.style`.
-- To add objects to an existing box later, use `createIn(box, function () { ... })`.
+- **An object made after `start()` (a new row of a list, the answer to a click) needs `createIn(box, function () { ... })`.** Without it the object goes onto `page`, not into your list: over the top left corner of the page, or outside the screen. Nothing warns you.
+- **Change a component with its setter, not with its property:** `button.setTone("cyan")`, `button.setLabelText("Save")`. `button.tone = "cyan"` keeps the value but the screen stays the same. The setters are in `_basic/comp/name.js`: its header and its `PUBLIC FUNCTIONS`. The basic objects are the other way: `label.text = "Saved"`, `box.color = "white"`.
 - Do not name your helpers like basic.js globals (`Box`, `Label`, `random`...). Keep them on an object: `App.createRow()`.
 - Do not write a closing script tag as plain text inside an inline script.
 
 - Write the texts of the app in the language of the user, also the texts a component shows by default. Ex: `Dialog.confirm` takes `confirmText` and `cancelText`.
+- **A text you do not give is shown with its sample value:** a `SmartButton` says "Button", a `TextField` has the title "INPUT NAME" and the placeholder "input value". Give every text, or `""` for none: `labelText: ""` with an `ariaLabel` is an icon button, `titleText: ""` is a field without a title. A `TextField` also stops at 30 letters: `maxLength: 0` has no limit.
 
 ## Speed: make once, then hide and show
 
