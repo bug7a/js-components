@@ -169,5 +169,7 @@ npm, ve Linux'un ilk sonucu (iş akışlarının ilk çalışması).
   - Sizes: okunamayan klasör `–`, içinde okunamayan olan `≥ 48 MB`, durum çubuğu sayısını söyler; açık klasör okunamazsa
     "Not measured" (`skipped` ve `error` olaylarda). Ölçüm başlamazsa düğme yeniden Sizes olur.
   - Hidden files yoldaki klasörü iptal etmez (`waitingPath`). Tarayıcı örneği listedeki dosyaları sayar.
-  - 12 test (Windows 11), pencere kontrolü 21 satır (Windows 18): macOS ve Windows'ta ALL PASS; Linux'ta koşmadı.
-    Yayın deposu ve site bu düzeltmeleri henüz almadı (Buğra deyince).
+  - 12 test (Windows 11), pencere kontrolü 21 satır (Windows 18): macOS ve Windows'ta ALL PASS.
+  - Yayında (2026-12-12, Buğra: "öneri 1 yap"): `_make-repo.sh --with-site --push`, yayın deposunda `c3b372d`. Tests
+    Linux'ta da yeşil (12 test, pencere kontrolü ALL PASS), Pages yeşil; sitenin basic.js'i v26.12.09 oldu.
+    `hata-rapor-codex.md`'nin içi boşaltıldı (Buğra istedi); raporun metni git'te: `b623806`.
