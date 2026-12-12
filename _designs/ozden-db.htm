@@ -17,18 +17,20 @@
         /* Bismillah */
 
         // DRAFT DESIGN of the main window of Ozden DB (__projects/ozden-db: a MySQL editor, Tauri, the minimal theme).
-        // A screen of the app per row, the packages (minimal, minimalDark, and two dark themes with meaningful colors:
-        // colorDark on night blue, colorWarm on warm brown) in the columns. Drawn with plain
-        // basic.js objects (no component here): the window will be made of ToolBar, TreeView, Tabs, DataTable,
-        // CodeEditor, Dialog and StatusBar in their minimal packages, so the values below are copies of
+        // A screen of the app per row, its themes in the columns: first the two that wait for a decision (WARM_CADET: warm
+        // brown with another accent; FOREST_GOLD: a green theme), then the four of the app (light, dark, night blue, warm
+        // brown). Under the screens: the accents and the grounds that were weighed, each beside the colors it must not be
+        // mistaken for. Drawn with plain basic.js objects (no component here): the window is made of ToolBar, TreeView, Tabs,
+        // DataTable, CodeEditor, Dialog and StatusBar in their minimal packages, so the values below are copies of
         // _designs/minimal-theme.htm; the tokens of the app itself (an unsaved change, a good result, the frame of
         // the window) are added at the end of each theme.
         // http://127.0.0.1:5505/_basic-designer/index.htm?page=_designs/ozden-db.htm
 
         // *** THE TWO PACKAGES (copies of MINIMAL and MINIMAL_DARK of _designs/minimal-theme.htm)
+        // cellRing: the ring of the selected cell (DataTable: the focus color of its package)
 
         const MINIMAL = {
-            name: "minimal",
+            name: "Light (in the app)",
             ground: "#FFFFFF",
             text: Black(0.85),
             softText: Black(0.55),
@@ -50,12 +52,16 @@
             changed: "rgba(241, 199, 74, 0.28)", // a cell changed and not saved yet
             changedDot: "#E0A800",
             ok: "#2E9E74", // connected, a test that passed
+            added: "rgba(46, 158, 116, 0.14)", // a new row, not saved yet
+            deleted: "rgba(194, 74, 54, 0.12)", // a row to delete at Save
+            selected: Black(0.06), // the selected row of the grid
+            cellRing: "#3D8BD9",
             // The colors of the code (CodeEditor.styles.light kinds)
             code: { keyword: "#8A2F8E", string: "#1F7A3D", number: "#A85A00", comment: "#7A7F87", builtin: "#00717A" },
         };
 
         const MINIMAL_DARK = {
-            name: "minimalDark",
+            name: "Dark (in the app)",
             ground: "#1A1A19",
             text: White(0.88),
             softText: White(0.55),
@@ -76,17 +82,20 @@
             changed: "rgba(241, 199, 74, 0.2)",
             changedDot: "#F1C74A",
             ok: "#7FE3B5",
+            added: "rgba(127, 227, 181, 0.12)",
+            deleted: "rgba(255, 159, 147, 0.13)",
+            selected: White(0.08),
+            cellRing: "#7FB6DE",
             code: { keyword: "#D7A2E8", string: "#8FD694", number: "#F0B56A", comment: "#8D939B", builtin: "#6FC6CD" },
         };
 
-        // A THIRD THEME, not in the app yet: a night blue ground in place of the black of minimalDark, and color only
-        // where it means something. The side is a tone darker than the main part. The components take the accent
-        // through MinimalAccent (ink: the selected row and tab, the main button, a checked box, the edge of a field
-        // while typing); their dialogs and menus need the night blue ground too (MinimalAccent gives only the ink). The
-        // meaning colors are the app's own (meaning); the yellow, green and red of a change, a new row and an error stay
-        // only for the state. Every color reads on the three grounds (the faint text 4.67:1 on the title bar at least).
+        // NIGHT BLUE: a night blue ground in place of the black of minimalDark, and color only where it means something. The
+        // side is a tone darker than the main part. The components take the accent and the ground through MinimalAccent
+        // (ink: the selected row and tab, the main button, a checked box, the edge of a field while typing). The meaning
+        // colors are the app's own (meaning); the yellow, green and red of a change, a new row and an error stay only for
+        // the state. Every color reads on the three grounds (the faint text 4.67:1 on the title bar at least).
         const COLOR_DARK = {
-            name: "colorDark (new: night blue ground + meaning)",
+            name: "Night blue (in the app)",
             groundName: "night blue, medium",
             ground: "#161B27", // night blue, medium (between #191C24 and #121A2B)
             sideGround: "#121722", // the side (the tree): a tone darker, so the main part comes forward
@@ -109,6 +118,10 @@
             changed: "rgba(241, 199, 74, 0.2)",
             changedDot: "#F1C74A",
             ok: "#7FE3B5",
+            added: "rgba(127, 227, 181, 0.12)",
+            deleted: "rgba(255, 159, 147, 0.13)",
+            selected: White(0.08),
+            cellRing: "#7FB6DE",
             code: { keyword: "#D7A2E8", string: "#8FD694", number: "#F0B56A", comment: "#8D939B", builtin: "#6FC6CD" },
             // What a color says (only this theme has it: the other two draw these in their text colors)
             meaning: {
@@ -120,20 +133,86 @@
             },
         };
 
-        // A FOURTH THEME, not in the app yet: colorDark on a warm brown ground (the side a tone darker, the title bar a
-        // tone lighter); every other color is the same. Every color reads on the three grounds (the faint text 4.65:1 on
-        // the title bar at least, the accent 8.2:1 on the ground). The orange of a number and the gold of the key are
-        // near the hue of the ground: they stand out less than on night blue.
+        // WARM BROWN: night blue on a warm brown ground (the side a tone darker, the title bar a tone lighter); every other
+        // color is the same. The faint text reads 4.65:1 on the title bar at least, the accent 8.2:1 on the ground.
         const COLOR_WARM = {
             ...COLOR_DARK,
-            name: "colorWarm (new: warm brown ground + meaning)",
+            name: "Warm brown (in the app: the blue accent)",
             groundName: "warm brown, medium",
             ground: "#201B15", // warm brown, medium (between #1E1B18 and #231A10)
             sideGround: "#1A1611", // the side (the tree): a tone darker
             titleBar: "#2A241C", // a tone lighter
         };
 
-        const THEMES = [MINIMAL, MINIMAL_DARK, COLOR_DARK, COLOR_WARM];
+        // *** THE TWO THEMES THAT WAIT FOR A DECISION
+
+        // WARM BROWN WITH A CADET ACCENT: cadetblue (#5F9EA0) is the color opposite to the brown, so it stands out without
+        // the cold of the blue. As it is it is dim (5.6:1 on the ground, under the text beside it): here it is lighter, of
+        // the same hue (8.2:1). The date had this color: it takes the blue the accent left, in the grid and in the code.
+        const WARM_BLUE = "#8AB4F8";
+        const WARM_CADET = {
+            ...COLOR_WARM,
+            name: "NEW: Warm brown, the cadet accent",
+            ink: "#7FBFC2",
+            focus: "#7FBFC2",
+            cellRing: "#7FBFC2",
+            code: { ...COLOR_WARM.code, builtin: WARM_BLUE },
+            meaning: { ...COLOR_WARM.meaning, date: WARM_BLUE },
+        };
+
+        // FOREST GREEN WITH A GOLD ACCENT: the same steps as night blue (the side a tone darker, the title bar a tone
+        // lighter; the faint text 4.54:1 on the title bar at least, the gold 9.5:1 on the ground). The gold is the accent, so
+        // what was near it moves: a number is blue (it was orange), a change not saved is orange (it was yellow). The key of
+        // the primary key stays gold: an icon of its own in the head of the grid.
+        const FOREST_BLUE = "#8FC0F5";
+        const FOREST_GOLD = {
+            ...COLOR_DARK,
+            name: "NEW: Forest green, the gold accent",
+            groundName: "forest green, medium",
+            ground: "#14211A",
+            sideGround: "#101B15",
+            titleBar: "#1B2C23",
+            ink: "#E3C15A",
+            focus: "#E3C15A",
+            cellRing: "#E3C15A",
+            // WHY stronger than in the other themes: a thin red or orange over green turns gray, as a row under the mouse
+            changed: "rgba(245, 150, 60, 0.26)",
+            changedDot: "#F5A25D",
+            deleted: "rgba(255, 110, 95, 0.24)",
+            code: { ...COLOR_DARK.code, number: FOREST_BLUE },
+            meaning: { ...COLOR_DARK.meaning, number: FOREST_BLUE },
+        };
+
+        const THEMES = [WARM_CADET, FOREST_GOLD, COLOR_WARM, COLOR_DARK, MINIMAL_DARK, MINIMAL];
+
+        // *** THE ACCENTS THAT WERE WEIGHED: each is drawn with the other colors of the theme as they are now; theme: the
+        // colors that move with the chosen one. note: why it is chosen or not.
+
+        const WARM_ACCENTS = [
+            { name: "Cadet, lighter", ink: "#7FBFC2", theme: WARM_CADET, isChosen: 1, note: "The hue of cadetblue, lighter: opposite to the brown, calm, 8.2:1. The dates become blue, so they are not mistaken for it." },
+            { name: "cadetblue as it is", ink: "#5F9EA0", theme: WARM_CADET, note: "It reads (5.6:1), but it is dimmer than the text beside it: the selected tab and row step back." },
+            { name: "Copper", ink: "#DE9B76", theme: COLOR_WARM, note: "The nearest to the brown, but near the red of an error: Save looks like a delete." },
+            { name: "Camel", ink: "#D9B48A", theme: COLOR_WARM, note: "Tone on tone, elegant, but a number and the key are the same color: every number looks selected." },
+            { name: "Cream", ink: "#E8D5B5", theme: COLOR_WARM, note: "The quietest one (11.9:1), but almost the color of the text: only the line shows what is selected." },
+            { name: "Sage", ink: "#A9C29A", theme: COLOR_WARM, note: "Soft and warm, but near the green of connected and of a new row." },
+            { name: "Blue (now)", ink: "#7AB8FF", theme: COLOR_WARM, note: "Reads well, but it is the color of Night blue: cold on the brown." },
+        ];
+        const FOREST_ACCENTS = [
+            { name: "Gold", ink: "#E3C15A", theme: FOREST_GOLD, isChosen: 1, note: "Warm on the green, 9.5:1. The numbers become blue and a change orange, so each color says one thing." },
+            { name: "gold as it is", ink: "#FFD700", theme: FOREST_GOLD, note: "The gold of CSS: 11.9:1 and very strong; Save and the selected tab shout like a warning." },
+            { name: "Gold, nothing moved", ink: "#E3C15A", theme: COLOR_DARK, note: "With the other colors of today: a number, the key, a change and the accent are four yellows side by side." },
+            { name: "Cream", ink: "#E8D5B5", theme: COLOR_DARK, note: "Quiet (11.6:1), but almost the color of the text, and less of a theme of its own." },
+            { name: "Copper", ink: "#DE9B76", theme: COLOR_DARK, note: "Beautiful on the green, but near the red of an error and the orange of a number." },
+            { name: "Mint", ink: "#8FD6B4", theme: COLOR_DARK, note: "Green on green: the same color as connected, a new row and a text in the code." },
+        ];
+
+        // THE GROUNDS OF A GREEN THEME (the accent of FOREST_GOLD on each): the main part, the side, the title bar
+        const GREEN_GROUNDS = [
+            { name: "Forest (chosen)", ground: "#14211A", sideGround: "#101B15", titleBar: "#1B2C23", isChosen: 1, note: "Green at once, as calm as Night blue." },
+            { name: "Emerald", ground: "#0F2419", sideGround: "#0B1D14", titleBar: "#162F22", note: "A stronger green: tires the eye in a long day." },
+            { name: "Olive", ground: "#1C2015", sideGround: "#171A11", titleBar: "#262A1C", note: "Beside Warm brown the two look alike." },
+            { name: "Petrol", ground: "#13201F", sideGround: "#0F1A19", titleBar: "#1A2A29", note: "Between green and Night blue: says neither." },
+        ];
 
         // The color of a meaning: the theme's own, or the color the minimal themes use for it
         const getMeaningColor = function (theme, kind, minimalColor) {
@@ -224,13 +303,18 @@
             [8, "Sofia García", null, "Madrid", "2026-11-06 14:12:02"],
             [9, "Can Arslan", "can@example.com", "Antalya", "2026-11-07 09:58:44"],
             [10, "Emma Brown", "emma@example.com", "Leeds", "2026-11-07 21:16:37"],
-            [11, "Deniz Şahin", "deniz@example.com", "Eskişehir", "2026-11-08 12:00:05"],
+            ["auto", "Deniz Şahin", "deniz@example.com", "Eskişehir", "DEFAULT"],
         ];
 
         // The cells of the table screen: "row:column" (from 0)
         const HOVER_ROW = 1;
         const CHANGED_CELLS = ["2:3", "6:1"];
         const EDITING_CELL = "4:2";
+        const SELECTED_ROW = 8;
+        const SELECTED_CELL = "8:3";
+        const DELETED_ROW = 9;
+        const ADDED_ROW = 10;
+        const TAKEN_VALUES = ["auto", "DEFAULT"]; // what a new row takes by itself: faint and slanted, as NULL
 
         // The SQL of the query screens: a line is a list of [kind, text] ("" is plain)
         const QUERY_LINES = [
@@ -253,7 +337,7 @@
 
         // THE SCREENS (a row of the grid each)
         const SCREENS = [
-            { name: "Table: the rows of a table, a row under the mouse, a cell being written, two changes not saved", tab: "table" },
+            { name: "Table: a row under the mouse, two changed cells, a cell being written, the selected row and its cell, a row to delete, a new row", tab: "table" },
             { name: "SQL: a query and its result (Run, ⌘↵)", tab: "query" },
             { name: "SQL: an error of the server", tab: "query", isError: 1 },
             { name: "New connection: a dialog over the window, the test passed", tab: "table", isDialog: 1 },
@@ -269,7 +353,7 @@
 
                 VGroup({ width: "max-content", height: "auto", align: "left top", gap: GRID_GAP, padding: 40, clipContent: 0 });
 
-                    Label({ text: "Ozden DB · draft of the main window (minimal theme; the third and fourth columns: dark themes with meaningful colors)", fontSize: 20, fontFamily: FONT.bold, textColor: Black(0.8) });
+                    Label({ text: "Ozden DB · draft of the main window (the first two columns wait for a decision, the others are in the app)", fontSize: 20, fontFamily: FONT.bold, textColor: Black(0.8) });
 
                     // GROUP: The names of the packages over their column
                     HGroup({ width: "auto", height: "auto", align: "left top", gap: GRID_GAP });
@@ -279,17 +363,8 @@
                         });
                     endGroup();
 
-                    // GROUP: The colors of the colored themes and what each says (the other columns have none)
-                    HGroup({ width: "auto", height: "auto", align: "left top", gap: GRID_GAP, clipContent: 0 });
-                        Label({ width: STATE_WIDTH, text: "The colored themes: what each color says", fontSize: 12, textColor: CAPTION_COLOR, lineHeight: "1.45" });
-                        THEMES.forEach(function (theme) {
-                            if (theme.meaning) drawMeaningCard(theme);
-                            if (!theme.meaning) Box({ width: WINDOW.width, height: 1, color: "transparent", position: "relative" });
-                        });
-                    endGroup();
-
                     SCREENS.forEach(function (screen) {
-                        // GROUP: A screen in both packages
+                        // GROUP: A screen in every theme
                         HGroup({ width: "auto", height: "auto", align: "left top", gap: GRID_GAP, clipContent: 0 });
                             Label({ width: STATE_WIDTH, text: screen.name, fontSize: 12, textColor: CAPTION_COLOR, lineHeight: "1.45" });
                             THEMES.forEach(function (theme) {
@@ -298,10 +373,34 @@
                         endGroup();
                     });
 
+                    drawCardRow("The accents that were weighed, beside the colors they must not be mistaken for", function (theme) {
+                        if (theme == WARM_CADET) drawAccentCard(WARM_ACCENTS, theme);
+                        if (theme == FOREST_GOLD) drawAccentCard(FOREST_ACCENTS, theme);
+                    });
+                    drawCardRow("The grounds of a green theme", function (theme) {
+                        if (theme == FOREST_GOLD) drawGroundCard(theme);
+                    });
+                    drawCardRow("The colored themes: what each color says", function (theme) {
+                        if (theme.meaning) drawMeaningCard(theme);
+                    });
+
                 endGroup();
 
             endBox();
 
+        };
+
+        // GROUP: A row of cards under the screens: a cell as wide as a window for each theme (empty when it has no card)
+        const drawCardRow = function (title, drawCard) {
+            const row = HGroup({ width: "auto", height: "auto", align: "left top", gap: GRID_GAP, clipContent: 0 });
+                Label({ width: STATE_WIDTH, text: title, fontSize: 12, textColor: CAPTION_COLOR, lineHeight: "1.45" });
+                THEMES.forEach(function (theme) {
+                    HGroup({ width: WINDOW.width, height: "auto", align: "left top", clipContent: 0 });
+                        drawCard(theme);
+                    endGroup();
+                });
+            endGroup();
+            return row;
         };
 
         // *** SMALL PARTS
@@ -450,7 +549,7 @@
         const drawStatusBar = function (screen, theme) {
             const bar = HGroup({ width: "100%", height: WINDOW.statusHeight, align: "left center", gap: 16, padding: [10, 0] });
             bar.css = lineAt("Top", theme);
-                Label({ text: getStatusText(screen), fontSize: SIZE.small, textColor: theme.softText, grow: 1 });
+                Label({ text: getStatusText(screen), fontSize: SIZE.small, textColor: screen.isEmpty ? theme.softText : theme.ok, grow: 1 });
                 Label({ text: getStatusNumbers(screen), fontSize: SIZE.small, textColor: theme.softText });
             endGroup();
             return bar;
@@ -576,8 +675,25 @@
                 const field = HGroup({ width: "auto", height: SIZE.control, align: "left center", gap: 0, padding: FIELD.padding, color: "transparent", round: SIZE.round, border: SIZE.line, borderColor: theme.edge, grow: 1 });
                     Label({ text: "city = 'İzmir' AND email IS NOT NULL", fontSize: SIZE.small, fontFamily: FONT.code, textColor: theme.faintText });
                 endGroup();
+                drawModeTabs(theme);
             endGroup();
             return bar;
+        };
+
+        // GROUP: Tabs minimal, the variant "pill": the rows or the structure of the table
+        const drawModeTabs = function (theme) {
+            const tabs = HGroup({ width: "auto", height: SIZE.control, align: "left center", gap: 0, padding: 1, round: SIZE.round, border: SIZE.line, borderColor: theme.line, shrink: 0 });
+                drawModeTab("Rows", 1, theme);
+                drawModeTab("Structure", 0, theme);
+            endGroup();
+            return tabs;
+        };
+
+        const drawModeTab = function (text, isSelected, theme) {
+            const tab = HGroup({ width: "auto", height: "100%", align: "center center", padding: [9, 0], round: SIZE.round - 1, border: SIZE.line, borderColor: isSelected ? theme.ink : "transparent" });
+                Label({ text: text, fontSize: SIZE.text, textColor: isSelected ? theme.ink : theme.softText });
+            endGroup();
+            return tab;
         };
 
         // GROUP: The titles and the rows; canEdit: the changed cells and the one being written are drawn
@@ -596,7 +712,6 @@
             head.css = lineAt("Bottom", theme);
                 columns.forEach(function (column) {
                     const title = HGroup({ width: column.width || "auto", height: "100%", align: column.isNumber ? "right center" : "left center", gap: 4, padding: GRID.cellPadding, grow: column.grow || 0 });
-                    title.css = { borderRight: SIZE.line + "px solid " + theme.grid };
                         if (column.isKey) drawIcon("key", getMeaningColor(theme, "key", theme.softText), GRID.keySize);
                         Label({ text: column.title, fontSize: SIZE.small, fontFamily: FONT.bold, textColor: theme.softText });
                     endGroup();
@@ -605,16 +720,17 @@
             return head;
         };
 
-        // GROUP: A row: a faint fill under the mouse, a thin line under it
+        // GROUP: A row: a faint fill under the mouse or when it is selected, a thin line under it
         const drawGridRow = function (columns, cells, rowIndex, theme, canEdit) {
-            const isHover = canEdit && (rowIndex == HOVER_ROW);
-            const row = HGroup({ width: "100%", height: GRID.rowHeight, align: "left center", gap: 0, color: isHover ? theme.hover : "transparent" });
+            const row = HGroup({ width: "100%", height: GRID.rowHeight, align: "left center", gap: 0, color: canEdit ? getRowColor(rowIndex, theme) : "transparent" });
             row.css = { borderBottom: SIZE.line + "px solid " + theme.track };
                 cells.forEach(function (value, columnIndex) {
                     const cellKey = rowIndex + ":" + columnIndex;
                     const cellState = {
                         isChanged: canEdit && CHANGED_CELLS.includes(cellKey),
                         isEditing: canEdit && (cellKey == EDITING_CELL),
+                        isSelected: canEdit && (cellKey == SELECTED_CELL),
+                        isDeleted: canEdit && (rowIndex == DELETED_ROW),
                     };
                     drawGridCell(columns[columnIndex], value, cellState, theme);
                 });
@@ -622,19 +738,30 @@
             return row;
         };
 
-        // GROUP: A cell: NULL faint and slanted, a changed one on the yellow of a change, the written one in a field
+        const getRowColor = function (rowIndex, theme) {
+            if (rowIndex == HOVER_ROW) return theme.hover;
+            if (rowIndex == SELECTED_ROW) return theme.selected;
+            if (rowIndex == DELETED_ROW) return theme.deleted;
+            if (rowIndex == ADDED_ROW) return theme.added;
+            return "transparent";
+        };
+
+        // GROUP: A cell: a changed one on the color of a change, the written one in a field, the selected one in a ring
         const drawGridCell = function (column, value, cellState, theme) {
             const cell = HGroup({ width: column.width || "auto", height: "100%", align: column.isNumber ? "right center" : "left center", gap: 0, padding: GRID.cellPadding, grow: column.grow || 0, color: cellState.isChanged ? theme.changed : "transparent" });
-            cell.css = { borderRight: SIZE.line + "px solid " + theme.grid, minWidth: "0" };
+            cell.css = { minWidth: "0" };
             if (cellState.isEditing) cell.props({ border: SIZE.line, borderColor: theme.ink, round: 2 });
-                drawCellValue(value, column, theme);
+            if (cellState.isSelected) cell.boxShadow = "inset 0 0 0 2px " + theme.cellRing;
+                const label = drawCellValue(value, column, theme);
+                if (cellState.isDeleted) label.props({ textColor: theme.faintText, css: { textDecoration: "line-through" } });
                 if (cellState.isEditing) drawCaret(theme);
             endGroup();
             return cell;
         };
 
+        // LABEL: A value; NULL and what a new row takes by itself: faint and slanted
         const drawCellValue = function (value, column, theme) {
-            if (value === null) return Label({ text: "NULL", fontSize: SIZE.small, textColor: theme.faintText, css: { fontStyle: "italic" } });
+            if (value === null || TAKEN_VALUES.includes(value)) return Label({ text: (value === null) ? "NULL" : value, fontSize: SIZE.small, textColor: theme.faintText, css: { fontStyle: "italic" } });
             return Label({ text: String(value), fontSize: SIZE.text, textColor: getValueColor(column, theme), ellipsis: 1, css: { minWidth: "0" } });
         };
 
@@ -657,13 +784,15 @@
         const drawTableFooter = function (theme) {
             const footer = HGroup({ width: "100%", height: FOOTER.height, align: "left center", gap: FOOTER.gap, padding: FOOTER.padding });
             footer.css = lineAt("Top", theme);
+                drawButton("quiet", "Add row", "plus", theme);
                 drawDot(theme.changedDot, FOOTER.dotSize);
-                Label({ text: "2 changes", fontSize: SIZE.text, textColor: theme.text });
+                Label({ text: "4 changes", fontSize: SIZE.text, textColor: theme.text });
+                drawButton("quiet", "Show SQL", "query", theme);
                 drawButton("quiet", "Discard", "", theme);
                 drawButton("primary", "Save", "", theme);
                 drawSpace();
                 drawButton("quiet", "", "chevronLeft", theme).opacity = 0.4;
-                Label({ text: "1–100 of 1,284", fontSize: SIZE.small, textColor: theme.softText });
+                Label({ text: "1–500 of 1,284", fontSize: SIZE.small, textColor: theme.softText });
                 drawButton("quiet", "", "chevronRight", theme);
             endGroup();
             return footer;
@@ -828,11 +957,12 @@
             { color: "faintText", name: "NULL, a binary value", sample: "NULL", isSlanted: 1 },
             { group: "Interaction (MinimalAccent)" },
             { color: "ink", name: "Selected row and tab, main button, a field while typing", sample: "Run" },
-            { group: "State (as in minimalDark)" },
-            { color: "changedDot", name: "A change not saved", sample: "2 changes" },
+            { color: "cellRing", name: "The ring of the selected cell and of the keyboard", sample: "İzmir" },
+            { group: "State" },
+            { color: "changedDot", name: "A change not saved", sample: "4 changes" },
             { color: "ok", name: "Connected, a new row, a test that passed", sample: "MySQL 8.4.3" },
             { color: "danger", name: "An error, a row to delete", sample: "Error 1054" },
-            { group: "Code (as in minimalDark)" },
+            { group: "Code" },
             { color: "code.keyword", name: "A word of SQL", sample: "SELECT" },
             { color: "code.string", name: "A text", sample: "'İzmir'" },
             { color: "code.number", name: "A number (the same as in the grid)", sample: "5" },
@@ -875,6 +1005,132 @@
                 if (row.sample) Label({ text: row.sample, fontSize: SIZE.text, fontFamily: FONT.code, textColor: color, css: { fontStyle: row.isSlanted ? "italic" : "normal", whiteSpace: "nowrap" } });
             endGroup();
             return group;
+        };
+
+        // *** THE ACCENTS THAT WERE WEIGHED (a card under the screens of a new theme)
+
+        const ACCENT = { padding: 16, gap: 6, rowPadding: [10, 8], nameWidth: 138, treeWidth: 100, fieldWidth: 64, demoGap: 8 };
+
+        // GROUP: A row for each accent on the ground of the theme
+        const drawAccentCard = function (accents, theme) {
+            const card = VGroup({ width: WINDOW.width, height: "auto", align: "left top", gap: ACCENT.gap, padding: ACCENT.padding, color: theme.ground, round: WINDOW.round, border: SIZE.line, borderColor: theme.frame });
+                accents.forEach(function (accent) {
+                    drawAccentRow(accent, getAccentTheme(accent, theme));
+                });
+            endGroup();
+            return card;
+        };
+
+        // The colors of the theme of the accent, on the ground of the card
+        const getAccentTheme = function (accent, theme) {
+            return { ...accent.theme, ground: theme.ground, ink: accent.ink, cellRing: accent.ink };
+        };
+
+        // GROUP: The name of the accent, the parts drawn in it, then the colors beside it; under them why (not)
+        const drawAccentRow = function (accent, theme) {
+            const row = VGroup({ width: "100%", height: "auto", align: "left top", gap: 6, padding: ACCENT.rowPadding, round: SIZE.round, border: SIZE.line, borderColor: accent.isChosen ? accent.ink : theme.line });
+                HGroup({ width: "100%", height: "auto", align: "left center", gap: ACCENT.demoGap });
+                    drawAccentName(accent, theme);
+                    drawButton("primary", "Save", "", theme);
+                    drawTab("table", "customers", 1, theme);
+                    VGroup({ width: ACCENT.treeWidth, height: "auto", align: "left top" });
+                        drawTreeRow({ title: "orders", level: 0, icon: "table", selected: 1 }, theme);
+                    endGroup();
+                    drawAccentField(theme);
+                    drawToolSeparator(theme);
+                    drawNeighborColors(theme);
+                endGroup();
+                Label({ width: "100%", text: accent.note, fontSize: SIZE.small, textColor: theme.softText, lineHeight: "1.4" });
+            endGroup();
+            return row;
+        };
+
+        const drawAccentName = function (accent, theme) {
+            const group = VGroup({ width: ACCENT.nameWidth, height: "auto", align: "left top", gap: 1, shrink: 0 });
+                Label({ text: (accent.isChosen ? "✓ " : "") + accent.name, fontSize: SIZE.text, fontFamily: FONT.bold, textColor: theme.text });
+                Label({ text: accent.ink, fontSize: SIZE.caption, fontFamily: FONT.code, textColor: theme.softText });
+            endGroup();
+            return group;
+        };
+
+        // GROUP: A cell being written: the edge and the cursor in the accent
+        const drawAccentField = function (theme) {
+            const field = HGroup({ width: ACCENT.fieldWidth, height: SIZE.control, align: "left center", padding: GRID.cellPadding, round: 2, border: SIZE.line, borderColor: theme.ink, shrink: 0 });
+                Label({ text: "Bursa", fontSize: SIZE.text, textColor: theme.text });
+                drawCaret(theme);
+            endGroup();
+            return field;
+        };
+
+        // The colors that mean something, beside the accent: the key, a number, a time, a change, connected, an error
+        const drawNeighborColors = function (theme) {
+            drawIcon("key", theme.meaning.key, SIZE.icon);
+            drawColoredText("1,284", theme.meaning.number);
+            drawColoredText("09:14", theme.meaning.date);
+            drawDot(theme.changedDot, FOOTER.dotSize);
+            drawColoredText("4 changes", theme.text);
+            drawColoredText("Connected", theme.ok);
+            drawColoredText("Error", theme.danger);
+        };
+
+        const drawColoredText = function (text, color) {
+            return Label({ text: text, fontSize: SIZE.text, textColor: color, shrink: 0, css: { whiteSpace: "nowrap" } });
+        };
+
+        // *** THE GROUNDS OF A GREEN THEME (a small window on each)
+
+        const GROUND = { gap: 16, width: 205, height: 150, titleHeight: 18, sideWidth: 62, rowHeight: 24, lightSize: 6 };
+        const GROUND_ROWS = [["1", "Ayşe", "2026-11-02"], ["2", "John", "2026-11-03"], ["3", "Elif", "2026-11-04"]];
+
+        const drawGroundCard = function (theme) {
+            const card = HGroup({ width: WINDOW.width, height: "auto", align: "left top", gap: GROUND.gap, clipContent: 0 });
+                GREEN_GROUNDS.forEach(function (ground) {
+                    VGroup({ width: GROUND.width, height: "auto", align: "left top", gap: 4 });
+                        drawGroundWindow({ ...theme, ground: ground.ground, sideGround: ground.sideGround, titleBar: ground.titleBar });
+                        Label({ text: (ground.isChosen ? "✓ " : "") + ground.name + " · " + ground.ground, fontSize: SIZE.small, fontFamily: FONT.bold, textColor: Black(0.7), padding: [0, 4, 0, 0] });
+                        Label({ width: "100%", text: ground.note, fontSize: SIZE.small, textColor: CAPTION_COLOR, lineHeight: "1.4" });
+                    endGroup();
+                });
+            endGroup();
+            return card;
+        };
+
+        // GROUP: The title bar, the side, a tab, three rows and Save on one ground
+        const drawGroundWindow = function (theme) {
+            const frame = VGroup({ width: "100%", height: GROUND.height, align: "left top", gap: 0, color: theme.ground, round: 6, border: SIZE.line, borderColor: theme.frame });
+                HGroup({ width: "100%", height: GROUND.titleHeight, align: "left center", gap: 4, padding: [6, 0], color: theme.titleBar });
+                    LIGHT_COLORS.forEach(function (color) {
+                        drawDot(color, GROUND.lightSize);
+                    });
+                endGroup();
+                HGroup({ width: "100%", height: "auto", grow: 1, align: "left top", gap: 0 });
+                    const side = VGroup({ width: GROUND.sideWidth, height: "100%", align: "left top", gap: 8, padding: 8, color: theme.sideGround });
+                    side.css = lineAt("Right", theme);
+                        drawIcon("database", theme.meaning.database);
+                        drawIcon("table", theme.ink);
+                        drawIcon("table", theme.softText);
+                    endGroup();
+                    VGroup({ width: "auto", height: "100%", grow: 1, align: "left top", gap: 0 });
+                        GROUND_ROWS.forEach(function (cells) {
+                            drawGroundRow(cells, theme);
+                        });
+                        HGroup({ width: "100%", height: "auto", align: "left center", padding: 8 });
+                            drawButton("primary", "Save", "", theme);
+                        endGroup();
+                    endGroup();
+                endGroup();
+            endGroup();
+            return frame;
+        };
+
+        const drawGroundRow = function (cells, theme) {
+            const row = HGroup({ width: "100%", height: GROUND.rowHeight, align: "left center", gap: 8, padding: [8, 0] });
+            row.css = { borderBottom: SIZE.line + "px solid " + theme.track };
+                Label({ text: cells[0], fontSize: SIZE.small, textColor: theme.meaning.number });
+                Label({ text: cells[1], fontSize: SIZE.small, textColor: theme.text });
+                Label({ text: cells[2], fontSize: SIZE.small, textColor: theme.meaning.date });
+            endGroup();
+            return row;
         };
 
         // *** FIRST START: no connection yet
