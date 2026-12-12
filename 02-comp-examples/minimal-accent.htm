@@ -44,11 +44,11 @@
     // The color goes where minimal draws its ink: an on toggle, a checked box, the fill of a slider, the selected
     // tab, row and step, the edge of a field while typing; the main button takes the tone "minimalBlue".
     // The lines, the texts and the focus ring stay as they are. Any color works: change ACCENT.
-    // The dark window gets the color lighter, until it reads on the dark ground; ACCENT_DARK chooses it.
+    // The dark window gets the color lighter, until it reads on the dark ground. An object in place of the color chooses
+    // more: { accent: ACCENT, dark: { accent: "#7AB8FF", ground: "#161B27", focus, danger, code } } (comp/minimal-accent.js).
 
     // *** THE COLORS AND SIZES OF THE PAGE
     const ACCENT = "#2A78D6"; // reads on white (4.5:1): it is the text of a selected tab too
-    const ACCENT_DARK = ""; // "": made from ACCENT
     const PAGE_COLOR = "#EDEDEB";
     const LIGHT_WINDOW_COLOR = "#FFFFFF";
     const DARK_WINDOW_COLOR = "#1A1A19";
@@ -64,7 +64,7 @@
 
     const start = function () {
 
-        MinimalAccent.addPackages("minimalBlue", ACCENT, ACCENT_DARK);
+        MinimalAccent.addPackages("minimalBlue", ACCENT);
 
         page.color = PAGE_COLOR;
 

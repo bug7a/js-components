@@ -900,7 +900,7 @@ test("ScrollBar: every component has the bar of ScrollArea in its minimal packag
         SelectBox: (styleName) => [SelectBox({ left: 0, top: 0, width: 240, styleName, options: words }), (select) => select.scrollBar],
         ChatView: (styleName) => [ChatView({ ...place, styleName }), (chat) => chat.messageArea.scrollBar],
     };
-    const accent = MinimalAccent.addPackages("testOneBar", "#2F6FED", "", "#161B27");
+    const accent = MinimalAccent.addPackages("testOneBar", { accent: "#2F6FED", dark: { ground: "#161B27" } });
     const styleNames = ["minimal", "minimalDark", accent.dark];
     const wrongBars = [];
     for (const styleName of styleNames) {

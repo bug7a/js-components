@@ -587,46 +587,79 @@ test("MinimalAccent: the minimal packages in a color of the page; minimal stays 
     [toggle, button, yellowButton].forEach(function (object) { object.remove(); });
 });
 
-test("MinimalAccent darkGround: the dark packages on another ground (its surfaces a step over it), the color reads on it; minimalDark stays", async function () {
+test("MinimalAccent ground: the dark packages on another ground (its surfaces a step over it), the color reads on it; minimalDark stays", async function () {
     const NIGHT = "#161B27";
-    const look = MinimalAccent.addPackages("minimalTestNight", "#2A78D6", "", NIGHT);
+    const look = MinimalAccent.addPackages("minimalTestNight", { accent: "#2A78D6", dark: { ground: NIGHT } });
     const tableText = JSON.stringify(DataTable.styles[look.dark]);
-    check("MinimalAccent darkGround: a table is on the new ground, no #1A1A19 left", tableText.includes(NIGHT) && !tableText.includes("#1A1A19"), tableText.slice(0, 120));
+    check("MinimalAccent ground: a table is on the new ground, no #1A1A19 left", tableText.includes(NIGHT) && !tableText.includes("#1A1A19"), tableText.slice(0, 120));
     const jsonText = JSON.stringify(JsonEditor.styles[look.dark]);
     const rowHover = JsonEditor.styles[look.dark].colors.hover;
-    check("MinimalAccent darkGround: the surfaces of the JSON table (#232322, #2C2C2B) move onto it", !jsonText.includes("#232322") && !jsonText.includes("#2C2C2B") && rowHover !== NIGHT && MinimalAccent.toDarkGround("#232322", NIGHT) === rowHover, rowHover);
-    check("MinimalAccent darkGround: a Tooltip of the dark package is on it; minimalDark keeps #1A1A19", Tooltip.looks[look.dark].color === NIGHT && Tooltip.looks.minimalDark.color === "#1A1A19" && DataTable.styles.minimalDark !== DataTable.styles[look.dark], Tooltip.looks[look.dark].color);
+    check("MinimalAccent ground: the surfaces of the JSON table (#232322, #2C2C2B) move onto it", !jsonText.includes("#232322") && !jsonText.includes("#2C2C2B") && rowHover !== NIGHT && MinimalAccent.toDarkGround("#232322", NIGHT) === rowHover, rowHover);
+    check("MinimalAccent ground: a Tooltip of the dark package is on it; minimalDark keeps #1A1A19", Tooltip.looks[look.dark].color === NIGHT && Tooltip.looks.minimalDark.color === "#1A1A19" && DataTable.styles.minimalDark !== DataTable.styles[look.dark], Tooltip.looks[look.dark].color);
     const darkInk = Toggle.styles[look.dark].buttonStyle.selectedColor;
     const contrast = MinimalAccent.contrast(MinimalAccent.toRgb(darkInk), MinimalAccent.toRgb(NIGHT));
-    check("MinimalAccent darkGround: the color of the dark window reads on the new ground (4.5:1); a line stays an alpha", contrast >= 4.5 && MinimalAccent.toDarkGround(White(0.18), NIGHT) === White(0.18) && MinimalAccent.toDarkGround("#EDEDEB", NIGHT) === "#EDEDEB", darkInk + " " + contrast.toFixed(2));
+    check("MinimalAccent ground: the color of the dark window reads on the new ground (4.5:1); a line stays an alpha", contrast >= 4.5 && MinimalAccent.toDarkGround(White(0.18), NIGHT) === White(0.18) && MinimalAccent.toDarkGround("#EDEDEB", NIGHT) === "#EDEDEB", darkInk + " " + contrast.toFixed(2));
     const table = DataTable({ left: 0, top: 0, width: 200, height: 100, styleName: look.dark, columns: [{ key: "a", title: "A" }], rows: [{ a: "1" }] });
     await basic.nextFrame();
     const ground = getComputedStyle(table.elem).backgroundColor;
-    check("MinimalAccent darkGround: a DataTable of the package is drawn on it", ground === "rgb(22, 27, 39)", ground);
+    check("MinimalAccent ground: a DataTable of the package is drawn on it", ground === "rgb(22, 27, 39)", ground);
     table.remove();
 });
 
-test("MinimalAccent darkFocus: every dark package, the main button and a delete have the ring in it; without it and in minimalDark the ring stays blue", async function () {
+test("MinimalAccent focus: every dark package, the main button and a delete have the ring in it; without it and in minimalDark the ring stays blue", async function () {
     const GOLD = "#E3C15A";
     const RING_BLUE = "#7FB6DE";
     const INFO_TONE = JSON.stringify({ text: RING_BLUE, dot: RING_BLUE });
-    const look = MinimalAccent.addPackages("minimalTestGold", GOLD, GOLD, "#14211A", GOLD);
-    const plain = MinimalAccent.addPackages("minimalTestPlain", GOLD, GOLD, "#14211A");
+    const look = MinimalAccent.addPackages("minimalTestGold", { dark: { accent: GOLD, ground: "#14211A", focus: GOLD } });
+    const plain = MinimalAccent.addPackages("minimalTestPlain", { dark: { accent: GOLD, ground: "#14211A" } });
     const namesWithBlue = Object.keys(MinimalAccent.COMPONENTS).filter(function (name) {
         const component = MinimalAccent.findComponent(name);
         if (!component || !component.MINIMAL_DARK_COLORS) return false;
         // WHY without INFO_TONE: the "info" of StatusBar is this blue too, and it is a meaning, not the ring
         return JSON.stringify(component.styles[look.dark]).split(INFO_TONE).join("").includes(RING_BLUE);
     });
-    check("MinimalAccent darkFocus: no dark package keeps the blue ring", namesWithBlue.length === 0, namesWithBlue.join(", "));
+    check("MinimalAccent focus: no dark package keeps the blue ring", namesWithBlue.length === 0, namesWithBlue.join(", "));
     const ringOf = (name) => DataTable.styles[name].focus.ringColor;
-    check("MinimalAccent darkFocus: without it and in minimalDark the ring stays blue", ringOf(look.dark) === GOLD && ringOf(plain.dark) === RING_BLUE && ringOf("minimalDark") === RING_BLUE, [ringOf(look.dark), ringOf(plain.dark), ringOf("minimalDark")].join(" "));
+    check("MinimalAccent focus: without it and in minimalDark the ring stays blue", ringOf(look.dark) === GOLD && ringOf(plain.dark) === RING_BLUE && ringOf("minimalDark") === RING_BLUE, [ringOf(look.dark), ringOf(plain.dark), ringOf("minimalDark")].join(" "));
     const buttonRing = (name) => SmartButton.styles[name] && SmartButton.styles[name].style.focus.ringColor;
     const deleteName = Dialog.styles[look.dark].buttons.danger.styleName;
-    check("MinimalAccent darkFocus: a button and the delete of a Dialog have it, the templates of the kit do not change",
+    check("MinimalAccent focus: a button and the delete of a Dialog have it, the templates of the kit do not change",
         buttonRing(look.dark) === GOLD && buttonRing(deleteName) === GOLD && SmartButton.styles[deleteName].style.label.textColor === "#FF9F93" && buttonRing("minimalDark") === RING_BLUE && buttonRing("minimalDangerDark") === RING_BLUE,
         [buttonRing(look.dark), deleteName, buttonRing(deleteName)].join(" "));
-    check("MinimalAccent darkFocus: without it a delete stays minimalDangerDark", Dialog.styles[plain.dark].buttons.danger.styleName === "minimalDangerDark", Dialog.styles[plain.dark].buttons.danger.styleName);
+    check("MinimalAccent focus: without it a delete stays minimalDangerDark", Dialog.styles[plain.dark].buttons.danger.styleName === "minimalDangerDark", Dialog.styles[plain.dark].buttons.danger.styleName);
+});
+
+test("MinimalAccent danger: every package, a delete, the error of a StatusBar and of a Toast take it, in the light and in the dark window; the packages of the kit stay", async function () {
+    const LIGHT_ROSE = "#B0305C";
+    const DARK_ROSE = "#FF8FB0";
+    const look = MinimalAccent.addPackages("minimalTestRose", { accent: "#2A78D6", light: { danger: LIGHT_ROSE }, dark: { danger: DARK_ROSE } });
+    const withOldRed = [];
+    for (const name of Object.keys(MinimalAccent.COMPONENTS)) {
+        const component = MinimalAccent.findComponent(name);
+        if (!component || !component.createMinimalStyle) continue;
+        if (JSON.stringify(component.styles[look.light]).includes("#C24A36")) withOldRed.push(name);
+        if (JSON.stringify(component.styles[look.dark]).includes("#FF9F93")) withOldRed.push(name + " dark");
+    }
+    check("MinimalAccent danger: no package keeps the red of the theme", withOldRed.length === 0, withOldRed.join(", "));
+    const deleteOf = (name) => SmartButton.styles[Dialog.styles[name].buttons.danger.styleName].style;
+    const lightDelete = deleteOf(look.light);
+    const darkDelete = deleteOf(look.dark);
+    check("MinimalAccent danger: the delete of a Dialog has it (the text, the line half of it, all of it under the mouse)",
+        lightDelete.label.textColor === LIGHT_ROSE && darkDelete.label.textColor === DARK_ROSE && darkDelete.hover.borderColor === DARK_ROSE && darkDelete.box.borderColor === Alpha(DARK_ROSE, 0.5),
+        [lightDelete.label.textColor, darkDelete.label.textColor, darkDelete.hover.borderColor, darkDelete.box.borderColor].join(" "));
+    check("MinimalAccent danger: the error of a Toast has it; the kit keeps its red",
+        Toast.THEMES[look.dark].colors.error === DARK_ROSE && Toast.THEMES.minimalDark.colors.error === "#FF9F93" && StatusBar.styles.minimalDark.style.tones.error.text === "#FF9F93" && SmartButton.styles.minimalDangerDark.style.label.textColor === "#FF9F93",
+        [Toast.THEMES[look.dark].colors.error, Toast.THEMES.minimalDark.colors.error].join(" "));
+});
+
+test("MinimalAccent code: the colors of the code it names; the others and the editors of the kit stay. Only dark: no light package is made", async function () {
+    const SKY = "#8FC0F5";
+    const look = MinimalAccent.addPackages("minimalTestKinds", { dark: { accent: "#E3C15A", code: { number: SKY } } });
+    const kinds = CodeEditor.styles[look.dark].kinds;
+    const kitKinds = CodeEditor.styles.minimalDark.kinds;
+    check("MinimalAccent code: a number has it, a keyword stays; the kit does not change", kinds.number === SKY && kinds.keyword === kitKinds.keyword && kitKinds.number === "#F0B56A", JSON.stringify(kinds));
+    check("MinimalAccent code: colorHtml (the code without an editor) draws it too", CodeEditor.colorHtml("LIMIT 5", "sql", look.dark).includes(SKY), CodeEditor.colorHtml("LIMIT 5", "sql", look.dark));
+    check("MinimalAccent: a window with no accent has no packages", look.light === "" && look.dark === "minimalTestKindsDark" && !Toggle.styles.minimalTestKinds && !SmartButton.styles.minimalTestKinds && !Tooltip.looks.minimalTestKinds, JSON.stringify(look));
 });
 
 // *** HOLD TO CONFIRM (comp/hold-to-confirm-button.js)
