@@ -98,6 +98,7 @@ const JsonEditorDefaults = {
     showTitleBar: "auto", // "auto": when there is a title, a note or a table opened in a cell. 1: always
     showHint: 1, // The keys of the cells at the bottom
     showViewSwitch: 1, // Table | JSON and the copy of the JSON at the top right. 0: the page shows the text itself (a Text view of its own)
+    exactNumbers: 0, // 1: a number JavaScript keeps another way (0.123456789012345678, 9007199254740993) is not taken from a cell, a paste or the JSON view: the cell keeps its value, the status and the next getValue() say why (a page that saves the JSON of a database)
     pictureBase: "", // The address the relative pictures of the cells are read from. "": the page
     ariaLabel: "", // "": the titleText
     texts: {
@@ -163,6 +164,7 @@ const JsonEditorDefaults = {
         oneRowCopied: "A row was copied.",
         jsonCopied: "The JSON was copied.",
         notJson: "Not JSON: {error}",
+        inexactNumber: "JavaScript keeps {number} as {kept}: the table can not hold it exactly.",
         objectNeeded: "An object is needed: { ... }",
         listNeeded: "A list is needed: [ ... ]",
         noName: "A row has no name.",
@@ -324,6 +326,7 @@ const JsonEditor = function (params = {}) {
 
     // *** PUBLIC VARIABLES:
     box.errorText = ""; // Why the table can not make a value now (a name used twice...). "": it can
+    let refusedText = ""; // exactNumbers: why the last text of a cell was not taken (the next getValue() says it once)
     box.isChanged = 0; // 1: something was changed since the value was given (create, setValue)
     // NOTE: Default values are also public variables. (box.value, box.titleText, box.columns...)
     // NOTE: box.titleBar, box.titleRow, box.toolbar and box.footer take objects of the page: createIn(editor.footer, ...)
@@ -812,6 +815,28 @@ const JsonEditor = function (params = {}) {
         return text;
     };
 
+    // exactNumbers: the number of text that value would keep another way. "": none (or exactNumbers is off). WHY the text
+    // is read: the value holds the number rounded already
+    const inexactNumberIn = function (text, value) {
+        if (box.exactNumbers != 1) return "";
+        if (typeof value === "number") return (JsonEditor.isExactNumber(text.trim())) ? "" : text.trim();
+        if (value !== null && typeof value === "object") return JsonEditor.inexactNumberOf(text);
+        return "";
+    };
+
+    const inexactText = function (number) {
+        return textOf("inexactNumber", { number: number, kept: String(Number(number)) });
+    };
+
+    // true: the text is not taken (exactNumbers); the status says why, and the next getValue() too
+    const isRefused = function (text, value) {
+        const inexact = inexactNumberIn(text, value);
+        if (!inexact) return false;
+        refusedText = inexactText(inexact);
+        showStatus(refusedText);
+        return true;
+    };
+
     // *** THE WIDTHS OF THE COLUMNS: from what they hold; the free room goes to the columns that were not sized by hand.
 
     const measuredWidth = function (column) {
@@ -1237,8 +1262,10 @@ const JsonEditor = function (params = {}) {
         editing = null;
         editorBox.visible = 0;
         if (!row || !column || text === startText) return true;
+        const value = valueOfCellText(text, row, column);
+        if (isRefused(text, value)) return true;
         remember();
-        setCell(row, column.key, valueOfCellText(text, row, column));
+        setCell(row, column.key, value);
         level.sort = null;
         column.kindNow = kindOfColumn(column);
         drawHead();
@@ -1666,7 +1693,9 @@ const JsonEditor = function (params = {}) {
             const row = level.rows[rowIndex];
             line.forEach(function (text, cellIndex) {
                 const column = (isHeadOfNames) ? columnByKey(grid[0][cellIndex].trim()) : level.columns[firstColumn + cellIndex];
-                if (column) setCell(row, column.key, valueOfCellText(text, row, column));
+                if (!column) return;
+                const value = valueOfCellText(text, row, column);
+                if (!isRefused(text, value)) setCell(row, column.key, value);
             });
         });
         fitColumns();
@@ -1693,6 +1722,7 @@ const JsonEditor = function (params = {}) {
         }
         event.preventDefault();
         commitEdit();
+        if (pasted.list && isRefused(text, pasted.list)) return;
         if (pasted.list) pasteRows(pasted.list);
         else pasteGrid(pasted.grid);
     };
@@ -1744,6 +1774,8 @@ const JsonEditor = function (params = {}) {
         }
         const isRightShape = (level.isObject) ? JsonEditor.isPlain(data) : Array.isArray(data);
         if (!isRightShape) return { error: (level.isObject) ? box.texts.objectNeeded : box.texts.listNeeded };
+        const inexact = inexactNumberIn(text, data);
+        if (inexact) return { error: inexactText(inexact) };
         return { data: data };
     };
 
@@ -2250,6 +2282,12 @@ const JsonEditor = function (params = {}) {
     box.getValue = function () {
         commitEdit();
         if (isJsonView && !applyJsonText()) return null;
+        if (refusedText) {
+            // WHY once: a page that applies the value at once (Apply) must not drop the number without a word
+            box.errorText = refusedText;
+            refusedText = "";
+            return null;
+        }
         try {
             const value = readValue();
             box.errorText = "";
@@ -2270,6 +2308,7 @@ const JsonEditor = function (params = {}) {
         box.value = JsonEditor.rootValueOf(value);
         box.isChanged = 0;
         box.errorText = "";
+        refusedText = "";
         levels.length = 0;
         openLevel("", box.value, box.columns, null);
         showStatus("");
@@ -2288,6 +2327,12 @@ const JsonEditor = function (params = {}) {
         }
         if (!Array.isArray(data) && !JsonEditor.isPlain(data)) {
             box.errorText = box.texts.listNeeded;
+            showStatus(box.errorText);
+            return false;
+        }
+        const inexact = inexactNumberIn(text, data);
+        if (inexact) {
+            box.errorText = inexactText(inexact);
             showStatus(box.errorText);
             return false;
         }
@@ -2718,6 +2763,42 @@ JsonEditor.jsonOrText = function (text) {
     } catch (error) {
         return text;
     }
+};
+
+// The first number of a JSON text (a number alone too) that a number of JavaScript keeps another way:
+// "0.123456789012345678" (0.12345678901234568), "9007199254740993", "1e400". "": none. The texts in it are left aside.
+JsonEditor.inexactNumberOf = function (text) {
+    const parts = String(text).split(/("(?:[^"\\]|\\.)*")/);
+    for (let index = 0; index < parts.length; index += 2) {
+        const numbers = parts[index].match(/-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g) || [];
+        const inexact = numbers.find(function (number) { return !JsonEditor.isExactNumber(number); });
+        if (inexact) return inexact;
+    }
+    return "";
+};
+
+// true: the number JavaScript reads from the text has the value of the text ("1.50" is 1.5, "0.1" is 0.1 as every
+// JSON reader keeps it); false: it loses digits, or it is no number written in decimals (Infinity, 0x10)
+JsonEditor.isExactNumber = function (text) {
+    const number = Number(text);
+    if (!Number.isFinite(number)) return false;
+    const decimal = JsonEditor.decimalOf(text);
+    return decimal !== "" && decimal === JsonEditor.decimalOf(String(number));
+};
+
+// A number written in decimals -> its sign, its digits without the zeros at their ends and the place of its point:
+// "-0012.500" and "-1.25e1" are both "-125e2". "": not such a number
+JsonEditor.decimalOf = function (text) {
+    const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(String(text).trim());
+    if (!match || (match[2] + (match[3] || "")) === "") return "";
+    const whole = match[2];
+    const all = whole + (match[3] || "");
+    const leadingZeros = all.length - all.replace(/^0+/, "").length;
+    const digits = all.slice(leadingZeros).replace(/0+$/, "");
+    if (!digits) return "0";
+    const point = whole.length + Number(match[4] || 0) - leadingZeros;
+    const sign = (match[1] === "-") ? "-" : "";
+    return sign + digits + "e" + point;
 };
 
 JsonEditor.numberOfText = function (text) {

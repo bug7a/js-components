@@ -2486,6 +2486,43 @@ test("JsonEditor: paste: lines of a spreadsheet go into the cells from the chose
     editor.remove();
 });
 
+test("JsonEditor: exactNumbers: 1: a number JavaScript keeps another way is not taken from a cell, a paste or the JSON view (the cell keeps its value, getValue() says why once); without it the number is taken rounded, as before", async function () {
+    const paste = function (editor, text) {
+        const data = new DataTransfer();
+        data.setData("text/plain", text);
+        jsonContentOf(editor).dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    };
+    const write = function (editor, column, text) {
+        clickJsonCell(editor, 0, column);
+        writeJsonCell(editor, text);
+        key(jsonFieldOf(editor), "keydown", "Escape");
+    };
+    const exact = JsonEditor({ width: 600, height: 260, value: [{ name: "A", n: 1 }], exactNumbers: 1 });
+    const loose = JsonEditor({ width: 600, height: 260, top: 300, value: [{ name: "A", n: 1 }] });
+    await wait(20);
+    write(exact, "n", "0.123456789012345678");
+    const isTypedRefused = (exact.getValue() === null && /keeps 0\.123456789012345678 as 0\.12345678901234568/.test(exact.errorText));
+    const afterTyped = exact.getValue()[0].n;
+    write(exact, "n", "2.5");
+    const afterGood = exact.getValue()[0].n;
+    clickJsonCell(exact, 0, "name");
+    key(jsonFieldOf(exact), "keydown", "Escape");
+    paste(exact, "B\t9007199254740993");
+    const isGridRefused = (exact.getValue() === null);
+    const afterGrid = exact.getValue()[0];
+    paste(exact, '[{"name": "C", "n": 123456789.123456789}]');
+    const isListRefused = (exact.getValue() === null && exact.getValue().length === 1);
+    exact.setView("json");
+    exact.elem.querySelectorAll("textarea")[1].value = '[{"name": "D", "n": 1e400}]';
+    const isJsonRefused = (!exact.setView("table") && /keeps 1e400/.test(exact.errorText));
+    write(loose, "n", "0.123456789012345678");
+    const looseValue = loose.getValue()[0].n;
+    const row = [isTypedRefused, afterTyped, afterGood, isGridRefused, afterGrid.name + " " + afterGrid.n, isListRefused, isJsonRefused, looseValue].join(" | ");
+    check("JsonEditor: exactNumbers: 1: a number JavaScript keeps another way is not taken from a cell, a paste or the JSON view (the cell keeps its value, getValue() says why once); without it the number is taken rounded, as before", row === "true | 1 | 2.5 | true | B 2.5 | true | true | 0.12345678901234568", row);
+    exact.remove();
+    loose.remove();
+});
+
 test("JsonEditor: the keys it uses do not go on to the page; a letter writes in the chosen cell, Delete empties it; Tab leaves the table at its last cell", async function () {
     let pageKeys = 0;
     const countKey = function () { pageKeys++; };
