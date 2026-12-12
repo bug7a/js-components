@@ -69,6 +69,7 @@ const ScrollBar = function (params = {}) {
     let _mouseMoving = false;
     let _dragScrollBar = null; // "top" | "left" | null
     const _isWide = { top: false, left: false }; // the mouse on the bar, or a drag
+    let _stopWaitingForMove = null; // the remover of the first mousemove after a drag
 
     // --- Helpers ---
 
@@ -486,7 +487,40 @@ const ScrollBar = function (params = {}) {
 
     };
 
-    const _exitDragging = function () {
+    // Is the mouse on this bar, or on its wide area? (The layer of the drag must be gone: it covers them.)
+    const _isMouseOnBar = function (isTop, event) {
+
+        const elem = (event) ? document.elementFromPoint(event.clientX, event.clientY) : null;
+        if (!elem) return false;
+
+        const bar = isTop ? box.boxScrollBarTop : box.boxScrollBarLeft;
+        const hitArea = isTop ? box.hitAreaTop : box.hitAreaLeft;
+        return bar.elem.contains(elem) || Boolean(hitArea && hitArea.elem.contains(elem));
+
+    };
+
+    // The bar under the mouse is wide, the other one thin.
+    const _setBarStatesByMouse = function (event) {
+        _setBarState(true, _isMouseOnBar(true, event));
+        _setBarState(false, _isMouseOnBar(false, event));
+        _scheduleAutoHide();
+    };
+
+    // WHY: a drag that ends on the bar leaves it wide, but the mouse was on the layer of the drag: when its next move is
+    //      already out of the bar, the browser gives the bar no "mouseout", and it would stay wide.
+    const _waitForMoveAfterDrag = function () {
+
+        if (_stopWaitingForMove) _stopWaitingForMove();
+
+        _stopWaitingForMove = box.listenTo(document, "mousemove", function (self, event) {
+            _stopWaitingForMove();
+            _stopWaitingForMove = null;
+            if (!_dragScrollBar) _setBarStatesByMouse(event);
+        }, true);
+
+    };
+
+    const _exitDragging = function (self, event) {
 
         _mouseMoving = false;
         _dragScrollBar = null;
@@ -498,9 +532,10 @@ const ScrollBar = function (params = {}) {
 
         if (_destroyed) return;
 
-        _setBarState(true, false);
-        _setBarState(false, false);
-        _scheduleAutoHide();
+        // WHY by the place of the mouse: every bar went thin here, and a mouse that was still on it made it wide again
+        //      with its next move (seen in WebKit).
+        _setBarStatesByMouse(event);
+        if (_isWide.top || _isWide.left) _waitForMoveAfterDrag();
 
     };
 

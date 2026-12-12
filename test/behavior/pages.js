@@ -825,6 +825,52 @@ test("ScrollBar: a scroll under the mouse keeps the bar bright and shown (it fli
     box.remove();
 });
 
+test("ScrollBar: a drag that ends on the bar leaves it wide (it went thin and wide again); it goes thin when the mouse leaves; a drag that ends out of it: thin", async function () {
+    const box = Box(0, 0, 200, 200, { scrollY: 1 });
+    const block = document.createElement("div");
+    block.style.height = "1000px";
+    box.elem.appendChild(block);
+    const bar = ScrollBar({ scrollableBox: box, bar_width: 3, bar_mouseOverWidth: 10, bar_wideHitArea: 1, showGrip: 1 });
+    await wait(50);
+    bar.refreshScroll();
+    const thumb = bar.boxScrollBarTop;
+    const hit = bar.hitAreaTop.elem;
+    const mouse = function (elem, name, x, y) {
+        elem.dispatchEvent(new MouseEvent(name, { bubbles: true, clientX: x, clientY: y }));
+    };
+    const ON_BAR_X = 193;
+    const OUT_OF_BAR_X = 60;
+    // A press on the bar, out of it, and back on it
+    const dragTo = function (endX) {
+        mouse(hit, "mouseover", ON_BAR_X, 15);
+        mouse(hit, "mousedown", ON_BAR_X, 15);
+        const layer = document.elementFromPoint(OUT_OF_BAR_X, 100);
+        mouse(layer, "mousemove", OUT_OF_BAR_X, 30);
+        mouse(layer, "mousemove", endX, 30);
+        mouse(layer, "mouseup", endX, 30);
+    };
+
+    dragTo(ON_BAR_X);
+    const isWideAfterDrag = thumb.width == 10 && thumb.opacity == bar.bar_mouseOverOpacity && bar.gripTop.opacity == 1;
+    mouse(hit, "mousemove", ON_BAR_X, 31);
+    const isWideAfterMoveOnIt = thumb.width == 10;
+    mouse(hit, "mouseout", OUT_OF_BAR_X, 31);
+    const isThinAfterLeave = thumb.width == 3;
+
+    // The next move is already out of the bar: the browser sends the bar no "mouseout"
+    dragTo(ON_BAR_X);
+    mouse(box.elem, "mousemove", OUT_OF_BAR_X, 90);
+    const isThinAfterJump = thumb.width == 3 && bar.gripTop.opacity == 0;
+
+    dragTo(OUT_OF_BAR_X);
+    const isThinAfterDragOut = thumb.width == 3;
+    check("ScrollBar: a drag that ends on the bar leaves it wide (it went thin and wide again); it goes thin when the mouse leaves; a drag that ends out of it: thin",
+        isWideAfterDrag && isWideAfterMoveOnIt && isThinAfterLeave && isThinAfterJump && isThinAfterDragOut,
+        [isWideAfterDrag, isWideAfterMoveOnIt, isThinAfterLeave, isThinAfterJump, isThinAfterDragOut].join(" | "));
+    bar.remove();
+    box.remove();
+});
+
 test("ScrollBar: the minimal packages are easy to grab with a mouse (a wide hit area, the grip in the color of the ground, also on the ground of MinimalAccent); the editors: a strip of 12 px and the grip image; light stays as it was", async function () {
     const styleOf = function (component, name) {
         const found = component.styles[name] || {};
