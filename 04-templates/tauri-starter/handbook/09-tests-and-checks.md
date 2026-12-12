@@ -29,9 +29,9 @@ test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 ```
 
-- 10 tests: 6 in `src/files.rs` and `src/sizes.rs`, 4 in `tests/project.rs`. Each system has one test of its own
-  (links on macOS and Linux, the hidden attribute on Windows), so the count is 10 on each. They run at the same time,
-  in threads: their order changes from one run to the next.
+- 12 tests on macOS and Linux: 8 in `src/files.rs` and `src/sizes.rs`, 4 in `tests/project.rs`. Two of them are only
+  for these systems (links, a folder that may not be read); Windows has one of its own (the hidden attribute), so 11
+  run there. They run at the same time, in threads: their order changes from one run to the next.
 - `cargo test the_crumbs` runs only the tests whose names contain `the_crumbs`. Cargo stops after the first group of
   tests that fails; `cargo test --no-fail-fast` runs every group.
 
@@ -135,16 +135,17 @@ PASS the page runs in the app (window.__TAURI__)
 PASS the home folder is listed by Rust
 PASS the security policy is on (a text does not run as code)
 ...
-PASS Sizes: the status bar tells the end: Measured by Rust: 8 bytes in 3 files (0.3 ms)
+PASS Sizes: the status bar tells the end: Measured by Rust: 8 bytes in 3 files (0.3 ms), 1 folder could not be read
 PASS the dialog plugin is in the page (window.__TAURI__.dialog.open)
 PASS Up opens the folder above
 PASS no error in the page
 WINDOW CHECK: ALL PASS
 ```
 
-- 17 lines `PASS` on macOS: a folder, Hidden files, a folder that is not there, a name that is an HTML tag, Sizes,
-  the plugin, Up, the security policy, no error in the page. 15 on Windows: a name can not hold `<` or `>` there,
-  so the two steps of the folder named like a tag are left out.
+- 21 lines `PASS` on macOS: a folder, Hidden files, a folder that is not there, a name that is an HTML tag, Sizes (and
+  what it says when it fails), the plugin, Up, the security policy, no error in the page. 18 on Windows: a name can not
+  hold `<` or `>` there, so the two steps of the folder named like a tag are left out, and the one of the folder that
+  may not be read.
 - The exit code is 0 when every step passed. A step that fails prints `FAIL ...`, the last line is
   `WINDOW CHECK: N FAILED` and the exit code is 1. A page that never answers is stopped after 60 seconds.
 

@@ -29,9 +29,9 @@ test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 ```
 
-- 10 test: 6'sı `src/files.rs` ve `src/sizes.rs` içinde, 4'ü `tests/project.rs` içinde. Her sistemin kendine ait
-  bir testi vardır (macOS ve Linux'ta bağlantılar, Windows'ta gizli dosya özniteliği); bu yüzden sayı her birinde
-  10'dur.
+- macOS ve Linux'ta 12 test: 8'i `src/files.rs` ve `src/sizes.rs` içinde, 4'ü `tests/project.rs` içinde. İkisi yalnızca
+  bu sistemler içindir (bağlantılar, okunmasına izin verilmeyen bir klasör); Windows'un kendine ait bir testi vardır
+  (gizli dosya özniteliği), bu yüzden orada 11 test çalışır.
   Testler aynı anda, iş parçacıklarında çalışır: sıraları bir çalıştırmadan öbürüne değişir.
 - `cargo test the_crumbs` yalnızca adında `the_crumbs` geçen testleri çalıştırır. Cargo, başarısız olan ilk test
   grubundan sonra durur; `cargo test --no-fail-fast` her grubu çalıştırır.
@@ -139,16 +139,17 @@ PASS the page runs in the app (window.__TAURI__)
 PASS the home folder is listed by Rust
 PASS the security policy is on (a text does not run as code)
 ...
-PASS Sizes: the status bar tells the end: Measured by Rust: 8 bytes in 3 files (0.3 ms)
+PASS Sizes: the status bar tells the end: Measured by Rust: 8 bytes in 3 files (0.3 ms), 1 folder could not be read
 PASS the dialog plugin is in the page (window.__TAURI__.dialog.open)
 PASS Up opens the folder above
 PASS no error in the page
 WINDOW CHECK: ALL PASS
 ```
 
-- macOS'ta 17 `PASS` satırı: bir klasör, Hidden files, olmayan bir klasör, bir HTML etiketi olan bir ad, Sizes,
-  eklenti, Up, güvenlik politikası, sayfada hata olmaması. Windows'ta 15: orada bir ad `<` ya da `>` taşıyamaz, bu
-  yüzden etiket gibi adlandırılmış klasörün iki adımı atlanır.
+- macOS'ta 21 `PASS` satırı: bir klasör, Hidden files, olmayan bir klasör, bir HTML etiketi olan bir ad, Sizes (ve
+  başarısız olunca ne dediği), eklenti, Up, güvenlik politikası, sayfada hata olmaması. Windows'ta 18: orada bir ad `<`
+  ya da `>` taşıyamaz, bu yüzden etiket gibi adlandırılmış klasörün iki adımı ve okunmasına izin verilmeyen klasörün
+  adımı atlanır.
 - Her adım geçtiyse çıkış kodu 0'dır. Başarısız olan bir adım `FAIL ...` yazar, son satır
   `WINDOW CHECK: N FAILED` olur ve çıkış kodu 1'dir. Hiç cevap vermeyen bir sayfa 60 saniye sonra durdurulur.
 

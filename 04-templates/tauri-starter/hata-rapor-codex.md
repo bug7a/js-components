@@ -4,6 +4,8 @@
 
 Beş hata doğrulandı. En yüksek öncelik, şablon kopyalama aracının yanlış hedefte dosya silebilmesi ve Sizes’ın eksik ölçümü tamamlanmış gibi sunması.
 
+**Durum, 12 Aralık 2026:** beşi de eski kodda yeniden görüldü ve düzeltildi (`plan.md`, 2026-12-12). Aşağısı raporun ilk hâli; satır numaraları eski koda göre.
+
 ## P1 — Öncelikli düzeltmeler
 
 ### 1. Şablon kopyalama aracı ilgisiz bir Git deposunun dosyalarını silebiliyor

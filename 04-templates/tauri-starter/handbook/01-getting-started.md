@@ -180,7 +180,7 @@ Close the window: the app ends. Or press Ctrl + C in the terminal where `cargo t
 
 macOS asks once before the app reads Desktop, Documents or Downloads. Under `cargo tauri dev` it asks for your
 terminal or your editor, the program that started the app. A folder you refused gives an error message in the window
-("The folder could not be opened"), and Sizes skips the folders it can not read.
+("The folder could not be opened"), and Sizes says how many folders it could not read.
 
 ## Next
 

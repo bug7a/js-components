@@ -16,6 +16,8 @@
 
 use serde::Deserialize;
 use std::fs;
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -86,8 +88,11 @@ pub fn add_to(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry>
             }
             let folder = make_check_folder();
             // WHY serde_json: a path of Windows has backslashes; as JSON it is a correct JavaScript text
-            let facts =
-                serde_json::json!({ "folder": folder.display().to_string(), "tagName": TAG_NAME });
+            let facts = serde_json::json!({
+                "folder": folder.display().to_string(),
+                "tagName": TAG_NAME,
+                "hasLockedFolder": make_locked_folder(),
+            });
             let script = format!("window.CHECK = {facts};\n{SCRIPT}");
             let _ = webview.eval(&script);
         })
@@ -113,8 +118,35 @@ fn make_check_folder() -> PathBuf {
     folder
 }
 
-fn end_check(app: &tauri::AppHandle, payload: &str) {
+// WHY in b-folder: the list of the check folder stays the same
+#[cfg(unix)]
+fn locked_folder() -> PathBuf {
+    check_folder().join("b-folder").join("locked")
+}
+
+/// A folder that can not be read: "Sizes" must say so. False: there is none (Windows, or the user root, who reads all)
+#[cfg(unix)]
+fn make_locked_folder() -> bool {
+    let folder = locked_folder();
+    fs::create_dir_all(&folder).unwrap();
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o000)).unwrap();
+    fs::read_dir(&folder).is_err()
+}
+
+#[cfg(not(unix))]
+fn make_locked_folder() -> bool {
+    false
+}
+
+fn remove_check_folder() {
+    // WHY: a folder that can not be read can not be deleted with the others
+    #[cfg(unix)]
+    let _ = fs::set_permissions(locked_folder(), fs::Permissions::from_mode(0o755));
     let _ = fs::remove_dir_all(check_folder());
+}
+
+fn end_check(app: &tauri::AppHandle, payload: &str) {
+    remove_check_folder();
 
     let Ok(report) = serde_json::from_str::<Report>(payload) else {
         println!("FAIL the report of the page could not be read: {payload}");
@@ -134,7 +166,7 @@ fn end_check(app: &tauri::AppHandle, payload: &str) {
 
 fn stop_at_the_time_limit() {
     std::thread::sleep(TIME_LIMIT);
-    let _ = fs::remove_dir_all(check_folder());
+    remove_check_folder();
     println!(
         "FAIL the page did not answer in {} seconds",
         TIME_LIMIT.as_secs()

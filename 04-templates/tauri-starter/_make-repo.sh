@@ -70,20 +70,38 @@ case "$TARGET/" in
     "$(pwd)/"*) echo "The target is inside this folder: $TARGET" >&2; exit 1 ;;
 esac
 
-# WHY: --delete below clears the folder: the default one must be the clone of the repository, and a folder given by
-#      hand a clone, a folder this script wrote before or a new one (a mistyped path, Ex: ~/Documents, would lose
-#      everything in it).
-if [ "$IS_DEFAULT_TARGET" = "1" ]; then
-    if [ ! -d "$TARGET/.git" ]; then
-        echo "Not a git clone: $TARGET" >&2
-        echo "Make the repository $REPOSITORY_NAME first (GitHub Desktop: File > New repository, its folder under" >&2
-        echo "Documents/GitHub), or give a new folder: ./_make-repo.sh ~/some/new-folder" >&2
-        exit 1
-    fi
-elif [ -e "$TARGET" ] && [ ! -d "$TARGET/.git" ] && [ ! -f "$TARGET/src-tauri/tauri.conf.json" ] \
-    && [ -n "$(ls -A "$TARGET" 2>/dev/null)" ]; then
-    echo "Not a clone of $REPOSITORY_NAME and not empty: $TARGET (its files would be deleted)." >&2
-    echo "Give a clone or a new folder." >&2
+# WHY: --delete below clears the folder, so it must be one that holds only what this script writes: a clone of the
+#      repository (by the name at the end of its origin), a copy this script wrote, or an empty folder. An app made from
+#      the template and any other git folder are not: their files would be lost.
+COPY_MARK=".tauri-starter-copy" # this script puts it into a copy that is not a git folder
+
+is_empty_folder() {
+    [ -z "$(ls -A "$1" 2>/dev/null | grep -vx ".git")" ]
+}
+
+is_clone_of_the_repository() {
+    local address
+    [ -e "$1/.git" ] || return 1
+    address="$(git -C "$1" remote get-url origin 2>/dev/null)" || return 1
+    address="${address%/}"
+    address="${address%.git}"
+    [ "${address##*[/:]}" = "$REPOSITORY_NAME" ]
+}
+
+is_copy_of_this_script() {
+    [ ! -e "$1/.git" ] && [ -f "$1/$COPY_MARK" ]
+}
+
+if [ "$IS_DEFAULT_TARGET" = "1" ] && [ ! -e "$TARGET/.git" ]; then
+    echo "Not a git clone: $TARGET" >&2
+    echo "Make the repository $REPOSITORY_NAME first (GitHub Desktop: File > New repository, its folder under" >&2
+    echo "Documents/GitHub), or give a new folder: ./_make-repo.sh ~/some/new-folder" >&2
+    exit 1
+fi
+if [ -e "$TARGET" ] && ! is_empty_folder "$TARGET" && ! is_clone_of_the_repository "$TARGET" \
+    && ! is_copy_of_this_script "$TARGET"; then
+    echo "Not a clone of $REPOSITORY_NAME, not a copy this script wrote, and not empty: $TARGET" >&2
+    echo "(its files would be deleted). Give a clone or a new folder." >&2
     exit 1
 fi
 
@@ -91,19 +109,38 @@ if [ "$IS_LIST" = "1" ] && [ ! -d "$TARGET" ]; then
     echo "$TARGET does not exist yet: every file would be new."
 fi
 
-RSYNC_OPTIONS="-a --delete"
-[ "$IS_LIST" = "1" ] && RSYNC_OPTIONS="-ani --delete"
-[ "$IS_LIST" = "0" ] && mkdir -p "$TARGET"
+# WHY /docs and /CLAUDE.md: they are written below; WHY .git: the history of the clone stays.
+NOT_COPIED=(
+    --exclude ".git" --exclude "/docs" --exclude ".DS_Store" --exclude "Thumbs.db" --exclude "/$COPY_MARK"
+    --exclude "/plan.md" --exclude "/_notes*.md" --exclude "/hata-rapor*.md"
+    --exclude "/_make-repo.sh" --exclude "/_check-release.py"
+    --exclude "/CLAUDE.md" --exclude "/src-tauri/target" --exclude "/src-tauri/gen"
+)
 
-# WHY --exclude /docs and /CLAUDE.md: they are written below; WHY .git: the history of the clone stays.
-# shellcheck disable=SC2086
-rsync $RSYNC_OPTIONS \
-    --exclude ".git" --exclude "/docs" --exclude ".DS_Store" --exclude "Thumbs.db" \
-    --exclude "/plan.md" --exclude "/_notes*.md" --exclude "/hata-rapor*.md" --exclude "/_make-repo.sh" --exclude "/_check-release.py" \
-    --exclude "/CLAUDE.md" --exclude "/src-tauri/target" --exclude "/src-tauri/gen" \
-    ./ "$TARGET/"
+# The files of the clone that would be deleted and are not in its git
+# WHY: git can not bring them back (a draft, a note left in the clone)
+list_lost_files() {
+    [ -e "$TARGET/.git" ] || return 0
+    rsync -ani --delete "${NOT_COPIED[@]}" ./ "$TARGET/" | sed -n 's/^\*deleting *//p' | while IFS= read -r name; do
+        [ -n "$(git -C "$TARGET" ls-files -- "$name")" ] || echo "  $name"
+    done
+}
+LOST_FILES="$(list_lost_files)"
+if [ -n "$LOST_FILES" ]; then
+    echo "These files of $TARGET are not in its git and would be deleted:" >&2
+    echo "$LOST_FILES" >&2
+    echo "Move them out of it (or commit them there) first." >&2
+    exit 1
+fi
 
-[ "$IS_LIST" = "1" ] && exit 0
+if [ "$IS_LIST" = "1" ]; then
+    rsync -ani --delete "${NOT_COPIED[@]}" ./ "$TARGET/"
+    exit 0
+fi
+
+mkdir -p "$TARGET"
+rsync -a --delete "${NOT_COPIED[@]}" ./ "$TARGET/"
+[ -e "$TARGET/.git" ] || touch "$TARGET/$COPY_MARK"
 
 # Claude Code reads CLAUDE.md, the other tools AGENTS.md: one text for both
 echo "@AGENTS.md" > "$TARGET/CLAUDE.md"

@@ -90,6 +90,7 @@ const ICONS = {
 let currentFolder = null; // the last answer of Backend.listFolder() that is shown
 let rowsByPath = new Map(); // path -> the row of the table (sizes.js changes the size of a folder row)
 let lastRequestNumber = 0;
+let waitingPath = null; // the folder that was asked for and has not come yet (null: none)
 let showHidden = false;
 let topRow, btnUp, crumbs, chkHidden, table, lblCount, lblSpeed;
 
@@ -204,9 +205,16 @@ const updateCellView = function (cell, columnIndex, value) {
         cell.icon.load(ICONS[value]);
     }
 
-    if (columnIndex == COLUMN.size) cell.label.plainText = (value == NO_SIZE) ? "–" : formatSize(value);
+    if (columnIndex == COLUMN.size) cell.label.plainText = sizeTextOf(cell, value);
     if (columnIndex == COLUMN.modified) cell.label.plainText = formatDate(value);
 
+};
+
+// "1.2 MB", "–" (not measured), or "≥ 1.2 MB": a folder that could not be read whole (sizes.js)
+const sizeTextOf = function (cell, size) {
+    if (size == NO_SIZE) return "–";
+    const row = cell.containerBox.itemData; // SmartTable keeps the entry of a row in its line
+    return (Sizes.isPartial(row.path) ? "≥ " : "") + formatSize(size);
 };
 
 // The name takes the width that is left (the columns of SmartTable have fixed widths)
@@ -238,6 +246,7 @@ const openFolder = function (path) {
 
     lastRequestNumber++;
     const requestNumber = lastRequestNumber;
+    waitingPath = path;
     // WHY: an answer that comes after a newer click is not shown (a slow folder, a network drive)
     const isLatest = function () {
         return requestNumber == lastRequestNumber;
@@ -249,6 +258,9 @@ const openFolder = function (path) {
         })
         .catch(function (error) {
             if (isLatest()) showError(error);
+        })
+        .finally(function () {
+            if (isLatest()) waitingPath = null;
         });
 
 };
@@ -355,8 +367,8 @@ const isTopRowFull = function () {
     return chkHidden.elem.getBoundingClientRect().right > rowRight + PIXEL_TOLERANCE;
 };
 
-const showError = function (error) {
-    Toast.error(String(error), { titleText: "The folder could not be opened" });
+const showError = function (error, titleText = "The folder could not be opened") {
+    Toast.error(String(error), { titleText: titleText });
 };
 
 // "24 items: 6 folders, 18 files (12.4 MB)". A big folder: "The first 100,000 of 150,000 items: ..."
@@ -396,7 +408,9 @@ const onCrumbClick = function (self, item) {
 
 const onHiddenChange = function (self) {
     showHidden = basic.isOn(self.checked);
-    if (currentFolder) openFolder(currentFolder.path);
+    // WHY the folder on its way first: asking for the one that is shown would cancel it
+    if (waitingPath !== null) openFolder(waitingPath);
+    else if (currentFolder) openFolder(currentFolder.path);
 };
 
 // Cmd + Up (Ctrl + Up): the folder above, as in Finder. Cmd + O (Ctrl + O): the folder dialog.

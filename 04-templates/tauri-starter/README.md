@@ -170,7 +170,7 @@ Each pattern, step by step, with a new command, a new event and a second plugin:
 In `src-tauri/`:
 
 ```sh
-cargo test                           # 10 tests: the Rust functions, and 4 that read the page and Rust together
+cargo test                           # 12 tests (11 on Windows): the Rust functions, and 4 that read the page too
 cargo run --features window-check    # the page in its real window
 cargo fmt --check
 cargo clippy --all-targets --features window-check
@@ -182,9 +182,9 @@ cargo clippy --all-targets --features window-check
   holds code or a web address.
 - **The window check** opens the real window for a few seconds, uses the page as a person would (a folder, Hidden
   files, an error, Sizes, Up, the plugin, the security policy, a file named like an HTML tag), prints a `PASS` or
-  `FAIL` line for every step and closes the app: 17 lines on macOS, 15 on Windows (a name with `<` or `>` can not
-  be made there, so the two steps of the tag are left out), then `WINDOW CHECK: ALL PASS`. Its steps are in
-  `checks/window-check.js`; add one for a feature of yours.
+  `FAIL` line for every step and closes the app: 21 lines on macOS, 18 on Windows (a name with `<` or `>` and a
+  folder that may not be read are not made there, so their three steps are left out), then `WINDOW CHECK: ALL PASS`.
+  Its steps are in `checks/window-check.js`; add one for a feature of yours.
 - `.github/workflows/tests.yml` runs all four on Linux, macOS and Windows at every push.
 
 ## With an AI assistant
@@ -276,7 +276,8 @@ AGENTS.md, CLAUDE.md        the rules for an AI assistant
 ## Good to know
 
 - macOS asks once before the app reads Desktop, Documents or Downloads (under `cargo tauri dev` it asks for your
-  terminal or editor). A refused folder gives an error message; "Sizes" skips the folders it can not read.
+  terminal or editor). A refused folder gives an error message; "Sizes" goes on without the
+  folders it can not read and says how many there were (a row with `≥` has one in it).
 - "Sizes" counts the bytes of the files (as the "Size" of Finder, not the room on the disk) and does not follow links.
 - `src-tauri/target/` is the compiled app (some GB). It is not in git; `cargo clean` in `src-tauri/` deletes it.
 - Tried on macOS (Apple Silicon) and Windows 11 on 2026-11-20: the tests, the window check and the release build.

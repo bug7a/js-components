@@ -16,8 +16,9 @@ nobody asked. Rust sends an event any number of times; the page listens to it:
 the page (ui/sizes.js)                            Rust (src-tauri/src/sizes.rs)
 invoke("measure_folder", { path, job })   -->     starts a thread, answers at once (null)
 listen("measure-progress", ...)           <--     app.emit("measure-progress", { job, files, bytes })   many times
-listen("measure-folder", ...)             <--     app.emit("measure-folder", { job, path, files, bytes })
-listen("measure-done", ...)               <--     app.emit("measure-done", { job, files, bytes, millis, stopped })
+listen("measure-folder", ...)             <--     app.emit("measure-folder", { job, path, files, bytes, skipped })
+listen("measure-done", ...)               <--     app.emit("measure-done", { job, files, bytes, skipped, millis,
+                                                                        stopped, error })
 ```
 
 ## Rust sends: app.emit
@@ -83,6 +84,11 @@ come before the answer of `measure_folder`, so the page must know the number bef
 
 **5. Stop.** `stop_measure` sets the flag; the thread sees it at its next folder and sends `measure-done` with
 `stopped: true`.
+
+**6. What went wrong is said.** A folder that Rust may not read is counted in `skipped`: its row shows `–`, a folder
+that holds one shows `≥ 48 MB`, and the status bar says how many there were. When the open folder itself can not be
+read, `measure-done` brings an `error`. WHY both: without them a folder that was not read looks like an empty one. And a
+command that fails starts no thread, so no event comes: the `.catch` of `Sizes.start()` ends the job on the page.
 
 ## State: .manage() and State<T>
 

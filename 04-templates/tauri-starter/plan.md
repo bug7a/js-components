@@ -163,3 +163,11 @@ npm, ve Linux'un ilk sonucu (iş akışlarının ilk çalışması).
   denemenin 22'sinde takılıyordu, bu ayarla 48 denemenin hiçbirinde; şablonda takılma görülmedi, önlem. Yayın deposuna
   yalnız bu dosya gitti (`_make-repo.sh --push`, sitesiz). 8 Aralık koşusunun düşmesi bizden değil: GitHub macOS makinesi
   bulamadı, iş hiç başlamadı. `_make-repo.sh` artık `hata-rapor*.md` dosyalarını yayına almaz.
+- 2026-12-12 (Buğra: "Öneri 1 yap"): `hata-rapor-codex.md`'deki beş hata önce eski kodda görüldü, sonra düzeltildi.
+  - `_make-repo.sh`: yalnız üç hedefe yazar: origin'i `ozdenui-tauri-template` olan klon, kendi yazdığı kopya
+    (`.tauri-starter-copy` işareti) ya da boş klasör. Klonda git'te olmayan ve silinecek bir dosya varsa listeleyip durur.
+  - Sizes: okunamayan klasör `–`, içinde okunamayan olan `≥ 48 MB`, durum çubuğu sayısını söyler; açık klasör okunamazsa
+    "Not measured" (`skipped` ve `error` olaylarda). Ölçüm başlamazsa düğme yeniden Sizes olur.
+  - Hidden files yoldaki klasörü iptal etmez (`waitingPath`). Tarayıcı örneği listedeki dosyaları sayar.
+  - 12 test (Windows 11), pencere kontrolü 21 satır (Windows 18): macOS ve Windows'ta ALL PASS; Linux'ta koşmadı.
+    Yayın deposu ve site bu düzeltmeleri henüz almadı (Buğra deyince).

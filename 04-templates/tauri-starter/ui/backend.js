@@ -144,7 +144,6 @@ Backend.crumbsOf = function (folderPath) {
 // *** A SAMPLE MEASURE (in a browser): the events of sizes.rs, a folder every SAMPLE_MEASURE_STEP ms
 
 Backend.SAMPLE_MEASURE_STEP = 400; // ms
-Backend.SAMPLE_FILE_SIZE = 180000; // bytes: the size of a sample file
 Backend.sampleListeners = {}; // event name -> handler
 Backend.sampleMeasure = null; // { job, files, bytes, timer, steps }
 
@@ -153,13 +152,28 @@ Backend.emitSample = function (eventName, payload) {
     if (handler) handler(payload);
 };
 
+// The files in a sample folder and in every folder inside it (the hidden ones too, as sizes.rs counts them)
+Backend.countSampleFiles = function (path) {
+    const total = { files: 0, bytes: 0 };
+    (Backend.SAMPLE_FOLDERS[path] || []).forEach(function (item) {
+        const isFolder = Boolean(item[1]);
+        const inside = isFolder ? Backend.countSampleFiles(Backend.joinPath(path, item[0])) : { files: 1, bytes: item[2] };
+        total.files += inside.files;
+        total.bytes += inside.bytes;
+    });
+    return total;
+};
+
 Backend.measureSampleFolders = function (path, job) {
 
     Backend.stopSampleMeasure();
-    const folderPaths = (Backend.SAMPLE_FOLDERS[path] || [])
+    const items = Backend.SAMPLE_FOLDERS[path] || [];
+    const folderPaths = items
         .filter(function (item) { return item[1]; })
         .map(function (item) { return Backend.joinPath(path, item[0]); });
-    const measure = { job: job, files: 0, bytes: 0, timer: null, steps: 0 };
+    const ownFiles = items.filter(function (item) { return !item[1]; });
+    const ownBytes = ownFiles.reduce(function (sum, item) { return sum + item[2]; }, 0);
+    const measure = { job: job, files: ownFiles.length, bytes: ownBytes, timer: null, steps: 0 };
     Backend.sampleMeasure = measure;
 
     const measureNext = function () {
@@ -167,12 +181,11 @@ Backend.measureSampleFolders = function (path, job) {
             Backend.endSampleMeasure(false);
             return;
         }
-        const files = 40 + measure.steps * 25;
-        const bytes = files * Backend.SAMPLE_FILE_SIZE;
-        measure.files += files;
-        measure.bytes += bytes;
+        const inside = Backend.countSampleFiles(folderPaths[measure.steps]);
+        measure.files += inside.files;
+        measure.bytes += inside.bytes;
         Backend.emitSample("measure-progress", { job: job, files: measure.files, bytes: measure.bytes });
-        Backend.emitSample("measure-folder", { job: job, path: folderPaths[measure.steps], files: files, bytes: bytes });
+        Backend.emitSample("measure-folder", { job: job, path: folderPaths[measure.steps], files: inside.files, bytes: inside.bytes, skipped: 0 });
         measure.steps++;
         measure.timer = setTimeout(measureNext, Backend.SAMPLE_MEASURE_STEP);
     };
@@ -192,5 +205,5 @@ Backend.endSampleMeasure = function (isStopped) {
     clearTimeout(measure.timer);
     Backend.sampleMeasure = null;
     const millis = measure.steps * Backend.SAMPLE_MEASURE_STEP;
-    Backend.emitSample("measure-done", { job: measure.job, files: measure.files, bytes: measure.bytes, millis: millis, stopped: isStopped });
+    Backend.emitSample("measure-done", { job: measure.job, files: measure.files, bytes: measure.bytes, skipped: 0, millis: millis, stopped: isStopped, error: null });
 };

@@ -16,8 +16,9 @@ istememiştir. Rust bir olayı istediği kadar gönderir; sayfa onu dinler:
 sayfa (ui/sizes.js)                               Rust (src-tauri/src/sizes.rs)
 invoke("measure_folder", { path, job })   -->     bir iş parçacığı başlatır, hemen cevap verir (null)
 listen("measure-progress", ...)           <--     app.emit("measure-progress", { job, files, bytes })   çok kez
-listen("measure-folder", ...)             <--     app.emit("measure-folder", { job, path, files, bytes })
-listen("measure-done", ...)               <--     app.emit("measure-done", { job, files, bytes, millis, stopped })
+listen("measure-folder", ...)             <--     app.emit("measure-folder", { job, path, files, bytes, skipped })
+listen("measure-done", ...)               <--     app.emit("measure-done", { job, files, bytes, skipped, millis,
+                                                                        stopped, error })
 ```
 
 ## Rust gönderir: app.emit
@@ -88,6 +89,12 @@ gelebilir, bu yüzden sayfa numarayı sormadan önce bilmelidir.
 
 **5. Durdurmak.** `stop_measure` bayrağı kaldırır; iş parçacığı onu bir sonraki klasörde görür ve
 `stopped: true` ile `measure-done` gönderir.
+
+**6. Ters giden söylenir.** Rust'ın okuyamadığı bir klasör `skipped` içinde sayılır: satırı `–` gösterir, içinde böyle
+bir klasör olan klasör `≥ 48 MB` gösterir, durum çubuğu da kaç tane olduğunu söyler. Açık klasörün kendisi okunamazsa
+`measure-done` bir `error` getirir. NEDEN ikisi de: onlar olmadan okunmamış bir klasör boş bir klasör gibi görünür.
+Başarısız olan bir komut ise iş parçacığı başlatmaz, yani hiç olay gelmez: işi sayfada `Sizes.start()`'ın `.catch`'i
+bitirir.
 
 ## Durum: .manage() ve State<T>
 

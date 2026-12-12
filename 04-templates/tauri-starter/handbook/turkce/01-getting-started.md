@@ -185,7 +185,7 @@ Pencereyi kapatın: uygulama biter. Ya da `cargo tauri dev` komutunun çalışt�
 
 macOS, uygulama Desktop, Documents ya da Downloads klasörünü okumadan önce bir kez sorar. `cargo tauri dev` altında
 bunu terminaliniz ya da editörünüz, yani uygulamayı başlatan program için sorar. İzin vermediğiniz bir klasör
-pencerede bir hata mesajı verir ("The folder could not be opened"); Sizes okuyamadığı klasörleri atlar.
+pencerede bir hata mesajı verir ("The folder could not be opened"); Sizes kaç klasörü okuyamadığını söyler.
 
 ## Sonraki
 

@@ -7,7 +7,8 @@ window-check.js - Tauri Starter v0.1 (OzdenUI for Tauri)
 THE WINDOW CHECK: this script plays the page in the real window of the app and tells Rust what it saw.
 Run it in src-tauri/:  cargo run --features window-check
 Rust (src-tauri/src/check.rs) makes a small folder (window.CHECK.folder: "b-folder" with a file of 3 bytes in it,
-"a-file.txt" of 5 bytes, ".hidden-file" and, not on Windows, a folder whose name is an HTML tag: window.CHECK.tagName),
+"a-file.txt" of 5 bytes, ".hidden-file" and, not on Windows, a folder whose name is an HTML tag (window.CHECK.tagName)
+and a folder in "b-folder" that can not be read (window.CHECK.hasLockedFolder)),
 runs this script when the page is loaded, prints its lines and closes the app. The exit code is 0 when no line failed.
 The errors of the page are kept by check.rs from its first line (window.CHECK_PAGE_ERRORS), also the ones of its load.
 
@@ -165,6 +166,30 @@ WindowCheck.run = async function () {
     await WindowCheck.until(function () { return Sizes.job == 0 && Sizes.sizeOf(insidePath) != NO_SIZE; }, "the events of the measure");
     WindowCheck.expect(Sizes.sizeOf(insidePath) == 3, "Sizes: the events give the folder inside its size (3 bytes): " + Sizes.sizeOf(insidePath));
     WindowCheck.expect(lblSpeed.elem.textContent.includes("Measured by Rust"), "Sizes: the status bar tells the end: " + lblSpeed.elem.textContent);
+
+    if (CHECK.hasLockedFolder) {
+        const isSaid = WindowCheck.tableShows("≥ 3 bytes") && lblSpeed.elem.textContent.includes("1 folder could not be read");
+        WindowCheck.expect(isSaid, "Sizes: a folder that could not be read is not counted as empty: " + lblSpeed.elem.textContent);
+    }
+
+    // A measure that fails ends: the button starts a new one. First an error of Rust, then a command that did not run.
+    const measureFolder = Backend.measureFolder;
+    Backend.measureFolder = function (path, job) { return measureFolder(path + "-missing", job); };
+    Sizes.start();
+    await WindowCheck.until(function () { return Sizes.job == 0; }, "the end of the measure of a missing folder");
+    WindowCheck.expect(lblSpeed.elem.textContent == "Not measured", "Sizes: a folder that is not there is an error, not 0 bytes: " + lblSpeed.elem.textContent);
+    Backend.measureFolder = function () { return Promise.reject("an error of the check"); };
+    Sizes.start();
+    await WindowCheck.until(function () { return Sizes.job == 0; }, "the end of a measure that did not start");
+    WindowCheck.expect(Sizes.button.elem.textContent.includes("Sizes"), "Sizes: after a measure that did not start the button is Sizes again");
+    Backend.measureFolder = measureFolder;
+
+    // Hidden files is pressed before Rust answers: the folder on its way still opens
+    openFolder(insidePath);
+    chkHidden.setChecked(0);
+    await WindowCheck.until(function () { return WindowCheck.isShown(insidePath); }, "the folder on its way");
+    WindowCheck.expect(WindowCheck.isShown(insidePath), "Hidden files does not cancel the folder on its way");
+    await WindowCheck.open(folderPath);
 
     // THE THIRD EXAMPLE: a plugin of Tauri (the dialog itself waits for a person: only its function is looked at)
     const dialog = window.__TAURI__.dialog;

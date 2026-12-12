@@ -36,8 +36,8 @@ This file is private: `_make-repo.sh` writes a one-line `CLAUDE.md` (`@AGENTS.md
 ## Commands
 
 ```sh
-cd src-tauri && cargo test                                  # 10 tests (macOS and Windows)
-cd src-tauri && cargo run --features window-check           # the real window: 17 PASS lines on macOS
+cd src-tauri && cargo test                                  # 12 tests on macOS and Linux, 11 on Windows
+cd src-tauri && cargo run --features window-check           # the real window: 21 PASS lines on macOS, 18 on Windows
 cd src-tauri && cargo fmt --check && cargo clippy --all-targets --features window-check -- -D warnings
 python3 _check-release.py                                   # all of it before a release (--quick: no Rust)
 ./_make-repo.sh --list                                      # what the public repository would get
