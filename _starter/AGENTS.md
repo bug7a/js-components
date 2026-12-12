@@ -56,6 +56,7 @@ Never change the file in `_basic/`: an update replaces it. Your copy keeps worki
 - Use the props of basic.js (`color`, `textColor`, `round`, `border`), not `elem.style`.
 - **An object made after `start()` (a new row of a list, the answer to a click) needs `createIn(box, function () { ... })`.** Without it the object goes onto `page`, not into your list: over the top left corner of the page, or outside the screen. Nothing warns you.
 - **Change a component with its setter, not with its property:** `button.setTone("cyan")`, `button.setLabelText("Save")`. `button.tone = "cyan"` keeps the value but the screen stays the same. The setters are in `_basic/comp/name.js`: its header and its `PUBLIC FUNCTIONS`. The basic objects are the other way: `label.text = "Saved"`, `box.color = "white"`.
+- **`text` is HTML.** What a person typed or a server sent (a name, a message, a task) goes in with `plainText`: `Label({ plainText: task.text })`, `label.plainText = task.text`. In `text`, a typed `<b>` changes the page, and an `<img onerror=...>` runs as code. The text params of the components are plain text already.
 - Do not name your helpers like basic.js globals (`Box`, `Label`, `random`...). Keep them on an object: `App.createRow()`.
 - Do not write a closing script tag as plain text inside an inline script.
 
