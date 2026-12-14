@@ -701,6 +701,8 @@ const SettingsPage = function(params = {}) {
                     required: 0, // WHY: Required balls are shown on empty fields at start. Checked on the button click.
                     minLength: 8,
                     minLengthWarningText: "At least 8 characters",
+                    mustUseNumber: 1,
+                    mustUseLetter: 1,
                     showPasswordIconFile: LIB_PATH + "comp/password-field/show-btn.png",
                     hidePasswordIconFile: LIB_PATH + "comp/password-field/hide-btn.png",
                     invertIconColor: 1,

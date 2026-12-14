@@ -673,6 +673,39 @@ test("PasswordField: the eye of light and dark is 24 px, the others by the heigh
         sizes.join(", ") === "24, 24, 32, 17", sizes.join(", "));
 });
 
+test("PasswordField: no warning by default (a field to sign in); a page turns the checks on", async function () {
+    const empty = PasswordField({ titleText: "Password" });
+    const plain = PasswordField({ titleText: "Password" });
+    plain.setValue("abc");
+    const strict = PasswordField({ titleText: "Password", minLength: 8, mustUseNumber: 1 });
+    strict.setValue("abc");
+    check("PasswordField: no warning by default (a field to sign in); a page turns the checks on",
+        empty.status === 0 && plain.status === 0 && strict.status === 2 && strict.warningText === "Password must be at least 8 characters",
+        "empty: " + empty.status + ", abc: " + plain.status + ", abc with the checks: " + strict.status + " (" + strict.warningText + ")");
+    [empty, plain, strict].forEach(function (field) { field.remove(); });
+});
+
+test("PasswordField minimal: the eye at the end of the field, the dot left of it, the text before the dot", async function () {
+    const MAX_EYE_EDGE_SPACE = 10; // px
+    const results = ["minimal", "minimalDark"].map(function (styleName) {
+        const password = PasswordField({ styleName: styleName, width: 260, titleText: "Password", required: 1 });
+        const fieldRight = password.background.elem.getBoundingClientRect().right;
+        const eye = password.btnShowPassword.elem.getBoundingClientRect();
+        // WHY by its middle: the dot grows from small (a scale): its middle stays
+        const dotRect = password.warningBall.elem.getBoundingClientRect();
+        const dotMiddle = (dotRect.left + dotRect.right) / 2;
+        const dotLeft = dotMiddle - password.warningBallSize / 2;
+        const dotRight = dotMiddle + password.warningBallSize / 2;
+        const textRight = password.input.inputElement.getBoundingClientRect().right;
+        const isPlaced = (fieldRight - eye.right <= MAX_EYE_EDGE_SPACE) && (dotRight <= eye.left) && (textRight <= dotLeft);
+        password.remove();
+        return { isPlaced: isPlaced, detail: styleName + ": text end " + Math.round(textRight) + ", dot " + Math.round(dotLeft) + "-" + Math.round(dotRight)
+            + ", eye " + Math.round(eye.left) + "-" + Math.round(eye.right) + ", edge " + Math.round(fieldRight) };
+    });
+    check("PasswordField minimal: the eye at the end of the field, the dot left of it, the text before the dot",
+        results.every(function (result) { return result.isPlaced; }), results.map(function (result) { return result.detail; }).join(" | "));
+});
+
 // *** TEXT AREA FIELD (comp/text-area-field.js)
 
 test("TextAreaField: a page without basic/scroll-bar.js makes it with no error", async function () {

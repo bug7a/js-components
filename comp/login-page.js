@@ -323,6 +323,7 @@ const LoginPage = function(params = {}) {
                             showPasswordIconFile: box.showPasswordIconFile || PasswordFieldDefaults.showPasswordIconFile,
                             hidePasswordIconFile: box.hidePasswordIconFile || PasswordFieldDefaults.hidePasswordIconFile,
                             showShowPasswordButton: 1,
+                            required: 1, // WHY: an empty password must keep the sign up button passive (status 1)
                             ...box.signupPasswordParams,
                             invertIconColor: box.showPasswordIconInvert,
                         });
@@ -339,6 +340,7 @@ const LoginPage = function(params = {}) {
                             showPasswordIconFile: box.showPasswordIconFile || PasswordFieldDefaults.showPasswordIconFile,
                             hidePasswordIconFile: box.hidePasswordIconFile || PasswordFieldDefaults.hidePasswordIconFile,
                             showShowPasswordButton: 1,
+                            required: 1, // WHY: an empty password must keep the sign up button passive (status 1)
                             ...box.signupPasswordParams,
                             invertIconColor: box.showPasswordIconInvert,
                         });

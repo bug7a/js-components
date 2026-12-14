@@ -2,13 +2,15 @@
 
 /*
 
-PasswordField - v26.11
+PasswordField - v26.12
 
 UI COMPONENT TEMPLATE
 - You can customize, this template code as you need:
 - NEW PROJECTS: styleName "light" (the default) on a light page, "dark" on a dark page (the packages
   of TextField, comp/text-field.js; the look of 02-comp-examples/text-field-8-light-dark.htm), unless the user asks for another one.
 - comp/tooltip.js, loaded before this file, shows the hint of the eye button in a bubble; without it there is no bubble.
+- No warning by default (required and the checks of the password are 0): a field to sign in. A page that makes a new
+  password turns them on: required: 1, minLength: 8, mustUseNumber: 1... (LoginPage: its sign up form).
 
 Started Date: June 2024
 Webpage: https://bug7a.github.io/js-components/
@@ -22,8 +24,9 @@ SPDX-License-Identifier: Apache-2.0
 "use strict";
 
 // Default values
+// WHY no check is on: a password is mostly entered to sign in, where "add a number" says nothing to the user.
 const PasswordFieldDefaults = {
-    required: 1,
+    required: 0,
     requiredText: "Password must be entered",
     type: "password",
     titleText: "PASSWORD",
@@ -38,11 +41,11 @@ const PasswordFieldDefaults = {
     eyeIconSize: "", // px: the size of the eye (both icons). "": by the height of the field (32; a small field less)
     showPasswordHintText: "Show Password",
     hidePasswordHintText: "Hide Password",
-    minLength: 6,
-    minLengthWarningText: "Password must be at least 6 characters",
-    mustUseNumber: 1,
+    minLength: 0,
+    minLengthWarningText: "", // "": "Password must be at least (minLength) characters"
+    mustUseNumber: 0,
     mustUseNumberWarningText: "Password must contain at least one number",
-    mustUseLetter: 1,
+    mustUseLetter: 0,
     mustUseLetterWarningText: "Password must contain at least one letter",
     mustUseUppercase: 0,
     mustUseUppercaseWarningText: "Password must contain at least one uppercase letter",
@@ -68,17 +71,36 @@ const PasswordField = function(params = {}) {
     let box = startExtendedObject(TextField, params);
 
     // *** PRIVATE VARIABLES:
+    const isTitleAbove = (box.titlePosition === "above");
+    // WHY: over a field under its title an icon mark stands in the middle of the right padding (TextField light, dark):
+    //      the eye stands left of that padding, so the mark does not cover it.
+    const isMarkInRightPadding = (isTitleAbove && box.warningBallType === "icon");
+    // WHY: a dot there (minimal) goes left of the eye: the eye at the end of the field, as the icon at the end of the
+    //      other minimal fields, and the dot never covers it.
+    const isDotLeftOfEye = (isTitleAbove && box.warningBallType !== "icon" && box.showShowPasswordButton == 1);
+    const LEFT_BOX_PADDING = 20; // (the padding of the left box of TextField)
+    const EYE_EDGE_SPACE = 8; // px between the eye and the edge of the field (isDotLeftOfEye: the clear icon of a minimal SearchInput)
+    const DOT_EYE_GAP = 6; // px between the dot and the eye (isDotLeftOfEye)
 
     // *** PUBLIC VARIABLES:
 
     // *** PRIVATE FUNCTIONS:
+
+    // The dot left of the eye, and the end of the text left of the dot (the space of the package between them stays).
+    // WHY the text too: it ended at the right padding of the package and ran under the eye.
+    const placeDotLeftOfEye = function(eyeSize) {
+        const packageBallRight = Math.round((box.rightPadding - box.warningBallSize) / 2); // (where TextField put it)
+        const ballRight = EYE_EDGE_SPACE + eyeSize + DOT_EYE_GAP;
+        box.warningBall.right = ballRight;
+        box.inputGroup.padding = [box.leftPadding, 0, box.rightPadding + ballRight - packageBallRight, 0];
+    };
 
     // *** PUBLIC FUNCTIONS:
     box.isValid = function() { // OVERRIDE
         const value = box.getValue();
         // 1. The minimum length
         if (value.length < box.minLength) {
-            box.setWarningText(box.minLengthWarningText);
+            box.setWarningText(box.minLengthWarningText || ("Password must be at least " + box.minLength + " characters"));
             return 0;
         }
         // 2. A digit
@@ -129,13 +151,15 @@ const PasswordField = function(params = {}) {
     box.input.inputElement.type = "password";
 
     // GROUP: btnShowPassword (in the left box of TextField)
-    // WHY: over a field under its title an icon mark stands in the middle of the right padding (TextField light, dark):
-    //      the eye stands left of that padding, so the mark does not cover it.
-    const isMarkInRightPadding = (box.titlePosition === "above" && box.warningBallType === "icon");
-    const LEFT_BOX_PADDING = 20; // (the padding of the left box of TextField)
+    let eyeGroupPadding = [10, 0];
+    if (isMarkInRightPadding) eyeGroupPadding = [0, 0, box.rightPadding - LEFT_BOX_PADDING, 0];
+    if (isDotLeftOfEye) {
+        eyeGroupPadding = [0, 0, EYE_EDGE_SPACE, 0];
+        box.leftBox.padding = 0; // WHY: the eye is nearer to the edge than the padding of the left box
+    }
     AutoLayout({
         align: "right center",
-        padding: isMarkInRightPadding ? [0, 0, box.rightPadding - LEFT_BOX_PADDING, 0] : [10, 0],
+        padding: eyeGroupPadding,
     });
     box.leftBox.add(that);
 
@@ -157,6 +181,8 @@ const PasswordField = function(params = {}) {
         }
 
     endAutoLayout();
+
+    if (isDotLeftOfEye) placeDotLeftOfEye(eyeSize);
 
     // The hint of the show password button has the look of the hints of the field (tooltipStyle of the package).
     // WHY: a white hint with a dark text does not suit a dark field (ozdenDark, dark).
