@@ -32,6 +32,20 @@ test("Dialog: a short body makes no scroll bar; made long later, it shows the ba
         hasNoBarWhenShort && isShownWhenLong, "no bar when short: " + hasNoBarWhenShort + ", shown when long: " + isShownWhenLong);
 });
 
+test("Dialog: a new line of a plain message is a new line; an HTML message keeps its spaces", async function () {
+    const plain = Dialog({ messageText: "Server · /public_html\nrobots.txt", removeOnClose: 1 });
+    const html = Dialog({ allowHtml: 1, messageText: "<b>One</b>\n two", removeOnClose: 1 });
+    await wait(30);
+    const plainHeight = plain.lblMessage.elem.getClientRects().length && plain.lblMessage.elem.offsetHeight;
+    const lineHeight = parseFloat(getComputedStyle(plain.lblMessage.elem).lineHeight);
+    const isTwoLines = plainHeight >= lineHeight * 2 - 1;
+    const htmlSpace = getComputedStyle(html.lblMessage.elem).whiteSpace;
+    plain.close("api");
+    html.close("api");
+    check("Dialog: a new line of a plain message is a new line; an HTML message keeps its spaces",
+        isTwoLines && htmlSpace === "normal", "height " + plainHeight + " for a line of " + lineHeight + ", html: " + htmlSpace);
+});
+
 test("Dialog: onClick that closes the dialog does not crash", async function () {
     const dialog = Dialog({ removeOnClose: 1, buttons: [{ key: "a", text: "A", type: "primary", onClick: function (d) { d.close(); } }] });
     dialog.getButton("a").elem.click();
