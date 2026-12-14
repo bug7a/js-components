@@ -1,7 +1,7 @@
 #!/bin/bash
 # Bismillah
 #
-# winpc-window.sh - v1
+# winpc-window.sh - v2
 # Opens a program with a real window on winpc (the Windows computer of the user, `ssh winpc`) in the session of the
 # user, and brings back a picture of only that window and a short log (the window, its place, the middle of the
 # screen, whether its browser left a window behind). WHY: a program started over SSH has no desktop, so a real window
@@ -20,6 +20,8 @@
 #   --no-hide the program is started as it is, not hidden: a program whose own window is the window (WebView2 of
 #             OzdenUI for Go). WHY: a hidden start hides the first window of the program too; it is there so the
 #             console of a script (ruby.exe) does not show. Build such a program with -ldflags -H=windowsgui.
+#   --force   opens the window also when a full-screen program (a game, a presentation, a video) is in front on winpc.
+#             Without it the tool looks first and, when one is there, starts nothing and ends with exit code 3.
 # Before a picture of a browser window: say so to the user (a window opens on the screen of winpc for a few seconds).
 # The picture holds only the window, never the whole screen. Nothing is left on winpc: the task is removed.
 #
@@ -31,7 +33,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 set -e
-TITLE=""; OUT=""; DIR=""; EXE=""; ARGS=""; WAIT="2.5"; EXIT_WAIT="30"; ENVS=""; HIDE="1"; KEYS=""; KEYS_AFTER=""
+TITLE=""; OUT=""; DIR=""; EXE=""; ARGS=""; WAIT="2.5"; EXIT_WAIT="30"; ENVS=""; HIDE="1"; KEYS=""; KEYS_AFTER=""; FORCE="0"
 while [ $# -gt 0 ]; do
     case "$1" in
         --title) TITLE="$2"; shift 2 ;;
@@ -45,6 +47,7 @@ while [ $# -gt 0 ]; do
         --no-hide) HIDE="0"; shift ;;
         --keys) KEYS="$2"; shift 2 ;;
         --keys-after) KEYS_AFTER="$2"; shift 2 ;;
+        --force) FORCE="1"; shift ;;
         *) echo "unknown option: $1 (see the top of $0)" >&2; exit 2 ;;
     esac
 done
@@ -61,7 +64,7 @@ REMOTE='claude\winpc-window'
 
 # The settings of this run, read by the script on winpc
 {
-    echo "title=$TITLE"; echo "dir=$DIR"; echo "exe=$EXE"; echo "args=$ARGS"; echo "wait=$WAIT"; echo "exitwait=$EXIT_WAIT"; echo "hide=$HIDE"; echo "keys=$KEYS"; echo "keysafter=$KEYS_AFTER"
+    echo "title=$TITLE"; echo "dir=$DIR"; echo "exe=$EXE"; echo "args=$ARGS"; echo "wait=$WAIT"; echo "exitwait=$EXIT_WAIT"; echo "hide=$HIDE"; echo "keys=$KEYS"; echo "keysafter=$KEYS_AFTER"; echo "force=$FORCE"
     printf '%s' "$ENVS" | sed '/^$/d; s/^/env=/'
 } > "$WORK/settings.txt"
 
@@ -88,6 +91,8 @@ public class WinpcWindow { [DllImport("user32.dll")] public static extern bool S
  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint id);
+ [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+ [DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int state);
  delegate bool EnumProc(IntPtr h, IntPtr p);
  public static IntPtr Found; public static string FoundTitle;
  // WHY every window and not the main window of a process: a dialog of a program is not the main window of its process
@@ -99,9 +104,29 @@ public class WinpcWindow { [DllImport("user32.dll")] public static extern bool S
  public static int Consoles() { int count = 0; EnumWindows((h, p) => { if (!IsWindowVisible(h)) return true;
    var name = new System.Text.StringBuilder(256); GetClassName(h, name, 256); var c = name.ToString();
    if (c == "ConsoleWindowClass" || c == "CASCADIA_HOSTING_WINDOW_CLASS") count++; return true; }, IntPtr.Zero); return count; }
+ public static string ClassOf(IntPtr h) { var name = new System.Text.StringBuilder(256); GetClassName(h, name, 256); return name.ToString(); }
  public struct Box { public int Left, Top, Right, Bottom; } }
 "@
 [WinpcWindow]::SetProcessDPIAware() | Out-Null
+# WHY: a window opened in front of a game, a presentation or a video takes the focus from the person on the screen.
+# Two signs: the window in front covers its whole screen (a borderless game: a maximized window leaves the taskbar),
+# or Windows says a full-screen program runs (2 busy, 3 Direct3D full screen, 4 presentation mode).
+$state = 0; [WinpcWindow]::SHQueryUserNotificationState([ref]$state) | Out-Null
+$front = [WinpcWindow]::GetForegroundWindow()
+$frontBox = New-Object WinpcWindow+Box; [WinpcWindow]::GetWindowRect($front, [ref]$frontBox) | Out-Null
+$frontScreen = [System.Windows.Forms.Screen]::FromHandle($front).Bounds
+$isDesktop = ([WinpcWindow]::ClassOf($front)) -in "Progman", "WorkerW"
+$coversScreen = ($front -ne [IntPtr]::Zero) -and (-not $isDesktop) -and $frontBox.Left -le $frontScreen.Left -and
+    $frontBox.Top -le $frontScreen.Top -and $frontBox.Right -ge $frontScreen.Right -and $frontBox.Bottom -ge $frontScreen.Bottom
+$frontId = [uint32]0; [WinpcWindow]::GetWindowThreadProcessId($front, [ref]$frontId) | Out-Null
+$frontName = (Get-Process -Id $frontId -ErrorAction SilentlyContinue).ProcessName
+# WHY no title of that window: it can name what the person is doing
+"in front: $frontName, covers its screen: $coversScreen, full-screen state of Windows: $state" | Out-File $log -Append -Encoding utf8
+if (($coversScreen -or ($state -in @(2, 3, 4))) -and $settings.force -ne "1") {
+    "busy: a full-screen program ($frontName) is in front of the person on winpc; nothing was started (--force starts it anyway)" | Out-File $log -Append -Encoding utf8
+    "done" | Out-File $log -Append -Encoding utf8
+    exit
+}
 $startArgs = @{ FilePath = $settings.exe; WorkingDirectory = $settings.dir; PassThru = $true; WindowStyle = "Hidden";
     RedirectStandardOutput = "$here\out.txt"; RedirectStandardError = "$here\err.txt" }
 if ($settings.args) { $startArgs.ArgumentList = $settings.args }
@@ -170,5 +195,6 @@ Unregister-ScheduledTask -TaskName "ClaudeWindow" -Confirm:$false
 Get-Content "$d\window.log"
 if ((Test-Path "$d\out.txt") -and (Get-Item "$d\out.txt").Length -gt 0) { "--- what the program printed:"; Get-Content "$d\out.txt" -Encoding UTF8 | Select-Object -Last 60 }
 if ((Test-Path "$d\err.txt") -and (Get-Item "$d\err.txt").Length -gt 0) { "--- the errors of the program:"; Get-Content "$d\err.txt" | Select-Object -Last 15 }
-' 2>&1 | grep -v '^\*\*'
+' 2>&1 | grep -v '^\*\*' | tee "$WORK/result.txt" || true
+if grep -q "^busy:" "$WORK/result.txt"; then exit 3; fi
 if scp -q "winpc:$(echo "$REMOTE" | tr '\\' '/')/window.png" "$OUT" 2>/dev/null; then echo "picture: $OUT"; else echo "no picture"; fi
