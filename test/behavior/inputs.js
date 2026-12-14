@@ -685,25 +685,45 @@ test("PasswordField: no warning by default (a field to sign in); a page turns th
     [empty, plain, strict].forEach(function (field) { field.remove(); });
 });
 
-test("PasswordField minimal: the eye at the end of the field, the dot left of it, the text before the dot", async function () {
-    const MAX_EYE_EDGE_SPACE = 10; // px
-    const results = ["minimal", "minimalDark"].map(function (styleName) {
+test("PasswordField in one row (light, dark, minimal): the eye at the end of the field, the mark left of it, the text before the mark", async function () {
+    const results = ["light", "dark", "minimal", "minimalDark"].map(function (styleName) {
         const password = PasswordField({ styleName: styleName, width: 260, titleText: "Password", required: 1 });
         const fieldRight = password.background.elem.getBoundingClientRect().right;
         const eye = password.btnShowPassword.elem.getBoundingClientRect();
-        // WHY by its middle: the dot grows from small (a scale): its middle stays
-        const dotRect = password.warningBall.elem.getBoundingClientRect();
-        const dotMiddle = (dotRect.left + dotRect.right) / 2;
-        const dotLeft = dotMiddle - password.warningBallSize / 2;
-        const dotRight = dotMiddle + password.warningBallSize / 2;
+        // WHY by its middle: the mark grows from small (a scale): its middle stays
+        const markSize = (password.warningBallType === "icon") ? password.warningIconSize : password.warningBallSize;
+        const markRect = password.warningBall.elem.getBoundingClientRect();
+        const markMiddle = (markRect.left + markRect.right) / 2;
+        const markLeft = markMiddle - markSize / 2;
+        const markRight = markMiddle + markSize / 2;
         const textRight = password.input.inputElement.getBoundingClientRect().right;
-        const isPlaced = (fieldRight - eye.right <= MAX_EYE_EDGE_SPACE) && (dotRight <= eye.left) && (textRight <= dotLeft);
+        const isPlaced = (textRight <= markLeft) && (markRight <= eye.left) && (eye.right <= fieldRight);
         password.remove();
-        return { isPlaced: isPlaced, detail: styleName + ": text end " + Math.round(textRight) + ", dot " + Math.round(dotLeft) + "-" + Math.round(dotRight)
+        return { isPlaced: isPlaced, detail: styleName + ": text end " + Math.round(textRight) + ", mark " + Math.round(markLeft) + "-" + Math.round(markRight)
             + ", eye " + Math.round(eye.left) + "-" + Math.round(eye.right) + ", edge " + Math.round(fieldRight) };
     });
-    check("PasswordField minimal: the eye at the end of the field, the dot left of it, the text before the dot",
+    check("PasswordField in one row (light, dark, minimal): the eye at the end of the field, the mark left of it, the text before the mark",
         results.every(function (result) { return result.isPlaced; }), results.map(function (result) { return result.detail; }).join(" | "));
+});
+
+test("PasswordField: the eye stands at the same place in a group and in a plain box (left / top)", async function () {
+    const results = ["modern", "light", "minimal"].map(function (styleName) {
+        const group = VGroup({ left: 0, top: 0, width: 300, height: "auto" });
+            const inGroup = PasswordField({ styleName: styleName, width: 260, titleText: "Password" });
+        endGroup();
+        const plainBox = startBox({ left: 0, top: 0, width: 300, height: 200 });
+            const alone = PasswordField({ left: 0, top: 0, styleName: styleName, width: 260, titleText: "Password" });
+        endBox();
+        const getEyeEdgeSpace = function (field) {
+            return Math.round(field.background.elem.getBoundingClientRect().right - field.btnShowPassword.elem.getBoundingClientRect().right);
+        };
+        const spaces = [getEyeEdgeSpace(inGroup), getEyeEdgeSpace(alone)];
+        group.remove();
+        plainBox.remove();
+        return { isSame: spaces[0] === spaces[1], detail: styleName + ": " + spaces.join(" / ") };
+    });
+    check("PasswordField: the eye stands at the same place in a group and in a plain box (left / top)",
+        results.every(function (result) { return result.isSame; }), "px from the edge, in a group / in a box: " + results.map(function (result) { return result.detail; }).join(", "));
 });
 
 // *** TEXT AREA FIELD (comp/text-area-field.js)

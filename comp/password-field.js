@@ -71,28 +71,24 @@ const PasswordField = function(params = {}) {
     let box = startExtendedObject(TextField, params);
 
     // *** PRIVATE VARIABLES:
-    const isTitleAbove = (box.titlePosition === "above");
-    // WHY: over a field under its title an icon mark stands in the middle of the right padding (TextField light, dark):
-    //      the eye stands left of that padding, so the mark does not cover it.
-    const isMarkInRightPadding = (isTitleAbove && box.warningBallType === "icon");
-    // WHY: a dot there (minimal) goes left of the eye: the eye at the end of the field, as the icon at the end of the
-    //      other minimal fields, and the dot never covers it.
-    const isDotLeftOfEye = (isTitleAbove && box.warningBallType !== "icon" && box.showShowPasswordButton == 1);
-    const LEFT_BOX_PADDING = 20; // (the padding of the left box of TextField)
-    const EYE_EDGE_SPACE = 8; // px between the eye and the edge of the field (isDotLeftOfEye: the clear icon of a minimal SearchInput)
-    const DOT_EYE_GAP = 6; // px between the dot and the eye (isDotLeftOfEye)
+    // WHY: over a field under its title (one row: light, dark, minimal) the eye takes the place of the mark at the end of
+    //      the field and the mark goes left of it, so the mark never covers the eye.
+    const isMarkLeftOfEye = (box.titlePosition === "above" && box.showShowPasswordButton == 1);
+    const MARK_EYE_GAP = 6; // px between the mark and the eye (isMarkLeftOfEye)
+    // px: where TextField put the mark over a field under its title (in the middle of its right padding)
+    const markSize = (box.warningBallType === "icon") ? box.warningIconSize : box.warningBallSize;
+    const packageMarkRight = Math.round((box.rightPadding - markSize) / 2);
 
     // *** PUBLIC VARIABLES:
 
     // *** PRIVATE FUNCTIONS:
 
-    // The dot left of the eye, and the end of the text left of the dot (the space of the package between them stays).
+    // The mark left of the eye, and the end of the text left of the mark (the space of the package between them stays).
     // WHY the text too: it ended at the right padding of the package and ran under the eye.
-    const placeDotLeftOfEye = function(eyeSize) {
-        const packageBallRight = Math.round((box.rightPadding - box.warningBallSize) / 2); // (where TextField put it)
-        const ballRight = EYE_EDGE_SPACE + eyeSize + DOT_EYE_GAP;
-        box.warningBall.right = ballRight;
-        box.inputGroup.padding = [box.leftPadding, 0, box.rightPadding + ballRight - packageBallRight, 0];
+    const placeMarkLeftOfEye = function(eyeSize) {
+        const markRight = packageMarkRight + eyeSize + MARK_EYE_GAP;
+        box.warningBall.right = markRight;
+        box.inputGroup.padding = [box.leftPadding, 0, box.rightPadding + markRight - packageMarkRight, 0];
     };
 
     // *** PUBLIC FUNCTIONS:
@@ -150,39 +146,39 @@ const PasswordField = function(params = {}) {
     // *** OBJECT VIEW:
     box.input.inputElement.type = "password";
 
+    // The size of the eye. WHY: a small field (minimal: 28 px) takes a smaller eye; the usual fields (40 px) keep 32
+    const EYE_RATIO = 0.6;
+    const fieldEyeSize = (box.inputHeight >= 40) ? 32 : Math.round(box.inputHeight * EYE_RATIO);
+    const eyeSize = box.eyeIconSize || fieldEyeSize;
+
     // GROUP: btnShowPassword (in the left box of TextField)
-    let eyeGroupPadding = [10, 0];
-    if (isMarkInRightPadding) eyeGroupPadding = [0, 0, box.rightPadding - LEFT_BOX_PADDING, 0];
-    if (isDotLeftOfEye) {
-        eyeGroupPadding = [0, 0, EYE_EDGE_SPACE, 0];
-        box.leftBox.padding = 0; // WHY: the eye is nearer to the edge than the padding of the left box
-    }
-    AutoLayout({
-        align: "right center",
-        padding: eyeGroupPadding,
-    });
-    box.leftBox.add(that);
-
-        // ICON: Show / hide password button
-        // WHY: a small field (minimal: 28 px) takes a smaller eye; the usual fields (40 px) keep 32
-        const EYE_RATIO = 0.6;
-        const fieldEyeSize = (box.inputHeight >= 40) ? 32 : Math.round(box.inputHeight * EYE_RATIO);
-        const eyeSize = box.eyeIconSize || fieldEyeSize;
-        box.btnShowPassword = Icon({
-            width: eyeSize,
-            height: eyeSize,
-            visible: box.showShowPasswordButton,
+    // WHY createIn: startExtendedObject does not make the box the container. A group made here went into the container
+    //     of the field and kept its place from there: in a plain box the padding of the left box did not count, and the
+    //     eye stood 20 px nearer to the edge than in a group.
+    if (isMarkLeftOfEye) box.leftBox.padding = 0; // WHY: the eye is nearer to the edge than the padding of the left box
+    createIn(box.leftBox, function() {
+        AutoLayout({
+            align: "right center",
+            padding: isMarkLeftOfEye ? [0, 0, packageMarkRight, 0] : [10, 0],
         });
-        that.clickable = 1;
-        that.cursor = "pointer";
-        // WHY selectStyle too: a dark package has white icons there, and the black eye could not be seen on its field.
-        if (box.invertIconColor == 1 || box.selectStyle.invertIconColor == 1) {
-            box.btnShowPassword.css.filter = "invert(100%)";
-        }
 
-    endAutoLayout();
+            // ICON: Show / hide password button
+            box.btnShowPassword = Icon({
+                width: eyeSize,
+                height: eyeSize,
+                visible: box.showShowPasswordButton,
+            });
+            that.clickable = 1;
+            that.cursor = "pointer";
+            // WHY selectStyle too: a dark package has white icons there, and the black eye could not be seen on its field.
+            if (box.invertIconColor == 1 || box.selectStyle.invertIconColor == 1) {
+                box.btnShowPassword.css.filter = "invert(100%)";
+            }
 
-    if (isDotLeftOfEye) placeDotLeftOfEye(eyeSize);
+        endAutoLayout();
+    });
+
+    if (isMarkLeftOfEye) placeMarkLeftOfEye(eyeSize);
 
     // The hint of the show password button has the look of the hints of the field (tooltipStyle of the package).
     // WHY: a white hint with a dark text does not suit a dark field (ozdenDark, dark).
