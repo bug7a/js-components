@@ -48,7 +48,7 @@
 #   name.gz (gzip -9), next to it. For a server that sends the packed files itself (Ex: a small board
 #   like an ESP32, which has little room). (2026-11-05)
 #
-# It only fixes the <script src> / <link href> of the .htm / .html pages. Paths that leave
+# It only fixes the <script src> / <link href> of the .htm / .html / .php pages. Paths that leave
 # the folder in the project's own code ("../../" in a config.js) are listed at the end:
 # change those by hand.
 #
@@ -174,7 +174,7 @@ const walk = function (dir) {
         if (entry.isDirectory()) {
             if ((IN_PLACE && (full === OWN_BASIC || full === OWN_COMP)) || entry.name === "node_modules" || entry.name.startsWith(".")) return;
             walk(full);
-        } else if (/\.html?$/i.test(entry.name)) {
+        } else if (/\.(html?|php)$/i.test(entry.name)) {   // WHY .php: a page that PHP sends (a password before it)
             pages.push(full);
         }
     });
