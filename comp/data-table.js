@@ -62,7 +62,7 @@ A COLUMN:
     title: "Age",         // the text of the title ("": an empty title)
     valueIndex: 3,        // the index of the value in a row array (no value: the index of the column).
                           // A row object: row[key].
-    type: "number",       // "text" (default) or "number": how it is sorted
+    type: "number",       // "text" (default) or "number": how it is sorted (a text of a long number by all its digits)
     width: 100,           // a number or "auto" (default): the "auto" columns share the width that is left
     minWidth: 100,        // an "auto" column is never narrower (default 100); a narrower table scrolls to the side
     align: "left",        // "left" (default), "center", "right"
@@ -141,7 +141,9 @@ const DataTableDefaults = {
     // or the selected cell (canSelectCell: self.selectedColumn). Not with silent: 1
     onSelect: function (self, row) {},
     onSort: function (self) {}, // self.sortKey, self.sortDirection
-    onCopy: function (self, text) {}, // The selection went to the clipboard (Cmd / Ctrl + C, copySelection())
+    // The selection went to the clipboard (Cmd / Ctrl + C, copySelection()). copied: what was selected at the press,
+    // { ids, column } (column: the one of the copied cell, null when rows were copied); the selection may be another one now
+    onCopy: function (self, text, copied) {},
     onColumnResize: function (self, column) {}, // A drag changed the width of a column (column.width: a number now)
     onRowDoubleClick: function (self, row, column, event) {}, // column: the column of the cell under the mouse, or null
     // function (self, row, column, x, y, event): a right click on a row, or the menu key on the selected one; open your
@@ -689,7 +691,7 @@ const DataTable = function (params = {}) {
     const compareRows = function (rowA, rowB, column) {
         const a = getValue(rowA.data, column);
         const b = getValue(rowB.data, column);
-        if (column.type == "number") return (parseFloat(a) || 0) - (parseFloat(b) || 0);
+        if (column.type == "number") return DataTable.compareNumbers(a, b);
         // WHY numeric: "10" comes after "9"; sensitivity base: "a" and "A" are sorted together
         return DataTable.toText(a).localeCompare(DataTable.toText(b), undefined, { numeric: true, sensitivity: "base" });
     };
@@ -1087,10 +1089,10 @@ const DataTable = function (params = {}) {
         const isCommand = (event.metaKey || event.ctrlKey) && !event.altKey;
         const letter = String(event.key).toLowerCase();
         if (isCommand && !event.shiftKey && letter == "c") {
-            const text = findCopyText();
-            if (!text) return;
+            const copied = findCopied();
+            if (!copied.text && !copied.column) return;
             event.preventDefault();
-            DataTable.copyText(text).then(function () { box.onCopy(box, text); }, function () { });
+            writeCopied(copied).catch(function () { });
             return;
         }
         if (isCommand && letter == "a" && box.multiple == 1) {
@@ -1121,23 +1123,33 @@ const DataTable = function (params = {}) {
         return isUsed;
     };
 
-    // What Cmd / Ctrl + C copies: one row with canSelectCell, its selected cell as it is; else the selected rows (TSV)
-    const findCopyText = function () {
+    // What Cmd / Ctrl + C copies, { text, ids, column }: one row with canSelectCell, its selected cell as it is (WHY an
+    // empty one too: the next paste would write what was copied before it); else the selected rows (TSV)
+    const findCopied = function () {
         const selected = findSelectedItems();
         const isOneCell = (box.canSelectCell == 1 && selected.length == 1 && box.selectedColumn);
-        if (isOneCell) return DataTable.toText(getValue(selected[0].data, box.selectedColumn));
-        return box.getSelectedText();
+        if (!isOneCell) return { text: box.getSelectedText(), ids: box.getSelectedIds(), column: null };
+        const text = DataTable.toText(getValue(selected[0].data, box.selectedColumn));
+        return { text: text, ids: box.getSelectedIds(), column: box.selectedColumn };
+    };
+
+    // WHY copied goes on to onCopy: the clipboard answers later, and an arrow pressed meanwhile selects another cell
+    const writeCopied = function (copied) {
+        return DataTable.copyText(copied.text).then(function () {
+            if (box && !box._isRemoved) box.onCopy(box, copied.text, { ids: copied.ids, column: copied.column });
+            return copied.text;
+        });
     };
 
     // The copy that the clipboard event of the browser asks for (the Copy of a menu). WHY the event too: Cmd / Ctrl + C
     // is not the only way to copy.
     const onCopyEvent = function (self, event) {
         if (event.target != box.elem || !event.clipboardData) return;
-        const text = findCopyText();
-        if (!text) return;
+        const copied = findCopied();
+        if (!copied.text && !copied.column) return;
         event.preventDefault();
-        event.clipboardData.setData("text/plain", text);
-        box.onCopy(box, text);
+        event.clipboardData.setData("text/plain", copied.text);
+        box.onCopy(box, copied.text, { ids: copied.ids, column: copied.column });
     };
 
     // *** THE HEADER (a title and the search box)
@@ -1382,10 +1394,7 @@ const DataTable = function (params = {}) {
     box.copySelection = function (withTitles = 0) {
         const text = box.getSelectedText(withTitles);
         if (!text) return Promise.resolve("");
-        return DataTable.copyText(text).then(function () {
-            if (box && !box._isRemoved) box.onCopy(box, text);
-            return text;
-        });
+        return writeCopied({ text: text, ids: box.getSelectedIds(), column: null });
     };
     // USAGE: table.copySelection(1).then(function (text) { println("Copied"); })
 
@@ -1556,6 +1565,25 @@ DataTable.toText = function (value) {
     return String(value);
 };
 
+// Two values of a "number" column: numbers, or texts that start with one (a text without one counts as 0).
+// WHY the digits too: JavaScript rounds a long number of a database ("9007199254740993" is read as ...992)
+DataTable.compareNumbers = function (a, b) {
+    const difference = (parseFloat(a) || 0) - (parseFloat(b) || 0);
+    if (difference || a === b) return difference || 0;
+    const partsA = DataTable.PLAIN_NUMBER.exec(DataTable.toText(a));
+    const partsB = DataTable.PLAIN_NUMBER.exec(DataTable.toText(b));
+    if (!partsA || !partsB) return 0;
+    const fractionA = partsA[2] || "";
+    const fractionB = partsB[2] || "";
+    const digitCount = Math.max(fractionA.length, fractionB.length);
+    const wholeA = BigInt(partsA[1] + fractionA.padEnd(digitCount, "0"));
+    const wholeB = BigInt(partsB[1] + fractionB.padEnd(digitCount, "0"));
+    if (wholeA === wholeB) return 0;
+    return (wholeA < wholeB) ? -1 : 1;
+};
+// "-12.50": "-12" and "50"
+DataTable.PLAIN_NUMBER = /^(-?\d+)(?:\.(\d+))?$/;
+
 // The rule of the keyboard focus (style.focus.ringColor): the ring box shows only for :focus-visible.
 DataTable.addFocusCss = function () {
     basic.addCss("data-table-focus", ".data-table-focus:focus { outline: none; }" +
@@ -1665,16 +1693,16 @@ DataTable.createMinimalStyle = function (colors) {
         sortIcon: { size: 14, opacity: 0.3, activeOpacity: 1, invert: colors.invertIcons },
         row: { padding: [10, 5], fontSize: 13, textColor: colors.text, fontFamily: "opensans", oddColor: colors.ground, evenColor: colors.ground, hoverColor: colors.hover, selectedColor: colors.selected, lineColor: colors.track },
         empty: { fontSize: 12, textColor: colors.softText, top: 30 },
-        scrollBar: { neverHide: 0, showDots: 0, bar_color: colors.scrollBar, bar_mouseOverColor: colors.scrollBar, bar_width: 3 },
+        scrollBar: { bar_color: colors.scrollBar, bar_mouseOverColor: colors.scrollBar, bar_width: 3, bar_mouseOverWidth: 10, bar_wideHitArea: 1, showGrip: 1, bar_gripColor: colors.ground, showDots: 0, neverHide: 1 },
     };
 };
 DataTable.MINIMAL_COLORS = {
     ground: "#FFFFFF", text: Black(0.85), softText: Black(0.55), line: Black(0.2), track: Black(0.08), hover: Black(0.03),
-    selected: Black(0.06), focus: "#3D8BD9", scrollBar: "#9A9A98", invertIcons: 0, minimalName: "minimal",
+    selected: Black(0.06), focus: "#3D8BD9", scrollBar: "#373836", invertIcons: 0, minimalName: "minimal",
 };
 DataTable.styles.minimal = DataTable.createMinimalStyle(DataTable.MINIMAL_COLORS);
 DataTable.MINIMAL_DARK_COLORS = {
     ground: "#1A1A19", text: White(0.88), softText: White(0.55), line: White(0.18), track: White(0.08), hover: White(0.04),
-    selected: White(0.08), focus: "#7FB6DE", scrollBar: "#A0A0A0", invertIcons: 1, minimalName: "minimalDark",
+    selected: White(0.08), focus: "#7FB6DE", scrollBar: "#CFCFCD", invertIcons: 1, minimalName: "minimalDark",
 };
 DataTable.styles.minimalDark = DataTable.createMinimalStyle(DataTable.MINIMAL_DARK_COLORS);

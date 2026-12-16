@@ -6,7 +6,6 @@ Dialog - v26.12
 
 A dialog window over the page: a title, a message, your fields (inputs) or any content, and buttons. The page under
 it waits (a modal dialog: a dark cover, the keyboard stays in the dialog).
-NOTE: still in development: more style packages come; their buttons may be animated.
 
 - Buttons (SmartButton, load it first): [{ text, type, key, iconFile, align, ask, ariaLabel, onClick }]
   - type: "primary" (the main action), "secondary" (Cancel), "danger" (a delete), "warning", "success", "info"
@@ -22,6 +21,7 @@ NOTE: still in development: more style packages come; their buttons may be anima
 - content(dialog): any objects in the body (under the message).
 - A long body scrolls, with the bar of basic/scroll-bar.js (v26.12) when it is loaded before, made the first time it
   scrolls (useScrollBar: 0 -> no bar).
+- A plain text message (no allowHtml) keeps its "\n" as a new line.
 - setStatus(text, type): a line under the content: "error" (red), "success" (green) or "info" (gray).
 - Closes with a button, Escape, a click on the cover (closeOnCover) or close(). onClose(self, reason, buttonKey).
 - Keyboard: Tab stays in the dialog; the first field (else the primary button) gets the focus; the focus goes back to
@@ -703,7 +703,8 @@ const Dialog = function (params = {}) {
                 box.lblTitle.elem.id = id + "-title";
 
                 // LABEL: Message
-                box.lblMessage = Label({ fontSize: _s.message.fontSize, textColor: _s.message.textColor, width: "100%", textAlign: textAlign, css: { whiteSpace: "normal", lineHeight: String(_s.message.lineHeight), textWrap: "balance", overflowWrap: "anywhere", flexShrink: "0" } });
+                // WHY pre-line for a plain text: a "\n" of the message starts a new line (a path, a fingerprint).
+                box.lblMessage = Label({ fontSize: _s.message.fontSize, textColor: _s.message.textColor, width: "100%", textAlign: textAlign, css: { whiteSpace: (box.allowHtml == 1) ? "normal" : "pre-line", lineHeight: String(_s.message.lineHeight), textWrap: "balance", overflowWrap: "anywhere", flexShrink: "0" } });
                 box.lblMessage.elem.id = id + "-message";
 
                 // GROUP: Fields and content
@@ -996,7 +997,7 @@ Dialog.createMinimalStyle = function (colors) {
         status: { fontSize: 12, errorColor: colors.danger, infoColor: colors.softText, successColor: colors.success },
         footer: { color: "transparent", lineColor: "transparent", padding: [16, 14], gap: 8, buttonHeight: 28, iconButtonWidth: 28 },
         fieldStyleName: colors.fieldName,
-        scrollBar: { bar_color: colors.text, bar_mouseOverColor: colors.text, bar_width: 3, bar_mouseOverWidth: 4, showDots: 0 },
+        scrollBar: { bar_color: colors.scrollBar, bar_mouseOverColor: colors.scrollBar, bar_width: 3, bar_mouseOverWidth: 10, bar_wideHitArea: 1, showGrip: 1, bar_gripColor: colors.ground, showDots: 0 },
         centered: {
             iconArea: { height: 76, color: colors.ground, round: 4 },
             iconCircle: { size: 56, color: colors.iconCircle },
@@ -1018,13 +1019,13 @@ Dialog.createMinimalStyle = function (colors) {
 };
 Dialog.MINIMAL_COLORS = {
     cover: Black(0.3), ground: "#FFFFFF", text: Black(0.85), softText: Black(0.55), faintText: Black(0.54), lineHover: Black(0.45),
-    danger: "#C24A36", success: "#2E9E74", iconCircle: Black(0.05),
+    danger: "#C24A36", success: "#2E9E74", iconCircle: Black(0.05), scrollBar: "#373836",
     buttonName: "minimal", dangerName: "minimalDanger", inkTone: "ink", fieldName: "minimal",
 };
 Dialog.styles.minimal = Dialog.createMinimalStyle(Dialog.MINIMAL_COLORS);
 Dialog.MINIMAL_DARK_COLORS = {
     cover: Black(0.6), ground: "#1A1A19", text: White(0.88), softText: White(0.55), faintText: White(0.48), lineHover: White(0.42),
-    danger: "#FF9F93", success: "#7FE3B5", iconCircle: White(0.06),
+    danger: "#FF9F93", success: "#7FE3B5", iconCircle: White(0.06), scrollBar: "#CFCFCD",
     buttonName: "minimalDark", dangerName: "minimalDangerDark", inkTone: "inkDark", fieldName: "minimalDark",
 };
 Dialog.styles.minimalDark = Dialog.createMinimalStyle(Dialog.MINIMAL_DARK_COLORS);

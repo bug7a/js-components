@@ -1114,7 +1114,7 @@ TagInput.createMinimalStyle = function (colors) {
         tagText: { fontSize: 12, textColor: colors.text },
         tagRemove: { color: colors.softText, hoverColor: colors.danger },
         panel: { color: colors.ground, border: 1, borderColor: colors.line, round: 4, padding: 4, shadow: "none", maxHeight: 200 },
-        scrollBar: { bar_color: colors.text, bar_mouseOverColor: colors.text, bar_width: 3, bar_mouseOverWidth: 4, showDots: 0 },
+        scrollBar: { bar_color: colors.scrollBar, bar_mouseOverColor: colors.scrollBar, bar_width: 3, bar_mouseOverWidth: 10, bar_wideHitArea: 1, showGrip: 1, bar_gripColor: colors.ground, showDots: 0 },
         option: { fontSize: 13, textColor: colors.text, round: 3, padding: [8, 5] },
         optionActive: { color: colors.hover },
         highlight: { color: "transparent", fontFamily: "opensans-bold" }, // WHY bold: a faint fill behind a few small letters read as a smudge
@@ -1124,7 +1124,7 @@ TagInput.createMinimalStyle = function (colors) {
         disabled: { opacity: 0.4 },
     };
 };
-TagInput.MINIMAL_COLORS = { ground: "#FFFFFF", text: Black(0.85), softText: Black(0.55), faintText: Black(0.54), line: Black(0.2), edge: Black(0.45), edgeHover: Black(0.65), ink: "#1F1F1F", onInk: "#FFFFFF", hover: Black(0.05), danger: "#C24A36" };
+TagInput.MINIMAL_COLORS = { ground: "#FFFFFF", text: Black(0.85), softText: Black(0.55), faintText: Black(0.54), line: Black(0.2), edge: Black(0.45), edgeHover: Black(0.65), ink: "#1F1F1F", onInk: "#FFFFFF", hover: Black(0.05), danger: "#C24A36", scrollBar: "#373836" };
 TagInput.styles.minimal = TagInput.createMinimalStyle(TagInput.MINIMAL_COLORS);
-TagInput.MINIMAL_DARK_COLORS = { ground: "#1A1A19", text: White(0.88), softText: White(0.55), faintText: White(0.48), line: White(0.18), edge: White(0.42), edgeHover: White(0.62), ink: "#EDEDEB", onInk: "#1A1A19", hover: White(0.07), danger: "#FF9F93" };
+TagInput.MINIMAL_DARK_COLORS = { ground: "#1A1A19", text: White(0.88), softText: White(0.55), faintText: White(0.48), line: White(0.18), edge: White(0.42), edgeHover: White(0.62), ink: "#EDEDEB", onInk: "#1A1A19", hover: White(0.07), danger: "#FF9F93", scrollBar: "#CFCFCD" };
 TagInput.styles.minimalDark = TagInput.createMinimalStyle(TagInput.MINIMAL_DARK_COLORS);

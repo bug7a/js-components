@@ -39,14 +39,17 @@ UIEffects.play(txtPassword, "shake");                       // One time. Returns
 const stop = UIEffects.loop(btnNew, "pulse"); stop();       // Repeats until stop().
 
 NOTES:
-- Call the effect after setMotion(): setMotion() replaces the transition of the object. (The effect adds its
-  transition again at the next hover.)
+- The effects move their own properties (Web Animations: from what is seen to the new value), not with the
+  transition of the object, so setMotion() of the object does not change them. A property that the object's own
+  motion names (or "all") is moved by that motion; one under a running play() or loop() changes at once. Nothing
+  moves when the user prefers reduced motion.
 - Set elem.style.boxShadow / transform / filter before the effect is added. The effect keeps those values
   and adds its own to them.
 - A shadow, lift or ring outside the object is clipped by a parent box that clips its content (the default
   of a Box). Give the parent some padding or clipContent: 0.
 - ripple, shine and spotlight add a <span> into the object for a short time (not on Icon and Input).
 - Add your own type: UIEffects.types.myType = function (obj, o, fx) { return { motion: [...], render: function (st) {} }; };
+  (fx.play(name) in render: a play() after the motion of that change.)
 
 Started Date: 2025
 Webpage: https://bug7a.github.io/js-components/
@@ -93,6 +96,7 @@ UIEffects.focusGroup = function (list, options = {}) {
     const blur = options.blur ?? 0;
     const grayscale = options.grayscale ?? 0;
     const duration = options.duration ?? 0.3;
+    const MOTION_PROPS = ["filter", "transform"];
     const LEAVE_WAIT_MS = 80;
     let leaveTimer = null;
 
@@ -106,9 +110,10 @@ UIEffects.focusGroup = function (list, options = {}) {
     const apply = function (active) {
         list.forEach(function (item) {
             const isActive = (active && item === active);
-            UIEffects._addMotion(item, ["filter", "transform"], duration);
-            UIEffects._setPart(item, "filter", id, filterOf(active && item !== active));
-            UIEffects._setPart(item, "transform", id, "scale(" + (isActive ? scale : 1) + ")");
+            UIEffects._moveFromSeen(item, MOTION_PROPS, duration, function () {
+                UIEffects._setPart(item, "filter", id, filterOf(active && item !== active));
+                UIEffects._setPart(item, "transform", id, "scale(" + (isActive ? scale : 1) + ")");
+            });
         });
     };
 
@@ -129,7 +134,9 @@ UIEffects.focusGroup = function (list, options = {}) {
         clearTimeout(leaveTimer);
         removers.forEach(function (remove) { remove(); });
         removers.length = 0;
-        list.forEach(function (item) { UIEffects._clearParts(item, id); });
+        list.forEach(function (item) {
+            UIEffects._moveFromSeen(item, MOTION_PROPS, duration, function () { UIEffects._clearParts(item, id); });
+        });
     };
 
 };
@@ -142,11 +149,13 @@ UIEffects.play = function (obj, name = "pop", options = {}) {
     const definition = UIEffects._getAnimation(obj, name, options);
     if (!definition) return null;
 
-    return obj.elem.animate(definition.keyframes, {
+    const animation = obj.elem.animate(definition.keyframes, {
         duration: (options.duration ?? definition.duration) * 1000,
         easing: definition.easing || "ease",
         composite: definition.composite || "add",
     });
+    UIEffects._plays.add(animation);
+    return animation;
 
 };
 
@@ -171,6 +180,7 @@ UIEffects.loop = function (obj, name = "pulse", options = {}) {
         composite: definition.composite || "add",
         iterations: Infinity,
     });
+    UIEffects._plays.add(animation);
 
     return function stop() {
         animation.cancel();
@@ -182,9 +192,10 @@ UIEffects.loop = function (obj, name = "pulse", options = {}) {
 UIEffects.attention = UIEffects.loop;
 
 // *** EFFECT TYPES:
-// Each type returns: motion (transitioned CSS properties), render(st, event) (st.over, st.down),
+// Each type returns: motion (the CSS properties that move to a new state), render(st, event) (st.over, st.down),
 // and optionally: duration, pressTime (min press time, ms), move(event), off().
 // fx.set(prop, value): sets this effect's part of "transform", "filter" or "boxShadow".
+// fx.play(name): play(obj, name) after the motion of this change (it adds to it, the motion does not hide it).
 
 UIEffects.types = {};
 
@@ -361,7 +372,7 @@ UIEffects.types.jelly = function (obj, o, fx) {
         motion: ["filter"],
         pressTime: 0,
         render: function (st) {
-            if (wasDown && !st.down) UIEffects.play(obj, "jelly");
+            if (wasDown && !st.down) fx.play("jelly");
             wasDown = st.down;
             fx.set("filter", "brightness(" + UIEffects._byState(st, { down: 0.95, over: 1.06, normal: 1 }) + ")");
         },
@@ -375,7 +386,7 @@ UIEffects.types.pop = function (obj, o, fx) {
         motion: ["filter", "transform"],
         pressTime: 0,
         render: function (st) {
-            if (wasDown && !st.down) UIEffects.play(obj, "pop");
+            if (wasDown && !st.down) fx.play("pop");
             wasDown = st.down;
             fx.set("filter", "brightness(" + (st.over ? 1.06 : 1) + ")");
             fx.set("transform", "scale(" + (st.down ? 0.94 : 1) + ")");
@@ -786,20 +797,27 @@ UIEffects._add = function (obj, type, options, usePress) {
     }
 
     const id = UIEffects._newId();
+    const waitingPlays = []; // fx.play(): the names played after the motion of the change
     const fx = {
         id: id,
         set: function (prop, value) { UIEffects._setPart(obj, prop, id, value); },
+        play: function (name) { waitingPlays.push(name); },
     };
     const effect = typeFunc(obj, options, fx);
     const duration = options.duration ?? effect.duration ?? UIEffects.duration;
+    const motionProps = effect.motion || [];
     const st = { over: 0, down: 0 };
     const removers = [];
     let pressTimer = null;
 
-    // WHY: The transition is added before every change, because setMotion() can replace it at any time.
+    // change() writes the new state; its properties move there from what is seen.
+    const moveTo = function (change) {
+        UIEffects._moveFromSeen(obj, motionProps, duration, change);
+        waitingPlays.splice(0).forEach(function (name) { UIEffects.play(obj, name); });
+    };
+
     const update = function (event) {
-        UIEffects._addMotion(obj, effect.motion || [], duration);
-        effect.render(st, event);
+        moveTo(function () { effect.render(st, event); });
     };
 
     // The first state, without motion.
@@ -820,7 +838,7 @@ UIEffects._add = function (obj, type, options, usePress) {
 
     if (effect.move) {
         removers.push(obj.on("pointermove", function (self, event) {
-            if (st.over) effect.move(event);
+            if (st.over) moveTo(function () { effect.move(event); });
         }));
     }
 
@@ -860,8 +878,10 @@ UIEffects._add = function (obj, type, options, usePress) {
         clearTimeout(pressTimer);
         removers.forEach(function (remove) { remove(); });
         removers.length = 0;
-        if (effect.off) effect.off();
-        UIEffects._clearParts(obj, id);
+        moveTo(function () {
+            if (effect.off) effect.off();
+            UIEffects._clearParts(obj, id);
+        });
     };
 
 };
@@ -891,6 +911,7 @@ UIEffects._state = function (obj) {
                 boxShadow: elem.style.boxShadow || ((hasComputedShadow) ? computedShadow : ""),
             },
             parts: { transform: {}, filter: {}, boxShadow: {} },
+            motions: {}, // CSS name -> the running motion of the effects (Web Animations)
         };
     }
     return obj._uiEffects;
@@ -938,35 +959,95 @@ UIEffects._clearParts = function (obj, id) {
     });
 };
 
-// Adds the missing properties to the transition of the object. It keeps the existing ones (setMotion).
-// WHY setMotionNow: the change of the state comes right after it and must move (setMotion() waits); and the object
-//     keeps it as its motion, so its own dontMotion() and withMotion() bring back the properties of the effect too.
-UIEffects._addMotion = function (obj, props, duration) {
-    if (!props.length) return;
-    const current = UIEffects._getMotion(obj);
-    if (/(^|,)\s*all(\s|,|$)/.test(current)) return;
-    // WHY: Split by the commas that are not in parentheses: cubic-bezier(0.25, 0.8, 0.25, 1)
-    const parts = (current) ? current.split(/,(?![^(]*\))/) : [];
-    const items = parts.map(function (item) { return item.trim(); }).filter(Boolean);
-    const names = items.map(function (item) { return item.split(/\s+/)[0]; });
-    let isChanged = 0;
-    props.forEach(function (prop) {
-        if (names.indexOf(prop) === -1) {
-            items.push(prop + " " + duration + "s " + UIEffects.easing);
-            names.push(prop);
-            isChanged = 1;
-        }
+// THE MOTION OF THE EFFECTS: change() writes the new values of props (CSS names) at once, and each one moves there
+// from what was seen, in duration seconds (Web Animations).
+// WHY their own motion, not the transition of the object: the object belongs to the page (its setMotion() replaces
+//     the whole transition at any time, 40 ms later), and a change of a state must move at once.
+// One owner for each property: one that the object's own motion moves, or a running play() / loop() animates, only
+// changes (a motion added over a play would hide it: the later animation is drawn over the earlier).
+UIEffects._moveFromSeen = function (obj, props, duration, change) {
+    const elem = obj.elem;
+    const names = UIEffects._namesToMove(obj, props);
+    const seenLook = UIEffects._readLook(elem, names);
+    change();
+    UIEffects._stopMotions(obj, props);
+    if (!names.length) return;
+    const endLook = UIEffects._readLook(elem, names);
+    const motions = UIEffects._state(obj).motions;
+    const timing = { duration: duration * 1000, easing: UIEffects.easing };
+    names.forEach(function (name) {
+        if (seenLook[name] === endLook[name]) return;
+        const keyframes = {};
+        keyframes[UIEffects._camelName(name)] = [seenLook[name], endLook[name]];
+        motions[name] = elem.animate(keyframes, timing);
     });
-    if (isChanged) obj.setMotionNow(items.join(", "));
 };
 
-// The transition of the object: its motion (setMotion), or else the one written in its style (css).
-// WHY not the style first: dontMotion() writes "none" there for a moment; the motion of the object is the one to keep.
-UIEffects._getMotion = function (obj) {
+// The properties of props that the effects move themselves now.
+UIEffects._namesToMove = function (obj, props) {
+    if (UIEffects.reduceMotion || !props.length) return [];
+    const ownNames = UIEffects._objectMotionNames(obj);
+    if (ownNames.indexOf("all") > -1) return [];
+    const playedNames = UIEffects._playedNames(obj.elem);
+    return props.filter(function (name) {
+        return ownNames.indexOf(name) === -1 && !playedNames.has(name);
+    });
+};
+
+// The properties that the object's own motion moves: its setMotion(), or else a transition written in its style.
+// WHY not the style first: dontMotion() writes "none" there for a moment; the motion of the object is the one it has.
+UIEffects._objectMotionNames = function (obj) {
     const motion = obj.getMotion() || "";
-    if (motion && motion !== "none") return motion;
-    const written = obj.elem.style.transition || "";
-    return (written === "none") ? "" : written;
+    const text = (motion && motion !== "none") ? motion : (obj.elem.style.transition || "");
+    if (!text || text === "none") return [];
+    // WHY: Split by the commas that are not in parentheses: cubic-bezier(0.25, 0.8, 0.25, 1)
+    return text.split(/,(?![^(]*\))/).map(function (item) { return item.trim().split(/\s+/)[0]; }).filter(Boolean);
+};
+
+UIEffects._plays = new WeakSet(); // The animations of play() and loop()
+
+// The properties (CSS names) that a running play() or loop() animates on the element.
+UIEffects._playedNames = function (elem) {
+    const names = new Set();
+    const NOT_PROPERTIES = ["offset", "computedOffset", "easing", "composite"];
+    elem.getAnimations().forEach(function (animation) {
+        if (!UIEffects._plays.has(animation)) return;
+        animation.effect.getKeyframes().forEach(function (frame) {
+            Object.keys(frame).forEach(function (key) {
+                if (NOT_PROPERTIES.indexOf(key) === -1) names.add(UIEffects._cssName(key));
+            });
+        });
+    });
+    return names;
+};
+
+// What is seen of these properties now (also in the middle of a motion).
+UIEffects._readLook = function (elem, names) {
+    const look = {};
+    if (!names.length) return look;
+    const seen = getComputedStyle(elem);
+    names.forEach(function (name) { look[name] = seen.getPropertyValue(name); });
+    return look;
+};
+
+UIEffects._stopMotions = function (obj, props) {
+    const motions = obj._uiEffects ? obj._uiEffects.motions : null;
+    if (!motions) return;
+    props.forEach(function (name) {
+        if (!motions[name]) return;
+        motions[name].cancel();
+        delete motions[name];
+    });
+};
+
+// "box-shadow" -> "boxShadow" (the name in the keyframes of the Web Animations)
+UIEffects._camelName = function (name) {
+    return name.replace(/-([a-z])/g, function (match, letter) { return letter.toUpperCase(); });
+};
+
+// "boxShadow" -> "box-shadow"
+UIEffects._cssName = function (name) {
+    return name.replace(/[A-Z]/g, function (letter) { return "-" + letter.toLowerCase(); });
 };
 
 // A layer on the object for ripple, shine, spotlight and the tilt glare. (Not possible in <img> and <input>.)

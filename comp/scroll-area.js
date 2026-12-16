@@ -299,10 +299,10 @@ ScrollArea.styles = {
 // color of the page with the same function (the bar stays gray).
 ScrollArea.createMinimalStyle = function (colors) {
     return {
-        scrollBar: { bar_color: colors.scrollBar, bar_mouseOverColor: colors.scrollBar, bar_width: 3, bar_mouseOverWidth: 4, showDots: 0 },
+        scrollBar: { bar_color: colors.scrollBar, bar_mouseOverColor: colors.scrollBar, bar_width: 3, bar_mouseOverWidth: 10, bar_wideHitArea: 1, showGrip: 1, bar_gripColor: colors.scrollBarGrip, showDots: 0 },
     };
 };
-ScrollArea.MINIMAL_COLORS = { scrollBar: "#373836" };
+ScrollArea.MINIMAL_COLORS = { scrollBar: "#373836", scrollBarGrip: "#FFFFFF" };
 ScrollArea.styles.minimal = ScrollArea.createMinimalStyle(ScrollArea.MINIMAL_COLORS);
-ScrollArea.MINIMAL_DARK_COLORS = { scrollBar: "#CFCFCD" };
+ScrollArea.MINIMAL_DARK_COLORS = { scrollBar: "#CFCFCD", scrollBarGrip: "#1A1A19" };
 ScrollArea.styles.minimalDark = ScrollArea.createMinimalStyle(ScrollArea.MINIMAL_DARK_COLORS);

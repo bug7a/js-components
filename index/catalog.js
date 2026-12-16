@@ -15,6 +15,8 @@ COMPONENT:
     source: "comp/tabs.js",              // Bileşenin kaynak dosyası (deponun köküne göre)
     deps: ["comp/tooltip.js"],              // (isteğe bağlı) Önce yüklenmesi gereken dosyalar; basic.js Designer'ın Components paneli
                                             // bunları da yükler. Aynı liste test/components-test.htm'de de var.
+    optional: [["comp/tooltip.js", "..."]], // (isteğe bağlı) Yüklenirse kullanılan dosyalar ve ne verdikleri (İngilizce). Yeni
+                                            // projenin bileşen listesine yazılır (_make-starter.sh).
     samples: ["02-comp-examples/tabs.htm"], // Örnek sayfalar. Başlık için: { file: "...", title: "..." }
     en: "...", tr: "...",                   // Kısa açıklama
 }
@@ -125,19 +127,19 @@ CATALOG.COMPONENTS = [
     },
     {
         key: "filters", name: "Filters", cat: "selection",
-        source: "comp/filters.js", samples: ["02-comp-examples/filters.htm"],
+        source: "comp/filters.js", optional: [["comp/search-input.js", "the look of the search box"], ["comp/check-box.js", "the look of the options"]], samples: ["02-comp-examples/filters.htm"],
         en: "A filter menu: a button and a panel with a search field, groups of check boxes, the number of the selected options and Clear all. In the page or as a popup.",
         tr: "Filtre menüsü: bir düğme ve arama alanı, onay kutusu grupları, seçili sayısı ve Temizle içeren panel. Sayfanın içinde ya da açılır pencere olarak.",
     },
     {
         key: "item-list", name: "ItemList", cat: "selection",
-        source: "comp/item-list.js", samples: ["02-comp-examples/item-list.htm", "02-comp-examples/item-list-2.htm", "02-comp-examples/minimal-theme.htm", { file: "02-comp-examples/gallery-styled.htm", title: "Gallery" }],
+        source: "comp/item-list.js", optional: [["comp/search-input.js", "showSearch: 1"]], samples: ["02-comp-examples/item-list.htm", "02-comp-examples/item-list-2.htm", "02-comp-examples/minimal-theme.htm", { file: "02-comp-examples/gallery-styled.htm", title: "Gallery" }],
         en: "A list of items with an icon, a title and a description (or your own rows): vertical, horizontal or grid, single or multiple selection, section titles, search and keyboard; a picture gallery; a pressed flash and animated add / remove.",
         tr: "İkon, başlık ve açıklamalı öğe listesi (ya da kendi satırlarınız): dikey, yatay veya ızgara; tekli veya çoklu seçim, bölüm başlıkları, arama ve klavye; resim galerisi; tıklanınca bir an koyulaşan satır ve hareketli ekleme / çıkarma.",
     },
     {
         key: "select-box", name: "SelectBox", cat: "selection",
-        source: "comp/select-box.js", deps: ["comp/search-input.js"], samples: ["02-comp-examples/select-box.htm", "02-comp-examples/select-box-2-item-view.htm", "02-comp-examples/select-box-ozden-item.htm", "02-comp-examples/select-box-ozden-text.htm", "02-comp-examples/select-box-ozden-dark-text.htm", "02-comp-examples/minimal-theme.htm", { file: "02-comp-examples/gallery-styled.htm", title: "Gallery" }],
+        source: "comp/select-box.js", optional: [["comp/item-list.js", "createItemView: your own rows"]], deps: ["comp/search-input.js"], samples: ["02-comp-examples/select-box.htm", "02-comp-examples/select-box-2-item-view.htm", "02-comp-examples/select-box-ozden-item.htm", "02-comp-examples/select-box-ozden-text.htm", "02-comp-examples/select-box-ozden-dark-text.htm", "02-comp-examples/minimal-theme.htm", { file: "02-comp-examples/gallery-styled.htm", title: "Gallery" }],
         en: "Dropdown select for single or multiple selection, with select all and clear.",
         tr: "Tekli veya çoklu seçim için açılır liste; tümünü seç ve temizle düğmeleri.",
     },
@@ -215,7 +217,7 @@ CATALOG.COMPONENTS = [
     },
     {
         key: "property-panel", name: "PropertyPanel", cat: "inputs",
-        source: "comp/property-panel.js", samples: ["02-comp-examples/property-panel.htm"],
+        source: "comp/property-panel.js", optional: [["comp/context-menu.js", "the menu of a color, with its submenu"]], samples: ["02-comp-examples/property-panel.htm"],
         en: "A design tool style property inspector at the right side, built from a JSON: numbers, selects, segmented buttons, toggles and constraints, with change events.",
         tr: "Sağda açılan, tasarım aracı tarzı özellik paneli; JSON ile kurulur: sayılar, seçim kutuları, bölmeli düğmeler, açma/kapama ve kısıtlar, değişiklik olaylarıyla.",
     },
@@ -252,8 +254,8 @@ CATALOG.COMPONENTS = [
     {
         key: "dialog", name: "Dialog", cat: "feedback",
         source: "comp/dialog.js", deps: ["comp/tooltip.js", "comp/text-field.js", "comp/smart-button.js"], samples: ["02-comp-examples/dialog.htm", "02-comp-examples/dialog-centered.htm", "02-comp-examples/minimal-theme.htm", { file: "02-comp-examples/gallery-styled.htm", title: "Gallery" }],
-        en: "A dialog over the page with fields and buttons: a button that asks again, a waiting button, keyboard; Dialog.confirm, alert and prompt. In development.",
-        tr: "Sayfanın üstünde alanlı ve düğmeli diyalog: tekrar soran düğme, bekleyen düğme, klavye; Dialog.confirm, alert ve prompt. Geliştiriliyor.",
+        en: "A dialog over the page with fields and buttons: a button that asks again, a waiting button, keyboard; Dialog.confirm, alert and prompt.",
+        tr: "Sayfanın üstünde alanlı ve düğmeli diyalog: tekrar soran düğme, bekleyen düğme, klavye; Dialog.confirm, alert ve prompt.",
     },
     {
         key: "notice", name: "Notice", cat: "feedback",
@@ -359,7 +361,7 @@ CATALOG.COMPONENTS = [
     },
     {
         key: "data-table", name: "DataTable", cat: "data",
-        source: "comp/data-table.js", deps: ["comp/search-input.js"],
+        source: "comp/data-table.js", optional: [["comp/tooltip.js", "a title cut by its column shows its whole text in a bubble"]], deps: ["comp/search-input.js"],
         samples: [
             { file: "02-comp-examples/data-table.htm", title: "Styles" },
             { file: "02-comp-examples/data-table-2.htm", title: "Basic" },
@@ -441,8 +443,14 @@ CATALOG.COMPONENTS = [
     {
         key: "minimal-accent", name: "MinimalAccent", cat: "styles",
         source: "comp/minimal-accent.js", samples: ["02-comp-examples/minimal-accent.htm"],
-        en: "The minimal theme in a color of the page: MinimalAccent.addPackages(\"minimalBlue\", \"#2A78D6\") gives every minimal component a light and a dark package in that color (an on toggle, a checked box, the selected tab, the main button). The lines and the texts stay as they are. A fourth value puts the dark package on another dark ground (Ex: a night blue \"#161B27\").",
-        tr: "Minimal tema sayfanın bir rengiyle: MinimalAccent.addPackages(\"minimalBlue\", \"#2A78D6\") her minimal bileşene o renkte açık ve koyu bir paket verir (açık anahtar, işaretli kutu, seçili sekme, ana düğme). Çizgiler ve yazılar olduğu gibi kalır. Dördüncü değer koyu paketi başka bir koyu zemine koyar (Ör: gece mavisi \"#161B27\").",
+        en: "The minimal theme in a color of the page: MinimalAccent.addPackages(\"minimalBlue\", \"#2A78D6\") gives every minimal component a light and a dark package in that color (an on toggle, a checked box, the selected tab, the main button). The lines and the texts stay as they are. With an object in place of the color ({ accent, light, dark }) each window has its own: the dark ground (Ex: a night blue \"#161B27\"), the focus rings, the red of an error, the colors of the code.",
+        tr: "Minimal tema sayfanın bir rengiyle: MinimalAccent.addPackages(\"minimalBlue\", \"#2A78D6\") her minimal bileşene o renkte açık ve koyu bir paket verir (açık anahtar, işaretli kutu, seçili sekme, ana düğme). Çizgiler ve yazılar olduğu gibi kalır. Rengin yerine bir nesne verilirse ({ accent, light, dark }) her pencerenin kendi renkleri olur: koyu zemin (Ör: gece mavisi \"#161B27\"), odak halkaları, hatanın kırmızısı, kodun renkleri.",
+    },
+    {
+        key: "minimal-themes", name: "MinimalThemes", cat: "styles",
+        source: "comp/minimal-themes.js", deps: ["comp/minimal-accent.js"], samples: ["02-comp-examples/minimal-themes.htm"],
+        en: "Four colored dark themes for every component that has the minimal look: Night blue, Warm brown, Forest green and Deep teal. const theme = MinimalThemes.use(\"nightBlue\") makes the packages; theme.styleName goes to every component, theme.colors (ground, accent, text, line...) to the objects of your own page. A theme of your own is one line: a ground and an accent.",
+        tr: "Minimal görünümü olan her bileşen için dört renkli koyu tema: Night blue, Warm brown, Forest green ve Deep teal. const theme = MinimalThemes.use(\"nightBlue\") paketleri hazırlar; theme.styleName her bileşene, theme.colors (ground, accent, text, line...) sayfanın kendi nesnelerine verilir. Kendi temanız tek satırdır: bir zemin ve bir vurgu rengi.",
     },
     {
         key: "app-bar", name: "AppBar", cat: "navigation",
@@ -464,7 +472,7 @@ CATALOG.COMPONENTS = [
     },
     {
         key: "smart-button", name: "SmartButton", cat: "actions",
-        source: "comp/smart-button.js",
+        source: "comp/smart-button.js", optional: [["comp/tooltip.js", "ask: the question in a bubble (without it only the orange button)"]],
         samples: [
             { file: "02-comp-examples/smart-button.htm", title: "The default (the model page)" },
             { file: "02-comp-examples/smart-button-3-ozden.htm", title: "Dialogs (ozden)" },
@@ -480,9 +488,9 @@ CATALOG.COMPONENTS = [
     {
         key: "light-button", name: "LightButton", cat: "actions",
         source: "comp/light-button.js",
-        samples: [{ file: "02-comp-examples/light-button.htm", title: "The model page" }],
-        en: "A light button for the things that are many: a button in every card or row of a long list. It looks like SmartButton and takes its tones (white, cyan, orange... and the dark ones), but it is only a group with an icon and a label: its hover, its press and its keyboard ring are one CSS rule for the page, and a look is made once and shared. 150 are made in about 8 ms (150 SmartButtons: 13.5 ms). Style packages: light and dark. A single button stays a SmartButton.",
-        tr: "Çok sayıda olan şeyler için hafif düğme: uzun bir listenin her kartında ya da satırında bir düğme. SmartButton gibi görünür ve onun tonlarını alır (white, cyan, orange... ve koyuları), ama yalnız bir ikon ve bir yazı olan bir gruptur: fare üzerindeki, basılı ve klavye halkası görünüşü sayfa için tek bir CSS kuralıdır, bir görünüş bir kez yapılıp paylaşılır. 150 tanesi yaklaşık 8 ms'de yapılır (150 SmartButton: 13,5 ms). Stil paketleri: light ve dark. Tek bir düğme SmartButton olarak kalır.",
+        samples: [{ file: "02-comp-examples/light-button.htm", title: "The model page" }, { file: "02-comp-examples/minimal-themes.htm", title: "Minimal themes in color" }],
+        en: "A light button for the things that are many: a button in every card or row of a long list. It looks like SmartButton and takes its tones (white, cyan, orange... and the dark ones), but it is only a group with an icon and a label: its hover, its press and its keyboard ring are one CSS rule for the page, and a look is made once and shared. 150 are made in about 8 ms (150 SmartButtons: 13.5 ms). Style packages: light, dark, minimal and minimalDark (28 px, for the rows of a data app). A single button stays a SmartButton.",
+        tr: "Çok sayıda olan şeyler için hafif düğme: uzun bir listenin her kartında ya da satırında bir düğme. SmartButton gibi görünür ve onun tonlarını alır (white, cyan, orange... ve koyuları), ama yalnız bir ikon ve bir yazı olan bir gruptur: fare üzerindeki, basılı ve klavye halkası görünüşü sayfa için tek bir CSS kuralıdır, bir görünüş bir kez yapılıp paylaşılır. 150 tanesi yaklaşık 8 ms'de yapılır (150 SmartButton: 13,5 ms). Stil paketleri: light, dark, minimal ve minimalDark (28 px, veri uygulamalarının satırları için). Tek bir düğme SmartButton olarak kalır.",
     },
     {
         key: "smart-table", name: "SmartTable", cat: "data",

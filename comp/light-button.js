@@ -16,12 +16,16 @@ the line at the bottom, the same tones), but it is only a group with an icon and
 - WHEN: a button repeated many times. A single button (Save, a toolbar, a dialog) stays a SmartButton: it has the
   templates, the waiting clock, the two-click ask and the ripple.
 
-- Style packages: "light" (default: the ozden look of SmartButton) and "dark" (its ozdenDark). Select with styleName.
+- Style packages: "light" (default: the ozden look of SmartButton) and "dark" (its ozdenDark); "minimal" and
+  "minimalDark" (the minimal theme: 28 px high, a 13 px text, a 14 px icon, only a line that gets darker under the
+  mouse), "minimalDanger" and "minimalDangerDark" (a delete in it: give it an icon drawn in the danger color). Select
+  with styleName. The packages of MinimalAccent and MinimalThemes work too.
 - tone: "white", "cyan" (the main action), "orange" (a delete), "yellow", "green", "blue"; on a dark page "cyanDark",
-  "orangeDark", "yellowDark", "greenDark", "blueDark". "": the gray of the package. The colors of SmartButton.tones.
+  "orangeDark", "yellowDark", "greenDark", "blueDark"; the main action of the minimal packages: "ink", "inkDark". "":
+  the gray of the package. The colors of SmartButton.tones.
 - style: your own keys over the look (the keys of LightButton.styles.light: color, hoverColor, textColor, edgeColor,
-  bottomLine, round, fontSize, fontFamily, iconSize, iconOpacity, iconFilter, gap, padding, pressBrightness,
-  ringColor). Ex: style: { fontSize: 15, iconSize: 30, padding: 10 }
+  hoverEdgeColor, bottomLine, round, fontSize, fontFamily, iconSize, iconOpacity, iconFilter, gap, padding,
+  pressBrightness, pressScale, ringColor). Ex: style: { fontSize: 15, iconSize: 30, padding: 10 }
 - labelText "": an icon button (a square); give it an ariaLabel.
 - animated: 1 (default): pressed it goes in a little (0.15 s; not with prefers-reduced-motion). The color under the
   mouse changes with animated: 0 too.
@@ -32,6 +36,7 @@ USAGE:
 LightButton({ labelText: "Cable", iconFile: "assets/cable.png", onClick: function (self) { openItem(self.key); } });
 LightButton({ labelText: "Lamp", tone: "cyan", key: "lamp", style: { fontSize: 15, iconSize: 30 } });
 LightButton({ labelText: "", iconFile: "assets/plus.svg", ariaLabel: "Add", styleName: "dark" });
+LightButton({ labelText: "Edit", styleName: "minimal", key: "7" }); // in every row of a data app
 button.setLabelText("2 × Cable");
 button.setTone("green");
 button.setEnabled(0);
@@ -51,26 +56,29 @@ SPDX-License-Identifier: Apache-2.0
 const LightButtonDefaults = {
     key: "0", // Your name for this object: read it in a callback (self.key)
     width: "auto",
-    height: 44,
+    height: 44, // not given: the height of the package (minimal: 28)
     labelText: "",
     iconFile: "",
-    tone: "", // "white", "cyan", "orange", "yellow", "green", "blue", "cyanDark"... "": the gray of the package
+    tone: "", // "white", "cyan", "orange", "yellow", "green", "blue", "cyanDark"..., "ink" / "inkDark" (minimal). "": the gray of the package
     ariaLabel: "", // "": the labelText (an icon button needs it)
     enabled: 1,
     animated: 1, // 1: pressed it goes in a little
     onClick: function (self) { },
-    styleName: "light", // "light", "dark"
+    styleName: "light", // "light", "dark", "minimal", "minimalDark", "minimalDanger", "minimalDangerDark" or a name added to LightButton.styles
     style: {}, // Your own keys over the look (LightButton.styles.light lists them)
 };
 
 const LightButton = function (params = {}) {
 
+    LightButton.addCss();
+    const look = LightButton.getLook(params.styleName, params.tone, params.style);
+    // WHY before the defaults: a height of the package wins over the one of the defaults, not over the one of the page
+    if (params.height === undefined && look.height) params.height = look.height;
+
     // WHY no deep merge: the defaults are plain values; the look is made once for a styleName and a tone
     for (const key of Object.keys(LightButtonDefaults)) {
         if (params[key] === undefined) params[key] = LightButtonDefaults[key];
     }
-    LightButton.addCss();
-    const look = LightButton.getLook(params.styleName, params.tone, params.style);
     const isIconButton = !params.labelText;
 
     // GROUP: The button itself: the icon and the label stand in it
@@ -104,11 +112,16 @@ const LightButton = function (params = {}) {
         box.borderColor = isEnabled ? _l.edgeColor : _l.disabledEdgeColor;
         box.boxShadow = isEnabled ? _l.bottomLine : "none";
         box.elem.style.setProperty("--light-button-hover", _l.hoverColor);
+        box.elem.style.setProperty("--light-button-hover-edge", _l.hoverEdgeColor || _l.edgeColor);
         box.elem.style.setProperty("--light-button-press", "brightness(" + _l.pressBrightness + ")");
+        box.elem.style.setProperty("--light-button-press-scale", _l.pressScale);
         box.elem.style.setProperty("--light-button-ring", _l.ringColor);
         box.elem.classList.toggle("light-button-still", box.animated != 1);
         if (box.label) box.label.textColor = isEnabled ? _l.textColor : _l.disabledTextColor;
-        if (box.icon) box.icon.opacity = isEnabled ? _l.iconOpacity : _l.disabledIconOpacity;
+        if (box.icon) {
+            box.icon.opacity = isEnabled ? _l.iconOpacity : _l.disabledIconOpacity;
+            box.icon.css = { filter: _l.iconFilter };
+        }
         box.cursor = isEnabled ? "pointer" : "default";
         box.clickable = isEnabled ? 1 : 0;
         box.tabIndex = isEnabled ? 0 : -1;
@@ -117,7 +130,7 @@ const LightButton = function (params = {}) {
 
     const createIcon = function () {
         const _l = box.style;
-        box.icon = Icon({ width: _l.iconSize, height: _l.iconSize, css: { filter: _l.iconFilter } });
+        box.icon = Icon({ width: _l.iconSize, height: _l.iconSize });
         box.icon.load(box.iconFile);
     };
 
@@ -209,13 +222,13 @@ const LightButton = function (params = {}) {
 // *** STATIC FUNCTIONS:
 
 // The states of every light button, once for the page: under the mouse, pressed, the ring of the keyboard.
-// WHY !important on the color: basic.js writes the color of a button in its own style, and the state must win over it.
+// WHY !important on the colors: basic.js writes the colors of a button in its own style, and the state must win over it.
 LightButton.addCss = function () {
     basic.addCss("light-button-css",
-        ".light-button { transition: background-color 0.15s, transform 0.15s, filter 0.15s; }" +
-        ".light-button:hover { background-color: var(--light-button-hover) !important; }" +
-        ".light-button:active { transform: scale(0.94); filter: var(--light-button-press); }" +
-        ".light-button.light-button-still { transition: background-color 0.15s; }" +
+        ".light-button { transition: background-color 0.15s, border-color 0.15s, transform 0.15s, filter 0.15s; }" +
+        ".light-button:hover { background-color: var(--light-button-hover) !important; border-color: var(--light-button-hover-edge) !important; }" +
+        ".light-button:active { transform: scale(var(--light-button-press-scale)); filter: var(--light-button-press); }" +
+        ".light-button.light-button-still { transition: background-color 0.15s, border-color 0.15s; }" +
         ".light-button.light-button-still:active { transform: none; }" +
         ".light-button:focus { outline: none; }" +
         ".light-button:focus-visible { outline: 2px solid var(--light-button-ring); outline-offset: 2px; }" +
@@ -240,7 +253,13 @@ LightButton.getLook = function (styleName, tone, ownStyle = {}) {
     return ownLooks[lookKey];
 };
 
-// The keys of a tone: its colors; a dark tone has a light text and a white icon.
+// After a package or a tone got other values under its old name: the looks are made again for the next buttons.
+LightButton.forgetLooks = function () {
+    LightButton.looks = {};
+    LightButton.ownLooks = new WeakMap();
+};
+
+// The keys of a tone: its colors. An icon file is drawn dark: it turns white with a light text only.
 LightButton.getToneLook = function (tone) {
     if (!tone) return {};
     const colors = LightButton.tones[tone];
@@ -248,8 +267,17 @@ LightButton.getToneLook = function (tone) {
         console.warn("LightButton: tone not found: " + tone);
         return {};
     }
-    const toneLook = { color: colors.color, hoverColor: colors.hover, textColor: colors.text };
-    if (colors.text === LightButton.LIGHT_TEXT) toneLook.iconFilter = LightButton.WHITE_ICON;
+    const isLightText = (colors.text === LightButton.LIGHT_TEXT);
+    const toneLook = {
+        color: colors.color,
+        hoverColor: colors.hover,
+        textColor: colors.text,
+        iconFilter: isLightText ? LightButton.WHITE_ICON : "none",
+    };
+    if (colors.edge) {
+        toneLook.edgeColor = colors.edge;
+        toneLook.hoverEdgeColor = colors.hoverEdge || colors.edge;
+    }
     return toneLook;
 };
 
@@ -269,6 +297,9 @@ LightButton.tones = {
     yellowDark: { color: "#7B682F", hover: "#8C7633", text: LightButton.LIGHT_TEXT },
     greenDark: { color: "#46663A", hover: "#4D7440", text: LightButton.LIGHT_TEXT },
     blueDark: { color: "#335A6B", hover: "#38657A", text: LightButton.LIGHT_TEXT },
+    // The main action of the minimal packages; edge / hoverEdge: the edge in the color of the button
+    ink: { color: "#1F1F1F", hover: "#3A3A3A", text: LightButton.LIGHT_TEXT, edge: "#1F1F1F", hoverEdge: "#3A3A3A" },
+    inkDark: { color: "#EDEDEB", hover: "#FFFFFF", text: "#1A1A19", edge: "#EDEDEB", hoverEdge: "#FFFFFF" },
 };
 
 // *** STYLE PACKAGES: the ozden and ozdenDark looks of SmartButton
@@ -288,6 +319,7 @@ LightButton.styles = {
         gap: 8,
         padding: 16, // px at the left and the right
         pressBrightness: 0.92,
+        pressScale: 0.94,
         ringColor: "rgba(95, 158, 160, 0.6)",
         disabledColor: "#EBEBEA",
         disabledEdgeColor: Black(0.1),
@@ -309,6 +341,7 @@ LightButton.styles = {
         gap: 8,
         padding: 16,
         pressBrightness: 0.88,
+        pressScale: 0.94,
         ringColor: "rgba(101, 162, 147, 0.75)",
         disabledColor: "#232322",
         disabledEdgeColor: White(0.06),
@@ -316,3 +349,52 @@ LightButton.styles = {
         disabledIconOpacity: 0.25,
     },
 };
+
+// *** THE MINIMAL PACKAGES: the minimal templates of SmartButton (28 px, a line, no fill)
+// MinimalAccent makes the packages in a color of the page with the same functions.
+LightButton.createMinimalStyle = function (colors) {
+    return {
+        height: 28,
+        color: "transparent",
+        hoverColor: "transparent",
+        textColor: colors.text,
+        edgeColor: colors.line,
+        hoverEdgeColor: colors.lineHover,
+        bottomLine: "none",
+        round: 4,
+        fontSize: 13,
+        fontFamily: "opensans",
+        iconSize: 14,
+        iconOpacity: 1,
+        iconFilter: colors.iconFilter,
+        gap: 6,
+        padding: 10,
+        pressBrightness: 1,
+        pressScale: 0.97,
+        ringColor: colors.focus,
+        disabledColor: "transparent",
+        disabledEdgeColor: colors.disabledLine,
+        disabledTextColor: colors.disabledText,
+        disabledIconOpacity: 0.4,
+    };
+};
+
+// The colors of a delete: the text and the line in the red, the line half of it until the mouse is over it.
+LightButton.toDangerColors = function (colors) {
+    return Object.assign({}, colors, {
+        text: colors.danger, line: Alpha(colors.danger, 0.5), lineHover: colors.danger, iconFilter: "none",
+    });
+};
+
+LightButton.MINIMAL_COLORS = {
+    text: Black(0.85), line: Black(0.2), lineHover: Black(0.45), focus: "#3D8BD9", danger: "#C24A36",
+    disabledLine: Black(0.08), disabledText: Black(0.34), iconFilter: "none",
+};
+LightButton.MINIMAL_DARK_COLORS = {
+    text: White(0.88), line: White(0.18), lineHover: White(0.42), focus: "#7FB6DE", danger: "#FF9F93",
+    disabledLine: White(0.07), disabledText: White(0.35), iconFilter: LightButton.WHITE_ICON,
+};
+LightButton.styles.minimal = LightButton.createMinimalStyle(LightButton.MINIMAL_COLORS);
+LightButton.styles.minimalDark = LightButton.createMinimalStyle(LightButton.MINIMAL_DARK_COLORS);
+LightButton.styles.minimalDanger = LightButton.createMinimalStyle(LightButton.toDangerColors(LightButton.MINIMAL_COLORS));
+LightButton.styles.minimalDangerDark = LightButton.createMinimalStyle(LightButton.toDangerColors(LightButton.MINIMAL_DARK_COLORS));

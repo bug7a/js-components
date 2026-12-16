@@ -19,11 +19,11 @@ UI COMPONENT TEMPLATE
 VALUE: A number, or { value, color }
 
 USAGE:
-const graph = SparkLineBox({ title: "Sold Items", valueText: "1.3K", iconFile: "carrot.png", lineColor: "tomato" });
+const graph = SparkLineBox({ titleText: "Sold Items", valueText: "1.3K", iconFile: "carrot.png", lineColor: "tomato" });
 graph.addValue(24);
 graph.addValue(95, "red"); // Marked value: a red dot on the line
 graph.setValues([10, 20, 15]);
-SparkLineBox({ title: "CPU", maxValue: 100, minValue: 0, valueFormat: (value) => value + "%" });
+SparkLineBox({ titleText: "CPU", maxValue: 100, minValue: 0, valueFormat: (value) => value + "%" });
 
 Started Date: September 2026
 Webpage: https://bug7a.github.io/js-components/

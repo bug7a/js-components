@@ -18,7 +18,7 @@ A ROW OF A SETTINGS PAGE of a mobile app.
   keyboard). A click on a control in the row is the control's own (it does not call onClick).
 - titleColor: Ex: "orangered" for a row that deletes something.
 - SettingsRow.createSection(titleText, params): the band between the groups of rows (Ex: "APPEARANCE").
-- The rows go one under the other in a VGroup (in a box that scrolls: CLAUDE.md).
+- The rows go one under the other in a VGroup, or in a ScrollArea when they are taller than the window.
 
 USAGE:
 VGroup({ width: "100%", height: "auto", align: "left top", gap: 0 });

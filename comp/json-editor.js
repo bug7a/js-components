@@ -98,6 +98,7 @@ const JsonEditorDefaults = {
     showTitleBar: "auto", // "auto": when there is a title, a note or a table opened in a cell. 1: always
     showHint: 1, // The keys of the cells at the bottom
     showViewSwitch: 1, // Table | JSON and the copy of the JSON at the top right. 0: the page shows the text itself (a Text view of its own)
+    exactNumbers: 0, // 1: a number JavaScript keeps another way (0.123456789012345678, 9007199254740993) is not taken from a cell, a paste or the JSON view: the cell keeps its value, the status and the next getValue() say why (a page that saves the JSON of a database)
     pictureBase: "", // The address the relative pictures of the cells are read from. "": the page
     ariaLabel: "", // "": the titleText
     texts: {
@@ -163,6 +164,7 @@ const JsonEditorDefaults = {
         oneRowCopied: "A row was copied.",
         jsonCopied: "The JSON was copied.",
         notJson: "Not JSON: {error}",
+        inexactNumber: "JavaScript keeps {number} as {kept}: the table can not hold it exactly.",
         objectNeeded: "An object is needed: { ... }",
         listNeeded: "A list is needed: [ ... ]",
         noName: "A row has no name.",
@@ -212,6 +214,7 @@ const JsonEditorDefaults = {
             thumb: "#8A8A8A", // Behind a small picture: black and white icons both show on it
             scrollBar: Black(0.2),
             scrollBarHover: Black(0.35),
+            scrollBarGrip: "", // Three lines on the thumb under the mouse ("": none)
             placeholder: Black(0.38),
         },
         fontSize: 12,
@@ -220,6 +223,10 @@ const JsonEditorDefaults = {
         codeFontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace',
         rowHeight: 30,
         headHeight: 32,
+        scrollBarSize: 10,
+        // The clear room at each side of the thumb, or [toward the content, toward the edge] (scrollBarHoverInset: under the mouse)
+        scrollBarInset: 2,
+        scrollBarHoverInset: 2,
         popupShadow: "0 6px 18px rgba(0, 0, 0, 0.18)", // The field of a new name
         searchStyleName: "ozden", // The package of the search (SearchInput.styles)
         search: { // Over that package
@@ -320,6 +327,7 @@ const JsonEditor = function (params = {}) {
 
     // *** PUBLIC VARIABLES:
     box.errorText = ""; // Why the table can not make a value now (a name used twice...). "": it can
+    let refusedText = ""; // exactNumbers: why the last text of a cell was not taken (the next getValue() says it once)
     box.isChanged = 0; // 1: something was changed since the value was given (create, setValue)
     // NOTE: Default values are also public variables. (box.value, box.titleText, box.columns...)
     // NOTE: box.titleBar, box.titleRow, box.toolbar and box.footer take objects of the page: createIn(editor.footer, ...)
@@ -808,6 +816,28 @@ const JsonEditor = function (params = {}) {
         return text;
     };
 
+    // exactNumbers: the number of text that value would keep another way. "": none (or exactNumbers is off). WHY the text
+    // is read: the value holds the number rounded already
+    const inexactNumberIn = function (text, value) {
+        if (box.exactNumbers != 1) return "";
+        if (typeof value === "number") return (JsonEditor.isExactNumber(text.trim())) ? "" : text.trim();
+        if (value !== null && typeof value === "object") return JsonEditor.inexactNumberOf(text);
+        return "";
+    };
+
+    const inexactText = function (number) {
+        return textOf("inexactNumber", { number: number, kept: String(Number(number)) });
+    };
+
+    // true: the text is not taken (exactNumbers); the status says why, and the next getValue() too
+    const isRefused = function (text, value) {
+        const inexact = inexactNumberIn(text, value);
+        if (!inexact) return false;
+        refusedText = inexactText(inexact);
+        showStatus(refusedText);
+        return true;
+    };
+
     // *** THE WIDTHS OF THE COLUMNS: from what they hold; the free room goes to the columns that were not sized by hand.
 
     const measuredWidth = function (column) {
@@ -1233,8 +1263,10 @@ const JsonEditor = function (params = {}) {
         editing = null;
         editorBox.visible = 0;
         if (!row || !column || text === startText) return true;
+        const value = valueOfCellText(text, row, column);
+        if (isRefused(text, value)) return true;
         remember();
-        setCell(row, column.key, valueOfCellText(text, row, column));
+        setCell(row, column.key, value);
         level.sort = null;
         column.kindNow = kindOfColumn(column);
         drawHead();
@@ -1662,7 +1694,9 @@ const JsonEditor = function (params = {}) {
             const row = level.rows[rowIndex];
             line.forEach(function (text, cellIndex) {
                 const column = (isHeadOfNames) ? columnByKey(grid[0][cellIndex].trim()) : level.columns[firstColumn + cellIndex];
-                if (column) setCell(row, column.key, valueOfCellText(text, row, column));
+                if (!column) return;
+                const value = valueOfCellText(text, row, column);
+                if (!isRefused(text, value)) setCell(row, column.key, value);
             });
         });
         fitColumns();
@@ -1689,6 +1723,7 @@ const JsonEditor = function (params = {}) {
         }
         event.preventDefault();
         commitEdit();
+        if (pasted.list && isRefused(text, pasted.list)) return;
         if (pasted.list) pasteRows(pasted.list);
         else pasteGrid(pasted.grid);
     };
@@ -1740,6 +1775,8 @@ const JsonEditor = function (params = {}) {
         }
         const isRightShape = (level.isObject) ? JsonEditor.isPlain(data) : Array.isArray(data);
         if (!isRightShape) return { error: (level.isObject) ? box.texts.objectNeeded : box.texts.listNeeded };
+        const inexact = inexactNumberIn(text, data);
+        if (inexact) return { error: inexactText(inexact) };
         return { data: data };
     };
 
@@ -2246,6 +2283,12 @@ const JsonEditor = function (params = {}) {
     box.getValue = function () {
         commitEdit();
         if (isJsonView && !applyJsonText()) return null;
+        if (refusedText) {
+            // WHY once: a page that applies the value at once (Apply) must not drop the number without a word
+            box.errorText = refusedText;
+            refusedText = "";
+            return null;
+        }
         try {
             const value = readValue();
             box.errorText = "";
@@ -2266,6 +2309,7 @@ const JsonEditor = function (params = {}) {
         box.value = JsonEditor.rootValueOf(value);
         box.isChanged = 0;
         box.errorText = "";
+        refusedText = "";
         levels.length = 0;
         openLevel("", box.value, box.columns, null);
         showStatus("");
@@ -2284,6 +2328,12 @@ const JsonEditor = function (params = {}) {
         }
         if (!Array.isArray(data) && !JsonEditor.isPlain(data)) {
             box.errorText = box.texts.listNeeded;
+            showStatus(box.errorText);
+            return false;
+        }
+        const inexact = inexactNumberIn(text, data);
+        if (inexact) {
+            box.errorText = inexactText(inexact);
             showStatus(box.errorText);
             return false;
         }
@@ -2357,15 +2407,31 @@ const JsonEditor = function (params = {}) {
         " resize: none; background: transparent; color: var(--json-editor-text); caret-color: var(--json-editor-text);" +
         " font-family: inherit; line-height: 18px; pointer-events: auto; user-select: text; -webkit-user-select: text; }" +
         ".json-editor-field::placeholder { color: var(--json-editor-placeholder); }" +
-        ".json-editor-scroll::-webkit-scrollbar { width: 10px; height: 10px; }" +
-        ".json-editor-scroll::-webkit-scrollbar-thumb { background: var(--json-editor-bar); border-radius: 6px; border: 2px solid transparent; background-clip: padding-box; }" +
-        ".json-editor-scroll::-webkit-scrollbar-thumb:hover { background: var(--json-editor-bar-hover); border: 2px solid transparent; background-clip: padding-box; }" +
+        ".json-editor-scroll::-webkit-scrollbar { width: var(--json-editor-bar-size); height: var(--json-editor-bar-size); }" +
+        ".json-editor-scroll::-webkit-scrollbar-thumb { background-color: var(--json-editor-bar); border: 0 solid transparent;" +
+        " background-clip: padding-box; background-repeat: no-repeat; background-position: center; }" +
+        ".json-editor-scroll::-webkit-scrollbar-thumb:hover, .json-editor-scroll::-webkit-scrollbar-thumb:active { background-color: var(--json-editor-bar-hover); }" +
+        ".json-editor-scroll::-webkit-scrollbar-track:vertical { margin: var(--json-editor-bar-ends-v); }" +
+        ".json-editor-scroll::-webkit-scrollbar-thumb:vertical { border-width: var(--json-editor-bar-border-v); border-radius: var(--json-editor-bar-round-v); }" +
+        ".json-editor-scroll::-webkit-scrollbar-thumb:vertical:hover, .json-editor-scroll::-webkit-scrollbar-thumb:vertical:active { border-width: var(--json-editor-bar-hover-border-v); border-radius: var(--json-editor-bar-hover-round-v); background-image: var(--json-editor-bar-grip-v); }" +
+        ".json-editor-scroll::-webkit-scrollbar-track:horizontal { margin: var(--json-editor-bar-ends-h); }" +
+        ".json-editor-scroll::-webkit-scrollbar-thumb:horizontal { border-width: var(--json-editor-bar-border-h); border-radius: var(--json-editor-bar-round-h); }" +
+        ".json-editor-scroll::-webkit-scrollbar-thumb:horizontal:hover, .json-editor-scroll::-webkit-scrollbar-thumb:horizontal:active { border-width: var(--json-editor-bar-hover-border-h); border-radius: var(--json-editor-bar-hover-round-h); background-image: var(--json-editor-bar-grip-h); }" +
         ".json-editor-scroll::-webkit-scrollbar-corner { background: transparent; }" +
+        // WHY: Firefox knows no ::-webkit-scrollbar; basic.css hides the bar of a Box there, and this one is the editor's bar
+        "@supports not selector(::-webkit-scrollbar) { .json-editor-scroll { scrollbar-width: thin; scrollbar-color: var(--json-editor-bar) transparent; } }" +
         ".json-editor-color { position: absolute; width: 1px; height: 1px; padding: 0; margin: 0; border: 0; opacity: 0; pointer-events: none; }");
     box.elem.style.setProperty("--json-editor-text", C.text);
     box.elem.style.setProperty("--json-editor-placeholder", C.placeholder);
-    box.elem.style.setProperty("--json-editor-bar", C.scrollBar);
-    box.elem.style.setProperty("--json-editor-bar-hover", C.scrollBarHover);
+    const barVariables = JsonEditor.barVariables({
+        color: C.scrollBar,
+        hoverColor: C.scrollBarHover,
+        gripColor: C.scrollBarGrip,
+        size: _s.scrollBarSize,
+        inset: _s.scrollBarInset,
+        hoverInset: _s.scrollBarHoverInset,
+    });
+    Object.keys(barVariables).forEach(function (name) { box.elem.style.setProperty(name, barVariables[name]); });
 
     content.on("click", onContentClick);
     content.on("mousemove", onContentMove);
@@ -2704,6 +2770,42 @@ JsonEditor.jsonOrText = function (text) {
     } catch (error) {
         return text;
     }
+};
+
+// The first number of a JSON text (a number alone too) that a number of JavaScript keeps another way:
+// "0.123456789012345678" (0.12345678901234568), "9007199254740993", "1e400". "": none. The texts in it are left aside.
+JsonEditor.inexactNumberOf = function (text) {
+    const parts = String(text).split(/("(?:[^"\\]|\\.)*")/);
+    for (let index = 0; index < parts.length; index += 2) {
+        const numbers = parts[index].match(/-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g) || [];
+        const inexact = numbers.find(function (number) { return !JsonEditor.isExactNumber(number); });
+        if (inexact) return inexact;
+    }
+    return "";
+};
+
+// true: the number JavaScript reads from the text has the value of the text ("1.50" is 1.5, "0.1" is 0.1 as every
+// JSON reader keeps it); false: it loses digits, or it is no number written in decimals (Infinity, 0x10)
+JsonEditor.isExactNumber = function (text) {
+    const number = Number(text);
+    if (!Number.isFinite(number)) return false;
+    const decimal = JsonEditor.decimalOf(text);
+    return decimal !== "" && decimal === JsonEditor.decimalOf(String(number));
+};
+
+// A number written in decimals -> its sign, its digits without the zeros at their ends and the place of its point:
+// "-0012.500" and "-1.25e1" are both "-125e2". "": not such a number
+JsonEditor.decimalOf = function (text) {
+    const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(String(text).trim());
+    if (!match || (match[2] + (match[3] || "")) === "") return "";
+    const whole = match[2];
+    const all = whole + (match[3] || "");
+    const leadingZeros = all.length - all.replace(/^0+/, "").length;
+    const digits = all.slice(leadingZeros).replace(/0+$/, "");
+    if (!digits) return "0";
+    const point = whole.length + Number(match[4] || 0) - leadingZeros;
+    const sign = (match[1] === "-") ? "-" : "";
+    return sign + digits + "e" + point;
 };
 
 JsonEditor.numberOfText = function (text) {
@@ -3149,6 +3251,83 @@ JsonEditor.styles = {
 
 };
 
+// The three lines of a thumb under the mouse, as a CSS image: across a vertical bar (≡) or a horizontal one (|||); the
+// same lines as the grip of ScrollBar (half the thickness of the thumb, 1 px, 2 px apart). color "": none.
+JsonEditor.gripImage = function (color, thumbThickness, isVertical) {
+    if (!color) return "none";
+    const LINE_COUNT = 3;
+    const LINE_GAP = 2;
+    const lineLength = Math.max(3, Math.round(thumbThickness * 0.5));
+    const span = LINE_COUNT + (LINE_COUNT - 1) * LINE_GAP;
+    const width = isVertical ? lineLength : span;
+    const height = isVertical ? span : lineLength;
+    let lines = "";
+    for (let i = 0; i < LINE_COUNT; i++) {
+        const along = i * (1 + LINE_GAP);
+        const x = isVertical ? 0 : along;
+        const y = isVertical ? along : 0;
+        const lineWidth = isVertical ? lineLength : 1;
+        const lineHeight = isVertical ? 1 : lineLength;
+        lines += '<rect x="' + x + '" y="' + y + '" width="' + lineWidth + '" height="' + lineHeight + '" fill="' + color + '"/>';
+    }
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '">' + lines + '</svg>';
+    return 'url("data:image/svg+xml;utf8,' + encodeURIComponent(svg) + '")';
+};
+
+// The CSS of a thumb in its strip (the names of the variables of the bar): its borders are the clear room around it.
+// inset: the room at both sides, or [toward the text, toward the edge of the box]: the thumb stands at the edge then, its
+// ends stay away from the ends of the strip and its corners are round, as the bar of ScrollBar.
+JsonEditor.thumbCss = function (size, inset, isVertical) {
+    if (!Array.isArray(inset)) return { border: inset + "px", round: "6px", ends: "0px" };
+    const MAX_ROUND = 3;
+    const ENDS_ROOM = 6; // px from an end of the strip to the thumb
+    const [inner, outer] = inset;
+    const round = Math.min(MAX_ROUND, (size - inner - outer) / 2);
+    const px = (...values) => values.map((value) => value + "px").join(" ");
+    const endsRoom = px(ENDS_ROOM - outer);
+    // WHY the border added to each corner: a corner of the fill is the one of the border box less the border beside it
+    const nearText = px(round + inner);
+    const nearEdge = px(round + outer);
+    if (isVertical) {
+        return {
+            border: px(outer, outer, outer, inner),
+            round: [nearText, nearEdge, nearEdge, nearText].join(" ") + " / " + nearEdge,
+            ends: endsRoom + " 0px",
+        };
+    }
+    return {
+        border: px(inner, outer, outer, outer),
+        round: nearEdge + " / " + [nearText, nearText, nearEdge, nearEdge].join(" "),
+        ends: "0px " + endsRoom,
+    };
+};
+
+// The thickness of a thumb: the strip less the room at its sides.
+JsonEditor.thumbThickness = function (size, inset) {
+    return Array.isArray(inset) ? size - inset[0] - inset[1] : size - inset * 2;
+};
+
+// The variables of the bar: { "--json-editor-bar-border-v": "2px"... }
+JsonEditor.barVariables = function (bar) {
+    const variables = {
+        "--json-editor-bar": bar.color,
+        "--json-editor-bar-hover": bar.hoverColor,
+        "--json-editor-bar-size": bar.size + "px",
+    };
+    [1, 0].forEach(function (isVertical) {
+        const axis = isVertical ? "v" : "h";
+        const thumb = JsonEditor.thumbCss(bar.size, bar.inset, isVertical);
+        const hoverThumb = JsonEditor.thumbCss(bar.size, bar.hoverInset, isVertical);
+        variables["--json-editor-bar-border-" + axis] = thumb.border;
+        variables["--json-editor-bar-round-" + axis] = thumb.round;
+        variables["--json-editor-bar-ends-" + axis] = thumb.ends;
+        variables["--json-editor-bar-hover-border-" + axis] = hoverThumb.border;
+        variables["--json-editor-bar-hover-round-" + axis] = hoverThumb.round;
+        variables["--json-editor-bar-grip-" + axis] = JsonEditor.gripImage(bar.gripColor, JsonEditor.thumbThickness(bar.size, bar.hoverInset), isVertical);
+    });
+    return variables;
+};
+
 // The minimal theme (_designs/minimal-theme.htm), as SmartTable "minimal": small (28 px rows, a 13 px text) on the ground of
 // the window with a line around it: thin lines between the rows and none between the columns, soft titles over a line, a
 // faint row under the mouse, buttons of lines (Apply is the only filled one: ink), the minimal search and menus.
@@ -3187,12 +3366,18 @@ JsonEditor.createMinimalStyle = function (colors) {
             thumb: "#8A8A8A",
             scrollBar: colors.scrollBar,
             scrollBarHover: colors.scrollBarHover,
+            scrollBarGrip: colors.ground,
             placeholder: colors.faintText,
         },
         fontSize: 13,
         headFontSize: 12,
         rowHeight: 28,
         headHeight: 30,
+        // WHY: the bar of ScrollArea ("minimal"), easy to grab with a mouse: a thumb of 3 px, 2 px from the edge, in a
+        //      strip of 12 px that all takes the mouse; 10 px with three lines under it
+        scrollBarSize: 12,
+        scrollBarInset: [7, 2],
+        scrollBarHoverInset: [0, 2],
         popupShadow: "none",
         searchStyleName: colors.minimalName,
         // WHY every key: the keys of the default search (made for its ozden package) would be over the minimal package too.
@@ -3217,12 +3402,12 @@ JsonEditor.createMinimalStyle = function (colors) {
 JsonEditor.MINIMAL_COLORS = {
     ground: "#FFFFFF", text: Black(0.85), softText: Black(0.55), faintText: Black(0.54), line: Black(0.2), lineHover: Black(0.45),
     edge: Black(0.45), track: Black(0.08), hover: "#F7F7F7", selected: "#F0F0F0", ink: "#1F1F1F", inkHover: "#3A3A3A",
-    onInk: "#FFFFFF", focus: "#3D8BD9", scrollBar: Black(0.2), scrollBarHover: Black(0.35), cover: Black(0.3), minimalName: "minimal",
+    onInk: "#FFFFFF", focus: "#3D8BD9", scrollBar: Alpha("#373836", 0.4), scrollBarHover: Alpha("#373836", 0.9), cover: Black(0.3), minimalName: "minimal",
 };
 JsonEditor.styles.minimal = JsonEditor.createMinimalStyle(JsonEditor.MINIMAL_COLORS);
 JsonEditor.MINIMAL_DARK_COLORS = {
     ground: "#1A1A19", text: White(0.88), softText: White(0.55), faintText: White(0.48), line: White(0.18), lineHover: White(0.42),
     edge: White(0.42), track: White(0.08), hover: "#232322", selected: "#2C2C2B", ink: "#EDEDEB", inkHover: "#FFFFFF",
-    onInk: "#1A1A19", focus: "#7FB6DE", scrollBar: White(0.22), scrollBarHover: White(0.35), cover: Black(0.6), minimalName: "minimalDark",
+    onInk: "#1A1A19", focus: "#7FB6DE", scrollBar: Alpha("#CFCFCD", 0.4), scrollBarHover: Alpha("#CFCFCD", 0.9), cover: Black(0.6), minimalName: "minimalDark",
 };
 JsonEditor.styles.minimalDark = JsonEditor.createMinimalStyle(JsonEditor.MINIMAL_DARK_COLORS);

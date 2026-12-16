@@ -225,6 +225,9 @@ const GraphBoxDefaults = {
             cellPadding: 8,
             headFontFamily: "opensans-bold",
         },
+        // The params of ScrollBar (basic/scroll-bar.js) of the legend and the table. Its colors are those of the theme:
+        // scrollBarColor (without it: mutedTextColor) and scrollBarGripColor.
+        scrollBar: { showDots: 0 },
         tooltip: {
             fontSize: 12,
             round: 6,
@@ -296,6 +299,7 @@ const GraphBox = function (params = {}) {
     let addedValueShift = null; // A number: addValue() is waiting to be drawn; so many old values went out at the left.
     let isTooltipShown = 0;
     let cancelTooltipHide = null;
+    let tooltipFade = null; // animated: the fade in or out of the tooltip (Web Animations)
 
     // *** PUBLIC VARIABLES:
     // [var] { labels, datasets } A copy of the data of the page. After a change: box.update()
@@ -2434,16 +2438,29 @@ const GraphBox = function (params = {}) {
 
     };
 
-    // It comes where it must be and fades in: it does not fly from where it was the last time.
-    // WHY setMotion: hideTooltip() gave it its shorter fade. WHY isTooltipShown: a hide before the fade starts wins.
+    const stopTooltipFade = function () {
+        if (!tooltipFade) return;
+        tooltipFade.cancel();
+        tooltipFade = null;
+    };
+
+    // animated: the tooltip takes its opacity at once, and the fade shows the way there from fromOpacity.
+    // WHY its own motion (Web Animations), not setMotion(): it fades out faster than it fades in, so the time is chosen
+    //     at the change.
+    const fadeTooltip = function (fromOpacity, toOpacity, seconds) {
+        stopTooltipFade();
+        box.tooltip.opacity = toOpacity;
+        const keyframes = { opacity: [String(fromOpacity), String(toOpacity)] };
+        tooltipFade = box.tooltip.elem.animate(keyframes, { duration: seconds * 1000, easing: MOTION_EASE });
+    };
+
+    // It comes where it must be and fades in from nothing: it does not fly from where it was the last time.
+    // WHY setMotion() here: setAnimated() can turn the motion on at any time; its transform follows the mouse.
     const fadeInTooltip = function () {
-        box.tooltip.setMotion(toMotionText("transform") + ", " + toMotionText("opacity"));
+        box.tooltip.setMotion(toMotionText("transform"));
         box.tooltip.dontMotion();
-        box.tooltip.opacity = 0;
         placeTooltip();
-        box.tooltip.withMotion(function (self) {
-            if (isTooltipShown) self.opacity = 1;
-        });
+        fadeTooltip(0, 1, MOTION_TIME);
     };
 
     const hideTooltip = function () {
@@ -2456,9 +2473,8 @@ const GraphBox = function (params = {}) {
             return;
         }
 
-        // WHY setMotionNow: the shown look is drawn, so the shorter fade starts now (setMotion() would wait)
-        box.tooltip.setMotionNow(toMotionText("opacity", TOOLTIP_CLOSE_TIME));
-        box.tooltip.opacity = 0;
+        const seenOpacity = getComputedStyle(box.tooltip.elem).opacity;
+        fadeTooltip(seenOpacity, 0, TOOLTIP_CLOSE_TIME);
         cancelTooltipHide = box.after(TOOLTIP_CLOSE_TIME * 1000, function () {
             cancelTooltipHide = null;
             box.tooltip.visible = 0;
@@ -2770,16 +2786,22 @@ const GraphBox = function (params = {}) {
             keepBar(bar);
             paintScrollBar(bar);
         };
-        return ScrollBar.whenNeeded(scrollableBox, { params: { showDots: 0 }, onCreate: onCreate });
+        return ScrollBar.whenNeeded(scrollableBox, { params: _s.scrollBar, onCreate: onCreate });
     };
 
-    // The muted text color of the theme: a dark bar on a light chart, a light one on a dark chart
+    // A dark bar on a light chart, a light one on a dark chart
     const paintScrollBar = function (bar) {
         if (!bar || !colors) return;
-        bar.bar_color = colors.mutedTextColor;
-        bar.bar_mouseOverColor = colors.mutedTextColor;
-        bar.boxScrollBarTop.color = colors.mutedTextColor;
-        bar.boxScrollBarLeft.color = colors.mutedTextColor;
+        const barColor = colors.scrollBarColor || colors.mutedTextColor;
+        bar.bar_color = barColor;
+        bar.bar_mouseOverColor = barColor;
+        bar.boxScrollBarTop.color = barColor;
+        bar.boxScrollBarLeft.color = barColor;
+        if (colors.scrollBarGripColor) bar.bar_gripColor = colors.scrollBarGripColor;
+        // WHY: the lines keep the color they were drawn with; a new theme draws them again
+        [bar.gripTop, bar.gripLeft].forEach(function (grip) {
+            if (grip) grip.drawnRatio = 0;
+        });
     };
 
     // THE TABLE:
@@ -3377,7 +3399,8 @@ const GraphBox = function (params = {}) {
     box.setAnimated = function (value) {
         box.animated = (basic.isOn(value)) ? 1 : 0;
         if (box.animated == 1) return;
-        // WHY: The tooltip goes back to left and top, with no transform and no transition.
+        // WHY: The tooltip goes back to left and top, with no transform and no motion.
+        stopTooltipFade();
         box.tooltip.setMotion("");
         box.tooltip.dontMotion();
         box.tooltip.css = { transform: "" };
@@ -3624,6 +3647,7 @@ GraphBox.MINIMAL_SHAPES = {
     line: { width: 1.5, pointRadius: 3, pointRing: 1.5 },
     pie: { centerFontSize: 20 },
     table: { fontSize: 11, rowHeight: 24 },
+    scrollBar: { bar_width: 3, bar_mouseOverWidth: 10, bar_wideHitArea: 1, showGrip: 1, showDots: 0 }, // as ScrollArea "minimal"
     tooltip: { fontSize: 11, round: 4, padding: [8, 6], shadow: "none" },
 };
 GraphBox.THEMES.minimal = {
@@ -3641,6 +3665,8 @@ GraphBox.THEMES.minimal = {
     tooltipColor: "#1F1F1F",
     tooltipTextColor: "#FFFFFF",
     tooltipMutedColor: White(0.65),
+    scrollBarColor: "#373836",
+    scrollBarGripColor: "#FFFFFF",
     colors: GraphBox.THEMES.light.colors,
     style: GraphBox.MINIMAL_SHAPES,
 };
@@ -3659,6 +3685,8 @@ GraphBox.THEMES.minimalDark = {
     tooltipColor: "#EDEDEB",
     tooltipTextColor: "#1A1A19",
     tooltipMutedColor: Black(0.6),
+    scrollBarColor: "#CFCFCD",
+    scrollBarGripColor: "#1A1A19",
     colors: GraphBox.THEMES.dark.colors,
     style: GraphBox.MINIMAL_SHAPES,
 };

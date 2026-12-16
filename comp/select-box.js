@@ -8,6 +8,8 @@ UI COMPONENT TEMPLATE
 - A dropdown select: a field that opens a list (popup) under or above it.
 - Single or multiple selection (multiple: 1). "Select all" and "Clear" for multiple.
 - Search in the list (searchable: "auto" -> when there are more than 8 options). Matches are highlighted.
+- The page searches (onSearch(self, text): a server, a list too big to give): it is called when the list opens and
+  when its search text changes, and the page gives the matches with setOptions() (the box does not search them again).
 - The search box is a SearchInput (comp/search-input.js, with its clear button) when that file is loaded
   before this one (useSearchInput: 1). Its look: style.searchInput (the params of SearchInput). Without it the
   search box is an own input (its look: style.search).
@@ -120,6 +122,7 @@ const SelectBoxDefaults = {
     onChange: function (self) { }, // self.value, self.getSelectedOptions()
     onOpen: function (self) { },
     onClose: function (self) { },
+    onSearch: null, // function (self, text) { } The page searches (a server, a big list): called when the list opens and when its search text changes; the box shows self.options as they are (no search of its own) and the page gives the matches with setOptions(). Searchable then.
     styleName: "light", // "light" ("classic": its old name), "dark", "ozden", "ozdenDark", "minimal", "minimalDark" or a name added to SelectBox.styles
     style: { // Light style package (default)
         field: {
@@ -323,6 +326,7 @@ const SelectBox = function (params = {}) {
     let searchText = "";
     let rows = []; // Drawn option rows: [{ row, option }]
     let activeIndex = -1; // Index in rows
+    let isPanelAbove = 0; // 1: the open panel is above the field (no room under it)
     const scale = box.scale; // The px of the code below are multiplied by it, like the style.
     const PANEL_GAP = 6 * scale; // px between the field and the panel
     const SCREEN_MARGIN = 8 * scale; // px: the panel stays this far from the edges of the page
@@ -365,7 +369,9 @@ const SelectBox = function (params = {}) {
         return box.multiple == 1;
     };
 
+    // (onSearch: the page searches, so the box is searchable whatever its options are)
     const isSearchable = function () {
+        if (typeof box.onSearch === "function") return 1;
         if (box.searchable === "auto") return box.options.length > box.autoSearchCount;
         return box.searchable == 1;
     };
@@ -415,7 +421,8 @@ const SelectBox = function (params = {}) {
 
     const getFilteredOptions = function () {
         const text = searchText.trim().toLocaleLowerCase();
-        if (!text) return box.options;
+        // WHY: with onSearch the options are the matches the page found
+        if (!text || typeof box.onSearch === "function") return box.options;
         return box.options.filter(function (option) {
             return (option.label + " " + option.description + " " + option.group).toLocaleLowerCase().includes(text);
         });
@@ -684,7 +691,8 @@ const SelectBox = function (params = {}) {
     const renderItemList = function () {
         if (!box.itemList) createItemList();
         syncListSelection(); // WHY: Also the cursors: the ItemList gives a hand only to a row that can be chosen.
-        box.itemList.search(searchText);
+        // (onSearch: the rows are the matches the page found)
+        box.itemList.search((typeof box.onSearch === "function") ? "" : searchText);
         rows = [];
         box.itemList.forEach(function (item, row) {
             if (row.visible == 1) rows.push({ row: row, option: item.option });
@@ -951,6 +959,7 @@ const SelectBox = function (params = {}) {
 
     const positionPanel = function () {
 
+        isPanelAbove = 0;
         const rect = box.elem.getBoundingClientRect();
         const width = Math.max(withPageZoom(rect.width), box.panelMinWidth);
 
@@ -972,22 +981,39 @@ const SelectBox = function (params = {}) {
         const below = page.height - withPageZoom(rect.bottom) - PANEL_GAP - SCREEN_MARGIN;
         const above = withPageZoom(rect.top) - PANEL_GAP - SCREEN_MARGIN;
 
-        let top = withPageZoom(rect.bottom) + PANEL_GAP;
-        if (panelHeight > below && above > below) {
-            // Open above. Make the list shorter if there is not enough space.
-            const extra = panelHeight - above;
-            if (extra > 0) shortenList(extra);
-            top = withPageZoom(rect.top) - box.panel.elem.offsetHeight - PANEL_GAP;
-        } else if (panelHeight > below) {
-            shortenList(panelHeight - below);
-        }
-
         let left = withPageZoom(rect.left);
         left = Math.max(SCREEN_MARGIN, Math.min(left, page.width - width - SCREEN_MARGIN));
-
         box.panel.left = left;
-        box.panel.top = Math.max(SCREEN_MARGIN, top);
 
+        isPanelAbove = (panelHeight > below && above > below) ? 1 : 0;
+        if (isPanelAbove) {
+            placePanelAbove(rect);
+            return;
+        }
+        if (panelHeight > below) shortenList(panelHeight - below);
+        box.panel.top = Math.max(SCREEN_MARGIN, withPageZoom(rect.bottom) + PANEL_GAP);
+
+    };
+
+    // The bottom of the panel at the field; the list is made shorter when there is not enough space.
+    const placePanelAbove = function (rect) {
+        const above = withPageZoom(rect.top) - PANEL_GAP - SCREEN_MARGIN;
+        const extra = box.panel.elem.offsetHeight - above;
+        if (extra > 0) shortenList(extra);
+        const top = withPageZoom(rect.top) - box.panel.elem.offsetHeight - PANEL_GAP;
+        box.panel.top = Math.max(SCREEN_MARGIN, top);
+    };
+
+    // New options while the list is open (onSearch: the matches come after it opened): the panel stays in the page.
+    // WHY a panel above its field stays there: it would jump to the other side with every text of a search.
+    const refitPanel = function () {
+        if (isPanelAbove) {
+            box.list.css.maxHeight = box.panelMaxHeight + "px";
+            placePanelAbove(box.elem.getBoundingClientRect());
+        } else {
+            positionPanel();
+        }
+        refreshScrollBar();
     };
 
     // style.panel.coverField: the panel opens over the field: from its top down to the bottom of the page, or
@@ -1205,6 +1231,7 @@ const SelectBox = function (params = {}) {
         searchText = box.searchInput.text;
         renderList();
         box.list.elem.scrollTop = 0;
+        if (typeof box.onSearch === "function") box.onSearch(box, searchText);
     };
 
     // *** PUBLIC FUNCTIONS:
@@ -1243,6 +1270,7 @@ const SelectBox = function (params = {}) {
 
         updateField();
         box.onOpen(box);
+        if (typeof box.onSearch === "function") box.onSearch(box, searchText);
 
     };
 
@@ -1294,7 +1322,10 @@ const SelectBox = function (params = {}) {
         box.value = normalizeValue(box.value);
         if (box.itemList) fillItemList();
         updateField();
-        if (isOpen) renderList();
+        if (isOpen) {
+            renderList();
+            refitPanel();
+        }
         if (!silent && JSON.stringify(box.value) != oldValue) box.onChange(box);
     };
 
@@ -1858,16 +1889,25 @@ SelectBox.createMinimalStyle = function (colors) {
             footerButton: { fontSize: 12, textColor: colors.ink },
             divider: { color: colors.line },
             itemListStyleName: colors.itemListStyleName,
+            // createItemView: the rows are the ones of this package (option, optionActive, optionSelected), not gray ones.
+            itemList: {
+                list: { gap: 2 },
+                row: { padding: [8, 4], gap: 8, border: 1, borderColor: "transparent", round: 3 },
+                hover: { color: "transparent", borderColor: colors.lineHover },
+                selected: { color: "transparent", borderColor: colors.ink },
+                check: { color: colors.ink, iconColor: colors.onInk, borderColor: colors.edge },
+            },
+            scrollBar: { bar_color: colors.scrollBar, bar_mouseOverColor: colors.scrollBar, bar_width: 3, bar_mouseOverWidth: 10, bar_wideHitArea: 1, showGrip: 1, bar_gripColor: colors.ground, showDots: 0, neverHide: 1 },
         },
     };
 };
 SelectBox.MINIMAL_COLORS = {
     ground: "#FFFFFF", text: Black(0.85), softText: Black(0.55), faintText: Black(0.54),
-    line: Black(0.2), lineHover: Black(0.45), edge: Black(0.45), edgeHover: Black(0.65), ink: "#1F1F1F", onInk: "#FFFFFF", searchStyleName: "minimal", itemListStyleName: "minimal",
+    line: Black(0.2), lineHover: Black(0.45), edge: Black(0.45), edgeHover: Black(0.65), ink: "#1F1F1F", onInk: "#FFFFFF", searchStyleName: "minimal", itemListStyleName: "minimal", scrollBar: "#373836",
 };
 SelectBox.styles.minimal = SelectBox.createMinimalStyle(SelectBox.MINIMAL_COLORS);
 SelectBox.MINIMAL_DARK_COLORS = {
     ground: "#1A1A19", text: White(0.88), softText: White(0.55), faintText: White(0.48),
-    line: White(0.18), lineHover: White(0.42), edge: White(0.42), edgeHover: White(0.62), ink: "#EDEDEB", onInk: "#1A1A19", searchStyleName: "minimalDark", itemListStyleName: "minimalDark",
+    line: White(0.18), lineHover: White(0.42), edge: White(0.42), edgeHover: White(0.62), ink: "#EDEDEB", onInk: "#1A1A19", searchStyleName: "minimalDark", itemListStyleName: "minimalDark", scrollBar: "#CFCFCD",
 };
 SelectBox.styles.minimalDark = SelectBox.createMinimalStyle(SelectBox.MINIMAL_DARK_COLORS);

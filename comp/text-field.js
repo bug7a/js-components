@@ -2,7 +2,7 @@
 
 /*
 
-TextField - v26.11
+TextField - v26.12
 
 UI COMPONENT TEMPLATE
 - You can customize, this template code as you need:
@@ -45,7 +45,7 @@ SPDX-License-Identifier: Apache-2.0
 
 - input.setRequired(1);                   // Mark as required
 
-- input.setMaxLength(40);                 // The most letters of the value
+- input.setMaxLength(40);                 // The most letters of the value (0: no limit)
 
 - input.setWarningText("Warning text");  // Set invalid input warning
 
@@ -110,7 +110,7 @@ const TextFieldDefaults = {
     titleText: "INPUT NAME",
     placeholder: "input value",
     value: "",
-    maxLength: 30,
+    maxLength: 30, // 0: no limit (as TextAreaField)
     showDescription: 0,
     descriptionText: "",
     allowHtml: 0, // 1: titleText, descriptionText and unitText are HTML (only for your own texts)
@@ -390,7 +390,8 @@ const TextField = function(params = {}) {
     // Sets the maximum number of characters allowed in the input
     box.setMaxLength = function(count) {
         box.maxLength = count;
-        box.input.inputElement.maxLength = count;
+        // WHY the prop of Input: 0 is no limit there (maxLength 0 on the element let nothing be typed)
+        box.input.maxLength = count;
     };
 
     // Sets the placeholder text for the input field
@@ -588,7 +589,7 @@ const TextField = function(params = {}) {
                 that.inputElement.style.padding = "0px 0px";
                 that.inputElement.placeholder = box.placeholder;
                 box.applyTextColors(that.inputElement);
-                that.inputElement.maxLength = box.maxLength;
+                that.maxLength = box.maxLength;
                 that.inputElement.setAttribute("aria-label", box.titleText);
             } else {
                 box.inputBox = Box({
@@ -991,16 +992,16 @@ TextField.createMinimalStyle = function (colors) {
         invertIconColor: colors.invertIcons,
         unitStyle: { padding: [6, 1], color: "transparent", textColor: colors.softText, round: 4, fontSize: 11 },
         // TextAreaField: a thin scroll bar in the color of the text, with no dots
-        scrollBarStyle: { bar_color: colors.scrollBar, bar_mouseOverColor: colors.scrollBar, bar_width: 3, bar_mouseOverWidth: 4, bar_opacity: 0.45, bar_mouseOverOpacity: 0.9, bar_padding: 2, showDots: 0 },
+        scrollBarStyle: { bar_color: colors.scrollBar, bar_mouseOverColor: colors.scrollBar, bar_width: 3, bar_mouseOverWidth: 10, bar_wideHitArea: 1, showGrip: 1, bar_gripColor: colors.scrollBarGrip, showDots: 0, bar_round: 3, bar_padding: 2 },
     };
 };
 TextField.MINIMAL_COLORS = {
     ground: "#FFFFFF", text: Black(0.85), softText: Black(0.55), faintText: Black(0.54), line: Black(0.2),
-    lineHover: Black(0.45), edge: Black(0.45), edgeHover: Black(0.65), ink: "#1F1F1F", danger: "#C24A36", colorScheme: "", invertIcons: 0, scrollBar: "#373836",
+    lineHover: Black(0.45), edge: Black(0.45), edgeHover: Black(0.65), ink: "#1F1F1F", danger: "#C24A36", colorScheme: "", invertIcons: 0, scrollBar: "#373836", scrollBarGrip: "#FFFFFF",
 };
 TextField.styles.minimal = TextField.createMinimalStyle(TextField.MINIMAL_COLORS);
 TextField.MINIMAL_DARK_COLORS = {
     ground: "#1A1A19", text: White(0.88), softText: White(0.55), faintText: White(0.48), line: White(0.18),
-    lineHover: White(0.42), edge: White(0.42), edgeHover: White(0.62), ink: "#EDEDEB", danger: "#FF9F93", colorScheme: "dark", invertIcons: 1, scrollBar: "#CFCFCD",
+    lineHover: White(0.42), edge: White(0.42), edgeHover: White(0.62), ink: "#EDEDEB", danger: "#FF9F93", colorScheme: "dark", invertIcons: 1, scrollBar: "#CFCFCD", scrollBarGrip: "#1A1A19",
 };
 TextField.styles.minimalDark = TextField.createMinimalStyle(TextField.MINIMAL_DARK_COLORS);
