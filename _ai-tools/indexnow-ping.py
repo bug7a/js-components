@@ -114,6 +114,9 @@ def main():
     parser.add_argument("--dry-run", action="store_true", help="print, do not send")
     parser.add_argument("--only", help="only the addresses of this site (Ex: ozden-db for https://bug7a.github.io/ozden-db/)")
     args = parser.parse_args()
+    # WHY: with --only or --dry-run alone it sent nothing and said nothing, which reads as a site with no pages.
+    if not (args.since or args.all or args.check):
+        parser.error("give --since YYYY-MM-DD, --all or --check (--only and --dry-run go with --since or --all)")
 
     sitemaps = sitemap_urls()
     failed = False
