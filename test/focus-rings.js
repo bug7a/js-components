@@ -1,7 +1,8 @@
 /* Bismillah */
 
 /*
-FOCUS RINGS: does a click of the mouse leave a ring that is for the keyboard?
+FOCUS RINGS: does a click of the mouse leave a ring that is for the keyboard? And (--keyboard) does the keyboard show
+where it is?
 
 A ring (or a line) that shows where the keys go must not show after a click (:focus-visible is false then). Every
 object of a page that takes the focus is clicked with the mouse; then the look of the focused object (its outline,
@@ -11,6 +12,7 @@ textbox, searchbox, combobox and spinbutton): there a click shows where the typi
 
     node test/focus-rings.js                          every sample
     node test/focus-rings.js tabs.htm tree-view.htm   these pages (of 02-comp-examples, or a path from the root)
+    node test/focus-rings.js --keyboard [pages]       the real Tab key goes through the pages (see below)
 
 First it checks itself on a page of its own: a box that draws a ring at every focus and a box with the ring of
 basic.js (setFocusRing). When it does not find the first one, or finds the second one, it stops (exit code 2).
@@ -21,7 +23,17 @@ The results:
              when a page gives it a color (draw it for :focus-visible only)
     RING     a mark after a click: the object, the property, before -> after. The exit code is 1.
 
-It clicks, nothing else: the ring of the keyboard itself (Tab) is not measured.
+--keyboard (test/_keyboard-rings.js): Tab is pressed until the round of the page is over; at each kind of object (its
+component, look, tone, role and state) the picture with the focus is compared with the one without it. The contrast is
+the one of the same pixels with and without the focus, as the 40th strongest pixel has it. A line for each object that
+is not SHOWN, and at the end one for each component and look:
+    SHOWN    a mark of at least 40 px with a contrast of about 3 : 1
+    CUT      the outline does not show at one or more sides (a group clips it, a child is over it)
+    WEAK     there is a mark, with less contrast
+    NONE     nothing is seen to change (the caret of a text field is not counted)
+It measures what Tab reaches when a page opens: not what the arrow keys reach in a list, nor a menu or a dialog that is
+closed. The exit code is 1 when something is not SHOWN.
+
 It needs Chrome and puppeteer-core (npm install puppeteer-core; CHROME_PATH for another place of Chrome).
 WHY three tabs side by side: each check compares a tab with itself (before and after blur), so the tabs do not
 disturb it (as they disturb the pictures of compare-pages). When another tool with Chrome runs at the same time
@@ -31,6 +43,7 @@ disturb it (as they disturb the pictures of compare-pages). When another tool wi
 "use strict";
 
 const chrome = require("./_chrome.js");
+const keyboardRings = require("./_keyboard-rings.js");
 const { listSamples, toPagePath, sleep } = chrome;
 
 const SELF_CHECK_PATH = "/__self-check__.htm"; // the page of the self check, made by the server
@@ -250,12 +263,13 @@ const runSelfCheck = async function (browser, port) {
 };
 
 // Its own pages for each tab: the 1st, 4th... page to the first tab, the 2nd, 5th... to the second one
-const checkPagesInTabs = async function (browser, port, pages) {
+// check: what is done with a page (the clicks of this file, or the Tab key of _keyboard-rings.js)
+const checkPagesInTabs = async function (browser, port, pages, check) {
     const results = new Array(pages.length);
     const runTab = async function (tabIndex) {
         for (let index = tabIndex; index < pages.length; index += TABS) {
-            results[index] = await checkPage(browser, port, pages[index]);
-            printResult(results[index]);
+            results[index] = await check.checkPage(browser, port, pages[index]);
+            check.printResult(results[index]);
         }
     };
     const tabs = [];
@@ -272,24 +286,36 @@ const printTotals = function (results) {
         " (" + clicked + " clicked, " + focused + " focused)");
 };
 
+const hasNoRing = function (results) {
+    return results.every(function (result) { return getStatus(result) !== "RING"; });
+};
+
+const CLICK_CHECK = { runSelfCheck: runSelfCheck, checkPage: checkPage, printResult: printResult, printTotals: printTotals, isGood: hasNoRing };
+const KEYBOARD_CHECK = Object.assign({ isGood: keyboardRings.isAllShown }, keyboardRings);
+
 const main = async function () {
     const args = process.argv.slice(2);
     if (args.includes("--help") || args.includes("-h")) {
         console.log(chrome.helpText(__filename));
         return 0;
     }
-    const pages = (args.length > 0) ? args.map(toPagePath) : listSamples();
+    const check = args.includes("--keyboard") ? KEYBOARD_CHECK : CLICK_CHECK;
+    const pageArgs = args.filter(function (arg) { return arg !== "--keyboard"; });
+    const pages = (pageArgs.length > 0) ? pageArgs.map(toPagePath) : listSamples();
 
-    const server = await chrome.startServer({ pages: { [SELF_CHECK_PATH]: SELF_CHECK_PAGE } });
+    const server = await chrome.startServer({ pages: {
+        [SELF_CHECK_PATH]: SELF_CHECK_PAGE,
+        [keyboardRings.SELF_CHECK_PATH]: keyboardRings.SELF_CHECK_PAGE,
+    } });
     const browser = await chrome.launchChrome();
     const run = chrome.startRun("focus-rings");
     if (run.hasOthers()) console.log(run.describeOthers() + "\n");
     try {
         const port = server.address().port;
-        if (!await runSelfCheck(browser, port)) return 2;
-        const results = await checkPagesInTabs(browser, port, pages);
-        printTotals(results);
-        return results.some(function (result) { return getStatus(result) === "RING"; }) ? 1 : 0;
+        if (!await check.runSelfCheck(browser, port)) return 2;
+        const results = await checkPagesInTabs(browser, port, pages, check);
+        check.printTotals(results);
+        return check.isGood(results) ? 0 : 1;
     } finally {
         await browser.close();
         server.close();
