@@ -150,7 +150,7 @@ CheckBox({ styleName: "brand", labelText: "Remember me" });
 
 ## Run and check
 
-Pages that read files do not work from `file://`: the user serves the folder with `npx serve`.
+Pages that read files do not work from `file://`: the user serves the folder with `node _basic/tools/serve.js` (it prints the address).
 
 **After every change run `node _basic/tools/check.js`.** It opens the page at 390 px and at 1200 px, and lists errors, missing files, and things that leave the screen or are cut. Fix every line it lists. Then read the pictures in `.check/` and look at them: the tool can not judge the design.
 

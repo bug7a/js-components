@@ -21,6 +21,7 @@ const os = require("os");
 const path = require("path");
 const http = require("http");
 const { spawn } = require("child_process");
+const { findFile, typeOf } = require("./serve.js");
 
 const ROOT = path.resolve(__dirname, "..", "..");
 const USE_DIST = process.argv.includes("--dist");
@@ -33,7 +34,6 @@ const WAIT_FOR_PAGE_MS = 6000;
 const STOP_CHROME_MS = 25000;
 const MAX_PROBLEMS_SHOWN = 8;
 const NOT_PAGE_FOLDERS = new Set(["_basic", "dist", "node_modules", ".git", ".check"]);
-const TYPES = { ".htm": "text/html", ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".ttf": "font/ttf", ".woff2": "font/woff2" };
 
 // *** THE CODE THAT RUNS IN THE PAGE (before the scripts of the page)
 const PAGE_CHECK = function () {
@@ -198,14 +198,14 @@ const missingFiles = new Set();
 let lastReport = null;
 
 const answerFile = function (urlPath, response) {
-    const file = path.join(SERVED_FOLDER, decodeURIComponent(urlPath));
-    if (!file.startsWith(SERVED_FOLDER) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+    const file = findFile(SERVED_FOLDER, urlPath);
+    if (!file) {
         if (!/favicon/.test(urlPath)) missingFiles.add(urlPath);
         response.writeHead(404);
         response.end();
         return;
     }
-    const type = TYPES[path.extname(file).toLowerCase()] || "application/octet-stream";
+    const type = typeOf(file);
     if (/\.html?$/i.test(file)) {
         const html = fs.readFileSync(file, "utf8").replace(/<head[^>]*>/i, (head) => head + '<script src="/__check.js"></script>');
         response.writeHead(200, { "Content-Type": type });

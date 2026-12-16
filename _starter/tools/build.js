@@ -4,6 +4,7 @@
 //   node _basic/tools/build.js
 //
 // - The pages load basic/basic.min.js and comp/components.min.js (only the components they use, in the same order).
+//   A kit without the minified files (no _basic/min/) gives its sources: basic/basic.js and comp/components.js.
 // - dist/ does not need _basic/: everything it uses is copied, and the paths are rewritten.
 // - The page index.htm becomes index.html: servers and app tools look for that name.
 // - dist/ is made from scratch every time, so do not change files in it.
@@ -19,12 +20,17 @@ const DIST = path.join(ROOT, "dist");
 const NOT_COPIED = new Set(["_basic", "dist", "node_modules", ".git", ".github", ".vscode", ".claude", ".check", ".gitignore", ".DS_Store", "_starter.txt"]);
 const TEXT_FILE = /\.(js|mjs|css|htm|html|json|svg|webmanifest)$/i;
 const MARK_FILE = ".nojekyll"; // WHY: GitHub Pages does not publish some folders without it. It also marks a folder made here.
-const BUNDLE_NAME = "comp/components.min.js";
+const HAS_MINIFIED = fs.existsSync(path.join(BASIC, "min"));
+const BUNDLE_NAME = HAS_MINIFIED ? "comp/components.min.js" : "comp/components.js";
 const SCRIPT_TAG = /[ \t]*<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>\s*<\/script>[ \t]*\r?\n?/gi;
-const LIBRARY_FILES = {
+const LIBRARY_FILES = HAS_MINIFIED ? {
     "_basic/basic/basic.js": "basic/basic.min.js",
     "_basic/basic/basic.css": "basic/basic.min.css",
     "_basic/basic/scroll-bar.js": "basic/scroll-bar.min.js",
+} : {
+    "_basic/basic/basic.js": "basic/basic.js",
+    "_basic/basic/basic.css": "basic/basic.css",
+    "_basic/basic/scroll-bar.js": "basic/scroll-bar.js",
 };
 
 const toDiskPath = (publishedPath) => path.join(...publishedPath.split("/"));
@@ -43,12 +49,15 @@ const clearDist = function () {
     fs.rmSync(DIST, { recursive: true, force: true });
 };
 
+const componentFile = function (name) {
+    return HAS_MINIFIED ? path.join(BASIC, "min", name + ".min.js") : path.join(BASIC, "comp", name + ".js");
+};
+
 // "_basic/comp/x.js", "../_basic/comp/x.js" (a page in a folder) -> { up: "../", name: "x" }, other files -> null
 const componentOf = function (src) {
     const match = src.match(/^((?:\.\.\/)*)_basic\/comp\/([^/]+)\.js$/);
     if (!match) return null;
-    const isMinified = fs.existsSync(path.join(BASIC, "min", match[2] + ".min.js"));
-    return isMinified ? { up: match[1], name: match[2] } : null;
+    return fs.existsSync(componentFile(match[2])) ? { up: match[1], name: match[2] } : null;
 };
 
 // The script tags of the components become one tag, at the place of the first one
@@ -65,6 +74,11 @@ const usePublishedFiles = function (html, components) {
     return Object.keys(LIBRARY_FILES).reduce(function (text, source) {
         return text.split(source).join(LIBRARY_FILES[source]);
     }, withScripts);
+};
+
+// WHY: the notes of a source name files as an example ("load _basic/comp/x.js first"): the page does not load them.
+const withoutNotes = function (text) {
+    return text.replace(/^[ \t]*\/\*[\s\S]*?\*\//gm, "").replace(/^[ \t]*\/\/.*$/gm, "");
 };
 
 // The paths inside _basic/ that a text names. A path that ends with "/" is a folder.
@@ -127,13 +141,13 @@ const build = function () {
     if (!pages.length) throw new Error("There is no .htm page in the project.");
 
     // The library
-    ["basic.min.js", "basic.min.css", "scroll-bar.min.js", "LICENSE", "font"].forEach(function (name) {
-        copyBasicPath("_basic/basic/" + name);
+    Object.values(LIBRARY_FILES).concat("basic/LICENSE", "basic/font").forEach(function (name) {
+        copyBasicPath("_basic/" + name);
     });
 
     // The components, in the order the pages load them
     const bundle = components.map(function (name) {
-        return fs.readFileSync(path.join(BASIC, "min", name + ".min.js"), "utf8").trim();
+        return fs.readFileSync(componentFile(name), "utf8").trim();
     }).join("\n");
     if (components.length) {
         const bundleFile = path.join(DIST, toDiskPath(BUNDLE_NAME));
@@ -144,7 +158,7 @@ const build = function () {
     // Every file of _basic/ that the copy names, then the paths
     const basicPaths = new Set();
     walkFiles(DIST, function (file) {
-        if (TEXT_FILE.test(file)) collectBasicPaths(fs.readFileSync(file, "utf8"), basicPaths);
+        if (TEXT_FILE.test(file)) collectBasicPaths(withoutNotes(fs.readFileSync(file, "utf8")), basicPaths);
     });
     basicPaths.forEach(copyBasicPath);
     walkFiles(DIST, function (file) {
@@ -159,7 +173,7 @@ const build = function () {
     fs.writeFileSync(path.join(DIST, MARK_FILE), "");
 
     console.log("dist/ is ready: " + pages.length + " page(s), " + components.length + " component(s).");
-    console.log("Publish the files inside dist/. To see it: npx serve dist");
+    console.log("Publish the files inside dist/. To see it: node _basic/tools/serve.js --dist");
 
 };
 

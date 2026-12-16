@@ -5,7 +5,7 @@ Create a project with [basic.js](https://bug7a.github.io/basic.js/) and OzdenUI,
 ```sh
 npm create basicjs@latest my-app
 cd my-app
-npx serve
+node _basic/tools/serve.js
 ```
 
 The project has everything in one folder: `index.htm`, your code in `app/`, and the library, components, examples and documents in `_basic/`. `AGENTS.md` and `CLAUDE.md` give the rules to AI coding tools, so you can open the folder in one and describe your app.

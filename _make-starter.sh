@@ -169,7 +169,8 @@ const copyDoc = function (from, to) {
 ["basic-js-core.md", "basic-js-components.md", "basic-js-code-rules.md", "basic-js-animated-rules.md"].forEach(function (name) {
     copyDoc(inRepo("context/" + name), inBasic("docs/" + name));
 });
-copy(inRepo("basic/basic-what-is-new.md"), inBasic("docs/what-is-new.md"));
+const whatIsNew = fs.readFileSync(inRepo("basic/basic-what-is-new.md"), "utf8");
+fs.writeFileSync(inBasic("docs/what-is-new.md"), replaceOrStop(whatIsNew, /\s*---\s*## Maintenance[\s\S]*$/, "\n", "basic-what-is-new.md"));
 copyDoc(inRepo("_component-template.js"), inBasic("docs/component-template.js"));
 copy(inRepo("__handbook/english"), inBasic("docs/handbook"));
 ["test-project.htm", "test.png"].forEach((name) => fs.rmSync(inBasic("docs/handbook/" + name), { force: true }));

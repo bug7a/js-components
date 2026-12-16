@@ -48,7 +48,7 @@ const readmeInProject = function (text, name) {
         .replace(/## A mobile app \(Android, iOS\)\n\s*(?=## A mobile app)/, "")
         .replace(/The app runs in Capacitor[\s\S]*?\(\.\.\/readme\.md\)\./, NATIVE_APP)
         .replace(/As `\.\.\/starter\/readme\.md`: Capacitor/, NATIVE_APP + "\nCapacitor")
-        .replace("Open `index.htm` with a web server (Live Server: port 5505).", "Serve the folder (`npx serve`) and open the address it shows.")
+        .replace("Open `index.htm` with a web server (Live Server: port 5505).", "Run `node _basic/tools/serve.js` and open the address it shows.")
         .replace(/(^|[.:] )`\.\.\/(starter|shop|coffee-shop|booking|classic)`/gm, "$1The `$2` template")
         .replace(/`\.\.\/(starter|shop|coffee-shop|booking|classic)`/g, "the `$1` template")
         .replace(/`comp\//g, "`_basic/comp/")

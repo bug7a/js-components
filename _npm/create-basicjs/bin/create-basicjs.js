@@ -122,7 +122,7 @@ const create = function (options) {
     useProjectName(target, path.basename(target));
 
     console.log("Ready: " + folder + (options.template ? " (template: " + options.template + ")" : ""));
-    console.log("\n" + cdLine(target, folder) + "  npx serve\n");
+    console.log("\n" + cdLine(target, folder) + "  node _basic/tools/serve.js\n");
     console.log("Open the folder in an AI coding tool and describe your app. To publish: node _basic/tools/build.js");
 };
 

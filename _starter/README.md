@@ -7,10 +7,10 @@ A web app made with [basic.js](https://bug7a.github.io/basic.js/) and OzdenUI. T
 Serve this folder with a local web server, then open the address it shows:
 
 ```sh
-npx serve
+node _basic/tools/serve.js
 ```
 
-The VS Code **Live Server** extension works too. Some components read files, so opening `index.htm` by double click is not enough.
+It needs Node.js and nothing else. The VS Code **Live Server** extension works too. Some components read files, so opening `index.htm` by double click is not enough.
 
 ## Build with AI
 
