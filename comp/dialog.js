@@ -6,7 +6,6 @@ Dialog - v26.12
 
 A dialog window over the page: a title, a message, your fields (inputs) or any content, and buttons. The page under
 it waits (a modal dialog: a dark cover, the keyboard stays in the dialog).
-NOTE: still in development: more style packages come; their buttons may be animated.
 
 - Buttons (SmartButton, load it first): [{ text, type, key, iconFile, align, ask, ariaLabel, onClick }]
   - type: "primary" (the main action), "secondary" (Cancel), "danger" (a delete), "warning", "success", "info"

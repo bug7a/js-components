@@ -1,6 +1,6 @@
 # basic.js Core
 
-For **basic.js v26.11.07** (`basic.version`). The changes of every version: `basic/basic-what-is-new.md`. How the code is written: `context/basic-js-code-rules.md`. Components: `context/basic-js-components.md`.
+The newest basic.js (`basic.version` says which one; a `vYY.MM.DD` here is the version that brought a thing). The changes of every version: `basic/basic-what-is-new.md`. How the code is written: `context/basic-js-code-rules.md`. Components: `context/basic-js-components.md`.
 
 basic.js builds the whole UI in plain JavaScript: it creates DOM objects directly. No HTML markup, no CSS authoring, no virtual DOM.
 
@@ -78,7 +78,7 @@ endBox();
 - Children created in a hidden group (`visible: 0` at create time) are not flex items: hide the group after its children are created.
 
 ### Scrolling
-**`page` never scrolls** (`body { overflow: hidden }`). Long content goes into a full screen Box with `scrollY: 1` (or `scrollX`) and an inner group with `height: "auto"`, as above. A scrolling Box gets a `ScrollBar` (`basic/scroll-bar.js`): `if (typeof ScrollBar !== "undefined") ScrollBar({ scrollableBox: box });` after `endBox()`.
+**`page` never scrolls** (`body { overflow: hidden }`). Long content goes into a full screen Box with `scrollY: 1` (or `scrollX`) and an inner group with `height: "auto"`, as above. A scrolling Box gets a `ScrollBar` (`basic/scroll-bar.js`): `if (typeof ScrollBar !== "undefined") ScrollBar({ scrollableBox: box });` after `endBox()`. This is the way with basic.js alone; **on a page that uses the components, `ScrollArea` (`comp/scroll-area.js`) is all of it in one call:** `ScrollArea({ align: "center top", gap: 20, padding: 40 });` ... `endGroup();`.
 
 ### Clipping
 **Every Box and every group cuts what goes past its edges** (`clipContent: 1`). A button that lifts under the mouse, a card that grows, a shadow, a glow or a focus ring is cut. Give the groups around such objects `clipContent: 0` (every box up to the page); keep `1` only where cutting is wanted (round picture frames, a scrolling list).
@@ -120,7 +120,7 @@ Objects created directly on `page` from inside another object (without `own`) ar
 - `Black(a)`, `White(a)`: rgba texts. `Alpha(color, a)`: any color made transparent (`a` from 0 to 1).
 - `basic.num(text)`, `basic.str(value)`, `basic.isMobile()`, `basic.go(url, target)`, `basic.twoDigitFormat(n)`, `basic.escapeHtml(text)`, `basic.isOn(v)` (1, "1", true), `basic.clamp()`, `basic.lerp()`.
 - `basic.storage.save(key, value)`, `.load(key)`, `.loadOr(key, fallback)`, `.has(key)`, `.remove(key)`, `.clear()` (localStorage, JSON; the global `storage` is not defined).
-- `basic.clock`, `basic.date` (not globals).
+- `basic.date` (`year`, `monthNumber`, `monthName`, `dayOfMonth`, `dayOfWeek`, `dayName`, `now`), `basic.time` (`hour`, `minute`, `second`, `millisecond`): not globals.
 - `waitAndRun(timer, fn, ms)`: a debounce (`timer = waitAndRun(timer, fn, 120)`). `await basic.sleep(ms)`, `await basic.nextFrame()`.
 - `basic.addCss(id, css)`: a `<style>` once (for `:hover`, `::placeholder`, `@keyframes`).
 - `withPageZoom(px)`: a mouse position in page units when the page is zoomed.

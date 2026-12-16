@@ -1,128 +1,131 @@
-# basic.js ile kod yazma kuralları
+# How code is written with basic.js
 
-basic.js ile yazılan kod **düz yazı gibi okunmalı**: açıklamaya ihtiyaç duymadan, yukarıdan aşağı okununca ne yaptığı anlaşılmalı. Onunla kod yazmak keyifli olmalı. (Bugra, 2026-10-23)
+Code written with basic.js must **read like plain text**: read from top to bottom, with no need for an explanation, it says what it does. Writing it should be a pleasure. (Bugra, 2026-10-23)
 
-Bu kurallar `comp/`, sayfalar, şablonlar ve projeler (oyun, designer...) için geçerli. Bir kural doğrulukla ya da hızla çatışırsa doğruluk kazanır, ama nedeni bir `// WHY:` satırıyla yazılır (bkz. "Denge").
+These rules hold for components, pages, templates and projects. When a rule fights with correctness or speed, correctness wins, and a `// WHY:` line says the reason (see "Balance").
 
 ---
 
-## 1. Adlar ne yaptığını söyler
+## 1. Names say what they do
 
-- Fonksiyon bir fiil: `setSelected`, `openMenu`, `refreshRows`, `showMessage`. Değişken bir şey: `selectedRow`, `menuWidth`.
-- Durum soruları `is` / `has` ile: `isOpen`, `hasBadge`, `isVertical`.
-- Geri alma fonksiyonları ne yaptığını söyler: `cancelClose`, `stopAutoPlay`, `removeKeyEvent`.
-- Kısaltma yok (`clr`, `tmp`, `cnt`, `idx`). Evin alışkanlığı olan önekler kalır: `lbl`, `btn`, `ico`, `box`, `grp`.
-- Tek harf yalnızca kısa bir döngüde (`i`) ya da çok kısa bir geri çağrıda.
+- A function is a verb: `setSelected`, `openMenu`, `refreshRows`, `showMessage`. A variable is a thing: `selectedRow`, `menuWidth`.
+- A question about a state starts with `is` / `has`: `isOpen`, `hasBadge`, `isVertical`.
+- A function that takes something back says what: `cancelClose`, `stopAutoPlay`, `removeKeyEvent`.
+- No abbreviations (`clr`, `tmp`, `cnt`, `idx`). The prefixes of the house stay: `lbl`, `btn`, `ico`, `box`, `grp`.
+- One letter only in a short loop (`i`) or a very short callback.
 
-## 2. basic.js'in kendi dili kullanılır
+## 2. Use the language of basic.js
 
-- Özellikler props nesnesinde: `Label({ text: "Save", fontSize: 14, bold: 1 })`. Ardından gelen beş satır `elem.style` yerine.
-- basic.js'te karşılığı olan şey `elem.style` ile yazılmaz: `css`, `cursor`, `shrink`, `grow`, `ellipsis`, `lineHeight`, `boxShadow`, `zIndex`, `plainText`, `role`, `aria`, `tabIndex`, `show()` / `hide()`.
-- Global kayıtlar kutunun üzerinden: `box.listenTo(window, ...)`, `box.onPageResize(...)`, `box.after(...)`, `box.every(...)`, `box.own(menu)`. Böylece `remove()` yazmak gerekmez.
-- Sonradan nesne eklemek `createIn(box, function () { ... })` ile.
-- "Açık mı?" sorusu `basic.isOn(value)` ile; `(v == 1 || v === true)` yazılmaz.
-- Kullanıcıdan / sunucudan gelen metin `plainText` ile (Label.text HTML'dir). Bir bileşenin metinleri (`...Text` parametreleri, öğelerin metinleri) de düz metin gösterilir; HTML yalnız `allowHtml: 1` ile, sayfanın kendi metinleri için (`test/components-test.htm` her `...Text` parametresini denetler).
+- Properties go into the props object: `Label({ text: "Save", fontSize: 14, bold: 1 })`, not five `elem.style` lines after it.
+- What basic.js has a name for is not written with `elem.style`: `css`, `cursor`, `shrink`, `grow`, `ellipsis`, `lineHeight`, `boxShadow`, `zIndex`, `plainText`, `role`, `aria`, `tabIndex`, `show()` / `hide()`.
+- Global things are registered through the box: `box.listenTo(window, ...)`, `box.onPageResize(...)`, `box.after(...)`, `box.every(...)`, `box.own(menu)`. Then no `remove()` has to be written.
+- Objects added later: `createIn(box, function () { ... })`.
+- "Is it on?" is `basic.isOn(value)`, not `(v == 1 || v === true)`.
+- A text from a person or a server goes in with `plainText` (Label.text is HTML). The texts of a component (its `...Text` params, the texts of its items) are shown as plain text too; HTML only with `allowHtml: 1`, for the page's own texts.
 
-## 3. Bir fonksiyon bir iş yapar
+## 3. A function does one job
 
-- Kısa tutulur; uzayınca adı olan küçük parçalara bölünür (`buildRow`, `paintRow`, `moveIndicator`).
-- Önce koruma, sonra iş: erken dönüş (`if (box.enabled != 1) return;`), iç içe `if` yerine.
-- Bir satır bir düşünce. Uzun tek satırlar (birden çok `;` ya da iç içe ternary) bölünür.
-- Ternary yalnızca basit bir seçim için: `color = isOn ? onColor : offColor`. İç içe ternary yok.
+- It is short; when it grows it is split into small parts with names (`buildRow`, `paintRow`, `moveIndicator`).
+- The guard first, then the work: an early return (`if (box.enabled != 1) return;`), not an `if` inside an `if`.
+- One thought per line. A long one-liner (more than one `;`, or nested ternaries) is split.
+- A ternary only for a simple choice: `color = isOn ? onColor : offColor`. No nested ternaries.
 
-## 4. Yapı her dosyada aynı
+## 4. Every file has the same structure
 
-- Bölüm başlıkları korunur: `// *** PRIVATE VARIABLES:`, `// *** PRIVATE FUNCTIONS:`, `// *** PUBLIC FUNCTIONS:`, `// *** OBJECT VIEW:`, `// *** OBJECT INIT CODE:`, `// *** STYLE PACKAGES:`.
-- Görünüm nesneleri `// BOX:`, `// GROUP:`, `// LABEL:`, `// ICON:` notlarıyla.
-- Grup içindeki nesneler bir girinti içeride yazılır, böylece ağaç kodun şeklinden okunur:
+- The section markers stay: `// *** PRIVATE VARIABLES:`, `// *** PRIVATE FUNCTIONS:`, `// *** PUBLIC FUNCTIONS:`, `// *** OBJECT VIEW:`, `// *** OBJECT INIT CODE:`, `// *** STYLE PACKAGES:`.
+- The objects of the view have their notes: `// BOX:`, `// GROUP:`, `// LABEL:`, `// ICON:`.
+- The objects in a group are written one indent further in, so the tree reads from the shape of the code:
   ```js
   box.header = HGroup({ hug: 1, gap: 8, align: "left center" });
       box.icon = Icon({ width: 24, height: 24 });
       box.lblTitle = Label({ text: "Orders", bold: 1 });
   endGroup();
   ```
-- Bileşen bir değeri sonradan değiştirince bunu `setX()` ile yapar; setter yalnızca gereken çizim fonksiyonunu çağırır, şablondaki gibi. Çizim fonksiyonlarının adları işlerini söyler:
-  - `createItems()`: veriden yapılan nesneler baştan yapılır; tek bir nesne `createItem()` ile, böylece `addItem()` ötekileri yeniden yapmaz.
-  - `applyContent()`: metinler, ikon, rozet.
-  - `paint()`: durumun görünüşü (hover, seçili, pasif). Ölçüm yapmaz.
-  - `refreshLayout()`: boyuta bağlı olanlar (ölçülür; `onResize` / `onPageResize` çağırır, `paint()` değil).
-  - `drawAll()`: hepsi (ilk çizim ve `box.refresh()`).
-  - Bir değişiklik görünüşten fazlasını değiştiriyorsa (Tabs: gösterge, panel, Tab sırası) hepsini tek bir fonksiyon gösterir (`showActiveTab()`), böylece hiçbir setter bir parçayı unutamaz.
-  - Bir özelliği (Ör: `tabIndex`) yalnızca bir fonksiyon yazar.
+- A component changes a value later with `setX()`; the setter calls only the drawing function it needs, as in the component template. The names of the drawing functions say their job:
+  - `createItems()`: the objects made from the data are made again; a single one with `createItem()`, so `addItem()` does not make the others again.
+  - `applyContent()`: the texts, the icon, the badge.
+  - `paint()`: the look of the state (hover, selected, disabled). It measures nothing.
+  - `refreshLayout()`: what depends on the sizes (it measures; `onResize` / `onPageResize` call it, not `paint()`).
+  - `drawAll()`: all of them (the first drawing and `box.refresh()`).
+  - When a change touches more than the look (Tabs: the indicator, the panel, the Tab order), one function shows all of it (`showActiveTab()`), so no setter can forget a part.
+  - A property (Ex: `tabIndex`) is written by one function only.
 
-## 5. Yorumlar NEDEN'i anlatır
+## 5. Comments say WHY
 
-- Kod NE yaptığını zaten söyler. Bir kod yorum gerektiriyorsa yorum şunu yazar: neden, hangi sorunu çözmek için yazıldı (`// WHY: ...`).
-- Bir kod parçası açıklama istiyorsa, önce sadeleştirilir ya da adı olan bir fonksiyona taşınır; yorum son çaredir.
-- Tarih, kişi ve olay hikâyesi kod yorumuna yazılmaz (`(the user, 2026-11-05)`, `it was blue`, `the old sample`): projenin dokümanına ve commit mesajına yazılır. Eski bir tarihli yorum örnek alınmaz; dokunuldukça temizlenir. Bir yönlendirme notu (`NEW PROJECTS: use ...`) kalır, ama tarihsiz. Dosyanın başındaki ev başlığı (`Started Date`, `Developer`) bu kuralın dışındadır. (Bugra, 2026-11-06)
-- Kullanım örneği (`// USAGE: tabs.setValue("open")`) setter'ın hemen altında, bir satır.
+- The code already says WHAT it does. When code needs a comment, the comment says why: which problem it solves (`// WHY: ...`).
+- When a piece of code asks for an explanation, first make it simpler or move it into a function with a name; a comment is the last resort.
+- No date, no person and no story in a code comment (`(the user, 2026-11-05)`, `it was blue`, `the old sample`): they go into the docs of the project and the commit message. An old dated comment is not a model; it is cleaned when the code is touched. A note that points somewhere (`NEW PROJECTS: use ...`) stays, without a date. The house header at the top of a file (`Started Date`) is outside this rule. (Bugra, 2026-11-06)
+- A usage example (`// USAGE: tabs.setValue("open")`) is one line right under the setter.
 
-## 6. Sayılar ve renkler adla
+## 6. Numbers and colors have names
 
-- Sihirli sayı yok: `const ROW_HEIGHT = 28;` ya da `style.row.height`. Renkler stil paketinde.
-- Süreler de adla: `box.after(box.fadeDuration * 1000, ...)`, `after(170, ...)` değil.
+- No magic numbers: `const ROW_HEIGHT = 28;` or `style.row.height`. Colors are in the style package.
+- Times have names too: `box.after(box.fadeDuration * 1000, ...)`, not `after(170, ...)`.
 
-## 7. Tekrar ve soyutlama
+## 7. Repetition and abstraction
 
-- Aynı 3+ satır üç yerde tekrar ediyorsa küçük bir yardımcı olur (`makeIconButton(svg, label)`).
-- İki tekrar için soyutlama yapılmaz; okunurluk soyutlamadan önce gelir.
-- Yardımcının adı bir basic.js fonksiyonuyla ya da global bir adla çakışmaz (`MyPage.createButton`, `const createButton` değil).
+- The same 3 or more lines in three places become a small helper (`makeIconButton(svg, label)`).
+- Two repetitions make no abstraction; readable comes before abstract.
+- The name of a helper never meets a basic.js function or a global name (`MyPage.createButton`, not `const createButton`).
 
-## 8. Akıllıca değil, açık
+## 8. Clear, not clever
 
-- Kısa ama anlaşılmaz bir hile yerine iki satır açık kod.
-- Okuyanı şaşırtacak bir yol (bir reflow zorlaması, bir tarayıcı açığı) gerekiyorsa tek satırlık `// WHY:` ile.
+- Two lines of clear code, not one short trick nobody understands.
+- When a way that surprises the reader is needed (a forced reflow, a browser bug), one `// WHY:` line says so.
 
-## 9. Bileşen parametrelerinin adları
+## 9. The names of component params
 
-Bir bileşenin parametreleri kitin geri kalanındaki adları taşır: bir sayfayı yazan, bir bileşenden ötekine geçerken ad aramaz. Yeni bir bileşen ve yeni bir parametre bu tabloya uyar. (Bugra, 2026-11-08)
+The params of a component have the names of the rest of the kit: a person who writes a page does not look for a name when going from one component to another. A new component and a new param follow this table. (Bugra, 2026-11-08)
 
-| Ne | Ad | Böyle değil |
+| What | Name | Not |
 |---|---|---|
-| Bir denetimin değeri | `value`; bir sayı listesi `values`; işaret kutusu, radyo düğmesi `checked`. Aralığı: `minValue`, `maxValue`, `step` | `inputValue`, `currentValue` |
-| Gösterilen bir metin | `...Text`: `titleText`, `labelText`, `messageText`, `descriptionText`, `emptyText` | `title`, `message`, `text` |
-| Bir alanın ipucu | `placeholder` (HTML'in adı) | `placeholderText` |
-| Ekran okuyucunun okuduğu ad | `ariaLabel` | bir iframe'in `title`'ı |
-| Açık / kapalı (0 / 1) | yalın sıfat: `enabled`, `required`, `multiple`, `animated`, `selected`, `checked` | `isRequired`, `isEnabled`, tersi olan `disabled` |
-| Bir parçanın olması | `show...`: `showSearch`, `showTooltip`, `showClearIcon`, `showUnit`, `showDescription` | `create...`, `is...Enabled`, `hover` |
-| Kendi görünümün | `create...View: function (item, row, self)` | |
-| Bir resim, bir ikon | `...IconFile` (tek ikonu olan: `iconFile`); setter'ı `set...Icon()` | `...Icon` |
-| Uzunluk sınırı | `maxLength`, `minLength` (HTML'in adları, aynı anlamla: en çok, en az) | `maxChar`, `minChar` |
-| Kalın yazı | `...Bold: 1` (`titleBold`, `labelBold`) | `labelBoldFont` |
-| Bir durumun rengi (düz parametrelerde) | durum önde: `hover...`, `focus...` (yazarken, klavyeyle), `pressed...`, `selected...` (seçilmiş bir öğe) | yazarken için `selected...` |
-| Değer değişti | `onChange(self)`: değer gerçekten değişince, düz bir `setValue()` ile de (`_component-template.js`). Oluşturulurken ve `silent: 1` ile çağrılmaz. Onu `setValue()`'dan hiç çağırmayan üç eski bileşen (TextField ve ondan yapılan alanlar, Slider, JsonEditor) bunu `onChange` açıklamasında söyler | `onEdit`, `onValueChange` |
-| Bir olay | `onXxx(self, ...)`: ilk argüman `self` | |
-| Görünüş | `styleName` + `style` (`Comp.styles`). Renkleri `"auto"` ile sistemi izleyenler (GraphBox, Toast): `theme` (`basic.resolveTheme`) | |
-| Sonradan değiştirmek | `setX()`, parametrenin tam adıyla: `setValue`, `setRequired`, `setMaxLength`, `setTitleText`, `setLabelText` (bir resmin setter'ı `set...Icon()`) | `setInputValue`, `titleText` için `setTitle`, `labelText` için `setText` |
-| Bir listenin öğesi (items, sections, steps, nodes, options) | `key` (kimliği), `text` (görünen metni), `description` (ikinci, küçük metni), `iconFile`, `enabled: 0` (seçilemez, açılamaz) | `title`, `label`, `labelText`, `titleText`, `desc`, `note`, `id`, `disabled` |
-| Bir form denetiminin seçeneği (SelectBox, TinySelect) | HTML'in `<option>` adları: `value`, `label`, `disabled` | `id` |
+| The value of a control | `value`; a list of numbers `values`; a check box, a radio button `checked`. Its range: `minValue`, `maxValue`, `step` | `inputValue`, `currentValue` |
+| A text that is shown | `...Text`: `titleText`, `labelText`, `messageText`, `descriptionText`, `emptyText` | `title`, `message`, `text` |
+| The hint of a field | `placeholder` (the name of HTML) | `placeholderText` |
+| The name a screen reader reads | `ariaLabel` | the `title` of an iframe |
+| On / off (0 / 1) | a plain adjective: `enabled`, `required`, `multiple`, `animated`, `selected`, `checked` | `isRequired`, `isEnabled`, the opposite `disabled` |
+| A part that is there or not | `show...`: `showSearch`, `showTooltip`, `showClearIcon`, `showUnit`, `showDescription` | `create...`, `is...Enabled`, `hover` |
+| Your own view | `create...View: function (item, row, self)` | |
+| A picture, an icon | `...IconFile` (with one icon: `iconFile`); its setter is `set...Icon()` | `...Icon` |
+| A length limit | `maxLength`, `minLength` (the names of HTML, with the same meaning: at most, at least) | `maxChar`, `minChar` |
+| A bold text | `...Bold: 1` (`titleBold`, `labelBold`) | `labelBoldFont` |
+| The color of a state (in flat params) | the state first: `hover...`, `focus...` (while typing, with the keyboard), `pressed...`, `selected...` (a chosen item) | `selected...` for typing |
+| The value changed | `onChange(self)`: when the value really changed, also by a plain `setValue()`. Not while it is made and not with `silent: 1`. Three older components that never call it from `setValue()` (TextField and the fields made from it, Slider, JsonEditor) say so in the comment of their `onChange` | `onEdit`, `onValueChange` |
+| An event | `onXxx(self, ...)`: the first argument is `self` | |
+| The look | `styleName` + `style` (`Comp.styles`). The ones whose colors follow the system with `"auto"` (GraphBox, Toast): `theme` (`basic.resolveTheme`) | |
+| A change later | `setX()`, with the whole name of the param: `setValue`, `setRequired`, `setMaxLength`, `setTitleText`, `setLabelText` (the setter of a picture: `set...Icon()`) | `setInputValue`, `setTitle` for `titleText`, `setText` for `labelText` |
+| An item of a list (items, sections, steps, nodes, options) | `key` (its identity), `text` (the text that is seen), `description` (its second, small text), `iconFile`, `enabled: 0` (can not be chosen or opened) | `title`, `label`, `labelText`, `titleText`, `desc`, `note`, `id`, `disabled` |
+| An option of a form control (SelectBox, TinySelect) | the names of the HTML `<option>`: `value`, `label`, `disabled` | `id` |
 
-- Bir parçanın görünüşü parçanın adıyla kalır (`style.title`, `style.desc`, `style.note`): öğenin verisinin adı değişse de. Tablo sütunları (`title`), grafik serileri (`label`) ve PropertyPanel alanları (`label`, `value`) kendi alanlarının yerleşik adlarını kullanır.
-- Bir parametre bir basic.js setter'ının adını almaz (`text`, `color`, `html`, `title`, `visible`, `zoom`...: CLAUDE.md). Kutunun kendisi alan olan bir bileşen (SearchInput) `color`, `border`, `round`'u bilerek kutuya verir.
-
-**Bir ad değişince:**
-
-- Parametre, olay ya da bileşen yeni adını aynı işte her yerde alır: `comp/`, örnekler, şablonlar, sayfalar. Eski ad tutulmaz.
-- Bileşenin kendi kopyasını yükleyen bir sayfa (`03-webpages` sitelerinin `comp/*.min.js`'i, `_sources.txt`) o kopyanın adlarıyla kalır; kopya yenilenince (kullanıcı isteyince) yeni adları alır.
-- Bir olayın argümanları da değişirse (`onEdit(input)` → `onChange(self, input)`) onu kullanan her fonksiyon yeni biçime çevrilir.
-- Bir verinin anahtarı (bir sunucuya giden JSON) değişirse onu okuyan da aynı işte değişir (Form'un JSON'u ve PHP mail servisi).
-- `test/components-test.htm` her bileşenin varsayılanlarını bu tabloya göre denetler: "Böyle değil" sütunundaki adlar, `is...`, `...Path`, bir resim tutan `...Icon`, sayı olan bir `create...` ve ilk argümanı `self` olmayan bir `onX` hata verir. Oluşturulan bileşenin setter'larını da denetler: `XText` parametresi olup `X` parametresi olmayan bir bileşende `setX` ve bir `...Text` parametresi olan bileşende `setText` hata verir. `onChange`'i olan bir bileşende kendi değeriyle çağrılan düz bir setter (`setValue(box.value)`, `setChecked(box.checked)`, `setSelected(box.selected)`) `onChange`'i çağırırsa da hata verir (değer değişmedi).
-- Adı değişen bir sayfa: `node test/compare-pages.js eski.htm=yeni.htm`. 2026-11-08'deki geçici köprü (`basic.keepOldNames`) ve hikâyesi: `context/repo-map.md`, "Parameter names".
+- The look of a part keeps the name of the part (`style.title`, `style.desc`, `style.note`), also when the name of the data changes. The columns of a table (`title`), the series of a chart (`label`) and the fields of PropertyPanel (`label`, `value`) use the settled names of their own field.
+- A param never takes the name of a basic.js setter (`text`, `color`, `html`, `title`, `visible`, `zoom`...). A component whose box is the field itself (SearchInput) gives `color`, `border` and `round` to the box on purpose.
 
 ---
 
-## Denge (kuralların esnediği yerler)
+## Balance (where the rules bend)
 
-- **Doğruluk ve hız:** bir tarayıcı davranışı (pointer-events, reflow, flex kırpması) özel bir kod gerektirebilir. Kod yazılır, nedeni bir `WHY:` satırıyla.
-- **Araçlar** (designer, test sayfaları, betikler): aynı kurallar, ama iç ayrıntıları biraz daha yoğun olabilir; yine de uzun tek satırlar bölünür.
-- **Eski kod:** toplu değil, dokunuldukça bu kurallara getirilir. Davranış değiştiren bir "güzelleştirme" ayrı bir iş olarak yapılır ve test edilir.
-- **Kurallar bir şeyi gerçekten zorlaştırırsa** bunu Bugra'ya söylerim, kuralı sessizce çiğnemem.
+- **Correctness and speed:** a behavior of the browser (pointer-events, reflow, the clipping of flex) may need special code. Write it, with a `WHY:` line.
+- **Tools** (a designer, test pages, scripts): the same rules, with denser insides where needed; long one-liners are still split.
+- **Old code:** it is brought to these rules when it is touched, not all at once. A "clean-up" that changes a behavior is a job of its own, with a test.
+- **When a rule makes something really hard,** say so in the report; do not break it in silence.
 
-## Kısa kontrol (kodu bitirmeden önce)
+## A short check (before the code is done)
 
-1. Bir satırı okuyunca ne yaptığını anlıyor muyum, yoksa yorum mu arıyorum?
-2. `elem.style` yazdığım yerin basic.js'te bir karşılığı var mı?
-3. Uzun bir satır, iç içe bir ternary ya da adsız bir sayı kaldı mı?
-4. Global bir şeyi kutunun üzerinden mi kaydettim (`listenTo`, `after`, `own`)?
-5. Yorumlarım NEDEN'i mi anlatıyor (tarih, kişi ve hikâyeyi değil)?
-6. Yeni bir parametrenin adı 9. bölümün tablosuna uyuyor mu?
+1. Do I understand a line when I read it, or do I look for a comment?
+2. Does basic.js have a name for what I wrote with `elem.style`?
+3. Is there a long line, a nested ternary or a number without a name left?
+4. Did I register global things through the box (`listenTo`, `after`, `own`)?
+5. Do my comments say WHY (not the date, the person or the story)?
+6. Does the name of a new param follow the table of part 9?
+
+## Only in the kit repository
+
+- `_component-template.js` is the component template. The names a param can not take, and the rest of the rules of a component: `CLAUDE.md`, `context/basic-js-components.md`.
+- **When a name changes:**
+  - The param, the event or the component takes its new name everywhere in the same job: `comp/`, the samples, the templates, the pages. The old name is not kept.
+  - A page that loads its own copy of a component (the `comp/*.min.js` of the sites of `03-webpages`, `_sources.txt`) keeps the names of that copy; it takes the new ones when the copy is refreshed (when the user asks).
+  - When the arguments of an event change too (`onEdit(input)` → `onChange(self, input)`), every function that uses it is changed.
+  - When the key of a data changes (a JSON sent to a server), what reads it changes in the same job (the JSON of Form and the PHP mail service).
+  - A page with a new name: `node test/compare-pages.js old.htm=new.htm`. The story of the rename: `context/repo-map.md`, "Parameter names".
+- **`test/components-test.htm` checks the table of part 9** in the defaults of every component: the names of the "Not" column, `is...`, `...Path`, an `...Icon` that holds a picture, a `create...` that is a number and an `onX` whose first argument is not `self` fail. It checks the setters of the made component too: `setX` in a component that has an `XText` param and no `X` param, and `setText` in one with a `...Text` param, fail. In a component with `onChange`, a plain setter called with the value it has (`setValue(box.value)`, `setChecked(box.checked)`, `setSelected(box.selected)`) fails when it calls `onChange` (the value did not change). It also checks that every `...Text` param shows a typed `<b>` as it is.
+- When a rule makes something really hard, tell Bugra.

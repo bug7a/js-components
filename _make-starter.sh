@@ -41,6 +41,7 @@ export TERSER_DIR="$(cd "$(dirname "$terserBin")/../terser" && pwd)"
 node - "$REPO" "$OUT" <<'NODE'
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const terser = require(process.env.TERSER_DIR);
+const apiSummary = require(path.join(process.argv[2], "_api-summary.js"));
 (async function () {
 const repo = process.argv[2], out = process.argv[3];
 const copy = (from, to) => { fs.mkdirSync(path.dirname(to), { recursive: true }); fs.cpSync(from, to, { recursive: true, filter: (f) => path.basename(f) !== ".DS_Store" }); };
@@ -71,6 +72,8 @@ fs.mkdirSync(inBasic("tools"), { recursive: true });
 fs.readdirSync(path.join(out, "tools")).forEach((name) => fs.renameSync(path.join(out, "tools", name), inBasic("tools/" + name)));
 const toolVersion = JSON.parse(fs.readFileSync(inRepo("_npm/create-basicjs/package.json"), "utf8")).version;
 fs.writeFileSync(inBasic("VERSION"), toolVersion + "\n");
+// WHY: "create-basicjs update" replaces an AGENTS.md nobody changed: this says how the project got it
+fs.writeFileSync(inBasic("AGENTS.sha256"), require("crypto").createHash("sha256").update(fs.readFileSync(path.join(out, "AGENTS.md"))).digest("hex") + "\n");
 fs.rmSync(path.join(out, "tools"), { recursive: true });
 fs.mkdirSync(path.join(out, "assets"));
 fs.writeFileSync(path.join(out, "assets", ".gitkeep"), "");
@@ -145,6 +148,9 @@ const replaceOrStop = function (text, find, to, file) {
     return changed;
 };
 const FOR_A_PROJECT = {
+    "basic-js-code-rules.md": function (text, file) {
+        return replaceOrStop(text, /\s*## Only in the kit repository[\s\S]*$/, "\n", file);
+    },
     "basic-js-components.md": function (text, file) {
         const withTemplate = replaceOrStop(text, "`_component-template.js` at the root", "`_basic/docs/component-template.js`", file);
         return replaceOrStop(withTemplate, /\s*## When the component is ready[\s\S]*$/, "\n", file);
@@ -172,23 +178,48 @@ copy(inRepo("__handbook/english"), inBasic("docs/handbook"));
 const context = { window: {} };
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(inRepo("index/catalog.js"), "utf8") + ";this.LIST = CATALOG.COMPONENTS;", context);
-const rows = ["# The components", "", "Each one: its file, the files it needs (load them first), and its examples.", ""];
+const rows = ["# The components", "", "Each one: its file, the files it needs (load them first), the files it uses when they are loaded, its params and functions", "(`api`: read this before you use it, in place of its source), and its examples.", ""];
 const categories = {};
 context.LIST.forEach(function (item) {
     (categories[item.cat] = categories[item.cat] || []).push(item);
 });
 const atRoot = (file) => PATHS_AT_ROOT('"../' + file + '"').slice(1, -1).replace(/^\.\.\//, "");
+const apiFileOf = (item) => "docs/api/" + path.basename(item.source, ".js") + ".md";
+const filesOf = function (item) {
+    const lines = ["- file: `_basic/" + item.source + "`"];
+    if (item.deps && item.deps.length) lines.push("- needs: " + item.deps.map((d) => "`_basic/" + d + "`").join(", "));
+    if (item.optional) lines.push("- uses when loaded: " + item.optional.map(([file, what]) => "`_basic/" + file + "` (" + what + ")").join(", "));
+    return lines;
+};
+const examplesOf = function (item) {
+    const samples = (item.samples || []).map((s) => "`" + atRoot(s.file || s) + "`");
+    return samples.length ? ["- examples: " + samples.join(", ")] : [];
+};
 Object.keys(categories).forEach(function (category) {
     rows.push("## " + category, "");
     categories[category].forEach(function (item) {
-        rows.push("### " + item.name, "", item.en, "", "- file: `_basic/" + item.source + "`");
-        if (item.deps && item.deps.length) rows.push("- needs: " + item.deps.map((d) => "`_basic/" + d + "`").join(", "));
-        const samples = (item.samples || []).map((s) => "`" + atRoot(s.file || s) + "`");
-        if (samples.length) rows.push("- examples: " + samples.join(", "));
-        rows.push("");
+        rows.push("### " + item.name, "", item.en, "", ...filesOf(item), "- api: `_basic/" + apiFileOf(item) + "`", ...examplesOf(item), "");
     });
 });
 fs.writeFileSync(inBasic("docs/component-index.md"), rows.join("\n"));
+
+// *** THE API OF EACH COMPONENT: docs/api/<name>.md
+// WHY: an AI tool read the head of a source of 50 - 170 KB for every component it used (about 53 KB of code in a small
+// app); here are its notes, its usage, its params, functions and style packages, 3 KB for most of them.
+const LICENSE_LINES = /^\s*(?:Started Date: |Webpage: |Copyright \d|Licensed under |SPDX-License).*\n?/gm;
+fs.mkdirSync(inBasic("docs/api"), { recursive: true });
+context.LIST.forEach(function (item) {
+    const code = fs.readFileSync(inRepo(item.source), "utf8");
+    const notes = apiSummary.headerOf(code).replace(LICENSE_LINES, "").trim();
+    if (!notes) throw new Error("no header: " + item.source);
+    const api = apiSummary.describeSource(item.source, code);
+    const text = [
+        "# " + item.name, "", item.en, "", ...filesOf(item), ...examplesOf(item), "",
+        ...(api.length ? api : ["(A helper: it has no list of params. Its functions are in the notes.)", ""]),
+        "## Notes of its source", "", "```text", notes, "```", "",
+    ].join("\n");
+    fs.writeFileSync(inBasic(apiFileOf(item)), DOCS_AT_ROOT(text));
+});
 
 fs.writeFileSync(path.join(out, "_starter.txt"), "Made by _make-starter.sh of the js-components repository.\n");
 console.log("Components: " + context.LIST.length + ", assets: " + used.size);

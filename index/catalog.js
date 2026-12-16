@@ -15,6 +15,8 @@ COMPONENT:
     source: "comp/tabs.js",              // Bileşenin kaynak dosyası (deponun köküne göre)
     deps: ["comp/tooltip.js"],              // (isteğe bağlı) Önce yüklenmesi gereken dosyalar; basic.js Designer'ın Components paneli
                                             // bunları da yükler. Aynı liste test/components-test.htm'de de var.
+    optional: [["comp/tooltip.js", "..."]], // (isteğe bağlı) Yüklenirse kullanılan dosyalar ve ne verdikleri (İngilizce). Yeni
+                                            // projenin bileşen listesine yazılır (_make-starter.sh).
     samples: ["02-comp-examples/tabs.htm"], // Örnek sayfalar. Başlık için: { file: "...", title: "..." }
     en: "...", tr: "...",                   // Kısa açıklama
 }
@@ -125,19 +127,19 @@ CATALOG.COMPONENTS = [
     },
     {
         key: "filters", name: "Filters", cat: "selection",
-        source: "comp/filters.js", samples: ["02-comp-examples/filters.htm"],
+        source: "comp/filters.js", optional: [["comp/search-input.js", "the look of the search box"], ["comp/check-box.js", "the look of the options"]], samples: ["02-comp-examples/filters.htm"],
         en: "A filter menu: a button and a panel with a search field, groups of check boxes, the number of the selected options and Clear all. In the page or as a popup.",
         tr: "Filtre menüsü: bir düğme ve arama alanı, onay kutusu grupları, seçili sayısı ve Temizle içeren panel. Sayfanın içinde ya da açılır pencere olarak.",
     },
     {
         key: "item-list", name: "ItemList", cat: "selection",
-        source: "comp/item-list.js", samples: ["02-comp-examples/item-list.htm", "02-comp-examples/item-list-2.htm", "02-comp-examples/minimal-theme.htm", { file: "02-comp-examples/gallery-styled.htm", title: "Gallery" }],
+        source: "comp/item-list.js", optional: [["comp/search-input.js", "showSearch: 1"]], samples: ["02-comp-examples/item-list.htm", "02-comp-examples/item-list-2.htm", "02-comp-examples/minimal-theme.htm", { file: "02-comp-examples/gallery-styled.htm", title: "Gallery" }],
         en: "A list of items with an icon, a title and a description (or your own rows): vertical, horizontal or grid, single or multiple selection, section titles, search and keyboard; a picture gallery; a pressed flash and animated add / remove.",
         tr: "İkon, başlık ve açıklamalı öğe listesi (ya da kendi satırlarınız): dikey, yatay veya ızgara; tekli veya çoklu seçim, bölüm başlıkları, arama ve klavye; resim galerisi; tıklanınca bir an koyulaşan satır ve hareketli ekleme / çıkarma.",
     },
     {
         key: "select-box", name: "SelectBox", cat: "selection",
-        source: "comp/select-box.js", deps: ["comp/search-input.js"], samples: ["02-comp-examples/select-box.htm", "02-comp-examples/select-box-2-item-view.htm", "02-comp-examples/select-box-ozden-item.htm", "02-comp-examples/select-box-ozden-text.htm", "02-comp-examples/select-box-ozden-dark-text.htm", "02-comp-examples/minimal-theme.htm", { file: "02-comp-examples/gallery-styled.htm", title: "Gallery" }],
+        source: "comp/select-box.js", optional: [["comp/item-list.js", "createItemView: your own rows"]], deps: ["comp/search-input.js"], samples: ["02-comp-examples/select-box.htm", "02-comp-examples/select-box-2-item-view.htm", "02-comp-examples/select-box-ozden-item.htm", "02-comp-examples/select-box-ozden-text.htm", "02-comp-examples/select-box-ozden-dark-text.htm", "02-comp-examples/minimal-theme.htm", { file: "02-comp-examples/gallery-styled.htm", title: "Gallery" }],
         en: "Dropdown select for single or multiple selection, with select all and clear.",
         tr: "Tekli veya çoklu seçim için açılır liste; tümünü seç ve temizle düğmeleri.",
     },
@@ -215,7 +217,7 @@ CATALOG.COMPONENTS = [
     },
     {
         key: "property-panel", name: "PropertyPanel", cat: "inputs",
-        source: "comp/property-panel.js", samples: ["02-comp-examples/property-panel.htm"],
+        source: "comp/property-panel.js", optional: [["comp/context-menu.js", "the menu of a color, with its submenu"]], samples: ["02-comp-examples/property-panel.htm"],
         en: "A design tool style property inspector at the right side, built from a JSON: numbers, selects, segmented buttons, toggles and constraints, with change events.",
         tr: "Sağda açılan, tasarım aracı tarzı özellik paneli; JSON ile kurulur: sayılar, seçim kutuları, bölmeli düğmeler, açma/kapama ve kısıtlar, değişiklik olaylarıyla.",
     },
@@ -252,8 +254,8 @@ CATALOG.COMPONENTS = [
     {
         key: "dialog", name: "Dialog", cat: "feedback",
         source: "comp/dialog.js", deps: ["comp/tooltip.js", "comp/text-field.js", "comp/smart-button.js"], samples: ["02-comp-examples/dialog.htm", "02-comp-examples/dialog-centered.htm", "02-comp-examples/minimal-theme.htm", { file: "02-comp-examples/gallery-styled.htm", title: "Gallery" }],
-        en: "A dialog over the page with fields and buttons: a button that asks again, a waiting button, keyboard; Dialog.confirm, alert and prompt. In development.",
-        tr: "Sayfanın üstünde alanlı ve düğmeli diyalog: tekrar soran düğme, bekleyen düğme, klavye; Dialog.confirm, alert ve prompt. Geliştiriliyor.",
+        en: "A dialog over the page with fields and buttons: a button that asks again, a waiting button, keyboard; Dialog.confirm, alert and prompt.",
+        tr: "Sayfanın üstünde alanlı ve düğmeli diyalog: tekrar soran düğme, bekleyen düğme, klavye; Dialog.confirm, alert ve prompt.",
     },
     {
         key: "notice", name: "Notice", cat: "feedback",
@@ -359,7 +361,7 @@ CATALOG.COMPONENTS = [
     },
     {
         key: "data-table", name: "DataTable", cat: "data",
-        source: "comp/data-table.js", deps: ["comp/search-input.js"],
+        source: "comp/data-table.js", optional: [["comp/tooltip.js", "a title cut by its column shows its whole text in a bubble"]], deps: ["comp/search-input.js"],
         samples: [
             { file: "02-comp-examples/data-table.htm", title: "Styles" },
             { file: "02-comp-examples/data-table-2.htm", title: "Basic" },
@@ -464,7 +466,7 @@ CATALOG.COMPONENTS = [
     },
     {
         key: "smart-button", name: "SmartButton", cat: "actions",
-        source: "comp/smart-button.js",
+        source: "comp/smart-button.js", optional: [["comp/tooltip.js", "ask: the question in a bubble (without it only the orange button)"]],
         samples: [
             { file: "02-comp-examples/smart-button.htm", title: "The default (the model page)" },
             { file: "02-comp-examples/smart-button-3-ozden.htm", title: "Dialogs (ozden)" },

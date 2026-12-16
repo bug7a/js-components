@@ -13,13 +13,13 @@ This is a web app made with **basic.js**: the whole interface is built in plain 
 
 1. Read `_basic/docs/basic-js-core.md` and `_basic/docs/basic-js-code-rules.md`.
 2. **A component for a control, plain objects for the view.** A control with behavior that is hard to get right (a field, a choice, a dialog, a bubble, tabs, a table, a list with selection and keys, a picker, a page that scrolls): find its ready component in `_basic/docs/component-index.md`; its keys, focus and states are done and tested. The rest (the layout, cards, headers, texts, pictures, a view of the project's own, things repeated many times): plain basic.js objects, `Box`, `Label`, `Icon`, `HGroup` / `VGroup`. They are lighter and take any look. A component that needs many `style` keys to look as the page wants is the wrong piece: draw that part with plain objects. A plain object that can be pressed: `clickable: 1`, `cursor: "pointer"`, `role: "button"`, `tabIndex: 0`, Enter / Space in `on("keydown")`, and a look under the mouse (or a `LightButton`).
-3. For a component: open the example it lists in `_basic/examples/` and copy the usage. Examples use the same paths as `index.htm`, so their code works in this project as it is.
+3. **For a component: read `_basic/docs/api/<name>.md` before you use it** (Ex: `_basic/docs/api/select-box.md`): the files it needs, its params with their defaults, its setters, its style packages, its notes and a usage, in about 4 KB. Never invent a param. Its source in `_basic/comp/` is many times longer: open it only to make your own version. For a whole page with it, open an example of its list in `_basic/examples/`: the examples use the same paths as `index.htm`, so their code works in this project as it is.
 
 More: `_basic/docs/basic-js-components.md` (how a component is made), `_basic/docs/component-template.js` (a starting point), `_basic/docs/handbook/` (every object and property), `_basic/docs/what-is-new.md`.
 
 ## Adding a component
 
-Add a `<script>` line to `index.htm` for the component and for every file in its `needs` list, with the needed files first:
+Add a `<script>` line to `index.htm` for the component and for every file in its `needs` list, with the needed files first. The files of "uses when loaded" are only for the feature they name (here: the bubble of the `ask` of a SmartButton); load them first too:
 
 ```html
 <script src="_basic/comp/tooltip.js" type="text/javascript" charset="utf-8"></script>
@@ -30,7 +30,7 @@ Pages load the source files (`name.js`). Components have no `.min.js` files.
 
 ## A component that lacks something
 
-First look in the header of `_basic/comp/name.js`: a param, an event (Ex: `onCellCreate`) or a `style` key may do it already. When the part is a view, not a control, it is often simpler to draw it with plain objects. When it is a control and none of them does it, make your own version of the component, and add the feature there:
+First look in `_basic/docs/api/name.md`: a param, an event (Ex: `onCellCreate`) or a `style` key may do it already. When the part is a view, not a control, it is often simpler to draw it with plain objects. When it is a control and none of them does it, make your own version of the component, and add the feature there:
 
 1. Copy `_basic/comp/tiny-table.js` to `app/comp/tiny-table-plus.js` (a name that says what it adds).
 2. In the copy, replace the name everywhere: `TinyTable` → `TinyTablePlus` (this also renames `TinyTableDefaults` and `TinyTable.styles`).
@@ -45,17 +45,17 @@ Never change the file in `_basic/`: an update replaces it. Your copy keeps worki
 - Objects: `Box`, `Label`, `Button`, `Input`, `Icon`. Arguments: `(left, top, width, height, { props })`, or only `{ props }`.
 - Every `startBox()` needs its `endBox()`, every `HGroup()` / `VGroup()` needs its `endGroup()`.
 - **Only a Box or a group holds other objects.** Nothing is created inside a Button, Label, Input or Icon.
-- **`page` never scrolls.** Long content goes in a full-screen Box with `scrollY: 1`, with a `VGroup({ width: "100%", height: "auto" })` in it. Give that Box a `ScrollBar({ scrollableBox: box })`.
+- **`page` never scrolls.** A page or a part that scrolls is a `ScrollArea` (load `_basic/comp/scroll-area.js`): `ScrollArea({ align: "center top", gap: 20, padding: [16, 40] });` ... `endGroup();`. On the page it fills the window; in a group it takes the room the other objects leave. Its scroll bar comes with it. Objects added later go into `area.content`.
 - A Box with `height: "auto"` does not grow with its children. Use a group for that.
 - A group clips its content. Around things that move or lift, use `clipContent: 0`.
 - **A group with a fixed height cuts what is taller than it.** Give a row `height: "auto"`, or give its objects a height that fits. A SmartButton is 44 px high: in a 40 px row give it `height: 40`.
 - **The page must work from 360 px wide.** Do not use a fixed width for a card or a page column: use `width: "100%"` with `css: { maxWidth: "480px" }`, and keep the side padding small (16 px).
 - **A group is 100% wide and 100% high by default.** Inside a row it pushes its neighbours out of the screen, and nothing warns you. Always give a group in a row its width. To take the free space of a row: `VGroup({ width: 0, height: "auto", grow: 1, align: "left top", css: { minWidth: "0px" } })`, with its text at `width: "100%"`. Not `width: "auto"` there: such a group never gets narrower than its text, so a long text stays in one line and pushes the next objects out of the row.
 - Use `hug: 1` for a group as big as its content.
-- Use `scrollY` / `scrollX`, never `overflow` in `css`.
+- A Box of your own that scrolls uses `scrollY: 1` / `scrollX: 1`, never `overflow` in `css`.
 - Use the props of basic.js (`color`, `textColor`, `round`, `border`), not `elem.style`.
 - **An object made after `start()` (a new row of a list, the answer to a click) needs `createIn(box, function () { ... })`.** Without it the object goes onto `page`, not into your list: over the top left corner of the page, or outside the screen. Nothing warns you.
-- **Change a component with its setter, not with its property:** `button.setTone("cyan")`, `button.setLabelText("Save")`. `button.tone = "cyan"` keeps the value but the screen stays the same. The setters are in `_basic/comp/name.js`: its header and its `PUBLIC FUNCTIONS`. The basic objects are the other way: `label.text = "Saved"`, `box.color = "white"`.
+- **Change a component with its setter, not with its property:** `button.setTone("cyan")`, `button.setLabelText("Save")`. `button.tone = "cyan"` keeps the value but the screen stays the same. The setters are in the "Functions" line of `_basic/docs/api/name.md`. The basic objects are the other way: `label.text = "Saved"`, `box.color = "white"`.
 - **`text` is HTML.** What a person typed or a server sent (a name, a message, a task) goes in with `plainText`: `Label({ plainText: task.text })`, `label.plainText = task.text`. In `text`, a typed `<b>` changes the page, and an `<img onerror=...>` runs as code. The text params of the components are plain text already.
 - Do not name your helpers like basic.js globals (`Box`, `Label`, `random`...). Keep them on an object: `App.createRow()`.
 - Do not write a closing script tag as plain text inside an inline script.
@@ -83,6 +83,8 @@ Making objects is the slow part of a page; showing and hiding them is fast.
   - A quiet button in a list or a toolbar: `styleName: "ozden4"`. On a dark page: `ozdenDark` ... `ozden4Dark`, with the dark tones (`cyanDark`, `orangeDark`...).
   - `pill` and `outlined` are for status labels and for a design the user asks for, not for ordinary buttons. Their color comes from `tone` too.
   - The same button many times (a list, cards): `LightButton`, with the same `tone` and `styleName: "dark"` (Speed, above).
+- A page or a part that scrolls: `ScrollArea`, with `styleName: "dark"` on a dark page.
+- A check box, a radio button: `CheckBox`, `RadioButton` with their default look (`styleName: "light"`), or `"dark"` on a dark page.
 - A table: `DataTable` with its default look (`styleName: "light"`), or `"dark"` on a dark page: rows of any height, only the rows near the scroll are made. Millions of rows or very many columns: `SmartTable`.
 - A dialog: `Dialog` (`Dialog.confirm`, `Dialog.alert`, `Dialog.prompt`).
 - A bubble or popover: `Tooltip`.
@@ -93,6 +95,21 @@ Making objects is the slow part of a page; showing and hiding them is fast.
 - A chart: `GraphBox`, with `theme: "dark"` on a dark page.
 - A slider: `Slider` with `styleName: "round"`, or `"roundDark"` on a dark page. Its range: `minValue`, `maxValue`, `step` (0 - 100 and 1 by default).
 - A loading view: `LoadingScreen`.
+
+## The look: light, dark, a main color
+
+- **Light** is the default. **A dark page:** `page.color = "#141414"`, its cards `#1A1A19`, its texts `White(0.88)`, its lines `White(0.12)`, and the dark look of every component, as the list above names it.
+- **A main color of the user's own** ("a green main color", `#1F7A5C`): the tones of the default look are fixed colors, so take the minimal look of the kit (small, made of lines) in that color. Load `_basic/comp/minimal-accent.js` after the other components, then:
+
+```javascript
+MinimalAccent.addPackages("brand", "#1F7A5C"); // the first line of start(): it makes "brand" and "brandDark"
+SmartButton({ styleName: "brand", tone: "brand", labelText: "Save" }); // the main action
+SmartButton({ styleName: "brand", labelText: "Cancel" });
+CheckBox({ styleName: "brand", labelText: "Remember me" });
+```
+
+  Every component that has `minimal` in its style packages takes `styleName: "brand"` (a `Toast`: `theme: "brand"`), on a dark page `"brandDark"`: give it to all of them, so the page has one look. The color must read on white (4.5:1): it is the text of a selected tab too; the dark one is made lighter by itself. `GraphBox` keeps its own colors (`theme: "minimal"`; a series has its `color`), and your own plain objects take the same color from a constant (`MAIN_COLOR`).
+- Only one button in another color, on the default look: `style: { box: { color: "#C3DBCE" }, hover: { color: "#B5D0C1" } }`.
 
 ## Publish
 
