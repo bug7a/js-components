@@ -178,3 +178,4 @@ npm, ve Linux'un ilk sonucu (iş akışlarının ilk çalışması).
   `password-field.js`; geçici bir kopyada denendi: onsuz "TextField is not defined") ve bileşen en az yazıldığı sürüm
   kadar yeni bir basic.js ister (`basic.min.js`, `basic.min.css`, `scroll-bar.min.js` birlikte alınır). Belgelerdeki
   "basic.js v26.11.10" yazıları kalktı (kopya v26.12.16 idi): sürüm `basic.version`'dan okunur, kit yenilenince eskimez.
+- 2026-12-16 (Buğra: "1, 2A, 3 uygula"): boş `hata-rapor-codex.md` silindi; raporun metni git'te: `b623806`.
