@@ -447,6 +447,12 @@ CATALOG.COMPONENTS = [
         tr: "Minimal tema sayfanın bir rengiyle: MinimalAccent.addPackages(\"minimalBlue\", \"#2A78D6\") her minimal bileşene o renkte açık ve koyu bir paket verir (açık anahtar, işaretli kutu, seçili sekme, ana düğme). Çizgiler ve yazılar olduğu gibi kalır. Rengin yerine bir nesne verilirse ({ accent, light, dark }) her pencerenin kendi renkleri olur: koyu zemin (Ör: gece mavisi \"#161B27\"), odak halkaları, hatanın kırmızısı, kodun renkleri.",
     },
     {
+        key: "minimal-themes", name: "MinimalThemes", cat: "styles",
+        source: "comp/minimal-themes.js", deps: ["comp/minimal-accent.js"], samples: ["02-comp-examples/minimal-themes.htm"],
+        en: "Four colored dark themes for every component that has the minimal look: Night blue, Warm brown, Forest green and Deep teal. const theme = MinimalThemes.use(\"nightBlue\") makes the packages; theme.styleName goes to every component, theme.colors (ground, accent, text, line...) to the objects of your own page. A theme of your own is one line: a ground and an accent.",
+        tr: "Minimal görünümü olan her bileşen için dört renkli koyu tema: Night blue, Warm brown, Forest green ve Deep teal. const theme = MinimalThemes.use(\"nightBlue\") paketleri hazırlar; theme.styleName her bileşene, theme.colors (ground, accent, text, line...) sayfanın kendi nesnelerine verilir. Kendi temanız tek satırdır: bir zemin ve bir vurgu rengi.",
+    },
+    {
         key: "app-bar", name: "AppBar", cat: "navigation",
         source: "comp/app-bar.js", deps: ["comp/smart-button.js"], samples: ["02-comp-examples/app-bar.htm"],
         en: "The top bar of a tab page of a mobile app: a title in the middle or at the left, a back and a menu button. For a mobile app with a 600 px design (page.fit(600, 800)): on a normal page its sizes are too big.",

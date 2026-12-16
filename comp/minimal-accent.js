@@ -27,8 +27,9 @@ HELPER
 - code: the colors of the code it names, the kinds of CodeEditor (Ex: { number: "#8FC0F5" }); the others stay.
 - SmartButton: the templates name / name + "Dark" (the minimal ones) and the tones of the same names (the main action
   in the accent); with focus or danger the delete of a Dialog takes a template of its own (name + "Danger", name +
-  "DarkDanger"). Toast: the themes. Tooltip: the looks. GraphBox keeps its minimal theme (its series have their own
-  colors).
+  "DarkDanger"). Toast: the themes. Tooltip: the looks. GraphBox: the themes, only its ground and its ring are new (its
+  series keep their own colors: give the color to a dataset).
+- Four ready dark themes (a ground and an accent): comp/minimal-themes.js.
 - A component makes its minimal packages with X.createMinimalStyle(X.MINIMAL_COLORS) (and X.MINIMAL_DARK_COLORS): the
   new ones come from the same function. A component with minimal packages and without those colors gets them as
   they are under the new names.
@@ -106,6 +107,7 @@ MinimalAccent.OTHERS = {
     SmartButton: () => ((typeof SmartButton !== "undefined") ? SmartButton : null),
     Toast: () => ((typeof Toast !== "undefined") ? Toast : null),
     Tooltip: () => ((typeof Tooltip !== "undefined") ? Tooltip : null),
+    GraphBox: () => ((typeof GraphBox !== "undefined") ? GraphBox : null),
 };
 MinimalAccent.WHITE = "#FFFFFF";
 MinimalAccent.DARK_GROUND = "#1A1A19"; // the ground of a dark minimal window, and the dark text on a light color
@@ -135,6 +137,7 @@ MinimalAccent.addPackages = function (name, colors) {
         MinimalAccent.addButtonLook(paint);
         MinimalAccent.addToastTheme(paint);
         MinimalAccent.addTooltipLook(paint);
+        MinimalAccent.addGraphTheme(paint);
     });
     return { light: light ? light.name : "", dark: dark ? dark.name : "" };
 };
@@ -298,6 +301,15 @@ MinimalAccent.addTooltipLook = function (paint) {
     const look = paint.isDark ? tooltip.looks.minimalDark : tooltip.looks.minimal;
     const isOnKitGround = !paint.isDark || paint.ground === MinimalAccent.DARK_GROUND;
     tooltip.looks[paint.name] = isOnKitGround ? look : MinimalAccent.onDarkGround(look, paint.ground);
+};
+
+// WHY the colors of the series stay: they were checked for color blindness, in their order.
+MinimalAccent.addGraphTheme = function (paint) {
+    const graph = MinimalAccent.findComponent("GraphBox");
+    if (!graph || !graph.THEMES || !graph.THEMES.minimal) return;
+    const theme = paint.isDark ? MinimalAccent.onDarkGround(graph.THEMES.minimalDark, paint.ground) : Object.assign({}, graph.THEMES.minimal);
+    if (paint.focus) theme.focusColor = paint.focus;
+    graph.THEMES[paint.name] = theme;
 };
 
 // *** COLORS:

@@ -662,6 +662,77 @@ test("MinimalAccent code: the colors of the code it names; the others and the ed
     check("MinimalAccent: a window with no accent has no packages", look.light === "" && look.dark === "minimalTestKindsDark" && !Toggle.styles.minimalTestKinds && !SmartButton.styles.minimalTestKinds && !Tooltip.looks.minimalTestKinds, JSON.stringify(look));
 });
 
+test("MinimalAccent chart: a GraphBox takes the ground and the ring of the package, its series keep their colors; minimalDark stays", async function () {
+    const look = MinimalAccent.addPackages("minimalTestChart", { accent: "#2A78D6", dark: { ground: "#14211A", focus: "#E3C15A" } });
+    const theme = GraphBox.THEMES[look.dark];
+    check("MinimalAccent chart: the dark theme is on the ground with the ring, the series stay", theme.backgroundColor === "#14211A" && theme.focusColor === "#E3C15A" && theme.colors === GraphBox.THEMES.minimalDark.colors, [theme.backgroundColor, theme.focusColor].join(" "));
+    check("MinimalAccent chart: the light theme is the minimal one; minimalDark did not change", GraphBox.THEMES[look.light].backgroundColor === "#FFFFFF" && GraphBox.THEMES.minimalDark.backgroundColor === "#1A1A19" && GraphBox.THEMES.minimalDark.focusColor === "#7FB6DE", GraphBox.THEMES.minimalDark.focusColor);
+    const chart = GraphBox({ left: 0, top: 0, width: 300, height: 160, theme: look.dark, labels: ["A", "B"], values: [1, 2] });
+    await basic.nextFrame();
+    const ground = getComputedStyle(chart.elem).backgroundColor;
+    check("MinimalAccent chart: a chart of the package is drawn on it", ground === "rgb(20, 33, 26)", ground);
+    chart.remove();
+});
+
+// *** MINIMAL THEMES (comp/minimal-themes.js)
+
+// The contrast (WCAG) of a color on a ground; an alpha ("rgba(255, 255, 255, 0.55)") is laid on the ground first.
+const contrastOnGround = function (color, ground) {
+    const groundRgb = MinimalAccent.toRgb(ground);
+    const parts = color.startsWith("#") ? MinimalAccent.toRgb(color) : color.match(/[\d.]+/g).map(Number);
+    const alpha = (parts.length > 3) ? parts[3] : 1;
+    return MinimalAccent.contrast(MinimalAccent.mix(groundRgb, parts.slice(0, 3), alpha), groundRgb);
+};
+
+test("MinimalThemes: use() gives every minimal component the ground and the accent of each theme, under one name", async function () {
+    for (const name of ["nightBlue", "warmBrown", "forestGreen", "deepTeal"]) {
+        const theme = MinimalThemes.use(name);
+        const without = Object.keys(MinimalAccent.COMPONENTS).filter(function (componentName) {
+            const component = MinimalAccent.findComponent(componentName);
+            return component && component.styles && component.styles.minimal && !component.styles[theme.styleName];
+        });
+        check("MinimalThemes " + name + ": every minimal component has the package", without.length === 0, without.join(", "));
+        check("MinimalThemes " + name + ": the same name is a tone, a delete, a Toast, a Tooltip and a GraphBox",
+            SmartButton.tones[theme.styleName].color === theme.colors.accent && Boolean(SmartButton.styles[theme.dangerStyleName]) && Dialog.styles[theme.styleName].buttons.danger.styleName === theme.dangerStyleName && Toast.THEMES[theme.styleName].actionText === theme.colors.accent && Tooltip.looks[theme.styleName].color === theme.colors.ground && GraphBox.THEMES[theme.styleName].backgroundColor === theme.colors.ground,
+            theme.styleName + " / " + theme.dangerStyleName);
+        const toggle = Toggle({ styleName: theme.styleName, value: 1 });
+        await basic.nextFrame();
+        const knob = getComputedStyle(toggle.button.elem).backgroundColor;
+        check("MinimalThemes " + name + ": an on toggle is in the accent", knob === "rgb(" + MinimalAccent.toRgb(theme.colors.accent).join(", ") + ")", knob);
+        toggle.remove();
+    }
+});
+
+test("MinimalThemes: every text and the accent read on the grounds of the theme (4.5:1)", async function () {
+    const TEXTS = ["text", "softText", "faintText", "accent", "danger", "ok"];
+    for (const name of Object.keys(MinimalThemes.THEMES)) {
+        const colors = MinimalThemes.use(name).colors;
+        const unread = [];
+        for (const ground of ["ground", "sideGround", "barGround"]) {
+            for (const text of TEXTS) {
+                if (ground === "barGround" && text === "faintText") continue; // the header: softText is the faintest one there
+                const contrast = contrastOnGround(colors[text], colors[ground]);
+                if (contrast < 4.5) unread.push(text + " on " + ground + " " + contrast.toFixed(2));
+            }
+        }
+        if (contrastOnGround(colors.onAccent, colors.accent) < 4.5) unread.push("onAccent");
+        check("MinimalThemes " + name + ": the texts read on its grounds", unread.length === 0, unread.join(", "));
+    }
+});
+
+test("MinimalThemes: a theme of your own needs a ground and an accent; an unknown name gives the first theme with a warning", async function () {
+    MinimalThemes.THEMES.testPlum = { ground: "#241A2B", accent: "#E0A3F0" };
+    const plum = MinimalThemes.use("testPlum");
+    delete MinimalThemes.THEMES.testPlum;
+    check("MinimalThemes: your own theme", plum.styleName === "minimalTestPlumDark" && plum.labelText === "testPlum" && plum.colors.sideGround === "#241A2B" && plum.colors.barGround === "#241A2B" && DataTable.styles[plum.styleName] !== undefined, JSON.stringify(plum.colors));
+    const warn = console.warn;
+    let warning = "";
+    console.warn = function (text) { warning = String(text); };
+    const other = MinimalThemes.use("oldName");
+    console.warn = warn;
+    check("MinimalThemes: an unknown name", other.name === "nightBlue" && warning.includes("oldName"), other.name + " / " + warning);
+});
+
 // *** HOLD TO CONFIRM (comp/hold-to-confirm-button.js)
 
 test("HoldToConfirmButton: a right click or a cancelled touch does not confirm", async function () {
