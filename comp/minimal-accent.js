@@ -21,7 +21,8 @@ HELPER
   every component (a dialog, a menu, a table, a field, the code, a bubble) and the surfaces a little lighter than it (a
   row under the mouse) move onto it by the same step. The lines and the texts are alphas of white: they need nothing.
 - focus: the rings (the keyboard focus, the selected cell of a table) and the selection of the code, in place of the
-  blue of the theme (Ex: the accent itself, on a ground where the blue looks foreign).
+  blue of the theme (Ex: the accent itself, on a ground where the blue looks foreign). A main button that is filled
+  with nearly the same color takes another ring, one that is seen on it.
 - danger: the red of an error and of a delete (Ex: a rose, when the accent is near the red). The filled red of the
   question of a button ("Sure?", a white text on it) stays.
 - code: the colors of the code it names, the kinds of CodeEditor (Ex: { number: "#8FC0F5" }); the others stay.
@@ -284,13 +285,19 @@ MinimalAccent.addLightButtonLook = function (paint) {
 MinimalAccent.createButtonTemplate = function (template, ringColor, dangerColor = "") {
     if (!ringColor && !dangerColor) return template;
     const style = Object.assign({}, template.style);
-    if (ringColor) style.focus = { ringColor: ringColor };
+    if (ringColor) style.focus = MinimalAccent.createButtonFocus(style.focus, ringColor);
     if (dangerColor) {
         style.label = Object.assign({}, style.label, { textColor: dangerColor });
         style.box = Object.assign({}, style.box, { borderColor: Alpha(dangerColor, 0.5) });
         style.hover = Object.assign({}, style.hover, { borderColor: dangerColor });
     }
     return Object.assign({}, template, { style: style });
+};
+
+// WHY more than one ring: the main action is often filled with the color of the ring, which is not seen on it
+MinimalAccent.createButtonFocus = function (focus, ringColor) {
+    const ring = MinimalAccent.toHex(MinimalAccent.toRgb(ringColor));
+    return Object.assign({}, focus, { ringColors: [ring].concat(SmartButtonDefaults.style.focus.ringColors) });
 };
 
 // The tone of the main action: filled with the color, its edge in it too (as the tone "ink").

@@ -208,6 +208,73 @@ test("SmartButton: a tone colors any template, and style wins over it", async fu
     [outlined, own, shared, dark].forEach(function (button) { button.remove(); });
 });
 
+// The ring was turquoise: 1.1 to 1.9 : 1 on the buttons of a light page, not seen on cyan and blue
+test("SmartButton: the ring of the keyboard is seen on every tone of every template, and on a color of the page", async function () {
+    const WHITE_PAGE = "#FFFFFF";
+    const DARK_PAGE = "#1A1A19";
+    const LIGHT_TONES = ["", "white", "cyan", "orange", "yellow", "green", "blue"];
+    const DARK_TONES = ["", "white", "cyanDark", "orangeDark", "yellowDark", "greenDark", "blueDark"];
+    const LOOKS = [
+        { ground: WHITE_PAGE, tones: LIGHT_TONES, templates: ["ozden", "light", "ozden3", "ozden4", "pill", "outlined"] },
+        { ground: DARK_PAGE, tones: DARK_TONES, templates: ["ozdenDark", "dark", "ozden3Dark", "ozden4Dark"] },
+        { ground: WHITE_PAGE, tones: ["", "ink"], templates: ["minimal"] },
+        { ground: DARK_PAGE, tones: ["", "inkDark"], templates: ["minimalDark"] },
+    ];
+    const weakRings = [];
+    const readRing = function (ground, params) {
+        const card = Box(0, 0, 300, 80, { color: ground });
+        const button = createIn(card, function () { return SmartButton(Object.assign({ left: 10, top: 10, labelText: "Go" }, params)); });
+        button.elem.dispatchEvent(new FocusEvent("focus"));
+        const ring = button.elem.style.getPropertyValue("--basic-focus-ring");
+        const face = getComputedStyle(button.elem).backgroundColor;
+        const isEmpty = /, 0\)$/.test(face); // a template without a fill: the page is behind the ring
+        const contrasts = [contrastOnGround(ring, isEmpty ? ground : face), contrastOnGround(ring, ground)];
+        card.remove();
+        return { ring: ring, contrasts: contrasts };
+    };
+    const checkRing = function (ground, params) {
+        const read = readRing(ground, params);
+        const isSeen = read.contrasts.every(function (contrast) { return contrast >= 3; });
+        if (!isSeen) weakRings.push(JSON.stringify(params) + " " + read.ring + " " + read.contrasts.map((contrast) => contrast.toFixed(2)));
+    };
+    LOOKS.forEach(function (look) {
+        look.templates.forEach(function (styleName) {
+            look.tones.forEach(function (tone) { checkRing(look.ground, { styleName: styleName, tone: tone }); });
+        });
+    });
+    check("SmartButton: the ring has a contrast of 3 : 1 on every tone, with the button and with the page", weakRings.length === 0, weakRings.join(", "));
+
+    weakRings.length = 0;
+    checkRing(DARK_PAGE, { styleName: "ozden2", style: { box: { color: "#2A2A29" } } }); // the buttons of ozden-panel in its dark theme
+    checkRing(WHITE_PAGE, { style: { box: { color: "#222222" } } });
+    checkRing(WHITE_PAGE, { style: { box: { color: "#2A78D6" } } });
+    check("SmartButton: the ring fits a color the page gives", weakRings.length === 0, weakRings.join(", "));
+
+    weakRings.length = 0;
+    const look = MinimalAccent.addPackages("minimalTestRing", { light: { accent: "#2A78D6", focus: "#2A78D6" }, dark: { accent: "#8FC0F5", focus: "#8FC0F5" } });
+    [["", WHITE_PAGE, look.light], [look.light, WHITE_PAGE, look.light], ["", DARK_PAGE, look.dark]].forEach(function ([tone, ground, styleName]) {
+        checkRing(ground, { styleName: styleName, tone: tone });
+    });
+    check("SmartButton: the main action in the color of the ring has another ring", weakRings.length === 0, weakRings.join(", "));
+    const lineRings = [readRing(WHITE_PAGE, { styleName: look.light }).ring, readRing(DARK_PAGE, { styleName: "minimalDark" }).ring];
+    check("SmartButton: the others keep the ring of the theme", lineRings.join(" ") === "#2A78D6 #7FB6DE", lineRings.join(" "));
+
+    const own = readRing(WHITE_PAGE, { style: { focus: { ringColor: "rgb(255, 99, 71)" } } });
+    check("SmartButton: the ring the page gives wins", own.ring === "rgb(255, 99, 71)", own.ring);
+});
+
+test("LightButton: the ring of the keyboard (around the button) is seen on its page", async function () {
+    const GROUNDS = { light: "#FFFFFF", ozden: "#FFFFFF", dark: "#1A1A19", ozdenDark: "#1A1A19", minimal: "#FFFFFF", minimalDark: "#1A1A19" };
+    const weakRings = [];
+    Object.keys(GROUNDS).forEach(function (styleName) {
+        const button = LightButton({ styleName: styleName, labelText: "Go" });
+        const contrast = contrastOnGround(button.elem.style.getPropertyValue("--light-button-ring"), GROUNDS[styleName]);
+        if (!(contrast >= 3)) weakRings.push(styleName + " " + contrast.toFixed(2));
+        button.remove();
+    });
+    check("LightButton: the ring has a contrast of 3 : 1 in every package", weakRings.length === 0, weakRings.join(", "));
+});
+
 // 2026-11-04: setStyle replaced a part's objects whole: { ask: { button: { color } } } lost the white text of the ask
 test("SmartButton: setStyle keeps the other keys inside a part", async function () {
     const button = SmartButton({ labelText: "Delete", ask: "Sure?" });
@@ -682,7 +749,7 @@ test("MinimalAccent focus: every dark package, the main button and a delete have
     check("MinimalAccent focus: no dark package keeps the blue ring", namesWithBlue.length === 0, namesWithBlue.join(", "));
     const ringOf = (name) => DataTable.styles[name].focus.ringColor;
     check("MinimalAccent focus: without it and in minimalDark the ring stays blue", ringOf(look.dark) === GOLD && ringOf(plain.dark) === RING_BLUE && ringOf("minimalDark") === RING_BLUE, [ringOf(look.dark), ringOf(plain.dark), ringOf("minimalDark")].join(" "));
-    const buttonRing = (name) => SmartButton.styles[name] && SmartButton.styles[name].style.focus.ringColor;
+    const buttonRing = (name) => SmartButton.styles[name] && SmartButton.styles[name].style.focus.ringColors[0];
     const deleteName = Dialog.styles[look.dark].buttons.danger.styleName;
     check("MinimalAccent focus: a button and the delete of a Dialog have it, the templates of the kit do not change",
         buttonRing(look.dark) === GOLD && buttonRing(deleteName) === GOLD && SmartButton.styles[deleteName].style.label.textColor === "#FF9F93" && buttonRing("minimalDark") === RING_BLUE && buttonRing("minimalDangerDark") === RING_BLUE,

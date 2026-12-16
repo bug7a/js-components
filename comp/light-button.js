@@ -321,7 +321,7 @@ LightButton.styles = {
         padding: 16, // px at the left and the right
         pressBrightness: 0.92,
         pressScale: 0.94,
-        ringColor: "rgba(95, 158, 160, 0.6)",
+        ringColor: "#141414",
         disabledColor: "#EBEBEA",
         disabledEdgeColor: Black(0.1),
         disabledTextColor: Black(0.3),
@@ -343,7 +343,7 @@ LightButton.styles = {
         padding: 16,
         pressBrightness: 0.88,
         pressScale: 0.94,
-        ringColor: "rgba(101, 162, 147, 0.75)",
+        ringColor: "#FFFFFF",
         disabledColor: "#232322",
         disabledEdgeColor: White(0.06),
         disabledTextColor: White(0.28),
