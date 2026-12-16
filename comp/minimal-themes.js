@@ -14,8 +14,8 @@ HELPER
 - MinimalThemes.use(name) makes the packages of the theme (with MinimalAccent) and gives back the theme:
     name, labelText: "nightBlue", "Night blue" (a text for a list of the themes)
     styleName: one name for everything: the styleName of a component (a Tooltip and a Dialog too), the tone of the main
-      SmartButton, the theme of a Toast and of a GraphBox
-    dangerStyleName: the styleName of a SmartButton that deletes
+      SmartButton or LightButton, the theme of a Toast and of a GraphBox
+    dangerStyleName: the styleName of a SmartButton or a LightButton that deletes
     colors: for the objects of your own page:
       ground (the page), sideGround (a side panel: darker), barGround (a title bar, a head: lighter; faintText does
       not read on it, softText does)
@@ -125,9 +125,10 @@ MinimalThemes.createPackageName = function (themeName) {
 
 // WHY looked for: MinimalAccent makes a template for a delete only when the theme has a ring of its own.
 MinimalThemes.findDangerStyleName = function (styleName) {
-    const button = MinimalAccent.findComponent("SmartButton");
     const ownName = styleName + "Danger";
-    return (button && button.styles[ownName]) ? ownName : "minimalDangerDark";
+    const buttons = [MinimalAccent.findComponent("SmartButton"), MinimalAccent.findComponent("LightButton")];
+    const isMade = buttons.some((button) => button && button.styles[ownName]);
+    return isMade ? ownName : "minimalDangerDark";
 };
 
 MinimalThemes.createColors = function (values) {

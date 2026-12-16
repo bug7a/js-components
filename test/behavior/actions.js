@@ -693,7 +693,7 @@ test("MinimalThemes: use() gives every minimal component the ground and the acce
         });
         check("MinimalThemes " + name + ": every minimal component has the package", without.length === 0, without.join(", "));
         check("MinimalThemes " + name + ": the same name is a tone, a delete, a Toast, a Tooltip and a GraphBox",
-            SmartButton.tones[theme.styleName].color === theme.colors.accent && Boolean(SmartButton.styles[theme.dangerStyleName]) && Dialog.styles[theme.styleName].buttons.danger.styleName === theme.dangerStyleName && Toast.THEMES[theme.styleName].actionText === theme.colors.accent && Tooltip.looks[theme.styleName].color === theme.colors.ground && GraphBox.THEMES[theme.styleName].backgroundColor === theme.colors.ground,
+            SmartButton.tones[theme.styleName].color === theme.colors.accent && Boolean(SmartButton.styles[theme.dangerStyleName]) && Boolean(LightButton.styles[theme.dangerStyleName]) && Dialog.styles[theme.styleName].buttons.danger.styleName === theme.dangerStyleName && Toast.THEMES[theme.styleName].actionText === theme.colors.accent && Tooltip.looks[theme.styleName].color === theme.colors.ground && GraphBox.THEMES[theme.styleName].backgroundColor === theme.colors.ground,
             theme.styleName + " / " + theme.dangerStyleName);
         const toggle = Toggle({ styleName: theme.styleName, value: 1 });
         await basic.nextFrame();
@@ -1653,6 +1653,39 @@ test("LightButton: the buttons of one look share it, a tone gives its colors, th
     check("LightButton: the buttons of one look share it, a tone gives its colors, the hover color is a CSS variable of the button",
         result === "true | true | rgb(91, 186, 193) | #50AEB5 | brightness(0) invert(1) | that: true", result);
     [first, second, own, ownToo, dark].forEach((button) => button.remove());
+});
+
+test("LightButton minimal: 28 px and a line that gets darker under the mouse; the ink is filled and its icon turns with setTone; a height of the page wins", async function () {
+    const ICON = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>');
+    const button = LightButton({ styleName: "minimal", labelText: "Edit", iconFile: ICON });
+    const smart = SmartButton({ styleName: "minimal", labelText: "Edit", iconFile: ICON });
+    const high = LightButton({ styleName: "minimal", labelText: "Edit", height: 36 });
+    const plain = LightButton({ labelText: "Edit" });
+    await basic.nextFrame();
+    const heights = [button, smart, high, plain].map((item) => item.elem.offsetHeight).join(" ");
+    check("LightButton minimal: as high as a minimal SmartButton (28), the height of the page wins, light stays 44", heights === "28 28 36 44", heights);
+    const edgeOf = (item) => getComputedStyle(item.elem).borderTopColor;
+    check("LightButton minimal: the line and the text of a minimal SmartButton, no fill", edgeOf(button) === edgeOf(smart) && getComputedStyle(button.elem).backgroundColor === "rgba(0, 0, 0, 0)" && button.label.textColor === smart.label.textColor, edgeOf(button) + " / " + edgeOf(smart));
+    check("LightButton minimal: the line under the mouse", button.elem.style.getPropertyValue("--light-button-hover-edge") === Black(0.45), button.elem.style.getPropertyValue("--light-button-hover-edge"));
+    const filterOf = (item) => getComputedStyle(item.icon.elem).filter;
+    const filterBefore = filterOf(button);
+    button.setTone("ink");
+    const filterOnInk = filterOf(button);
+    button.setTone("");
+    check("LightButton minimal: on the ink the icon is white, without it dark again", filterBefore === "none" && filterOnInk === "brightness(0) invert(1)" && filterOf(button) === "none", [filterBefore, filterOnInk, filterOf(button)].join(" | "));
+    [button, smart, high, plain].forEach((item) => item.remove());
+});
+
+test("LightButton: the packages of a color of the page: the look, the main action and the delete; the same name with another color is made again", async function () {
+    const look = MinimalAccent.addPackages("minimalTestRows", { dark: { accent: "#E3C15A", ground: "#14211A", focus: "#E3C15A" } });
+    const main = LightButton({ styleName: look.dark, tone: look.dark, labelText: "Add" });
+    const remove = LightButton({ styleName: look.dark + "Danger", labelText: "Delete" });
+    const colors = [main.style.color, main.style.textColor, main.style.ringColor, remove.style.textColor, remove.style.ringColor].join(" ");
+    check("LightButton: the main action is in the accent with a dark text, the delete keeps its red, both have the ring", colors === "#E3C15A #1A1A19 #E3C15A #FF9F93 #E3C15A", colors);
+    MinimalAccent.addPackages("minimalTestRows", { dark: { accent: "#7AB8FF" } });
+    const again = LightButton({ styleName: look.dark, tone: look.dark, labelText: "Add" });
+    check("LightButton: another color under the same name", again.style.color === "#7AB8FF" && LightButton.styles.minimalDark.edgeColor === White(0.18), again.style.color);
+    [main, remove, again].forEach((item) => item.remove());
 });
 
 test("LightButton: setLabelText, setIconFile and setTone change it after create (an icon button gets a label, the icon comes first)", async function () {

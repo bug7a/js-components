@@ -70,7 +70,7 @@ Making objects is the slow part of a page; showing and hiding them is fast.
 
 - **A view that is opened again is shown, not made again**, unless it must be new: make it once and hide / show it (its scroll, its filter and what was typed stay). Make it again at every open when its content must be fresh (a cart, the details of the chosen record, a page of a panel that reads its data again), or remove the closed ones when the views are many and heavy. How to show and hide is your choice: `visible` on your own boxes, or a `PageControl` when the views go with tabs and slide or swipe (`startPage(key)` ... `endPage()`, `pages.open(key)`; `transition: "none"`: at once; `height: "auto"` in a `ScrollArea`: the whole window scrolls; `mouseSwipe: 0` over cards and lists; a page made again at every open: `startPage(key)` in its `onChange`). A heavy view that few visits open can be made at its first open.
 - **A search or a filter never makes the objects again.** Make every item once, then hide the ones that do not match: `ItemList.search(text)` and `ItemList.setItemFilter(fn)` (a scope, a status), `visible` on your own cards and groups, a new count in the text of its label. Not `setItems()`, `setRows()` or a loop that removes and creates on every key.
-- **A button repeated many times** (in every card or row of a long list): `LightButton`, not `SmartButton`. It has the looks and the tones of SmartButton (`tone: "cyan"`, `styleName: "dark"`), but it is only a group with an icon and a label: its hover, its press and its keyboard ring are one CSS rule for the page, and a look is made once and shared (150 in 8 ms, 150 SmartButtons in 13.5 ms). Smaller, for a list: `style: { fontSize: 15, iconSize: 30, padding: 10 }`. Or the click of the list itself (`ItemList` `onItemClick`, `SmartTable` `onSelect`). A single button stays a `SmartButton`.
+- **A button repeated many times** (in every card or row of a long list): `LightButton`, not `SmartButton`. It has the looks and the tones of SmartButton (`tone: "cyan"`, `styleName: "dark"`, `"minimal"`), but it is only a group with an icon and a label: its hover, its press and its keyboard ring are one CSS rule for the page, and a look is made once and shared (150 in 8 ms, 150 SmartButtons in 13.5 ms). Smaller, for a list: `style: { fontSize: 15, iconSize: 30, padding: 10 }`. Or the click of the list itself (`ItemList` `onItemClick`, `SmartTable` `onSelect`). A single button stays a `SmartButton`.
 - **A long list of rows:** `DataTable` (rows of any height, the better look) and `SmartTable` (millions of rows, very many columns) make only the rows near the scroll, so 10 000 rows cost what 30 do. A filter of the page (a scope, a status): `DataTable.setRowFilter(fn)` (with `search(text)`), `SmartTable.setItemDataList(list)` with the matching records.
 
 ## The page answers the mouse
@@ -114,6 +114,7 @@ SmartButton({ styleName: LOOK, tone: "ink", labelText: "Save" }); // the main ac
 SmartButton({ styleName: LOOK, labelText: "Cancel" });
 SmartButton({ styleName: "minimalDanger", labelText: "Delete" }); // "minimalDangerDark"
 DataTable({ styleName: LOOK, columns: [{ key: "name", title: "Name" }], rows: [{ id: 1, name: "Ada" }] });
+LightButton({ styleName: LOOK, labelText: "Edit" }); // in every row of a list, "minimalDanger" for its delete
 Toast.show({ theme: LOOK, messageText: "Saved" }); // a Toast and a GraphBox: theme, not styleName
 ```
 
@@ -124,13 +125,13 @@ Toast.show({ theme: LOOK, messageText: "Saved" }); // a Toast and a GraphBox: th
 const theme = MinimalThemes.use("nightBlue"); // the first line of start(): or "warmBrown", "forestGreen", "deepTeal"
 page.color = theme.colors.ground;
 SmartButton({ styleName: theme.styleName, tone: theme.styleName, labelText: "Save" }); // the main action
-SmartButton({ styleName: theme.dangerStyleName, labelText: "Delete" });
+SmartButton({ styleName: theme.dangerStyleName, labelText: "Delete" }); // a LightButton takes the same names
 DataTable({ styleName: theme.styleName, columns: [{ key: "name", title: "Name" }], rows: [{ id: 1, name: "Ada" }] });
 Label({ text: "12 records", fontSize: 13, textColor: theme.colors.softText }); // your own objects: theme.colors
 ```
 
   All its colors are in `_basic/docs/api/minimal-themes.md`, a page with it in `_basic/examples/minimal-themes.htm`.
-  - **A component whose "Style packages" line (`_basic/docs/api/name.md`) has no `minimal`** (`LightButton`, `LeftMenu`, `SearchResults`...) does not match the others. (The fields made from `TextField` have it.) Take one that has it (a side menu: `ItemList` or `TreeView`; a button in a row: `SmartButton`), or draw that part with plain objects in the colors above.
+  - **A component whose "Style packages" line (`_basic/docs/api/name.md`) has no `minimal`** (`LeftMenu`, `SearchResults`, `TinySelect`...) does not match the others. (The fields made from `TextField` have it.) Take one that has it (a side menu: `ItemList` or `TreeView`; a choice: `SelectBox`), or draw that part with plain objects in the colors above.
 - **A main color of the user's own** ("a green main color", `#1F7A5C`): the tones of the default look are fixed colors, so take the minimal look of the kit (small, made of lines) in that color. Load `_basic/comp/minimal-accent.js` after the other components, then:
 
 ```javascript

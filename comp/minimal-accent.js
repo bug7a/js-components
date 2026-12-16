@@ -25,7 +25,7 @@ HELPER
 - danger: the red of an error and of a delete (Ex: a rose, when the accent is near the red). The filled red of the
   question of a button ("Sure?", a white text on it) stays.
 - code: the colors of the code it names, the kinds of CodeEditor (Ex: { number: "#8FC0F5" }); the others stay.
-- SmartButton: the templates name / name + "Dark" (the minimal ones) and the tones of the same names (the main action
+- SmartButton and LightButton: the templates name / name + "Dark" (the minimal ones) and the tones of the same names (the main action
   in the accent); with focus or danger the delete of a Dialog takes a template of its own (name + "Danger", name +
   "DarkDanger"). Toast: the themes. Tooltip: the looks. GraphBox: the themes, only its ground and its ring are new (its
   series keep their own colors: give the color to a dataset).
@@ -74,6 +74,7 @@ MinimalAccent.COMPONENTS = {
     Dialog: () => ((typeof Dialog !== "undefined") ? Dialog : null),
     TextField: () => ((typeof TextField !== "undefined") ? TextField : null),
     ItemList: () => ((typeof ItemList !== "undefined") ? ItemList : null),
+    LightButton: () => ((typeof LightButton !== "undefined") ? LightButton : null),
     JsonEditor: () => ((typeof JsonEditor !== "undefined") ? JsonEditor : null),
     LoadingScreen: () => ((typeof LoadingScreen !== "undefined") ? LoadingScreen : null),
     MenuBar: () => ((typeof MenuBar !== "undefined") ? MenuBar : null),
@@ -135,6 +136,7 @@ MinimalAccent.addPackages = function (name, colors) {
             component.styles[paint.name] = MinimalAccent.createPackage(component, paint);
         }
         MinimalAccent.addButtonLook(paint);
+        MinimalAccent.addLightButtonLook(paint);
         MinimalAccent.addToastTheme(paint);
         MinimalAccent.addTooltipLook(paint);
         MinimalAccent.addGraphTheme(paint);
@@ -263,6 +265,18 @@ MinimalAccent.addButtonLook = function (paint) {
     button.styles[paint.name] = MinimalAccent.createButtonTemplate(template, paint.focus);
     button.tones[paint.name] = MinimalAccent.createButtonTone(button, paint.ink);
     if (MinimalAccent.hasOwnDanger(paint)) button.styles[paint.name + "Danger"] = MinimalAccent.createButtonTemplate(dangerTemplate, paint.focus, paint.danger);
+};
+
+// The main action and the delete of LightButton under the names of SmartButton (its package is made as any other).
+MinimalAccent.addLightButtonLook = function (paint) {
+    const button = MinimalAccent.findComponent("LightButton");
+    if (!button || !button.createMinimalStyle) return;
+    button.tones[paint.name] = MinimalAccent.createButtonTone(button, paint.ink);
+    if (MinimalAccent.hasOwnDanger(paint)) {
+        const colors = MinimalAccent.paintColors(paint.isDark ? button.MINIMAL_DARK_COLORS : button.MINIMAL_COLORS, paint);
+        button.styles[paint.name + "Danger"] = button.createMinimalStyle(button.toDangerColors(colors));
+    }
+    button.forgetLooks();
 };
 
 // A template of SmartButton with another ring and, for a delete, another red: its text and its edge (half of it, all of

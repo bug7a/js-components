@@ -16,6 +16,7 @@
 
     <!-- COMPONENT FILES -->
     <script src="../comp/smart-button.js" type="text/javascript" charset="utf-8"></script>
+    <script src="../comp/light-button.js" type="text/javascript" charset="utf-8"></script>
     <script src="../comp/check-box.js" type="text/javascript" charset="utf-8"></script>
     <script src="../comp/radio-button.js" type="text/javascript" charset="utf-8"></script>
     <script src="../comp/toggle.js" type="text/javascript" charset="utf-8"></script>
@@ -127,7 +128,7 @@
             scrollArea = ScrollArea({ styleName: theme.styleName });
                 HGroup({ width: "100%", height: "auto", align: "center top", gap: 24, padding: [PAGE_SIDE_SPACE, 24], wrap: 1, clipContent: 0 });
                     createColumn([createColorCard, createButtonCard, createChoiceCard, createProgressCard]);
-                    createColumn([createFieldCard, createListCard, createMessageCard]);
+                    createColumn([createFieldCard, createListCard, createRowButtonCard, createMessageCard]);
                     createColumn([createTableCard, createCodeCard, createChartCard]);
                 endGroup();
             endGroup();
@@ -248,6 +249,20 @@
         startCard("LIST, TREE (ON sideGround)", theme.colors.sideGround);
             ItemList({ styleName: theme.styleName, width: "100%", height: "auto", items: FOLDERS, selectedKeys: ["1"] });
             TreeView({ styleName: theme.styleName, width: "100%", height: "auto", items: FILES, value: "app" });
+        endGroup();
+    };
+
+    // LightButton: the button that is repeated many times (two in every row of a long list)
+    const createRowButtonCard = function () {
+        startCard("BUTTONS IN EVERY ROW");
+            PEOPLE.forEach(function (person) {
+                HGroup({ width: "100%", height: "auto", align: "left center", gap: 8, clipContent: 0 });
+                    Label({ plainText: person.name, fontSize: 13, textColor: theme.colors.text });
+                    that.css = { flexGrow: 1 };
+                    LightButton({ styleName: theme.styleName, labelText: "Edit", ariaLabel: "Edit " + person.name });
+                    LightButton({ styleName: theme.dangerStyleName, labelText: "Delete", ariaLabel: "Delete " + person.name });
+                endGroup();
+            });
         endGroup();
     };
 
