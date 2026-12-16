@@ -55,6 +55,58 @@ const PAGE_CHECK = function () {
         };
     });
 
+    // WHY: the browser says that a box has a new size (ResizeObserver) only when it draws a frame, and in the virtual time
+    //      Chrome often draws none after the load. A chart whose box got 4 px lower when the font came was measured in its
+    //      old size, and its labels were reported as cut. So the check says it, as the next frame would.
+    const sizeWatchers = [];
+    const sizeOf = function (elem) {
+        const style = getComputedStyle(elem);
+        return style.width + " " + style.height;
+    };
+    window.ResizeObserver = class extends window.ResizeObserver {
+        constructor(onResize) {
+            const toldSizes = new Map();
+            super(function (entries, observer) {
+                entries.forEach((entry) => toldSizes.set(entry.target, sizeOf(entry.target)));
+                onResize.call(observer, entries, observer);
+            });
+            this.toldSizes = toldSizes;
+            sizeWatchers.push({ observer: this, toldSizes: toldSizes, onResize: onResize });
+        }
+        observe(elem, options) {
+            this.toldSizes.set(elem, "");
+            super.observe(elem, options);
+        }
+        unobserve(elem) {
+            this.toldSizes.delete(elem);
+            super.unobserve(elem);
+        }
+        disconnect() {
+            this.toldSizes.clear();
+            super.disconnect();
+        }
+    };
+
+    const toEntry = function (elem) {
+        const size = { inlineSize: parseFloat(getComputedStyle(elem).width) || 0, blockSize: parseFloat(getComputedStyle(elem).height) || 0 };
+        return { target: elem, contentRect: new DOMRect(0, 0, size.inlineSize, size.blockSize), contentBoxSize: [size], borderBoxSize: [size] };
+    };
+
+    const tellNewSizes = function () {
+        const MAX_ROUNDS = 5; // One box that follows another: each round is a frame
+        for (let round = 0; round < MAX_ROUNDS; round++) {
+            let isTold = false;
+            sizeWatchers.forEach(function (watcher) {
+                const changed = Array.from(watcher.toldSizes.keys()).filter((elem) => elem.isConnected && sizeOf(elem) !== watcher.toldSizes.get(elem));
+                if (!changed.length) return;
+                isTold = true;
+                changed.forEach((elem) => watcher.toldSizes.set(elem, sizeOf(elem)));
+                watcher.onResize.call(watcher.observer, changed.map(toEntry), watcher.observer);
+            });
+            if (!isTold) return;
+        }
+    };
+
     const nameOf = function (elem) {
         const text = (elem.textContent || elem.placeholder || elem.getAttribute("aria-label") || "").trim();
         return text ? '"' + text.slice(0, 24) + '"' : "<" + elem.tagName.toLowerCase() + ">";
@@ -180,9 +232,13 @@ const PAGE_CHECK = function () {
                 addOnce(report.errors, "Error in checkViews." + viewName + ": " + error.message);
             }
             setTimeout(function () {
-                finishMotions();
-                checkLayout();
-                send();
+                tellNewSizes();
+                setTimeout(function () { // What a new size starts with a timer (a chart moves its legend) is done too
+                    tellNewSizes();
+                    finishMotions();
+                    checkLayout();
+                    send();
+                }, 100);
             }, 900);
         }, 900);
     });
