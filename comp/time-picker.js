@@ -19,6 +19,7 @@ UI COMPONENT TEMPLATE
 Keyboard (when the panel is focused):
 - ArrowUp/ArrowDown: change the value of the active column, ArrowLeft/ArrowRight: change the column,
   Enter: close, Escape: close.
+- The field the keyboard is on has the edge of style.fieldFocus (inline: the panel has it). A click leaves none.
 
 Started Date: September 2026
 Webpage: https://bug7a.github.io/js-components/
@@ -165,6 +166,7 @@ const TimePicker = function (params = {}) {
 
     let isOpen = 0;
     let isMouseOver = 0;
+    let isKeyFocused = 0; // the field has the focus, and it came with the keyboard
     let activeColumn = "hours"; // "hours", "minutes" (keyboard)
     let hourCells = []; // index: hour
     let minuteCells = []; // index: position in minuteList
@@ -235,6 +237,7 @@ const TimePicker = function (params = {}) {
 
         let borderColor = _s.field.borderColor;
         if (isMouseOver && box.enabled == 1) borderColor = _s.fieldHover.borderColor;
+        if (isKeyFocused && box.enabled == 1) borderColor = _s.fieldFocus.borderColor;
         if (isOpen) borderColor = _s.fieldFocus.borderColor;
         box.field.borderColor = borderColor;
 
@@ -857,6 +860,17 @@ const TimePicker = function (params = {}) {
             updateField();
         });
 
+        // WHY :focus-visible: the edge is for the keyboard, a click must not leave it.
+        box.on("focus", function () {
+            isKeyFocused = box.elem.matches(":focus-visible") ? 1 : 0;
+            updateField();
+        });
+
+        box.on("blur", function () {
+            isKeyFocused = 0;
+            updateField();
+        });
+
         // (onPageResize / own: the overlay and the panel are on the page, they are removed with the box)
         box.onPageResize(onPageResize);
         box.own(box.overlay);
@@ -866,6 +880,12 @@ const TimePicker = function (params = {}) {
         box.panel.tabIndex = 0;
         // WHY: Component size is "auto". A relative panel makes the container wrap it.
         box.panel.position = "relative";
+
+        // There is no field: the edge of the panel shows the keyboard focus.
+        box.panel.on("focus", function () {
+            if (box.panel.elem.matches(":focus-visible")) box.panel.borderColor = _s.fieldFocus.borderColor;
+        });
+        box.panel.on("blur", function () { box.panel.borderColor = _s.panel.borderColor; });
     }
 
     box.panel.on("keydown", onKeyDown);

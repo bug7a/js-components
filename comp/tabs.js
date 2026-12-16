@@ -189,7 +189,7 @@ const TabsDefaults = {
             round: 4,
         },
         focus: {
-            outlineColor: Black(0), // Ring around the focused tab (keyboard). Hidden by default. Ex: Black(0.1)
+            outlineColor: "#3D7A6B", // Ring around the focused tab (only for the keyboard). Black(0): none
             ringWidth: 2,
         },
         panel: {
@@ -1364,7 +1364,7 @@ Tabs.styles = {
         close: { color: Black(0.35), hoverColor: "tomato", size: 14 },
         addButton: { color: "cadetblue", hoverColor: "#2F5F61", hoverBackground: "#EEF5F5", size: 16 },
         arrow: { color: "cadetblue", background: White(1), size: 16 },
-        focus: { outlineColor: Black(0) },
+        focus: { outlineColor: "#2F5F61" }, // WHY: darker than cadetblue: it shows on the pill too
         panel: { color: "transparent", padding: [0, 16], round: 0, border: 0, borderColor: "transparent" },
         disabled: { opacity: 0.5 },
     },
@@ -1386,7 +1386,7 @@ Tabs.styles = {
         close: { color: "rgba(255, 255, 255, 0.45)", hoverColor: "#E66767", size: 14 },
         addButton: { color: "rgba(255, 255, 255, 0.55)", hoverColor: "#FFFFFF", hoverBackground: "rgba(255, 255, 255, 0.08)", size: 16 },
         arrow: { color: "rgba(255, 255, 255, 0.6)", background: "#232322", size: 16 },
-        focus: { outlineColor: White(0) },
+        focus: { outlineColor: "#A9D3C7" }, // WHY: lighter than #65A293: it shows on the pill too
         panel: { color: "transparent", padding: [0, 16], round: 0, border: 0, borderColor: "transparent" },
         scrollBar: { bar_color: "#CFCFCD", bar_mouseOverColor: "#CFCFCD" },
         disabled: { opacity: 0.4 },

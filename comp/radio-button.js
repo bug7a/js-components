@@ -12,8 +12,8 @@ UI COMPONENT TEMPLATE
   keyboard (Space/Enter to select, Arrow keys to move in the group).
 - Whole object background can change on hover and checked states (style.hoverBox, style.checkedBox).
 - The empty circle under the mouse: style.hoverMark (its borderColor, and its color when given; v26.11).
-- style.focus.ringColor: the keyboard focus shows on the mark (its edge in this color, 2 px). "": none (the old
-  packages); "minimal" / "minimalDark" have it.
+- style.focus.ringColor: the keyboard focus shows on the mark (its edge in this color, 1 px thicker), in every
+  package; a click does not show it. "": none.
 - Style packages: "light" (default; the old name "classic" works too), "modern", "dark", "minimal", "minimalDark". Select with styleName. (RadioButton.styles)
   NEW PROJECTS: use "light" on a light page and "dark" on a dark page, unless the user
   asks for another one ("modern" only when asked).
@@ -90,8 +90,8 @@ const RadioButtonDefaults = {
         disabled: {
             opacity: 0.4,
         },
-        focus: { // The keyboard focus: the edge of the mark in this color, 2 px. "": no ring
-            ringColor: "",
+        focus: { // The keyboard focus: the edge of the mark in this color, 1 px thicker. "": no ring
+            ringColor: "#3D7A6B", // the accent of the kit
         },
     }
 };
@@ -473,6 +473,9 @@ RadioButton.styles = {
         disabled: {
             opacity: 0.4,
         },
+        focus: {
+            ringColor: "cadetblue",
+        },
     },
 
     // Dark theme (the Ozden Panel colors, same as CheckBox "dark"): the classic shape on a dark page.
@@ -494,6 +497,9 @@ RadioButton.styles = {
         },
         label: {
             textColor: White(0.85),
+        },
+        focus: {
+            ringColor: "#A9D3C7", // WHY: lighter than the accent: #65A293 did not show around a checked mark.
         },
     },
 

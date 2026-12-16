@@ -16,8 +16,8 @@ UI COMPONENT TEMPLATE
   (1.05) and the tick draws in from 0.6 with a fade, in 0.25 s with a soft stop. Nothing moves at the first view; off
   when the system asks for reduced motion. animated: 0 (default) keeps the short tick motion it always had.
   setAnimated(0/1).
-- style.focus.ringColor: the keyboard focus shows on the mark (its edge in this color, 2 px). "": none (the old
-  packages); "minimal" / "minimalDark" have it.
+- style.focus.ringColor: the keyboard focus shows on the mark (its edge in this color, 1 px thicker), in every
+  package; a click does not show it. "": none.
 - Style packages: "light" (default; the old name "classic" works too), "modern", "dark", "minimal", "minimalDark". Select with styleName. (CheckBox.styles)
   NEW PROJECTS: use "light" on a light page and "dark" on a dark page, unless the user
   asks for another one ("modern" only when asked).
@@ -94,8 +94,8 @@ const CheckBoxDefaults = {
         disabled: {
             opacity: 0.4,
         },
-        focus: { // The keyboard focus: the edge of the mark in this color, 2 px. "": no ring
-            ringColor: "",
+        focus: { // The keyboard focus: the edge of the mark in this color, 1 px thicker. "": no ring
+            ringColor: "#3D7A6B", // the accent of the kit
         },
     }
 };
@@ -439,6 +439,9 @@ CheckBox.styles = {
         disabled: {
             opacity: 0.4,
         },
+        focus: {
+            ringColor: "cadetblue",
+        },
     },
 
     // Dark theme (the Ozden Panel colors, same as SidePanel, Stepper and Tabs "dark"): the classic shape on a dark page.
@@ -457,6 +460,9 @@ CheckBox.styles = {
         },
         label: {
             textColor: White(0.85),
+        },
+        focus: {
+            ringColor: "#A9D3C7", // WHY: lighter than the accent: #65A293 did not show around a checked mark.
         },
     },
 

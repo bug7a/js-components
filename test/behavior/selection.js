@@ -653,6 +653,59 @@ test("RadioButton: hoverMark.color colors the empty circle under the mouse", asy
     [radio, plain].forEach(function (item) { item.remove(); });
 });
 
+test("CheckBox, RadioButton: every package shows the keyboard focus on the mark, checked too, only for :focus-visible", async function () {
+    const faults = [];
+    [CheckBox, RadioButton].forEach(function (Comp, compIndex) {
+        Object.keys(Comp.styles).forEach(function (styleName) {
+            [0, 1].forEach(function (checked) {
+                const item = Comp({ left: 0, top: 0, styleName: styleName, group: "focusTest" + styleName + checked, checked: checked, labelText: "Paid" });
+                item.mark.dontMotion();
+                const lookOf = () => [getComputedStyle(item.mark.elem).borderTopColor, getComputedStyle(item.mark.elem).boxShadow].join(" ");
+                const rest = lookOf();
+                item.elem.focus();
+                const isKeyboard = item.elem.matches(":focus-visible");
+                const isShown = (lookOf() !== rest && getComputedStyle(item.mark.elem).boxShadow.includes("inset"));
+                item.elem.blur();
+                const isGone = (getComputedStyle(item.mark.elem).boxShadow === "none");
+                const name = ["CheckBox", "RadioButton"][compIndex] + " " + styleName + " " + checked;
+                if (!item.style.focus.ringColor) faults.push(name + ": no color");
+                if (isShown !== isKeyboard || !isGone) faults.push(name + ": " + [isKeyboard, isShown, isGone].join(" "));
+                item.remove();
+            });
+        });
+    });
+    check("CheckBox, RadioButton: every package shows the keyboard focus on the mark, checked too, only for :focus-visible", faults.length === 0, faults.join(" | "));
+});
+
+test("DatePicker, TimePicker: the field (inline: the panel) shows the keyboard focus, not while it is disabled, gone at blur", async function () {
+    const faults = [];
+    [DatePicker, TimePicker].forEach(function (Comp, compIndex) {
+        Object.keys(Comp.styles).forEach(function (styleName) {
+            [0, 1].forEach(function (inline) {
+                const picker = Comp({ left: 0, top: 0, styleName: styleName, inline: inline });
+                const target = (inline) ? picker.panel : picker; // the object that takes the focus
+                const edge = (inline) ? picker.panel : picker.field; // the object that shows it
+                edge.dontMotion();
+                edge.elem.style.transition = "none";
+                const edgeColor = () => getComputedStyle(edge.elem).borderTopColor;
+                const rest = edgeColor();
+                target.elem.focus();
+                const isKeyboard = target.elem.matches(":focus-visible");
+                const isShown = (edgeColor() !== rest);
+                if (!inline) picker.setEnabled(0);
+                const isOffWhileDisabled = (!!inline || edgeColor() === rest);
+                if (!inline) picker.setEnabled(1);
+                target.elem.blur();
+                const isGone = (edgeColor() === rest);
+                const name = ["DatePicker", "TimePicker"][compIndex] + " " + styleName + (inline ? " inline" : "");
+                if (isShown !== isKeyboard || !isOffWhileDisabled || !isGone) faults.push(name + ": " + [isKeyboard, isShown, isOffWhileDisabled, isGone].join(" "));
+                picker.remove();
+            });
+        });
+    });
+    check("DatePicker, TimePicker: the field (inline: the panel) shows the keyboard focus, not while it is disabled, gone at blur", faults.length === 0, faults.join(" | "));
+});
+
 // *** TOGGLE (comp/toggle.js)
 
 const FILTER_SECTIONS = [

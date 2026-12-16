@@ -461,3 +461,20 @@ test("StepBar: setSteps(), showTitles: 0, setTheme()", async function () {
     quiet.remove();
     check("StepBar: setSteps(), showTitles: 0, setTheme()", after === "2,2" && dark === "true,36" && titles === 0, [after, dark, titles].join(" | "));
 });
+
+test("Tabs: every package has a ring for the keyboard focus that is seen (not transparent), gone at blur", async function () {
+    const faults = [];
+    Object.keys(Tabs.styles).forEach(function (styleName) {
+        const tabs = Tabs({ left: 0, top: 0, width: 300, styleName: styleName, tabs: ["Orders", "Customers"] });
+        const tab = tabs.elem.querySelector("[role=tab]");
+        tab.focus();
+        const isKeyboard = tab.matches(":focus-visible");
+        const ring = getComputedStyle(tab).boxShadow;
+        const isShown = ring.includes("inset") && !/rgba\([^)]*, 0\)/.test(ring);
+        tab.blur();
+        const isGone = (getComputedStyle(tab).boxShadow === "none");
+        if (isShown !== isKeyboard || !isGone) faults.push(styleName + ": " + [isKeyboard, ring, isGone].join(" "));
+        tabs.remove();
+    });
+    check("Tabs: every package has a ring for the keyboard focus that is seen (not transparent), gone at blur", faults.length === 0, faults.join(" | "));
+});
