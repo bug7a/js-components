@@ -10,6 +10,17 @@ Naming rule for the additions: no new globals (one exception, the user's choice 
 
 ---
 
+## v26.12.16 (2026-12-16)
+
+### Fix: a page without `<meta charset>` loads the library
+
+In the code of basic.js one space was not a plain space but a non-breaking one (U+00A0, after a `||`). A page that says
+its charset reads it as a space. A page that does not say it (no `<meta charset="UTF-8">`, no `charset` on the script)
+reads the two bytes as `Â` and a space, and the whole library stopped with `Unexpected identifier`: an empty
+page. It is a plain space now. `basic.min.js` never had it (the minifier removes the spaces).
+
+---
+
 ## v26.12.09 (2026-12-09)
 
 ### Fix: Firefox shows no bar of its own on a Box that scrolls
