@@ -30,10 +30,11 @@
 
         const FONT = { regular: "opensans", bold: "opensans-bold" };
 
-        // SmartButton.styles.ozden (it has no light package), SmartButton.tones.cyan and orange; Cancel: ozden3
+        // SmartButton.styles.light (today ozden2), SmartButton.tones.cyan and orange. The buttons of Dialog: ozden3 (Cancel)
+        // and ozden (Delete, with its line at the bottom)
         const BUTTON_LINE = "inset 0 -2px 0 " + Black(0.25);
         const BUTTON = {
-            note: 'styleName "ozden" · it has no "light"',
+            note: 'styleName "light" · today the same as "ozden2"',
             height: 44,
             round: 4,
             padding: 16,
@@ -42,10 +43,11 @@
             icon: { size: 24 },
             label: { fontSize: 20, fontFamily: FONT.regular },
             tones: {
-                neutral: { color: "#E3E3E3", hoverColor: "#D9D9D9", pressColor: "#D9D9D9", borderColor: Black(0.35), hoverBorderColor: Black(0.35), bottomLine: BUTTON_LINE, textColor: Black(0.7), iconColor: "#000000", iconOpacity: 0.8, focusOffset: -2 },
-                quiet: { color: "#E3E3E3", hoverColor: "#D9D9D9", pressColor: "#D9D9D9", borderColor: Black(0.1), hoverBorderColor: Black(0.1), bottomLine: "none", textColor: Black(0.7), iconColor: "#000000", iconOpacity: 0.8, focusOffset: -2 },
-                main: { color: "#5BBAC1", hoverColor: "#50AEB5", pressColor: "#50AEB5", borderColor: Black(0.35), hoverBorderColor: Black(0.35), bottomLine: BUTTON_LINE, textColor: Black(0.75), iconColor: "#000000", iconOpacity: 0.8, focusOffset: -2 },
-                danger: { color: "#DE815B", hoverColor: "#D4724B", pressColor: "#D4724B", borderColor: Black(0.35), hoverBorderColor: Black(0.35), bottomLine: BUTTON_LINE, textColor: Black(0.75), iconColor: "#000000", iconOpacity: 0.8, focusOffset: -2 },
+                neutral: { color: "#E3E3E3", hoverColor: "#D9D9D9", pressColor: "#D9D9D9", borderColor: Black(0.35), hoverBorderColor: Black(0.35), bottomLine: "none", textColor: Black(0.7), iconColor: "#000000", iconOpacity: 0.8, focusOffset: -2 },
+                dialogCancel: { color: "#E3E3E3", hoverColor: "#D9D9D9", pressColor: "#D9D9D9", borderColor: Black(0.1), hoverBorderColor: Black(0.1), bottomLine: "none", textColor: Black(0.7), iconColor: "#000000", iconOpacity: 0.8, focusOffset: -2 },
+                main: { color: "#5BBAC1", hoverColor: "#50AEB5", pressColor: "#50AEB5", borderColor: Black(0.35), hoverBorderColor: Black(0.35), bottomLine: "none", textColor: Black(0.75), iconColor: "#000000", iconOpacity: 0.8, focusOffset: -2 },
+                danger: { color: "#DE815B", hoverColor: "#D4724B", pressColor: "#D4724B", borderColor: Black(0.35), hoverBorderColor: Black(0.35), bottomLine: "none", textColor: Black(0.75), iconColor: "#000000", iconOpacity: 0.8, focusOffset: -2 },
+                dialogDanger: { color: "#DE815B", hoverColor: "#D4724B", pressColor: "#D4724B", borderColor: Black(0.35), hoverBorderColor: Black(0.35), bottomLine: BUTTON_LINE, textColor: Black(0.75), iconColor: "#000000", iconOpacity: 0.8, focusOffset: -2 },
             },
             disabled: { color: "#EBEBEA", borderColor: Black(0.1), textColor: Black(0.3), iconOpacity: 0.25, opacity: 1 },
             press: { scale: 0.94, brightness: 0.92 },
@@ -114,7 +116,7 @@
             option: { height: 36, space: 0, padding: 10, round: 6, fontSize: 15, textColor: Black(0.85), hoverColor: Black(0.06), selectedColor: "transparent", selectedTextColor: "#141414", selectedFontFamily: FONT.bold, tickColor: "#141414", tickSize: 16 },
         };
 
-        // DatePickerDefaults.style (light); it shows nothing for the keyboard focus
+        // DatePickerDefaults.style (light); the keyboard focus: the edge of the open field (fieldFocus)
         const DATE = {
             note: 'styleName "light" · the first light look',
             height: 44,
@@ -123,7 +125,7 @@
             color: "#FFFFFF",
             borderColor: Black(0.2),
             hoverBorderColor: Black(0.5),
-            focusBorderColor: Black(0.2),
+            focusBorderColor: "#141414",
             focusLine: "none",
             openBorderColor: "#141414",
             openLine: "none",
@@ -155,7 +157,7 @@
             button: { size: 36, round: 6, color: Black(0.05), hoverColor: Black(0.1), iconColor: "#141414", iconSize: 14, lineWidth: 2.6, disabledOpacity: 0.3 },
         };
 
-        // CheckBoxDefaults.style (light); focus.ringColor "": it shows nothing for the keyboard focus
+        // CheckBoxDefaults.style (light); the keyboard focus: focus.ringColor on the edge, 1 px thicker
         const CHECK = {
             note: 'styleName "light" · the first light look',
             size: 22,
@@ -163,8 +165,8 @@
             color: "#FFFFFF",
             borderColor: Black(0.35),
             hoverBorderColor: Black(0.7),
-            focusBorderColor: Black(0.35),
-            focusRing: "none",
+            focusBorderColor: "#3D7A6B",
+            focusLine: "inset 0 0 0 1px #3D7A6B",
             checkedColor: "#242424",
             checkedBorderColor: "#242424",
             label: { fontSize: 16, textColor: Black(0.8) },
@@ -176,7 +178,7 @@
             },
         };
 
-        // RadioButtonDefaults.style (light); focus.ringColor "": it shows nothing for the keyboard focus
+        // RadioButtonDefaults.style (light); the keyboard focus: focus.ringColor on the edge, 1 px thicker
         const RADIO = {
             note: 'styleName "light" · the first light look',
             size: 22,
@@ -184,8 +186,8 @@
             color: "#FFFFFF",
             borderColor: Black(0.35),
             hoverBorderColor: Black(0.7),
-            focusBorderColor: Black(0.35),
-            focusRing: "none",
+            focusBorderColor: "#3D7A6B",
+            focusLine: "inset 0 0 0 1px #3D7A6B",
             checkedColor: "#FFFFFF",
             checkedBorderColor: "#242424",
             label: { fontSize: 16, textColor: Black(0.8) },
@@ -235,7 +237,7 @@
             colors: { normal: "#3D7A6B", success: "#5DB36B", error: "#D9534F" },
         };
 
-        // TabsDefaults.style (light); focus.outlineColor Black(0): it shows nothing for the keyboard focus
+        // TabsDefaults.style (light)
         const TAB = {
             note: 'styleName "light" · the first light look',
             height: 40,
@@ -248,7 +250,7 @@
             selectedTextColor: "#141414",
             lineColor: "#141414",
             dividerColor: Black(0.12),
-            focusColor: Black(0),
+            focusColor: "#3D7A6B",
             disabledOpacity: 0.4,
             count: { fontSize: 11, fontFamily: FONT.regular, color: "#141414", textColor: "#FFFFFF", padding: [6, 1] },
         };
@@ -328,9 +330,9 @@
             colors: { success: "#15935F", info: "#2A78D6", warning: "#B77A00", error: "#D93F3E" },
         };
 
-        // DialogDefaults.style (ozden: it has no light package)
+        // Dialog.styles.light (today ozden)
         const DIALOG = {
-            note: 'styleName "ozden" · it has no "light"',
+            note: 'styleName "light" · today the same as "ozden"',
             coverColor: Black(0.8),
             round: 8,
             border: 2,
@@ -502,7 +504,7 @@
                     drawDate({ value: "18.12.2026", width: 180 });
                     drawStepper({ value: "3", width: 130 });
                     Box({ height: 1, color: "transparent", grow: 1, position: "relative" });
-                    drawButton({ text: "Cancel", tone: "quiet" });
+                    drawButton({ text: "Cancel" });
                     drawButton({ text: "Add order", icon: "plus", tone: "main" });
                 endGroup();
                 const marks = HGroup({ width: "100%", height: "auto", align: "left center", gap: 28, clipContent: 0 });
@@ -1022,7 +1024,7 @@
                 const mark = HGroup({ width: look.size, height: look.size, align: "center center", round: look.round, border: 2, color: look.color, borderColor: getMarkBorderColor(look, state), clipContent: 0 });
                 mark.shrink = 0;
                 if (state.checked) mark.color = look.checkedColor;
-                if (state.focus) mark.css = { outline: look.focusRing, outlineOffset: "2px" };
+                if (state.focus) mark.boxShadow = look.focusLine;
                     if (state.checked) look.drawSign();
                 endGroup();
                 Label({ text: state.text, fontSize: look.label.fontSize, textColor: look.label.textColor, css: { whiteSpace: "nowrap" } });
@@ -1331,8 +1333,8 @@
                 endGroup();
                 const footer = HGroup({ width: "100%", height: "auto", align: "right center", gap: 10, padding: DIALOG.footer.padding, color: DIALOG.footer.color, clipContent: 0 });
                 footer.css = { borderTop: DIALOG.footer.line };
-                    drawButton({ text: "Cancel", tone: "quiet", height: DIALOG.footer.buttonHeight });
-                    drawButton({ text: "Delete", tone: "danger", height: DIALOG.footer.buttonHeight });
+                    drawButton({ text: "Cancel", tone: "dialogCancel", height: DIALOG.footer.buttonHeight });
+                    drawButton({ text: "Delete", tone: "dialogDanger", height: DIALOG.footer.buttonHeight });
                 endGroup();
             endGroup();
             return card;
