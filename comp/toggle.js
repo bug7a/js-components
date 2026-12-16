@@ -31,7 +31,8 @@ UI COMPONENT TEMPLATE
   the mouse; the knob gets flatter while pressed. A text mark (ON / OFF) has no motion: it shows and goes at once. A
   toggle without marks does not change. Off with prefers-reduced-motion. setAnimated().
 - offButtonScale: the size of the knob when off (1: the same size as on).
-- focusRingColor: the ring of the keyboard focus ("": the ring of basic.js). The ring follows the round of the track.
+- focusRingColor: the ring of the keyboard focus, on the edge of the track ("": none). One color for on and off: dark
+  on a light page, white on a dark one (the accent was lost on the track when on).
 - backgroundStyle.selectedBorderColor: the line of the track when on ("": the same as borderColor). A page that gives
   its own borderColor and no selectedBorderColor keeps that line when on too (the line of "ozden" when on is for
   its own colors).
@@ -75,7 +76,7 @@ const ToggleDefaults = {
     offMark: "", // Shows when off
     markPlace: "track", // "track": on the free side of the track, "knob": in the knob (Only at create time)
     animated: 1, // 1: small motions of a toggle with marks. (box.setAnimated(0/1))
-    focusRingColor: "", // the ring of the keyboard focus. "": the ring of basic.js
+    focusRingColor: "#141414", // the ring of the keyboard focus, on the edge of the track. "": none
     markStyle: {
         size: 16, // px: a check or a cross
         lineWidth: 3.5, // of a check or a cross, on a 24 px grid
@@ -254,6 +255,14 @@ const Toggle = function(params = {}) {
         return markBox;
     };
 
+    // WHY on the track: an outline of the box is painted under its track, which hid it.
+    const showFocusOnTrack = function () {
+        Toggle.addFocusCss();
+        box.elem.classList.add("toggle-focus");
+        box.background.elem.classList.add("toggle-track");
+        box.elem.style.setProperty("--toggle-focus", box.focusRingColor || "transparent");
+    };
+
     const createMarks = function() {
         box.onMarkBox = createMarkBox();
         box.offMarkBox = createMarkBox();
@@ -402,13 +411,12 @@ const Toggle = function(params = {}) {
     // *** OBJECT VIEW:
     box.cursor = "pointer";
     box.role = "switch";
-    box.setFocusRing(box.focusRingColor || undefined);
-    box.round = box.backgroundStyle.round; // WHY: the ring of the focus follows the shape of the track
     if(box.invertColor === 1) box.css.filter = "invert(100%)";
 
         // BOX: background
         box.background = Box(0, 0, "100%", "100%", box.backgroundStyle);
         box.background.setMotion("background-color 0.2s, border-color 0.2s");
+        showFocusOnTrack();
 
         // GROUPS: The marks on the track (under the knob)
         if (!isMarkInKnob) createMarks();
@@ -496,6 +504,7 @@ Toggle.styles = {
         width: 65,
         onMark: "ON", // Shows when on: "check", "cross" or a text ("ON"). "": nothing
         offMark: "OFF", // Shows when off
+        focusRingColor: "#FFFFFF",
         backgroundStyle: { color: "black", selectedColor: "#2C5A38", borderColor: White(0.25) },
         buttonStyle: { color: White(0.25), selectedColor: White(0.75) },
         markStyle: { color: White(0.6) }, // WHY: OFF on the black track; the black of the default was not seen
@@ -509,7 +518,6 @@ Toggle.styles = {
         height: 30,
         spacing: 3,
         offButtonScale: 1,
-        focusRingColor: "rgba(61, 122, 107, 0.5)",
         markStyle: { size: 12, lineWidth: 3, fontSize: 11, color: Black(0.45), selectedColor: "#FFFFFF" },
         backgroundStyle: { color: "#D4D5D1", selectedColor: "#3D7A6B", border: 0, borderColor: "transparent", selectedBorderColor: "", round: 100 },
         buttonStyle: { color: "#FFFFFF", selectedColor: "#FFFFFF", round: 100, shadow: "0 1px 2px rgba(0, 0, 0, 0.25)", selectedShadow: "0 1px 2px rgba(0, 0, 0, 0.25)" },
@@ -522,7 +530,7 @@ Toggle.styles = {
         height: 30,
         spacing: 3,
         offButtonScale: 1,
-        focusRingColor: "rgba(101, 162, 147, 0.55)",
+        focusRingColor: "#FFFFFF",
         markStyle: { size: 12, lineWidth: 3, fontSize: 11, color: White(0.7), selectedColor: "#0F1F1B" },
         backgroundStyle: { color: "#3A3A38", selectedColor: "#65A293", border: 0, borderColor: "transparent", selectedBorderColor: "", round: 100 },
         buttonStyle: { color: "#CFCFCD", selectedColor: "#FFFFFF", round: 100, shadow: "0 1px 2px rgba(0, 0, 0, 0.5)", selectedShadow: "0 1px 2px rgba(0, 0, 0, 0.5)" },
@@ -757,3 +765,9 @@ Toggle.MINIMAL_COLORS = { line: Black(0.45), knob: Black(0.45), ink: "#1F1F1F", 
 Toggle.styles.minimal = Toggle.createMinimalStyle(Toggle.MINIMAL_COLORS);
 Toggle.MINIMAL_DARK_COLORS = { line: White(0.42), knob: White(0.42), ink: "#EDEDEB", focus: "#7FB6DE" };
 Toggle.styles.minimalDark = Toggle.createMinimalStyle(Toggle.MINIMAL_DARK_COLORS);
+
+// The rule of the keyboard focus (focusRingColor): only for :focus-visible, not for a click.
+Toggle.addFocusCss = function () {
+    basic.addCss("toggle-focus", ".toggle-focus:focus { outline: none; }" +
+        ".toggle-focus:focus-visible .toggle-track { outline: 2px solid var(--toggle-focus); outline-offset: -2px; }");
+};

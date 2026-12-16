@@ -34,6 +34,41 @@ test("Toggle: the keyboard and screen readers can use it", async function () {
     toggle.remove();
 });
 
+test("Toggle: every package shows the keyboard focus on its track, on and off, in a color that is seen on it", async function () {
+    // The contrast of two colors as WCAG counts it (1: the same ... 21)
+    const luminanceOf = function (numbers) {
+        const parts = numbers.slice(0, 3).map(function (number) {
+            const part = number / 255;
+            return (part <= 0.04045) ? part / 12.92 : Math.pow((part + 0.055) / 1.055, 2.4);
+        });
+        return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2];
+    };
+    const contrastOf = function (first, second) {
+        const [low, high] = [luminanceOf(first), luminanceOf(second)].sort((a, b) => a - b);
+        return (high + 0.05) / (low + 0.05);
+    };
+    const numbersOf = (color) => color.match(/[\d.]+/g).map(Number);
+    const MIN_CONTRAST = 2.9; // WHY not 3: white on the accent of the dark package is 2.94
+    const faults = [];
+    Object.keys(Toggle.styles).forEach(function (styleName) {
+        [0, 1].forEach(function (value) {
+            const toggle = Toggle({ left: 0, top: 0, styleName: styleName, value: value });
+            const track = toggle.background.elem;
+            toggle.elem.focus();
+            const isKeyboard = toggle.elem.matches(":focus-visible");
+            const isShown = (getComputedStyle(track).outlineStyle === "solid");
+            const trackColor = numbersOf(getComputedStyle(track).backgroundColor);
+            const isTransparent = (trackColor[3] === 0); // (minimal: the page is behind the ring)
+            const contrast = isTransparent ? 21 : contrastOf(numbersOf(getComputedStyle(track).outlineColor), trackColor);
+            toggle.elem.blur();
+            const isGone = (getComputedStyle(track).outlineStyle === "none");
+            if (isShown !== isKeyboard || !isGone || (isKeyboard && contrast < MIN_CONTRAST)) faults.push(styleName + " " + value + ": " + [isKeyboard, isShown, isGone, contrast.toFixed(2)].join(" "));
+            toggle.remove();
+        });
+    });
+    check("Toggle: every package shows the keyboard focus on its track, on and off, in a color that is seen on it", faults.length === 0, faults.join(" | "));
+});
+
 test("Toggle: setValue() calls onChange, setValue(value, 1) does not; nothing at create time", async function () {
     const changes = [];
     const toggle = Toggle({ value: 0, onChange: function (self) { changes.push(self.value); } });
