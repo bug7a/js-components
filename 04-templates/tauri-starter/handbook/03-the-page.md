@@ -18,7 +18,7 @@ backend.js, app.js, sizes.js                                        the app
 basic.js makes the whole page in JavaScript: there is no HTML to write in `<body>` and no CSS file of the page. When it
 is loaded it makes the global `page` (the whole window); when the page is ready it calls the global `start()`, which
 is in `ui/app.js`. The files share their names in the order they load: `sizes.js` uses `lineIcon()` and
-`currentFolder` of `app.js`, with no `import`. The template has basic.js v26.11.10 (`basic.version`); it is taught by
+`currentFolder` of `app.js`, with no `import`. The version of basic.js is `basic.version`; the library is taught by
 its handbook (https://bug7a.github.io/basic.js-handbook/) and its site (https://bug7a.github.io/basic.js/).
 
 ## Objects and groups

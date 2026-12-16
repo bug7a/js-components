@@ -19,8 +19,8 @@ backend.js, app.js, sizes.js                                        uygulama
 basic.js bütün sayfayı JavaScript'te yapar: `<body>` içine yazılacak HTML ve sayfanın bir CSS dosyası yoktur.
 Yüklenince global `page` nesnesini (bütün pencere) yapar; sayfa hazır olunca global `start()` fonksiyonunu
 çağırır, o da `ui/app.js` içindedir. Dosyalar adlarını yüklendikleri sırayla paylaşır: `sizes.js`,
-`app.js`'in `lineIcon()` ve `currentFolder` adlarını `import` olmadan kullanır. Şablonda basic.js v26.11.10 vardır
-(`basic.version`); onu el kitabı (https://bug7a.github.io/basic.js-handbook/) ve sitesi
+`app.js`'in `lineIcon()` ve `currentFolder` adlarını `import` olmadan kullanır. Şablondaki basic.js'in sürümü
+`basic.version`'dadır; onu el kitabı (https://bug7a.github.io/basic.js-handbook/) ve sitesi
 (https://bug7a.github.io/basic.js/) öğretir.
 
 ## Nesneler ve gruplar

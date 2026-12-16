@@ -173,3 +173,8 @@ npm, ve Linux'un ilk sonucu (iş akışlarının ilk çalışması).
   - Yayında (2026-12-12, Buğra: "öneri 1 yap"): `_make-repo.sh --with-site --push`, yayın deposunda `c3b372d`. Tests
     Linux'ta da yeşil (12 test, pencere kontrolü ALL PASS), Pages yeşil; sitenin basic.js'i v26.12.09 oldu.
     `hata-rapor-codex.md`'nin içi boşaltıldı (Buğra istedi); raporun metni git'te: `b623806`.
+- 2026-12-16 (Buğra: "1 uygula"): `AGENTS.md`'ye başka bileşen eklemenin iki kuralı. README ve handbook 3. bölüm söylüyordu,
+  yapay zekânın okuduğu dosya söylemiyordu: türeyen bileşen ondan türediği dosyayı da ister (önce `text-field.js`, sonra
+  `password-field.js`; geçici bir kopyada denendi: onsuz "TextField is not defined") ve bileşen en az yazıldığı sürüm
+  kadar yeni bir basic.js ister (`basic.min.js`, `basic.min.css`, `scroll-bar.min.js` birlikte alınır). Belgelerdeki
+  "basic.js v26.11.10" yazıları kalktı (kopya v26.12.16 idi): sürüm `basic.version`'dan okunur, kit yenilenince eskimez.

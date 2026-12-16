@@ -18,7 +18,7 @@ handbook/                   bu el kitabı (İngilizce; turkce/: Türkçe)
 checks/window-check.js      pencere denetiminin adımları; gerçek pencerenin içinde çalışır
 ui/                         SAYFA: pencerenin gösterdiği dosyalar
     index.html              aşağıdaki dosyaları bu sırayla yükler
-    basic/                  basic.js v26.11.10 (basic.min.js, basic.min.css, scroll-bar.min.js, yazı tipi): kopya
+    basic/                  basic.js (basic.min.js, basic.min.css, scroll-bar.min.js, yazı tipi): kopya
     comp/components.min.js  sayfanın bileşenleri tek dosyada: kopya (comp/_sources.txt onları sayar)
     comp/API.md             onların parametreleri, fonksiyonları ve stil paketleri
     backend.js              Rust'a her çağrı ve Rust'ın her olayı (Backend.); tarayıcının örnek cevapları

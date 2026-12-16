@@ -10,7 +10,8 @@ reaches Tauri through `window.__TAURI__` (`withGlobalTauri: true`), not through 
 - **The code of this project.** Read the file you change, and the one on the other side of the call: a page function
   of `ui/backend.js` and its command in `src-tauri/src/`.
 - **basic.js** (the objects, the groups, the events): https://bug7a.github.io/basic.js/ and its handbook
-  https://bug7a.github.io/basic.js-handbook/. The library is `ui/basic/basic.min.js` (v26.11.10).
+  https://bug7a.github.io/basic.js-handbook/. The library is `ui/basic/basic.min.js`; its version
+  is `basic.version` (in the file: `version:"..."`).
 - **The components** (`SmartButton`, `SmartTable`...): `ui/comp/API.md` has the params with their defaults, the
   functions and the style packages of every component in `ui/comp/components.min.js`. Read its part before you use a
   component for the first time; never invent a param. Their sources and model pages, also those of the components that
@@ -85,6 +86,11 @@ it).
 - The components in `ui/comp/components.min.js`: `SmartButton`, `Breadcrumbs`, `CheckBox`, `SearchInput`,
   `ContextMenu`, `SmartTable`, `Toast` (their params: `ui/comp/API.md`). Another component: put its file from
   `comp/` of js-components into `ui/comp/` and add its `<script>` after `components.min.js` in `ui/index.html`.
+  - One that extends another component (`startExtendedObject(TextField, ...)` in its code) needs that file too, loaded
+    before it: `text-field.js`, then `password-field.js`. Without it: "TextField is not defined".
+  - A component needs a basic.js at least as new as the one it was written for. When `basic.version` here is older than
+    the one in `basic/basic.js` of js-components, copy `basic.min.js`, `basic.min.css` and `scroll-bar.min.js` from its
+    `basic/` into `ui/basic/` in the same job.
 - `page` never scrolls: content taller than the window goes into a box with `scrollY: 1`, or a table.
 
 ## Mistakes to avoid

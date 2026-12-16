@@ -18,7 +18,7 @@ handbook/                   this handbook (English; turkce/: Turkish)
 checks/window-check.js      the steps of the window check, run inside the real window
 ui/                         THE PAGE: the files the window shows
     index.html              loads the files below, in this order
-    basic/                  basic.js v26.11.10 (basic.min.js, basic.min.css, scroll-bar.min.js, the font): a copy
+    basic/                  basic.js (basic.min.js, basic.min.css, scroll-bar.min.js, the font): a copy
     comp/components.min.js  the components of the page in one file: a copy (comp/_sources.txt lists them)
     comp/API.md             their params, functions and style packages
     backend.js              every call to Rust and every event of Rust (Backend.); the sample answers of a browser
