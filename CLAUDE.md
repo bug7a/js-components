@@ -117,7 +117,7 @@ Existing pages are switched only when asked. Each choice is also noted in the he
 
 | Need | Component | Light page | Dark page | Model page / note |
 |---|---|---|---|---|
-| A button | `comp/smart-button.js` (`SmartButton`) | `styleName` template (`ozden` default ... `ozden4`, `pill`, `outlined`), `tone` (`cyan` main action, `orange` delete, `yellow`, `green`, `blue`, `white`), `style` the page's own keys | `ozdenDark`..., `cyanDark`... | `02-comp-examples/smart-button.htm`; 44 px high; `labelText: ""` is an icon button; an ordinary button takes a line icon (`lineIcon()`); the circle mark / two-tone icons of `smart-button-alternatif.htm` only for `pill` / `outlined` status buttons, that page only when asked; `ripple` 0 |
+| A button | `comp/smart-button.js` (`SmartButton`) | `styleName` template (`ozden` default ... `ozden4`, `pill`, `outlined`; `light` = `ozden2`), `tone` (`cyan` main action, `orange` delete, `yellow`, `green`, `blue`, `white`), `style` the page's own keys | `ozdenDark`... (`dark` = `ozden2Dark`), `cyanDark`... | `02-comp-examples/smart-button.htm`; 44 px high; `labelText: ""` is an icon button; an ordinary button takes a line icon (`lineIcon()`); the circle mark / two-tone icons of `smart-button-alternatif.htm` only for `pill` / `outlined` status buttons, that page only when asked; `ripple` 0 |
 | The same button many times (a list, cards) | `comp/light-button.js` (`LightButton`) | `light`, `tone` as SmartButton | `dark`, `cyanDark`... | `02-comp-examples/light-button.htm`; a single button stays a SmartButton; `minimal` / `minimalDark` (28 px) in the minimal theme |
 | A search box | `comp/search-input.js` (`SearchInput`) | `ozden` | `ozdenDark` | `02-comp-examples/search-input.htm`; a result list under it: `comp/search-results.js` |
 | A check box, a radio button | `comp/check-box.js`, `comp/radio-button.js` | `light` | `dark` | `modern` only when asked |
@@ -128,7 +128,7 @@ Existing pages are switched only when asked. Each choice is also noted in the he
 | A chart | `comp/graph-box.js` (`GraphBox`) | default | `theme: "dark"` | `02-comp-examples/graph-box.htm`; a number with a small graph: `MiniGraphBox` / `SparkLineBox`; `Alpha()` replaces `ChartBox.alpha()` |
 | A slider | `comp/slider.js` (`Slider`) | `round` | `roundDark` | `02-comp-examples/slider.htm`; its own range `minValue` / `maxValue` / `step`; `SliderField` only when a page asks for that shape |
 | A bubble, a popover | `comp/tooltip.js` (`Tooltip`, `Tooltip.show()`, `Tooltip.openPopover()`) | | | `tooltip-2.htm`, `tooltip-3.htm`; never a hand-made one |
-| A dialog | `comp/dialog.js` (`Dialog`, `Dialog.confirm` / `alert` / `prompt`) | | | |
+| A dialog | `comp/dialog.js` (`Dialog`, `Dialog.confirm` / `alert` / `prompt`) | `ozden` (default; `light` is the same) | `ozdenDark` (`dark` is the same) | |
 | A loading screen | `comp/loading-screen.js` | | | |
 | A page or a part that scrolls | `comp/scroll-area.js` (`ScrollArea`) | `light` | `dark` | `02-comp-examples/scroll-area.htm`; `ScrollArea({ gap, padding })` ... `endGroup()`: the window on a page, the room the others leave in a group; the ScrollBar comes with it |
 

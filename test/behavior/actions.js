@@ -225,6 +225,42 @@ test("SmartButton: setStyle keeps the other keys inside a part", async function 
 });
 
 // 2026-11-04 (the user): 44 by default and on every template (pill and outlined were 52; classic 36: gone)
+test("SmartButton, Dialog: the names light and dark give the look of their template, with no warning", async function () {
+    const warnings = [];
+    const oldWarn = console.warn;
+    console.warn = function (text) { warnings.push(String(text)); };
+    // The colors, edges, shadows and sizes of an object and of all in it
+    const lookOf = function (rootElem) {
+        return [rootElem, ...rootElem.querySelectorAll("*")].map(function (elem) {
+            const style = getComputedStyle(elem);
+            return [style.backgroundColor, style.color, style.border, style.boxShadow, style.borderRadius, style.fontSize, style.height, style.filter].join(" ");
+        }).join("\n");
+    };
+    const buttonLook = function (styleName, tone) {
+        const button = SmartButton({ left: 0, top: 0, styleName: styleName, tone: tone, labelText: "Send" });
+        const look = lookOf(button.elem);
+        button.remove();
+        return look;
+    };
+    const dialogLook = function (styleName) {
+        const dialog = Dialog({ styleName: styleName, titleText: "Delete?", messageText: "Sure?", buttons: [{ text: "Cancel", type: "secondary" }, { text: "Delete", type: "danger" }] });
+        const look = lookOf(dialog.card.elem);
+        dialog.remove();
+        return look;
+    };
+    const faults = [];
+    [["light", "ozden2", "cyan"], ["dark", "ozden2Dark", "cyanDark"]].forEach(function ([name, template, tone]) {
+        if (buttonLook(name, "") !== buttonLook(template, "") || buttonLook(name, tone) !== buttonLook(template, tone)) faults.push("SmartButton " + name);
+    });
+    [["light", "ozden"], ["dark", "ozdenDark"]].forEach(function ([name, template]) {
+        if (dialogLook(name) !== dialogLook(template)) faults.push("Dialog " + name);
+    });
+    const areDifferent = (buttonLook("light", "") !== buttonLook("ozden", "") && dialogLook("light") !== dialogLook("dark"));
+    console.warn = oldWarn;
+    check("SmartButton, Dialog: the names light and dark give the look of their template, with no warning",
+        faults.length === 0 && areDifferent && warnings.length === 0, [faults.join(", "), areDifferent, warnings.join(" / ")].join(" | "));
+});
+
 test("SmartButton: 44 high on every template, an icon button is a square", async function () {
     const ICON = "../comp/smart-button/alert-black.png";
     const plain = SmartButton({ labelText: "Go" });

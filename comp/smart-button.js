@@ -18,6 +18,7 @@ The other samples: smart-button-alternatif.htm (pill and outlined with the color
      surface, no edge, only its hover is gray), "pill" (round, no edge, a bold text), "outlined" (round, a thicker
      edge with a line at its bottom). For a dark page (the draft _designs/smart-button-dark.htm):
      "ozdenDark" ... "ozden4Dark" (#2E2E2C, a white text and icon, the dark waiting clock).
+     "light" / "dark" (the themes of the kit, the names the other components have): today "ozden2" / "ozden2Dark".
      "minimal" / "minimalDark" (the minimal theme, _designs/minimal-theme.htm): 28 px high, a 13 px text, only a line
      that gets darker under the mouse; the main action takes the tone "ink" / "inkDark"; a delete "minimalDanger" /
      "minimalDangerDark" (the line and the text in the danger color).
@@ -85,7 +86,7 @@ SPDX-License-Identifier: Apache-2.0
 // Default values:
 const SmartButtonDefaults = {
     key: "0",
-    styleName: "ozden", // the template (SmartButton.styles): "ozden" (the default) ... "ozden4", "pill", "outlined", "ozdenDark" ... "ozden4Dark", "minimal", "minimalDark", "minimalDanger", "minimalDangerDark"
+    styleName: "ozden", // the template (SmartButton.styles): "ozden" (the default) ... "ozden4", "pill", "outlined", "ozdenDark" ... "ozden4Dark", "light" (ozden2), "dark" (ozden2Dark), "minimal", "minimalDark", "minimalDanger", "minimalDangerDark"
     tone: "", // a color of the kit (SmartButton.tones): "white", "cyan", "orange", "yellow", "green", "blue", "cyanDark"..., "ink" / "inkDark" (minimal). "": the gray of the template. setTone()
     width: "auto", // an icon button (labelText: "") is a square
     height: 44, // "auto": as high as its padding and content (an icon on top of a text is "auto")
@@ -784,6 +785,11 @@ SmartButton.styles.ozdenDark = SmartButton.createDarkTemplate({}); // an edge an
 SmartButton.styles.ozden2Dark = SmartButton.createDarkTemplate({ boxShadow: "none" }); // only the edge
 SmartButton.styles.ozden3Dark = SmartButton.createDarkTemplate({ borderColor: White(0.1), boxShadow: "none" }); // a faint edge: the 0.1 of ozden3 in white
 SmartButton.styles.ozden4Dark = SmartButton.createDarkTemplate({ color: White(0), border: 0, borderColor: "transparent", boxShadow: "none" }, White(0.08)); // a ghost
+
+// THE LIGHT AND DARK THEMES of the kit, under the names the other components have: today ozden2 and ozden2Dark.
+// WHY names of their own: a page that says "light" follows the theme when it changes, "ozden2" keeps this look.
+SmartButton.styles.light = SmartButton.styles.ozden2;
+SmartButton.styles.dark = SmartButton.styles.ozden2Dark;
 
 // THE MINIMAL TEMPLATES (the draft _designs/minimal-theme.htm): small (28 px, a 13 px text, a 14 px icon) and made of
 // lines: no fill, the edge gets darker under the mouse, a blue focus ring, a ring that waits. The main action takes the
