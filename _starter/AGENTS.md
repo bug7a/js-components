@@ -14,6 +14,7 @@ This is a web app made with **basic.js**: the whole interface is built in plain 
 1. Read `_basic/docs/basic-js-core.md` and `_basic/docs/basic-js-code-rules.md`.
 2. **A component for a control, plain objects for the view.** A control with behavior that is hard to get right (a field, a choice, a dialog, a bubble, tabs, a table, a list with selection and keys, a picker, a page that scrolls): find its ready component in `_basic/docs/component-index.md`; its keys, focus and states are done and tested. The rest (the layout, cards, headers, texts, pictures, a view of the project's own, things repeated many times): plain basic.js objects, `Box`, `Label`, `Icon`, `HGroup` / `VGroup`. They are lighter and take any look. A component that needs many `style` keys to look as the page wants is the wrong piece: draw that part with plain objects. A plain object that can be pressed: `clickable: 1`, `cursor: "pointer"`, `role: "button"`, `tabIndex: 0`, Enter / Space in `on("keydown")`, and a look under the mouse (or a `LightButton`).
 3. **For a component: read `_basic/docs/api/<name>.md` before you use it** (Ex: `_basic/docs/api/select-box.md`): the files it needs, its params with their defaults, its setters, its style packages, its notes and a usage, in about 4 KB. Never invent a param. Its source in `_basic/comp/` is many times longer: open it only to make your own version. For a whole page with it, open an example of its list in `_basic/examples/`: the examples use the same paths as `index.htm`, so their code works in this project as it is.
+4. **A new app that people work in (it manages data, an admin panel, a dashboard, an editor): suggest the minimal look to the user before the first screen.** "The look" below says when, what to ask and how it is used.
 
 More: `_basic/docs/basic-js-components.md` (how a component is made), `_basic/docs/component-template.js` (a starting point), `_basic/docs/handbook/` (every object and property), `_basic/docs/what-is-new.md`.
 
@@ -78,6 +79,8 @@ Making objects is the slow part of a page; showing and hiding them is fast.
 
 ## Default components
 
+The `styleName` of this list is the one of the default look. In the minimal look ("The look", below) every component takes the name of that look instead.
+
 - A button: `SmartButton`. **Use the default look: give no `styleName`** (it is `ozden`: a gray surface, a thin edge, a darker line at the bottom).
   - Its color is `tone`: the main action of a screen `tone: "cyan"`, a delete `tone: "orange"`; also `yellow` (look first), `green` (done), `blue` (details, help), `white`. (There is no `styleName: "primary"` / `"danger"` any more: the button stays gray.)
   - A quiet button in a list or a toolbar: `styleName: "ozden4"`. On a dark page: `ozdenDark` ... `ozden4Dark`, with the dark tones (`cyanDark`, `orangeDark`...).
@@ -96,9 +99,38 @@ Making objects is the slow part of a page; showing and hiding them is fast.
 - A slider: `Slider` with `styleName: "round"`, or `"roundDark"` on a dark page. Its range: `minValue`, `maxValue`, `step` (0 - 100 and 1 by default).
 - A loading view: `LoadingScreen`.
 
-## The look: light, dark, a main color
+## The look: light, dark, minimal, a main color
 
 - **Light** is the default. **A dark page:** `page.color = "#141414"`, its cards `#1A1A19`, its texts `White(0.88)`, its lines `White(0.12)`, and the dark look of every component, as the list above names it.
+- **The minimal look: suggest it for an app that people work in.** It is the second look of the kit: small controls (28 px high, a 13 px text), thin lines, no fills. Its fields, tables, lists, trees, tabs, tool bars and dialogs are drawn as one family, so they go together with no work, and more data fits on a screen.
+  - **Suggest it** when the project is a tool for work: managing data (customers, orders, stock, records, a database), an admin panel, a dashboard, an editor, an app like a desktop program. Not for a landing page, a shop, a game, an app used mostly on a phone (28 px is small for a finger), or a project that has its look already: there, do not mention it.
+  - **How:** once, before the first screen, in the language of the user, with one sentence that says why. Offer: A. minimal light · B. minimal dark, also as a colored theme: Night blue, Warm brown, Forest green, Deep teal · C. the default look (bigger and softer). Say that you recommend the minimal one; the user decides. Put it into the same message as your other questions. "Dark" or "light" alone is not an answer to it: both looks have both. When no one can answer, take the default look and name the minimal one in your report.
+  - **Light or dark, no color:** one constant for the whole app. It needs no other file.
+
+```javascript
+const LOOK = "minimal"; // a dark page: "minimalDark"
+page.color = "#FFFFFF"; // "#1A1A19"
+SmartButton({ styleName: LOOK, tone: "ink", labelText: "Save" }); // the main action; "inkDark"
+SmartButton({ styleName: LOOK, labelText: "Cancel" });
+SmartButton({ styleName: "minimalDanger", labelText: "Delete" }); // "minimalDangerDark"
+DataTable({ styleName: LOOK, columns: [{ key: "name", title: "Name" }], rows: [{ id: 1, name: "Ada" }] });
+Toast.show({ theme: LOOK, messageText: "Saved" }); // a Toast and a GraphBox: theme, not styleName
+```
+
+  Your own plain objects: 13 px texts (a `Label` is 20 px when you give no `fontSize`), the text `Black(0.85)`, a quiet text `Black(0.55)`, a line `Black(0.2)`; on the dark page `White(0.88)`, `White(0.55)`, `White(0.18)`.
+  - **A colored dark theme:** load `_basic/comp/minimal-accent.js`, then `_basic/comp/minimal-themes.js`, after the other components:
+
+```javascript
+const theme = MinimalThemes.use("nightBlue"); // the first line of start(): or "warmBrown", "forestGreen", "deepTeal"
+page.color = theme.colors.ground;
+SmartButton({ styleName: theme.styleName, tone: theme.styleName, labelText: "Save" }); // the main action
+SmartButton({ styleName: theme.dangerStyleName, labelText: "Delete" });
+DataTable({ styleName: theme.styleName, columns: [{ key: "name", title: "Name" }], rows: [{ id: 1, name: "Ada" }] });
+Label({ text: "12 records", fontSize: 13, textColor: theme.colors.softText }); // your own objects: theme.colors
+```
+
+  All its colors are in `_basic/docs/api/minimal-themes.md`, a page with it in `_basic/examples/minimal-themes.htm`.
+  - **A component whose "Style packages" line (`_basic/docs/api/name.md`) has no `minimal`** (`LightButton`, `LeftMenu`, `SearchResults`...) does not match the others. (The fields made from `TextField` have it.) Take one that has it (a side menu: `ItemList` or `TreeView`; a button in a row: `SmartButton`), or draw that part with plain objects in the colors above.
 - **A main color of the user's own** ("a green main color", `#1F7A5C`): the tones of the default look are fixed colors, so take the minimal look of the kit (small, made of lines) in that color. Load `_basic/comp/minimal-accent.js` after the other components, then:
 
 ```javascript
@@ -108,7 +140,7 @@ SmartButton({ styleName: "brand", labelText: "Cancel" });
 CheckBox({ styleName: "brand", labelText: "Remember me" });
 ```
 
-  Every component that has `minimal` in its style packages takes `styleName: "brand"` (a `Toast`: `theme: "brand"`), on a dark page `"brandDark"`: give it to all of them, so the page has one look. The color must read on white (4.5:1): it is the text of a selected tab too; the dark one is made lighter by itself. `GraphBox` keeps its own colors (`theme: "minimal"`; a series has its `color`), and your own plain objects take the same color from a constant (`MAIN_COLOR`).
+  Every component that has `minimal` in its style packages takes `styleName: "brand"` (a `Toast`, a `GraphBox`: `theme: "brand"`), on a dark page `"brandDark"`: give it to all of them, so the page has one look. The color must read on white (4.5:1): it is the text of a selected tab too; the dark one is made lighter by itself. A series of a `GraphBox` keeps its own color (give it `color`), and your own plain objects take the same color from a constant (`MAIN_COLOR`).
 - Only one button in another color, on the default look: `style: { box: { color: "#C3DBCE" }, hover: { color: "#B5D0C1" } }`.
 
 ## Publish
