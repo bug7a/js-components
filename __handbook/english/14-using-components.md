@@ -169,7 +169,7 @@ The components of the kit for a new page, and their look on a light page and on 
 | A chart | `GraphBox` (`graph-box.js`) | the default | `theme: "dark"` |
 | A slider | `Slider` (`slider.js`) | `round` | `roundDark` |
 | A bubble, a popover | `Tooltip` (`tooltip.js`) | | |
-| A dialog | `Dialog` (`dialog.js`) | `ozden` (the default; `light` is the same) | `ozdenDark` (`dark` is the same) |
+| A dialog | `Dialog` (`dialog.js`) | `ozden` (the default), or `light` (the same, its buttons with no line at the bottom) | `ozdenDark`, or `dark` |
 | A loading screen | `LoadingScreen` (`loading-screen.js`) | | |
 | A page or a part that scrolls | `ScrollArea` (`scroll-area.js`): `ScrollArea({ gap: 20, padding: 40 })` ... `endGroup()`; in a group it takes the room the other objects leave | `light` | `dark` |
 

@@ -6,7 +6,7 @@ LightButton - v26.12
 
 A LIGHT BUTTON for the things that are many: a button in every card or row of a long list (the parts of a hundred
 recipes, the tags of a hundred products). It looks like SmartButton (comp/smart-button.js: the gray surface, the edge,
-the line at the bottom, the same tones), but it is only a group with an icon and a label:
+the same tones), but it is only a group with an icon and a label:
 - Its look under the mouse, its press and its keyboard ring are one CSS rule for all the light buttons of the page
   (the colors of a button are CSS variables on it), so it listens only to its click and its keys.
 - A look (styleName + tone) is made once and shared by every button that uses it: nothing is copied for each one
@@ -16,7 +16,8 @@ the line at the bottom, the same tones), but it is only a group with an icon and
 - WHEN: a button repeated many times. A single button (Save, a toolbar, a dialog) stays a SmartButton: it has the
   templates, the waiting clock, the two-click ask and the ripple.
 
-- Style packages: "light" (default: the ozden look of SmartButton) and "dark" (its ozdenDark); "minimal" and
+- Style packages: "light" (default) and "dark": the light and dark of SmartButton (its ozden2 / ozden2Dark); "ozden"
+  and "ozdenDark": the same with a line at the bottom (the default look of SmartButton); "minimal" and
   "minimalDark" (the minimal theme: 28 px high, a 13 px text, a 14 px icon, only a line that gets darker under the
   mouse), "minimalDanger" and "minimalDangerDark" (a delete in it: give it an icon drawn in the danger color). Select
   with styleName. The packages of MinimalAccent and MinimalThemes work too.
@@ -64,7 +65,7 @@ const LightButtonDefaults = {
     enabled: 1,
     animated: 1, // 1: pressed it goes in a little
     onClick: function (self) { },
-    styleName: "light", // "light", "dark", "minimal", "minimalDark", "minimalDanger", "minimalDangerDark" or a name added to LightButton.styles
+    styleName: "light", // "light", "dark", "ozden", "ozdenDark", "minimal", "minimalDark", "minimalDanger", "minimalDangerDark" or a name added to LightButton.styles
     style: {}, // Your own keys over the look (LightButton.styles.light lists them)
 };
 
@@ -302,14 +303,14 @@ LightButton.tones = {
     inkDark: { color: "#EDEDEB", hover: "#FFFFFF", text: "#1A1A19", edge: "#EDEDEB", hoverEdge: "#FFFFFF" },
 };
 
-// *** STYLE PACKAGES: the ozden and ozdenDark looks of SmartButton
+// *** STYLE PACKAGES: the light and dark looks of SmartButton (its ozden2 and ozden2Dark)
 LightButton.styles = {
     light: {
         color: "#E3E3E3",
         hoverColor: "#D9D9D9",
         textColor: Black(0.7),
         edgeColor: Black(0.35),
-        bottomLine: "inset 0 -2px 0 rgba(0, 0, 0, 0.25)",
+        bottomLine: "none", // a box-shadow (Ex: the line of "ozden")
         round: 4,
         fontSize: 20,
         fontFamily: "opensans",
@@ -331,7 +332,7 @@ LightButton.styles = {
         hoverColor: "#383835",
         textColor: White(0.85),
         edgeColor: White(0.2),
-        bottomLine: "inset 0 -2px 0 " + White(0.12),
+        bottomLine: "none",
         round: 4,
         fontSize: 20,
         fontFamily: "opensans",
@@ -349,6 +350,10 @@ LightButton.styles = {
         disabledIconOpacity: 0.25,
     },
 };
+
+// The default look of SmartButton: the same with a line at the bottom, for a page that has both buttons.
+LightButton.styles.ozden = Object.assign({}, LightButton.styles.light, { bottomLine: "inset 0 -2px 0 " + Black(0.25) });
+LightButton.styles.ozdenDark = Object.assign({}, LightButton.styles.dark, { bottomLine: "inset 0 -2px 0 " + White(0.12) });
 
 // *** THE MINIMAL PACKAGES: the minimal templates of SmartButton (28 px, a line, no fill)
 // MinimalAccent makes the packages in a color of the page with the same functions.

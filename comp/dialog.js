@@ -37,7 +37,8 @@ it waits (a modal dialog: a dark cover, the keyboard stays in the dialog).
 - Motion: the cover (box.cover, a layer under the card) fades in from nothing and the card rises 50 px while it comes
   (0.2 s); it goes at once; none with reduced motion.
 - Style packages: "ozden" (default), "ozdenDark" (for a dark page; Dialog.confirm / alert / prompt take styleName too),
-  "light" / "dark" (the themes of the kit, the names the other components have): today "ozden" / "ozdenDark",
+  "light" / "dark" (the themes of the kit, the names the other components have): today "ozden" / "ozdenDark" with the
+  light / dark buttons of SmartButton (no line at their bottom),
   "minimal", "minimalDark" (_designs/minimal-theme.htm: a card with a line, no shadow, the minimal buttons and fields).
   (Dialog.styles)
 - The buttons: style.buttons[type] = { styleName, tone, style }: a template of SmartButton
@@ -97,7 +98,7 @@ const DialogDefaults = {
     scale: null, // every size multiplied (Ex: 1.5). null: basic.uiScale (1 / page.zoom on a page fitted with page.fit())
     onOpen: function (self) { },
     onClose: function (self, reason, buttonKey) { }, // reason: "button", "escape", "cover", "api"
-    styleName: "ozden", // "ozden", "ozdenDark", "light" (ozden), "dark" (ozdenDark), "minimal", "minimalDark" or a name added to Dialog.styles
+    styleName: "ozden", // "ozden", "ozdenDark", "light", "dark", "minimal", "minimalDark" or a name added to Dialog.styles
     style: { // The ozden style package (default): the first dialog of smart-button-3-ozden.htm
         cover: { color: Black(0.8), zIndex: 4000 },
         card: {
@@ -982,10 +983,18 @@ Dialog.styles = {
         },
     },
 };
-// The light and dark themes of the kit, under the names the other components have: today ozden and ozdenDark.
+// The light and dark themes of the kit, under the names the other components have: today ozden and ozdenDark with the
+// light / dark buttons of SmartButton (Cancel and icon keep their faint edge).
 // WHY names of their own: a page that says "light" follows the theme when it changes, "ozden" keeps this look.
-Dialog.styles.light = Dialog.styles.ozden;
-Dialog.styles.dark = Dialog.styles.ozdenDark;
+Dialog.createThemeStyle = function (baseStyle, buttonStyleName) {
+    const style = JSON.parse(JSON.stringify(baseStyle));
+    ["primary", "danger", "warning", "success", "info"].forEach(function (type) {
+        style.buttons[type].styleName = buttonStyleName;
+    });
+    return style;
+};
+Dialog.styles.light = Dialog.createThemeStyle(Dialog.styles.ozden, "light");
+Dialog.styles.dark = Dialog.createThemeStyle(Dialog.styles.ozdenDark, "dark");
 
 // The minimal theme (_designs/minimal-theme.htm): a card on the ground of the window with a line and no shadow, a
 // 14 px title, a 13 px message, the buttons at the right with no band under them: the minimal SmartButtons (the main

@@ -169,7 +169,7 @@ Kitin yeni bir sayfa için bileşenleri ve açık ile koyu sayfadaki görünüş
 | Bir grafik | `GraphBox` (`graph-box.js`) | varsayılan | `theme: "dark"` |
 | Bir kaydırıcı | `Slider` (`slider.js`) | `round` | `roundDark` |
 | Bir baloncuk, bir açılır kutu | `Tooltip` (`tooltip.js`) | | |
-| Bir pencere | `Dialog` (`dialog.js`) | `ozden` (varsayılan; `light` aynısı) | `ozdenDark` (`dark` aynısı) |
+| Bir pencere | `Dialog` (`dialog.js`) | `ozden` (varsayılan) ya da `light` (aynısı, butonlarının alt çizgisi yok) | `ozdenDark` ya da `dark` |
 | Bir yükleme ekranı | `LoadingScreen` (`loading-screen.js`) | | |
 | Kayan bir sayfa ya da bölüm | `ScrollArea` (`scroll-area.js`): `ScrollArea({ gap: 20, padding: 40 })` ... `endGroup()`; bir grupta öteki nesnelerin bıraktığı yeri alır | `light` | `dark` |
 

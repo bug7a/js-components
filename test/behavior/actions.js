@@ -225,7 +225,7 @@ test("SmartButton: setStyle keeps the other keys inside a part", async function 
 });
 
 // 2026-11-04 (the user): 44 by default and on every template (pill and outlined were 52; classic 36: gone)
-test("SmartButton, Dialog: the names light and dark give the look of their template, with no warning", async function () {
+test("SmartButton, Dialog, LightButton: light and dark are the same theme (a button with no line at its bottom), with no warning", async function () {
     const warnings = [];
     const oldWarn = console.warn;
     console.warn = function (text) { warnings.push(String(text)); };
@@ -242,10 +242,24 @@ test("SmartButton, Dialog: the names light and dark give the look of their templ
         button.remove();
         return look;
     };
+    // The card of a dialog, and the colors, the edge and the line of its buttons
     const dialogLook = function (styleName) {
-        const dialog = Dialog({ styleName: styleName, titleText: "Delete?", messageText: "Sure?", buttons: [{ text: "Cancel", type: "secondary" }, { text: "Delete", type: "danger" }] });
-        const look = lookOf(dialog.card.elem);
+        const dialog = Dialog({ styleName: styleName, titleText: "Delete?", messageText: "Sure?", buttons: [{ text: "Cancel", type: "secondary" }, { text: "Delete", type: "danger" }, { text: "Save", type: "primary" }] });
+        const cardStyle = getComputedStyle(dialog.card.elem);
+        const buttons = Array.from(dialog.card.elem.querySelectorAll("[role=button]")).map(getComputedStyle);
+        const look = {
+            card: [cardStyle.backgroundColor, cardStyle.border, cardStyle.boxShadow, cardStyle.borderRadius].join(" "),
+            colors: buttons.map((style) => style.backgroundColor + " " + style.borderTopColor).join(" "),
+            lines: buttons.map((style) => (style.boxShadow === "none") ? "-" : "line").join(" "),
+        };
         dialog.remove();
+        return look;
+    };
+    const lightButtonLook = function (Comp, styleName, tone) {
+        const button = Comp({ left: 0, top: 0, styleName: styleName, tone: tone, labelText: "Send" });
+        const style = getComputedStyle(button.elem);
+        const look = [style.backgroundColor, style.borderTopColor, style.boxShadow, style.borderRadius, style.height, button.label.textColor].join(" ");
+        button.remove();
         return look;
     };
     const faults = [];
@@ -253,11 +267,22 @@ test("SmartButton, Dialog: the names light and dark give the look of their templ
         if (buttonLook(name, "") !== buttonLook(template, "") || buttonLook(name, tone) !== buttonLook(template, tone)) faults.push("SmartButton " + name);
     });
     [["light", "ozden"], ["dark", "ozdenDark"]].forEach(function ([name, template]) {
-        if (dialogLook(name) !== dialogLook(template)) faults.push("Dialog " + name);
+        const theme = dialogLook(name);
+        const base = dialogLook(template);
+        if (theme.card !== base.card || theme.colors !== base.colors) faults.push("Dialog " + name);
+        if (theme.lines !== "- - -" || base.lines !== "- line line") faults.push("Dialog " + name + ": " + theme.lines + " / " + base.lines);
     });
-    const areDifferent = (buttonLook("light", "") !== buttonLook("ozden", "") && dialogLook("light") !== dialogLook("dark"));
+    ["light", "dark", "ozden", "ozdenDark"].forEach(function (name) {
+        const tone = name.toLowerCase().includes("dark") ? "cyanDark" : "cyan";
+        ["", tone].forEach(function (toneName) {
+            const ownLook = lightButtonLook(LightButton, name, toneName);
+            const smartLook = lightButtonLook(SmartButton, name, toneName);
+            if (ownLook !== smartLook) faults.push("LightButton " + name + " " + toneName + ": " + ownLook + " / " + smartLook);
+        });
+    });
+    const areDifferent = (buttonLook("light", "") !== buttonLook("ozden", ""));
     console.warn = oldWarn;
-    check("SmartButton, Dialog: the names light and dark give the look of their template, with no warning",
+    check("SmartButton, Dialog, LightButton: light and dark are the same theme (a button with no line at its bottom), with no warning",
         faults.length === 0 && areDifferent && warnings.length === 0, [faults.join(", "), areDifferent, warnings.join(" / ")].join(" | "));
 });
 
