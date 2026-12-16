@@ -19,7 +19,7 @@ UI COMPONENT TEMPLATE
 VALUE: A number, or { value, color }
 
 USAGE:
-const graph = MiniGraphBox({ title: "Sold Items", valueText: "1.3K", iconFile: "carrot.png", barColor: "tomato" });
+const graph = MiniGraphBox({ titleText: "Sold Items", valueText: "1.3K", iconFile: "carrot.png", barColor: "tomato" });
 graph.addValue(24);
 graph.addValue(30, "orange");
 graph.setValues([10, 20, 15]);

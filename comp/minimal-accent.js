@@ -37,7 +37,7 @@ HELPER
 USAGE:
 const look = MinimalAccent.addPackages("minimalBlue", "#2A78D6"); // { light: "minimalBlue", dark: "minimalBlueDark" }
 Toggle({ styleName: "minimalBlue", value: 1 });
-CheckBox({ styleName: "minimalBlue", text: "Remember me" });
+CheckBox({ styleName: "minimalBlue", labelText: "Remember me" });
 SmartButton({ styleName: "minimalBlue", tone: "minimalBlue", labelText: "Save" }); // the main action
 Toast.show({ messageText: "Saved", theme: "minimalBlue" });
 MinimalAccent.addPackages("minimalGreen", { accent: "#1F7A5C", dark: { accent: "#7FE3B5" } }); // the color of the dark window too

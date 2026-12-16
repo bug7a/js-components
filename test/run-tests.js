@@ -19,6 +19,8 @@ the errors of the page that no check of it saw (PAGE ERROR: an exception; ERROR 
 as a ResizeObserver loop): such an error fails the run too, also under "ALL PASS".
 Then the catalog (not with --commit): every sample of 02-comp-examples is a sample in index/catalog.js, every
 sample named there is a file, and every key of its FEATURED list (the first cards of the home page) is a component.
+And the docs (not with --commit): the usage examples of the headers, the AI docs and the handbook name real params
+(test/_docs-check.js).
 The exit code is 1 when a page failed or did not finish, 2 when the tool itself could not run.
 It needs Chrome and puppeteer-core, like compare-pages.js (CHROME_PATH for another place of Chrome).
 WHY one page at a time: the pages measure sizes and times; two pages side by side made each other slow. When another
@@ -32,6 +34,7 @@ while the commits had a test without its first lines, and their page did not ope
 const fs = require("fs");
 const path = require("path");
 const chrome = require("./_chrome.js");
+const { checkDocs } = require("./_docs-check.js");
 
 const PAGES = {
     basic: "test/basic-test.htm",
@@ -144,6 +147,19 @@ const printCatalog = function () {
     return false;
 };
 
+// *** THE DOCS:
+
+const printDocs = function () {
+    const problems = checkDocs();
+    if (problems.length === 0) {
+        console.log("Docs: the usage examples and the AI docs name what exists - ALL PASS");
+        return true;
+    }
+    console.log("Docs: " + problems.length + " FAILED");
+    problems.forEach(function (problem) { console.log("  ✗ " + problem); });
+    return false;
+};
+
 const main = async function () {
     const options = readOptions(process.argv.slice(2));
     if (options.isHelp) {
@@ -178,6 +194,7 @@ const main = async function () {
 
     // WHY not with --commit: the catalog of the folder, not of the commit
     if (!options.commit && !printCatalog()) isAllPassed = false;
+    if (!options.commit && !printDocs()) isAllPassed = false;
     if (run.hasOthers()) console.log(run.describeOthers());
     return (isAllPassed) ? 0 : 1;
 };
