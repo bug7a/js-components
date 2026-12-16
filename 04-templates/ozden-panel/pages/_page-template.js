@@ -18,14 +18,14 @@ const AbcPage = function(params = {}) {
     // *** FUNCTIONS
 
     // VIEW
-    AutoLayout();
+    VGroup({ align: "center" });
 
         Label({
             text: "Abc Page",
             textColor: Ink(0.65),
         });
 
-    endAutoLayout();
+    endGroup();
 
     // INIT
     

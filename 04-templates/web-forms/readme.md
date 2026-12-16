@@ -1,9 +1,10 @@
 # Web Forms
 
-- Developing...
+Ready form pages made with basic.js and OzdenUI: contact, appointment, order, feedback, support ticket, recruitment,
+event registration. Each `.htm` file is a page of its own.
 
-- Create the form you need by giving parameters only to the required objects.
-- It can be easily used in any web technology as an iframe.
+- Take the page nearest to your form and change its fields: a form is made by giving params to the components.
+- A form page works in any web technology as an iframe (`contact-form-iframe.htm`).
 
 ## Sending the form to your e-mail
 

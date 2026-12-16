@@ -30,7 +30,7 @@ This makes the ready site in `dist/`, with only the files your pages use. It nee
 npx create-basicjs@latest update
 ```
 
-This replaces only `_basic/`. Your own files stay as they are.
+This replaces `_basic/`, and `AGENTS.md` when you have not changed it (when you have, the new one is written as `AGENTS.new.md`). Your own files stay as they are.
 
 ## Where things are
 

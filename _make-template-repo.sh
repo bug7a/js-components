@@ -73,10 +73,6 @@ fs.readdirSync(output, { withFileTypes: true }).filter((entry) => entry.isDirect
     text = replaceAll(text, "`index.htm`", "`index.html`");
     text = replaceAll(text, "the files of the standalone copy in the `www` folder", "the files of this folder in the `www` folder");
     text = text.replace(/For Android and iOS, see .*\n/, "For Android and iOS, see the [main readme](../README.md).\n");
-    text = replaceAll(text, "- Depo kökünden bir HTTP sunucusu başlat: `python3 -m http.server 5505 --bind 127.0.0.1`.\n- `http://127.0.0.1:5505/04-templates/mobile-app-template/coffee-shop/index.htm` adresini aç.\n",
-        "- Bu klasörde bir HTTP sunucusu başlat: `python3 -m http.server 5505 --bind 127.0.0.1`.\n- `http://127.0.0.1:5505/index.html` adresini aç.\n");
-    text = replaceAll(text, "- Ortak `../../../basic/` ve `../../../comp/` dosyalarını salt okunur bağımlılık olarak kullanır. Bu klasör tek başına taşınırsa bağımlılıkları da paketlemek gerekir.\n",
-        "- `basic/` ve `comp/` bu klasörün içindedir: klasör tek başına çalışır.\n");
     text = text.replace(/\n{3,}/g, "\n\n").trimEnd() + "\n";
     fs.writeFileSync(file, text);
     if (text.includes("_make-standalone") || text.includes("../../../")) console.error("   CHECK: " + file);

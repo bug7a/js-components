@@ -37,6 +37,27 @@ const NOT_IN_A_TEMPLATE = /^(\.DS_Store|delete-.*|basic)$/; // forms/basic/ only
 const TEXT_FILE = /\.(js|htm|css)$/;
 const DEMO_EMAIL = "demo@example.com";
 
+// The readme of a template speaks from the repository (../shop, _make-standalone.sh): in a project those are not there
+// WHY it stops on a path that is left: an AI tool follows it and looks for files nobody has
+const NATIVE_APP = "For Android and iOS (Capacitor or Cordova): run `node _basic/tools/build.js` and put the files of `dist/` into the `www` folder of the native project.";
+const NOT_IN_A_PROJECT = /\.\.\/|_make-|04-templates|5505/;
+const readmeInProject = function (text, name) {
+    const result = text
+        .replace(/## A copy outside the repository\n[\s\S]*?(?=\nFor Android and iOS|\n## |$)/, "## A mobile app (Android, iOS)\n")
+        .replace(/For Android and iOS, see .*/, NATIVE_APP)
+        .replace(/## A mobile app \(Android, iOS\)\n\s*(?=## A mobile app)/, "")
+        .replace(/The app runs in Capacitor[\s\S]*?\(\.\.\/readme\.md\)\./, NATIVE_APP)
+        .replace(/As `\.\.\/starter\/readme\.md`: Capacitor/, NATIVE_APP + "\nCapacitor")
+        .replace("Open `index.htm` with a web server (Live Server: port 5505).", "Serve the folder (`npx serve`) and open the address it shows.")
+        .replace(/(^|[.:] )`\.\.\/(starter|shop|coffee-shop|booking|classic)`/gm, "$1The `$2` template")
+        .replace(/`\.\.\/(starter|shop|coffee-shop|booking|classic)`/g, "the `$1` template")
+        .replace(/`comp\//g, "`_basic/comp/")
+        .replace(/\n{3,}/g, "\n\n");
+    const left = result.split("\n").filter((line) => NOT_IN_A_PROJECT.test(line));
+    if (left.length) throw new Error("the readme of " + name + " names what a project does not have:\n  " + left.join("\n  "));
+    return result;
+};
+
 fs.rmSync(path.join(starter, "_starter.txt"));
 fs.renameSync(path.join(starter, ".gitignore"), path.join(starter, "gitignore")); // WHY: npm leaves a .gitignore out of a package
 
@@ -62,7 +83,8 @@ const pathsInProject = function (text, levels) {
 TEMPLATES.forEach(function (template) {
     const target = path.join(out, "payload", "templates", template.name);
     fs.cpSync(path.join(repo, template.from), target, { recursive: true, filter: (f) => !NOT_IN_A_TEMPLATE.test(path.basename(f)) });
-    fs.renameSync(path.join(target, "readme.md"), path.join(target, "TEMPLATE.md"));
+    fs.writeFileSync(path.join(target, "TEMPLATE.md"), readmeInProject(fs.readFileSync(path.join(target, "readme.md"), "utf8"), template.name));
+    fs.rmSync(path.join(target, "readme.md"));
     fs.rmSync(path.join(target, "LICENSE"), { force: true });
     walk(target, function (file) {
         if (!TEXT_FILE.test(file)) return;

@@ -126,29 +126,34 @@ const create = function (options) {
     console.log("Open the folder in an AI coding tool and describe your app. To publish: node _basic/tools/build.js");
 };
 
-// The AGENTS.md of the published versions (0.1.1 - 0.1.10), as a new project got it (sha256).
+// The AGENTS.md of the versions 0.1.1 - 0.1.13, as a new project got it (sha256).
 // WHY: an update replaced only _basic/, so an AGENTS.md nobody changed kept the names of an older kit
 //      (styleName: "primary", ozdenType1, AutoLayout) next to a _basic/ that has them no more.
+// The list is complete: a newer version says it itself, in _basic/AGENTS.sha256.
 const OLD_AGENTS_HASHES = [
     "2898b4e7a3e2b04754073f611bf26c13e8b2e5685c50582f10d1ae1f066ff8ba",
     "ad7764b34b6f3e8d33fd89b2b0238102ff78e5613916e2fe1e3d999efd64c6e0",
     "3092379ec5e7219f20dc64b6a69ac688c06b79d8c46d966977a2706d637b6811",
     "95a7df2cb361b96743b0817cd27024b6a7bc04f32c74e2ccc39da8ddd3370d56", // 0.1.5 - 0.1.7
     "7ed338b3badbfcfecd3a0fddb3508eec1d9d06d7e9d4fda5117edb51f68d6794", // 0.1.8 - 0.1.10
+    "34f4edcc8aa0da7724529570d57ceeeb762c1798e22a20759c04fd1ef369f9ef", // 0.1.11, 0.1.12
+    "b85e1a112c30a7f8a6b592b468307900196987d27c8c46a0d83708a071192b30", // 0.1.13
 ];
+const AGENTS_HASH_FILE = "AGENTS.sha256";
 
 const hashOf = function (text) {
     return crypto.createHash("sha256").update(text).digest("hex");
 };
 
 // An AGENTS.md as an older version gave it is replaced; one the user changed stays, the new one goes next to it.
-const updateAgents = function () {
+const updateAgents = function (givenHash) {
     const agentsFile = path.resolve("AGENTS.md");
     const newText = fs.readFileSync(path.join(STARTER, "AGENTS.md"), "utf8");
     if (!fs.existsSync(agentsFile)) return;
     const text = fs.readFileSync(agentsFile, "utf8");
     if (text === newText) return;
-    if (OLD_AGENTS_HASHES.indexOf(hashOf(text)) > -1) {
+    const hash = hashOf(text);
+    if (hash === givenHash || OLD_AGENTS_HASHES.includes(hash)) {
         fs.writeFileSync(agentsFile, newText);
         console.log("AGENTS.md updated (you had not changed it).");
         return;
@@ -166,13 +171,15 @@ const update = function () {
         console.log("_basic/ is already " + VERSION + ".");
         return;
     }
+    const hashFile = path.join(basicFolder, AGENTS_HASH_FILE);
+    const givenHash = fs.existsSync(hashFile) ? fs.readFileSync(hashFile, "utf8").trim() : "";
     const newFolder = basicFolder + "-new";
     fs.rmSync(newFolder, { recursive: true, force: true });
     fs.cpSync(path.join(STARTER, "_basic"), newFolder, { recursive: true });
     fs.rmSync(basicFolder, { recursive: true, force: true });
     fs.renameSync(newFolder, basicFolder);
     console.log("_basic/ updated: " + oldVersion + " -> " + VERSION);
-    updateAgents();
+    updateAgents(givenHash);
     console.log("Check your app after an update: node _basic/tools/check.js");
 };
 
