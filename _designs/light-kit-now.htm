@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <title>The light look today · draft</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- LIBRARY FILES (a draft: no component, only basic.js objects) -->
+    <link rel="preload" href="../basic/font/open-sans/OpenSans-Regular.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+    <link rel="preload" href="../basic/font/open-sans/OpenSans-Bold.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+    <link rel="stylesheet" type="text/css" href="../basic/basic.css">
+    <script src="../basic/basic.js" type="text/javascript" charset="utf-8"></script>
+
+    <script>
+
+        /* Bismillah */
+
+        // DRAFT DESIGN, not of one component: the most used components of the kit as a LIGHT page shows them TODAY, side
+        // by side. A copy, nothing is designed here: its pair, _designs/light-kit-harmony.htm, is the same page drawn
+        // again with one set of rules. Every value below is the one of the component (the comment names its source);
+        // where a component has no "light" package, the one that CLAUDE.md gives for a light page is drawn. Plain
+        // basic.js objects (no component here); under the mouse, pressed and the keyboard focus are still frames.
+        // http://127.0.0.1:5505/_basic-designer/index.htm?page=_designs/light-kit-now.htm
+
+        const PAGE_TEXT = {
+            title: "The light look today",
+            note: "The most used components as they are now, each one in its own package. The same page with one set of rules: light-kit-harmony.htm",
+        };
+
+        const FONT = { regular: "opensans", bold: "opensans-bold" };
+
+        // SmartButton.styles.ozden (it has no light package), SmartButton.tones.cyan and orange; Cancel: ozden3
+        const BUTTON_LINE = "inset 0 -2px 0 " + Black(0.25);
+        const BUTTON = {
+            note: 'styleName "ozden" · it has no "light"',
+            height: 44,
+            round: 4,
+            padding: 16,
+            iconSideTrim: 2,
+            gap: 8,
+            icon: { size: 24 },
+            label: { fontSize: 20, fontFamily: FONT.regular },
+            tones: {
+                neutral: { color: "#E3E3E3", hoverColor: "#D9D9D9", pressColor: "#D9D9D9", borderColor: Black(0.35), hoverBorderColor: Black(0.35), bottomLine: BUTTON_LINE, textColor: Black(0.7), iconColor: "#000000", iconOpacity: 0.8, focusOffset: -2 },
+                quiet: { color: "#E3E3E3", hoverColor: "#D9D9D9", pressColor: "#D9D9D9", borderColor: Black(0.1), hoverBorderColor: Black(0.1), bottomLine: "none", textColor: Black(0.7), iconColor: "#000000", iconOpacity: 0.8, focusOffset: -2 },
+                main: { color: "#5BBAC1", hoverColor: "#50AEB5", pressColor: "#50AEB5", borderColor: Black(0.35), hoverBorderColor: Black(0.35), bottomLine: BUTTON_LINE, textColor: Black(0.75), iconColor: "#000000", iconOpacity: 0.8, focusOffset: -2 },
+                danger: { color: "#DE815B", hoverColor: "#D4724B", pressColor: "#D4724B", borderColor: Black(0.35), hoverBorderColor: Black(0.35), bottomLine: BUTTON_LINE, textColor: Black(0.75), iconColor: "#000000", iconOpacity: 0.8, focusOffset: -2 },
+            },
+            disabled: { color: "#EBEBEA", borderColor: Black(0.1), textColor: Black(0.3), iconOpacity: 0.25, opacity: 1 },
+            press: { scale: 0.94, brightness: 0.92 },
+            focusColor: "rgba(95, 158, 160, 0.6)",
+            waiting: { contentOpacity: 0.18, clockSize: 30, clockLineColor: "#141414", clockHandColor: "indianred" },
+        };
+
+        // TextField.styles.light
+        const FIELD = {
+            note: 'styleName "light" · the new look of the kit',
+            titleGap: 6,
+            title: { fontSize: 13, textColor: Black(0.65) },
+            height: 44,
+            round: 8,
+            padding: 14,
+            markRoom: 44,
+            color: "#FFFFFF",
+            borderColor: Black(0.12),
+            hoverBorderColor: Black(0.3),
+            typingBorderColor: "#3D7A6B",
+            typingLine: "none",
+            fontSize: 15,
+            textColor: Black(0.88),
+            placeholderColor: Black(0.38),
+            mark: { size: 20, right: 12, requiredColor: Black(0.35), warningColor: "#E5885E" },
+        };
+
+        // SearchInput.styles.light
+        const SEARCH = {
+            note: 'styleName "light" · the new look of the kit',
+            height: 44,
+            round: 10,
+            color: "#FFFFFF",
+            borderColor: Black(0.12),
+            bottomLine: "1px solid " + Black(0.12),
+            typingBorderColor: "#3D7A6B",
+            typingLine: "inset 0 0 0 1px #3D7A6B",
+            fontSize: 15,
+            textColor: Black(0.88),
+            placeholderColor: Black(0.38),
+            icon: { name: "search", size: 18, left: 14, top: 13, opacity: 0.55 },
+            textLeft: 40,
+            textTop: -2,
+            clear: { size: 20, right: 12, top: 12, color: "#A3A3A0" },
+        };
+
+        // SelectBoxDefaults.style (light); its selected row is the dark one of the keyboard when the list opens
+        const SELECT = {
+            note: 'styleName "light" · the first light look',
+            height: 44,
+            round: 6,
+            padding: 12,
+            color: "#FFFFFF",
+            borderColor: Black(0.2),
+            hoverBorderColor: Black(0.5),
+            focusBorderColor: "#141414",
+            focusLine: "none",
+            openBorderColor: "#141414",
+            openLine: "none",
+            fontSize: 16,
+            textColor: Black(0.85),
+            placeholderColor: Black(0.4),
+            icon: { name: "chevronDown", color: Black(0.55), size: 16, lineWidth: 2, turns: 1 },
+            disabledOpacity: 0.4,
+            panel: { gap: 6, padding: 6, color: "#FFFFFF", round: 10, borderColor: Black(0.12), shadow: "0 8px 24px rgba(0, 0, 0, 0.12)" },
+            option: { height: 36, space: 0, padding: 10, round: 6, fontSize: 15, textColor: Black(0.85), hoverColor: Black(0.06), selectedColor: "transparent", selectedTextColor: "#141414", selectedFontFamily: FONT.bold, tickColor: "#141414", tickSize: 16 },
+        };
+
+        // DatePickerDefaults.style (light); it shows nothing for the keyboard focus
+        const DATE = {
+            note: 'styleName "light" · the first light look',
+            height: 44,
+            round: 6,
+            padding: 12,
+            color: "#FFFFFF",
+            borderColor: Black(0.2),
+            hoverBorderColor: Black(0.5),
+            focusBorderColor: Black(0.2),
+            focusLine: "none",
+            openBorderColor: "#141414",
+            openLine: "none",
+            fontSize: 16,
+            textColor: Black(0.85),
+            placeholderColor: Black(0.4),
+            icon: { name: "calendarDrawn", color: Black(0.55), size: 18, lineWidth: 2, turns: 0 },
+            disabledOpacity: 0.4,
+            panel: { gap: 6, padding: 12, color: "#FFFFFF", round: 10, borderColor: Black(0.12), shadow: "0 8px 24px rgba(0, 0, 0, 0.12)" },
+            monthTitle: { fontSize: 16, textColor: Black(0.85) },
+            arrowColor: Black(0.6),
+            weekDay: { fontSize: 12, textColor: Black(0.45) },
+            day: { size: 36, round: 100, fontSize: 14, textColor: Black(0.85), hoverColor: Black(0.06), todayBorderColor: Black(0.35), selectedColor: "#141414", selectedTextColor: "#FFFFFF" },
+            footer: { fontSize: 13, fontFamily: FONT.regular, textColor: "#3871E0", lineColor: Black(0.08) },
+        };
+
+        // StepperDefaults.style (light)
+        const STEPPER = {
+            note: 'styleName "light" · the first light look',
+            height: 44,
+            round: 8,
+            padding: 3,
+            color: "#FFFFFF",
+            borderColor: Black(0.2),
+            focusBorderColor: "#141414",
+            focusLine: "none",
+            fontSize: 17,
+            textColor: "#141414",
+            button: { size: 36, round: 6, color: Black(0.05), hoverColor: Black(0.1), iconColor: "#141414", iconSize: 14, lineWidth: 2.6, disabledOpacity: 0.3 },
+        };
+
+        // CheckBoxDefaults.style (light); focus.ringColor "": it shows nothing for the keyboard focus
+        const CHECK = {
+            note: 'styleName "light" · the first light look',
+            size: 22,
+            round: 5,
+            color: "#FFFFFF",
+            borderColor: Black(0.35),
+            hoverBorderColor: Black(0.7),
+            focusBorderColor: Black(0.35),
+            focusRing: "none",
+            checkedColor: "#242424",
+            checkedBorderColor: "#242424",
+            label: { fontSize: 16, textColor: Black(0.8) },
+            disabledOpacity: 0.4,
+            // BOX: The tick: the right and the bottom edge of a turned box
+            drawSign: function () {
+                const tick = Box({ width: 5, height: 10, color: "transparent", position: "relative" });
+                tick.css = { borderRight: "2px solid #FFFFFF", borderBottom: "2px solid #FFFFFF", transform: "translateY(-1px) rotate(45deg)" };
+            },
+        };
+
+        // RadioButtonDefaults.style (light); focus.ringColor "": it shows nothing for the keyboard focus
+        const RADIO = {
+            note: 'styleName "light" · the first light look',
+            size: 22,
+            round: 100,
+            color: "#FFFFFF",
+            borderColor: Black(0.35),
+            hoverBorderColor: Black(0.7),
+            focusBorderColor: Black(0.35),
+            focusRing: "none",
+            checkedColor: "#FFFFFF",
+            checkedBorderColor: "#242424",
+            label: { fontSize: 16, textColor: Black(0.8) },
+            disabledOpacity: 0.4,
+            // BOX: The dot
+            drawSign: function () {
+                Box({ width: 8, height: 8, color: "#242424", round: 100, position: "relative" });
+            },
+        };
+
+        // Toggle.styles.light
+        const TOGGLE = {
+            note: 'styleName "light" · the new look of the kit',
+            width: 52,
+            height: 30,
+            spacing: 3,
+            offColor: "#D4D5D1",
+            onColor: "#3D7A6B",
+            knob: { size: 24, shadow: "0 1px 2px rgba(0, 0, 0, 0.25)" },
+            focusColor: "rgba(61, 122, 107, 0.5)",
+            focusOffset: -2,
+            disabledOpacity: 0.75,
+            disabledFilter: "brightness(0.9)",
+        };
+
+        // Slider.styles.round (it has no light package)
+        const SLIDER = {
+            note: 'styleName "round" · it has no "light"',
+            height: 44,
+            trackHeight: 6,
+            fillColor: "#5F9EA0",
+            trackColor: Black(0.12),
+            knob: { size: 24, shadow: "0 1px 3px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(0, 0, 0, 0.04)" },
+            drag: { ringSize: 6, ringColor: "rgba(95, 158, 160, 0.2)" },
+            value: { fontSize: 13, textColor: "#FFFFFF", color: "#232323", round: 8, padding: [9, 5], space: 10 },
+            focusColor: "rgba(95, 158, 160, 0.8)",
+        };
+
+        // ProgressBar.styles.light
+        const PROGRESS = {
+            note: 'styleName "light" · the new look of the kit',
+            gap: 6,
+            title: { fontSize: 14, fontFamily: FONT.regular, textColor: Black(0.88) },
+            value: { fontSize: 13, textColor: Black(0.55) },
+            trackHeight: 10,
+            trackColor: "#E6E7E3",
+            colors: { normal: "#3D7A6B", success: "#5DB36B", error: "#D9534F" },
+        };
+
+        // TabsDefaults.style (light); focus.outlineColor Black(0): it shows nothing for the keyboard focus
+        const TAB = {
+            note: 'styleName "light" · the first light look',
+            height: 40,
+            padding: 14,
+            round: 6,
+            fontSize: 14,
+            textColor: Black(0.55),
+            hoverColor: Black(0.04),
+            hoverTextColor: Black(0.8),
+            selectedTextColor: "#141414",
+            lineColor: "#141414",
+            dividerColor: Black(0.12),
+            focusColor: Black(0),
+            disabledOpacity: 0.4,
+            count: { fontSize: 11, fontFamily: FONT.regular, color: "#141414", textColor: "#FFFFFF", padding: [6, 1] },
+        };
+        const PILL = { height: 48, padding: 4, round: 8, itemRound: 6, color: Black(0.06), selectedTextColor: "#141414", shadow: "0 1px 3px rgba(0, 0, 0, 0.12)" };
+
+        // Badge.styles.light
+        const BADGE = { note: 'styleName "light" · the new look of the kit', color: "#D9534F", fontSize: 11, dotPlace: 3, numberPlace: 2 };
+
+        // ItemList.styles.light
+        const LIST = {
+            note: 'styleName "light" · the new look of the kit',
+            space: 2,
+            padding: 6,
+            round: 10,
+            color: "#FFFFFF",
+            borderColor: Black(0.12),
+            row: { height: 56, padding: 12, round: 8, hoverColor: "#F2F3F0", selectedColor: "#E4EFEB" },
+            picture: { size: 36, round: 8, color: "#F2F3F0", iconColor: Black(0.7) },
+            title: { fontSize: 15, textColor: Black(0.88) },
+            description: { fontSize: 13, textColor: Black(0.55) },
+            mark: { size: 20, color: "#3D7A6B", borderColor: Black(0.25) },
+            disabledOpacity: 0.4,
+        };
+
+        // DataTableDefaults.style (light); its search field is SearchInput.styles.ozden (style.search, searchStyleName)
+        const TABLE = {
+            note: 'styleName "light" · its search field is "ozden"',
+            round: 6,
+            borderColor: Black(0.15),
+            cellPadding: 10,
+            header: { height: 60, padding: 16, fontSize: 20, textColor: Black(0.75) },
+            search: {
+                height: 40,
+                round: 50,
+                color: "whitesmoke",
+                borderColor: Black(0.1),
+                bottomLine: "3px solid " + Black(0.06),
+                fontSize: 16,
+                textColor: Black(0.8),
+                placeholderColor: "#757575",
+                icon: { name: "searchFilled", size: 20, left: 16, top: 9, opacity: 0.4 },
+                textLeft: 44,
+                textTop: -3,
+            },
+            titleRow: { height: 50, color: "whitesmoke", lineColor: Black(0.2) },
+            titleCell: { fontSize: 15, textColor: Black(0.8), textTransform: "uppercase", lineColor: Black(0.08), arrowColor: "#000000" },
+            row: { height: 45, fontSize: 15, textColor: Black(0.7), evenColor: "#F7F7F7", lineColor: Black(0.08), hoverColor: "rgba(254, 193, 8, 0.08)", selectedColor: "rgba(254, 193, 8, 0.18)" },
+        };
+
+        // ContextMenuDefaults.style (light)
+        const MENU = {
+            note: 'styleName "light"',
+            padding: 4,
+            round: 8,
+            borderColor: Black(0.12),
+            shadow: "0 8px 24px " + Black(0.14),
+            item: { height: 32, padding: 10, round: 5, fontSize: 14, textColor: Black(0.85), hoverColor: Black(0.06), disabledTextColor: Black(0.35), disabledOpacity: 1 },
+            shortcut: { fontSize: 12, textColor: Black(0.51) }, // the text color at opacity 0.6
+            arrowColor: Black(0.47), // the text color at opacity 0.55
+            arrowSize: 14,
+            lineColor: Black(0.1),
+        };
+
+        // Tooltip.BUBBLE_LOOK (it has no packages but minimal): white, no edge, no shadow
+        const TOOLTIP = { note: "Tooltip.BUBBLE_LOOK", fontSize: 13, textColor: Black(0.85), color: White(0.95), round: 6, padding: [10, 6], arrow: 10, gap: 6 };
+
+        // Toast.THEMES.light, ToastDefaults.style
+        const TOAST = {
+            note: 'theme "light"',
+            round: 10,
+            borderColor: "rgba(11, 11, 11, 0.08)",
+            shadow: "0 8px 28px rgba(0, 0, 0, 0.14)",
+            title: { fontSize: 14, textColor: "#1B1B1A" },
+            message: { fontSize: 13, textColor: "#5F5E5A" },
+            action: { fontSize: 13, round: 6 },
+            crossColor: "rgba(11, 11, 11, 0.45)",
+            colors: { success: "#15935F", info: "#2A78D6", warning: "#B77A00", error: "#D93F3E" },
+        };
+
+        // DialogDefaults.style (ozden: it has no light package)
+        const DIALOG = {
+            note: 'styleName "ozden" · it has no "light"',
+            coverColor: Black(0.8),
+            round: 8,
+            border: 2,
+            borderColor: "#232323",
+            shadow: "0 10px 30px rgba(0, 0, 0, 0.08), inset 0 -3px 0 rgba(0, 0, 0, 0.06)",
+            title: { fontSize: 20, textColor: "#1B1F23" },
+            message: { fontSize: 16, textColor: Black(0.55) },
+            footer: { color: "#FAFAF9", line: "1px solid " + Black(0.1), padding: [16, 14], buttonHeight: 40 },
+        };
+
+        // *** THE PAGE OF THE DRAFT (its own look, not a component's)
+
+        const PAGE = { color: "#F4F5F2", titleColor: Black(0.8), noteColor: Black(0.55), captionColor: Black(0.5), cardEdge: Black(0.08) };
+        const PAGE_WIDTH = 1280;
+        const CARD_GAP = 24;
+        const CARD_PADDING = 24;
+        const CARD_ROUND = 12;
+        const HALF_WIDTH = (PAGE_WIDTH - CARD_GAP) / 2;
+        const QUARTER_WIDTH = (HALF_WIDTH - CARD_GAP) / 2;
+        const CELL_GAP = 24;
+
+        // THE CONTENT (the same in both drafts)
+        const CITIES = ["Istanbul", "Ankara", "Izmir", "Bursa", "Antalya"];
+        const SELECTED_CITY = "Ankara";
+        const HOVERED_CITY = "Bursa";
+        const WEEK_DAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+        const MONTH = { title: "December 2026", emptyDays: 1, dayCount: 31, today: 16, selectedDay: 18, hoveredDay: 23 };
+        const TABS = [
+            { text: "Orders", count: "12", selected: 1 },
+            { text: "Customers", hover: 1 },
+            { text: "Products" },
+            { text: "Reports", disabled: 1 },
+        ];
+        const FILES = [
+            { text: "Invoice December", description: "PDF, 240 KB", icon: "file", selected: 1 },
+            { text: "Product photos", description: "32 pictures", icon: "image", hover: 1 },
+            { text: "Price list", description: "Table, 18 KB", icon: "table" },
+            { text: "Old contract", description: "Locked", icon: "lock", disabled: 1 },
+        ];
+        const COLUMNS = [
+            { title: "No", width: 90, sorted: 1 },
+            { title: "Customer", width: 0 }, // 0: the rest of the row
+            { title: "City", width: 220 },
+            { title: "Total", width: 140, isNumber: 1 },
+        ];
+        const ORDERS = [
+            { cells: ["1041", "Ada Lovelace", "London", "120"] },
+            { cells: ["1042", "Grace Hopper", "New York", "86"], selected: 1 },
+            { cells: ["1043", "Alan Turing", "Manchester", "240"], hover: 1 },
+            { cells: ["1044", "Katherine Johnson", "Hampton", "64"] },
+        ];
+        const MENU_ITEMS = [
+            { text: "Open", shortcut: "⌘O" },
+            { text: "Rename", hover: 1 },
+            { text: "Share", hasSubmenu: 1 },
+            { text: "Move to", disabled: 1 },
+            { isSeparator: 1 },
+            { text: "Delete", shortcut: "⌫" },
+        ];
+
+        const start = function () {
+
+            page.color = PAGE.color;
+
+            // BOX: Scrolling page
+            startBox(0, 0, "100%", "100%", { color: "transparent", scrollY: 1, scrollX: 1 });
+
+                VGroup({ width: "max-content", height: "auto", align: "left top", gap: CARD_GAP, padding: 40, clipContent: 0 });
+
+                    Label({ text: PAGE_TEXT.title, fontSize: 24, bold: 1, textColor: PAGE.titleColor });
+                    Label({ width: PAGE_WIDTH, text: PAGE_TEXT.note, fontSize: 14, textColor: PAGE.noteColor, lineHeight: "1.5" });
+
+                    drawTogether();
+                    drawButtonCard();
+                    drawFieldCard();
+                    drawCardRow(function () {
+                        drawSearchCard();
+                        drawStepperCard();
+                    });
+                    drawCardRow(function () {
+                        drawSelectCard();
+                        drawDateCard();
+                    });
+                    drawCardRow(function () {
+                        drawCheckCard();
+                        drawRadioCard();
+                    });
+                    drawCardRow(function () {
+                        drawToggleCard();
+                        drawBadgeCard();
+                    });
+                    drawCardRow(function () {
+                        drawSliderCard();
+                        drawProgressCard();
+                    });
+                    drawTabsCard();
+                    drawCardRow(function () {
+                        drawListCard();
+                        drawMenuCard();
+                        drawTooltipCard();
+                    });
+                    drawTableCard();
+                    drawCardRow(function () {
+                        drawToastCard();
+                        drawDialogCard();
+                    });
+
+                endGroup();
+
+            endBox();
+
+        };
+
+        // *** THE CARDS
+
+        // GROUP: A card: the name of the component, the package that is drawn, its states
+        const drawCard = function (name, note, width, drawContent) {
+            const card = VGroup({ width: width, height: "auto", align: "left top", gap: 20, padding: CARD_PADDING, color: "#FFFFFF", round: CARD_ROUND, border: 1, borderColor: PAGE.cardEdge, clipContent: 0 });
+            card.shrink = 0;
+                HGroup({ width: "100%", height: "auto", align: "left bottom", gap: 10 });
+                    Label({ text: name, fontSize: 16, bold: 1, textColor: PAGE.titleColor, css: { whiteSpace: "nowrap" } });
+                    Label({ text: note, fontSize: 12, textColor: PAGE.captionColor, css: { whiteSpace: "nowrap", paddingBottom: "2px" } });
+                endGroup();
+                drawContent();
+            endGroup();
+            return card;
+        };
+
+        // GROUP: Cards side by side, of the same height
+        const drawCardRow = function (drawCards) {
+            const row = HGroup({ width: PAGE_WIDTH, height: "auto", align: "left top", gap: CARD_GAP, clipContent: 0, stretch: 1 });
+                drawCards();
+            endGroup();
+            return row;
+        };
+
+        // GROUP: States side by side
+        const drawCells = function (drawObjects, gap = CELL_GAP) {
+            const cells = HGroup({ width: "auto", height: "auto", align: "left top", gap: gap, clipContent: 0 });
+                drawObjects();
+            endGroup();
+            return cells;
+        };
+
+        // GROUP: States one under the other
+        const drawColumn = function (drawObjects) {
+            const column = VGroup({ width: "auto", height: "auto", align: "left top", gap: 20, clipContent: 0 });
+                drawObjects();
+            endGroup();
+            return column;
+        };
+
+        // GROUP: A state: its name over the object
+        const drawCell = function (caption, drawObject) {
+            const cell = VGroup({ width: "auto", height: "auto", align: "left top", gap: 10, clipContent: 0 });
+            cell.shrink = 0;
+                Label({ text: caption, fontSize: 12, textColor: PAGE.captionColor, css: { whiteSpace: "nowrap" } });
+                drawObject();
+            endGroup();
+            return cell;
+        };
+
+        // The objects as they stand in an app, next to each other
+        const drawTogether = function () {
+            drawCard("Together", "the same objects next to each other, as on a page of an app", PAGE_WIDTH, function () {
+                const bar = HGroup({ width: "100%", height: "auto", align: "left center", gap: 12, clipContent: 0 });
+                    drawSearch({ width: 250 });
+                    drawSelect({ value: "Ankara", width: 180 });
+                    drawDate({ value: "18.12.2026", width: 180 });
+                    drawStepper({ value: "3", width: 130 });
+                    Box({ height: 1, color: "transparent", grow: 1, position: "relative" });
+                    drawButton({ text: "Cancel", tone: "quiet" });
+                    drawButton({ text: "Add order", icon: "plus", tone: "main" });
+                endGroup();
+                const marks = HGroup({ width: "100%", height: "auto", align: "left center", gap: 28, clipContent: 0 });
+                    drawPillTabs(["Day", "Week", "Month"]);
+                    drawCheck({ text: "Paid", checked: 1 });
+                    drawRadio({ text: "Monthly", checked: 1 });
+                    drawToggle({ on: 1 });
+                    drawSlider({ value: 40, width: 200 });
+                    drawProgress({ title: "Uploading", value: 62, width: 220 });
+                    Box({ height: 1, color: "transparent", grow: 1, position: "relative" });
+                    drawBadgeButton({ number: "5" });
+                endGroup();
+            });
+        };
+
+        const drawButtonCard = function () {
+            drawCard("SmartButton", BUTTON.note, PAGE_WIDTH, function () {
+                drawCells(function () {
+                    drawCell("Normal", function () { drawButton({ text: "Send", icon: "send" }); });
+                    drawCell("Under the mouse", function () { drawButton({ text: "Send", icon: "send", hover: 1 }); });
+                    drawCell("Pressed", function () { drawButton({ text: "Send", icon: "send", pressed: 1 }); });
+                    drawCell("Keyboard focus", function () { drawButton({ text: "Send", icon: "send", focus: 1 }); });
+                    drawCell("Disabled", function () { drawButton({ text: "Send", icon: "send", disabled: 1 }); });
+                    drawCell("Waiting", function () { drawButton({ text: "Send", icon: "send", waiting: 1 }); });
+                    drawCell("Icon", function () { drawButton({ icon: "bell" }); });
+                    drawCell("Main action", function () { drawButton({ text: "Save", tone: "main" }); });
+                    drawCell("Main, focus", function () { drawButton({ text: "Save", tone: "main", focus: 1 }); });
+                    drawCell("Delete", function () { drawButton({ text: "Delete", tone: "danger" }); });
+                });
+            });
+        };
+
+        const drawFieldCard = function () {
+            const width = 227;
+            drawCard("TextField", FIELD.note, PAGE_WIDTH, function () {
+                drawCells(function () {
+                    drawCell("Empty, required", function () { drawField({ title: "E-mail", placeholder: "you@mail.com", required: 1, width: width }); });
+                    drawCell("With a value", function () { drawField({ title: "Name", value: "Ada Lovelace", width: width }); });
+                    drawCell("Under the mouse", function () { drawField({ title: "Name", value: "Ada Lovelace", hover: 1, width: width }); });
+                    drawCell("Typing", function () { drawField({ title: "Name", value: "Ada", typing: 1, width: width }); });
+                    drawCell("Not valid", function () { drawField({ title: "E-mail", value: "ada@mail", warning: 1, width: width }); });
+                });
+            });
+        };
+
+        const drawSearchCard = function () {
+            const width = 177;
+            drawCard("SearchInput", SEARCH.note, HALF_WIDTH, function () {
+                drawCells(function () {
+                    drawCell("Empty", function () { drawSearch({ width: width }); });
+                    drawCell("Typing", function () { drawSearch({ value: "Ank", typing: 1, width: width }); });
+                    drawCell("With a text", function () { drawSearch({ value: "Ankara", width: width }); });
+                });
+            });
+        };
+
+        const drawStepperCard = function () {
+            const width = 127;
+            drawCard("Stepper", STEPPER.note, HALF_WIDTH, function () {
+                drawCells(function () {
+                    drawCell("Normal", function () { drawStepper({ value: "3", width: width }); });
+                    drawCell("+ under the mouse", function () { drawStepper({ value: "3", hover: 1, width: width }); });
+                    drawCell("Keyboard focus", function () { drawStepper({ value: "3", focus: 1, width: width }); });
+                    drawCell("At the smallest", function () { drawStepper({ value: "0", isAtMin: 1, width: width }); });
+                });
+            });
+        };
+
+        const drawSelectCard = function () {
+            const width = 220;
+            drawCard("SelectBox", SELECT.note, HALF_WIDTH, function () {
+                drawCells(function () {
+                    drawColumn(function () {
+                        drawCell("Nothing selected", function () { drawSelect({ placeholder: "Select...", width: width }); });
+                        drawCell("Selected", function () { drawSelect({ value: "Ankara", width: width }); });
+                        drawCell("Under the mouse", function () { drawSelect({ value: "Ankara", hover: 1, width: width }); });
+                        drawCell("Disabled", function () { drawSelect({ value: "Ankara", disabled: 1, width: width }); });
+                    });
+                    drawCell("Open (Bursa is under the mouse)", function () {
+                        const group = VGroup({ width: "auto", height: "auto", align: "left top", gap: SELECT.panel.gap, clipContent: 0 });
+                            drawSelect({ value: "Ankara", isOpen: 1, width: width });
+                            drawOptions(width);
+                        endGroup();
+                        return group;
+                    });
+                });
+            });
+        };
+
+        const drawDateCard = function () {
+            const width = 220;
+            drawCard("DatePicker", DATE.note, HALF_WIDTH, function () {
+                drawCells(function () {
+                    drawColumn(function () {
+                        drawCell("Nothing selected", function () { drawDate({ placeholder: "Select date", width: width }); });
+                        drawCell("Selected", function () { drawDate({ value: "18.12.2026", width: width }); });
+                        drawCell("Under the mouse", function () { drawDate({ value: "18.12.2026", hover: 1, width: width }); });
+                        drawCell("Keyboard focus", function () { drawDate({ value: "18.12.2026", focus: 1, width: width }); });
+                        drawCell("Disabled", function () { drawDate({ value: "18.12.2026", disabled: 1, width: width }); });
+                    });
+                    drawCell("Open (16 is today, 23 is under the mouse)", function () {
+                        const group = VGroup({ width: "auto", height: "auto", align: "left top", gap: DATE.panel.gap, clipContent: 0 });
+                            drawDate({ value: "18.12.2026", isOpen: 1, width: width });
+                            drawCalendar();
+                        endGroup();
+                        return group;
+                    });
+                });
+            });
+        };
+
+        const drawCheckCard = function () {
+            drawCard("CheckBox", CHECK.note, HALF_WIDTH, function () {
+                drawCells(function () {
+                    drawCell("Off", function () { drawCheck({ text: "Paid" }); });
+                    drawCell("Under the mouse", function () { drawCheck({ text: "Paid", hover: 1 }); });
+                    drawCell("On", function () { drawCheck({ text: "Paid", checked: 1 }); });
+                    drawCell("Keyboard focus", function () { drawCheck({ text: "Paid", focus: 1 }); });
+                    drawCell("Disabled", function () { drawCheck({ text: "Paid", checked: 1, disabled: 1 }); });
+                });
+            });
+        };
+
+        const drawRadioCard = function () {
+            drawCard("RadioButton", RADIO.note, HALF_WIDTH, function () {
+                drawCells(function () {
+                    drawCell("Off", function () { drawRadio({ text: "Daily" }); });
+                    drawCell("Under the mouse", function () { drawRadio({ text: "Daily", hover: 1 }); });
+                    drawCell("On", function () { drawRadio({ text: "Daily", checked: 1 }); });
+                    drawCell("Keyboard focus", function () { drawRadio({ text: "Daily", focus: 1 }); });
+                    drawCell("Disabled", function () { drawRadio({ text: "Daily", checked: 1, disabled: 1 }); });
+                });
+            });
+        };
+
+        const drawToggleCard = function () {
+            drawCard("Toggle", TOGGLE.note, HALF_WIDTH, function () {
+                drawCells(function () {
+                    drawCell("Off", function () { drawToggle({}); });
+                    drawCell("On", function () { drawToggle({ on: 1 }); });
+                    drawCell("Off, focus", function () { drawToggle({ focus: 1 }); });
+                    drawCell("On, focus", function () { drawToggle({ on: 1, focus: 1 }); });
+                    drawCell("Disabled", function () { drawToggle({ on: 1, disabled: 1 }); });
+                }, 40);
+            });
+        };
+
+        const drawBadgeCard = function () {
+            drawCard("Badge", BADGE.note, HALF_WIDTH, function () {
+                drawCells(function () {
+                    drawCell("Something new", function () { drawBadgeButton({ isDot: 1 }); });
+                    drawCell("A number", function () { drawBadgeButton({ number: "5" }); });
+                    drawCell("Over 99", function () { drawBadgeButton({ number: "99+" }); });
+                }, 40);
+            });
+        };
+
+        const drawSliderCard = function () {
+            const width = 177;
+            drawCard("Slider", SLIDER.note, HALF_WIDTH, function () {
+                drawCells(function () {
+                    drawCell("Normal", function () { drawSlider({ value: 40, width: width }); });
+                    drawCell("Dragged", function () { drawSlider({ value: 40, dragging: 1, width: width }); });
+                    drawCell("Keyboard focus", function () { drawSlider({ value: 40, focus: 1, width: width }); });
+                });
+            });
+        };
+
+        const drawProgressCard = function () {
+            const width = 177;
+            drawCard("ProgressBar", PROGRESS.note, HALF_WIDTH, function () {
+                drawCells(function () {
+                    drawCell("Normal", function () { drawProgress({ title: "Uploading", value: 62, width: width }); });
+                    drawCell("Success", function () { drawProgress({ title: "Uploaded", value: 100, status: "success", width: width }); });
+                    drawCell("Error", function () { drawProgress({ title: "Stopped", value: 45, status: "error", width: width }); });
+                });
+            });
+        };
+
+        const drawTabsCard = function () {
+            drawCard("Tabs", TAB.note, PAGE_WIDTH, function () {
+                drawCells(function () {
+                    drawCell("Underline (Customers is under the mouse, Reports is disabled)", function () { drawTabs({}); });
+                    drawCell("Keyboard focus on Orders", function () { drawTabs({ focus: 1 }); });
+                    drawCell("Pill", function () { drawPillTabs(["Day", "Week", "Month"]); });
+                }, 48);
+            });
+        };
+
+        const drawListCard = function () {
+            drawCard("ItemList", LIST.note, HALF_WIDTH, function () {
+                drawCell("Selected · under the mouse · normal · disabled", function () { drawList(HALF_WIDTH - CARD_PADDING * 2 - 2); });
+            });
+        };
+
+        const drawMenuCard = function () {
+            drawCard("ContextMenu", MENU.note, QUARTER_WIDTH, function () {
+                drawCell("Rename is under the mouse", function () { drawMenu(200); });
+            });
+        };
+
+        const drawTooltipCard = function () {
+            drawCard("Tooltip", TOOLTIP.note, QUARTER_WIDTH, function () {
+                drawCell("Over a button", function () {
+                    const group = VGroup({ width: "auto", height: "auto", align: "center top", gap: TOOLTIP.gap, clipContent: 0 });
+                        drawBubble(TOOLTIP, "Send the order");
+                        drawButton({ text: "Send", icon: "send" });
+                    endGroup();
+                    return group;
+                });
+            });
+        };
+
+        const drawTableCard = function () {
+            drawCard("DataTable", TABLE.note, PAGE_WIDTH, function () {
+                drawCell("Grace Hopper is selected, Alan Turing is under the mouse", function () { drawTable(PAGE_WIDTH - CARD_PADDING * 2 - 2); });
+            });
+        };
+
+        const drawToastCard = function () {
+            drawCard("Toast", TOAST.note, HALF_WIDTH, function () {
+                drawColumn(function () {
+                    drawToast({ type: "success", title: "Saved", message: "The order is in the list.", action: "Undo" });
+                    drawToast({ type: "info", title: "New version", message: "Open the page again to see it." });
+                    drawToast({ type: "warning", title: "Slow connection", message: "The changes are kept here." });
+                    drawToast({ type: "error", title: "Not sent", message: "The server does not answer." });
+                });
+            });
+        };
+
+        const drawDialogCard = function () {
+            drawCard("Dialog", DIALOG.note, HALF_WIDTH, function () {
+                // GROUP: A part of the page under the cover of the dialog
+                const cover = HGroup({ width: "100%", height: 340, align: "center center", color: DIALOG.coverColor, round: 8, clipContent: 0 });
+                    drawDialog();
+                endGroup();
+                return cover;
+            });
+        };
+
+        // *** SMART BUTTON
+
+        // GROUP: A button in one state: its face, the icon, the text and the clock while it waits
+        const drawButton = function (state) {
+            const tone = BUTTON.tones[state.tone || "neutral"];
+            const height = state.height || BUTTON.height;
+            const isIconButton = !state.text;
+            const hasSideIcon = !!state.icon && !isIconButton;
+            const leftPadding = hasSideIcon ? BUTTON.padding - BUTTON.iconSideTrim : BUTTON.padding;
+            const button = HGroup({
+                width: isIconButton ? height : "auto",
+                height: height,
+                align: "center center",
+                gap: BUTTON.gap,
+                padding: isIconButton ? 0 : [leftPadding, 0, BUTTON.padding, 0],
+                color: getButtonColor(tone, state),
+                round: BUTTON.round,
+                border: 1,
+                borderColor: getButtonBorderColor(tone, state),
+                boxShadow: state.disabled ? "none" : tone.bottomLine,
+                clipContent: 0,
+            });
+            button.shrink = 0;
+            button.css = { position: "relative" };
+            if (state.disabled) button.opacity = BUTTON.disabled.opacity;
+            if (state.pressed) button.css = { transform: "scale(" + BUTTON.press.scale + ")", filter: "brightness(" + BUTTON.press.brightness + ")" };
+            if (state.focus) button.css = { outline: "2px solid " + BUTTON.focusColor, outlineOffset: tone.focusOffset + "px" };
+                if (state.icon) drawButtonIcon(tone, state);
+                if (state.text) drawButtonText(tone, state);
+                if (state.waiting) drawClock();
+            endGroup();
+            return button;
+        };
+
+        const drawButtonIcon = function (tone, state) {
+            const icon = drawIcon(state.icon, tone.iconColor, BUTTON.icon.size);
+            icon.opacity = tone.iconOpacity;
+            if (state.disabled) icon.opacity = BUTTON.disabled.iconOpacity;
+            if (state.waiting) icon.opacity = BUTTON.waiting.contentOpacity;
+            return icon;
+        };
+
+        const drawButtonText = function (tone, state) {
+            const label = Label({ text: state.text, fontSize: BUTTON.label.fontSize, fontFamily: BUTTON.label.fontFamily, textColor: tone.textColor, css: { whiteSpace: "nowrap" } });
+            if (state.disabled && BUTTON.disabled.textColor) label.textColor = BUTTON.disabled.textColor;
+            if (state.waiting) label.opacity = BUTTON.waiting.contentOpacity;
+            return label;
+        };
+
+        const getButtonColor = function (tone, state) {
+            if (state.disabled && BUTTON.disabled.color) return BUTTON.disabled.color;
+            if (state.pressed) return tone.pressColor;
+            if (state.hover) return tone.hoverColor;
+            return tone.color;
+        };
+
+        const getButtonBorderColor = function (tone, state) {
+            if (state.disabled && BUTTON.disabled.borderColor) return BUTTON.disabled.borderColor;
+            if (state.hover || state.pressed) return tone.hoverBorderColor;
+            return tone.borderColor;
+        };
+
+        // LABEL: The clock in the middle of a waiting button (a still frame)
+        const drawClock = function () {
+            const size = BUTTON.waiting.clockSize;
+            const clock = Label({ width: size, height: size, text: getClockSvg(BUTTON.waiting), css: { lineHeight: "0" } });
+            clock.css = { position: "absolute", left: "50%", top: "50%", transform: "translate(-50%, -50%)" };
+            return clock;
+        };
+
+        // *** TEXT FIELD
+
+        // GROUP: The title over the field, the field with its text and its mark
+        const drawField = function (state) {
+            const group = VGroup({ width: state.width, height: "auto", align: "left top", gap: FIELD.titleGap, clipContent: 0 });
+            group.shrink = 0;
+                Label({ text: state.title, fontSize: FIELD.title.fontSize, fontFamily: FONT.bold, textColor: FIELD.title.textColor, lineHeight: "18px" });
+                const field = HGroup({ width: "100%", height: FIELD.height, align: "left center", gap: 1, padding: [FIELD.padding, 0, FIELD.markRoom, 0], color: FIELD.color, round: FIELD.round, border: 1, borderColor: getFieldBorderColor(state), clipContent: 0 });
+                field.css = { position: "relative" };
+                if (state.typing) field.boxShadow = FIELD.typingLine;
+                    drawFieldText(FIELD, state);
+                    if (state.typing) drawCaret(FIELD.textColor);
+                    if (state.required) drawFieldMark("required", FIELD.mark.requiredColor);
+                    if (state.warning) drawFieldMark("warning", FIELD.mark.warningColor);
+                endGroup();
+            endGroup();
+            return group;
+        };
+
+        const getFieldBorderColor = function (state) {
+            if (state.typing) return FIELD.typingBorderColor;
+            if (state.warning) return FIELD.mark.warningColor;
+            if (state.hover) return FIELD.hoverBorderColor;
+            return FIELD.borderColor;
+        };
+
+        // LABEL: The value of a field, or its placeholder
+        const drawFieldText = function (look, state) {
+            const label = Label({ text: state.value || state.placeholder, fontSize: look.fontSize, textColor: state.value ? look.textColor : look.placeholderColor, css: { whiteSpace: "nowrap" } });
+            label.shrink = 0;
+            return label;
+        };
+
+        const drawCaret = function (color) {
+            return Box({ width: 1, height: 18, color: color, position: "relative" });
+        };
+
+        // ICON: The mark at the end of the field: a star (required), an exclamation mark (not valid)
+        const drawFieldMark = function (kind, color) {
+            const mark = Icon({ right: FIELD.mark.right, top: (FIELD.height - 2 - FIELD.mark.size) / 2, width: FIELD.mark.size, height: FIELD.mark.size });
+            mark.css = { position: "absolute" };
+            mark.load(getFieldMarkFile(kind, color));
+            return mark;
+        };
+
+        const getFieldMarkFile = function (kind, color) {
+            const star = '<path d="M12 6.5v11M7.2 9.25l9.6 5.5M7.2 14.75l9.6-5.5" stroke="white" stroke-width="2.2" stroke-linecap="round"/>';
+            const exclamation = '<path d="M12 6.5v7" stroke="white" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="17.4" r="1.5" fill="white"/>';
+            const sign = (kind === "required") ? star : exclamation;
+            return toImage('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="' + color + '"/>' + sign + SVG_END);
+        };
+
+        // *** SEARCH INPUT
+
+        // BOX: The search field: its icon, the text (or the placeholder), the clear button while there is a text
+        const drawSearch = function (state, look = SEARCH) {
+            const field = Box({ width: state.width, height: look.height, color: look.color, round: look.round, border: 1, borderColor: look.borderColor, position: "relative", clipContent: 0 });
+            field.shrink = 0;
+            field.css = { borderBottom: look.bottomLine };
+            if (state.typing) field.css = { border: "1px solid " + look.typingBorderColor, boxShadow: look.typingLine };
+            createIn(field, function () {
+                const icon = drawIcon(look.icon.name, "#000000", look.icon.size);
+                icon.props({ left: look.icon.left, top: look.icon.top, opacity: look.icon.opacity });
+                const row = HGroup({ left: look.textLeft, top: look.textTop, width: "auto", height: look.height, align: "left center", gap: 1 });
+                    drawFieldText(look, { value: state.value, placeholder: "Search" });
+                    if (state.typing) drawCaret(look.textColor);
+                endGroup();
+                if (state.value) drawClearButton(look);
+            });
+            return field;
+        };
+
+        const drawClearButton = function (look) {
+            const clear = Icon({ right: look.clear.right, top: look.clear.top, width: look.clear.size, height: look.clear.size });
+            clear.load(toImage('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="' + look.clear.color + '"/><path d="M9 9l6 6M15 9l-6 6" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>' + SVG_END));
+            return clear;
+        };
+
+        // *** SELECT BOX, DATE PICKER
+
+        // GROUP: The field of a picker: the text and an icon at its end. look: SELECT or DATE
+        const drawPicker = function (look, state) {
+            const isActive = !!(state.isOpen || state.focus);
+            const field = HGroup({ width: state.width, height: look.height, align: "left center", gap: 8, padding: [look.padding, 0], color: look.color, round: look.round, border: 1, borderColor: getPickerBorderColor(look, state), clipContent: 0 });
+            field.shrink = 0;
+            if (isActive) field.boxShadow = state.isOpen ? look.openLine : look.focusLine;
+            if (state.disabled) field.opacity = look.disabledOpacity;
+                drawFieldText(look, state).grow = 1;
+                const icon = drawIcon(look.icon.name, look.icon.color, look.icon.size, look.icon.lineWidth);
+                if (state.isOpen && look.icon.turns) icon.css = { transform: "rotate(180deg)" };
+            endGroup();
+            return field;
+        };
+
+        const getPickerBorderColor = function (look, state) {
+            if (state.isOpen) return look.openBorderColor;
+            if (state.focus) return look.focusBorderColor;
+            if (state.hover) return look.hoverBorderColor;
+            return look.borderColor;
+        };
+
+        const drawSelect = function (state) {
+            return drawPicker(SELECT, state);
+        };
+
+        const drawDate = function (state) {
+            return drawPicker(DATE, state);
+        };
+
+        // GROUP: The open list of SelectBox
+        const drawOptions = function (width) {
+            const _p = SELECT.panel;
+            const panel = VGroup({ width: width, height: "auto", align: "left top", gap: SELECT.option.space, padding: _p.padding, color: _p.color, round: _p.round, border: 1, borderColor: _p.borderColor, boxShadow: _p.shadow, clipContent: 0 });
+                CITIES.forEach(drawOption);
+            endGroup();
+            return panel;
+        };
+
+        const drawOption = function (text) {
+            const _o = SELECT.option;
+            const isSelected = (text === SELECTED_CITY);
+            const row = HGroup({ width: "100%", height: _o.height, align: "left center", gap: 10, padding: [_o.padding, 0], color: "transparent", round: _o.round });
+            if (text === HOVERED_CITY) row.color = _o.hoverColor;
+            if (isSelected) row.color = _o.selectedColor;
+                const label = Label({ text: text, fontSize: _o.fontSize, textColor: _o.textColor, grow: 1 });
+                if (isSelected) label.props({ fontFamily: _o.selectedFontFamily, textColor: _o.selectedTextColor });
+                if (isSelected) drawIcon("check", _o.tickColor, _o.tickSize, 2.5);
+            endGroup();
+            return row;
+        };
+
+        // GROUP: The open calendar of DatePicker: the month between its arrows, the week days, the days, two text buttons
+        const drawCalendar = function () {
+            const _p = DATE.panel;
+            const panel = VGroup({ width: "auto", height: "auto", align: "left top", gap: 6, padding: _p.padding, color: _p.color, round: _p.round, border: 1, borderColor: _p.borderColor, boxShadow: _p.shadow, clipContent: 0 });
+                drawMonthTitle();
+                HGroup({ width: "auto", height: 24, align: "left center", gap: 0 });
+                    WEEK_DAYS.forEach(function (name) {
+                        Label({ width: DATE.day.size, text: name, fontSize: DATE.weekDay.fontSize, textColor: DATE.weekDay.textColor, textAlign: "center" });
+                    });
+                endGroup();
+                HGroup({ width: DATE.day.size * WEEK_DAYS.length, height: "auto", align: "left top", gap: 0, wrap: 1 });
+                    for (let i = 0; i < MONTH.emptyDays; i++) Box({ width: DATE.day.size, height: DATE.day.size, color: "transparent", position: "relative" });
+                    for (let day = 1; day <= MONTH.dayCount; day++) drawDay(day);
+                endGroup();
+                const footer = HGroup({ width: "100%", height: 38, align: "left center", gap: 0, padding: [8, 6, 8, 0] });
+                footer.css = { borderTop: "1px solid " + DATE.footer.lineColor };
+                    Label({ text: "Today", fontSize: DATE.footer.fontSize, fontFamily: DATE.footer.fontFamily, textColor: DATE.footer.textColor, grow: 1 });
+                    Label({ text: "Clear", fontSize: DATE.footer.fontSize, fontFamily: DATE.footer.fontFamily, textColor: DATE.footer.textColor });
+                endGroup();
+            endGroup();
+            return panel;
+        };
+
+        const drawMonthTitle = function () {
+            const head = HGroup({ width: "100%", height: 36, align: "left center", gap: 0, padding: [8, 0] });
+                drawIcon("chevronLeft", DATE.arrowColor, 18);
+                Label({ text: MONTH.title, fontSize: DATE.monthTitle.fontSize, fontFamily: FONT.bold, textColor: DATE.monthTitle.textColor, textAlign: "center", grow: 1 });
+                drawIcon("chevronRight", DATE.arrowColor, 18);
+            endGroup();
+            return head;
+        };
+
+        const drawDay = function (day) {
+            const _d = DATE.day;
+            const cell = HGroup({ width: _d.size, height: _d.size, align: "center center", color: "transparent", round: _d.round });
+                const label = Label({ text: String(day), fontSize: _d.fontSize, textColor: _d.textColor });
+            endGroup();
+            if (day === MONTH.today) cell.props({ border: 1, borderColor: _d.todayBorderColor });
+            if (day === MONTH.hoveredDay) cell.color = _d.hoverColor;
+            if (day === MONTH.selectedDay) cell.color = _d.selectedColor;
+            if (day === MONTH.selectedDay) label.textColor = _d.selectedTextColor;
+            return cell;
+        };
+
+        // *** STEPPER
+
+        // GROUP: A value between its two buttons
+        const drawStepper = function (state) {
+            const stepper = HGroup({ width: state.width, height: STEPPER.height, align: "left center", gap: 3, padding: STEPPER.padding, color: STEPPER.color, round: STEPPER.round, border: 1, borderColor: state.focus ? STEPPER.focusBorderColor : STEPPER.borderColor, clipContent: 0 });
+            stepper.shrink = 0;
+            if (state.focus) stepper.boxShadow = STEPPER.focusLine;
+                drawStepperButton("minus", { disabled: state.isAtMin });
+                Label({ text: state.value, fontSize: STEPPER.fontSize, textColor: STEPPER.textColor, textAlign: "center", grow: 1 });
+                drawStepperButton("plus", { hover: state.hover });
+            endGroup();
+            return stepper;
+        };
+
+        const drawStepperButton = function (iconName, state) {
+            const _b = STEPPER.button;
+            const button = HGroup({ width: _b.size, height: _b.size, align: "center center", color: state.hover ? _b.hoverColor : _b.color, round: _b.round });
+            button.shrink = 0;
+            if (state.disabled) button.opacity = _b.disabledOpacity;
+                drawIcon(iconName, _b.iconColor, _b.iconSize, _b.lineWidth);
+            endGroup();
+            return button;
+        };
+
+        // *** CHECK BOX, RADIO BUTTON
+
+        // GROUP: A mark and its text. look: CHECK or RADIO
+        const drawChoice = function (look, state) {
+            const choice = HGroup({ width: "auto", height: 30, align: "left center", gap: 10, clipContent: 0 });
+            choice.shrink = 0;
+            if (state.disabled) choice.opacity = look.disabledOpacity;
+                const mark = HGroup({ width: look.size, height: look.size, align: "center center", round: look.round, border: 2, color: look.color, borderColor: getMarkBorderColor(look, state), clipContent: 0 });
+                mark.shrink = 0;
+                if (state.checked) mark.color = look.checkedColor;
+                if (state.focus) mark.css = { outline: look.focusRing, outlineOffset: "2px" };
+                    if (state.checked) look.drawSign();
+                endGroup();
+                Label({ text: state.text, fontSize: look.label.fontSize, textColor: look.label.textColor, css: { whiteSpace: "nowrap" } });
+            endGroup();
+            return choice;
+        };
+
+        const getMarkBorderColor = function (look, state) {
+            if (state.focus) return look.focusBorderColor;
+            if (state.checked) return look.checkedBorderColor;
+            if (state.hover) return look.hoverBorderColor;
+            return look.borderColor;
+        };
+
+        const drawCheck = function (state) {
+            return drawChoice(CHECK, state);
+        };
+
+        const drawRadio = function (state) {
+            return drawChoice(RADIO, state);
+        };
+
+        // *** TOGGLE
+
+        const drawToggle = function (state) {
+            const _k = TOGGLE.knob;
+            const left = state.on ? TOGGLE.width - _k.size - TOGGLE.spacing : TOGGLE.spacing;
+            const toggle = Box({ width: TOGGLE.width, height: TOGGLE.height, color: state.on ? TOGGLE.onColor : TOGGLE.offColor, round: 100, position: "relative", clipContent: 0 });
+            toggle.shrink = 0;
+            if (state.disabled) toggle.props({ opacity: TOGGLE.disabledOpacity, css: { filter: TOGGLE.disabledFilter } });
+            if (state.focus) toggle.css = { outline: "2px solid " + TOGGLE.focusColor, outlineOffset: TOGGLE.focusOffset + "px" };
+            createIn(toggle, function () {
+                Box(left, TOGGLE.spacing, _k.size, _k.size, { color: "#FFFFFF", round: 100, boxShadow: _k.shadow });
+            });
+            return toggle;
+        };
+
+        // *** SLIDER
+
+        // BOX: The track in two parts, the knob over them, the bubble of the value while it is dragged
+        const drawSlider = function (state) {
+            const _k = SLIDER.knob;
+            const top = (SLIDER.height - SLIDER.trackHeight) / 2;
+            const knobLeft = (state.width - _k.size) * state.value / 100;
+            const middle = knobLeft + _k.size / 2;
+            const slider = Box({ width: state.width, height: SLIDER.height, color: "transparent", position: "relative", clipContent: 0 });
+            slider.shrink = 0;
+            createIn(slider, function () {
+                Box(0, top, middle, SLIDER.trackHeight, { color: SLIDER.fillColor, round: SLIDER.trackHeight / 2 });
+                Box(middle, top, state.width - middle, SLIDER.trackHeight, { color: SLIDER.trackColor, round: SLIDER.trackHeight / 2 });
+                const knob = Box(knobLeft, (SLIDER.height - _k.size) / 2, _k.size, _k.size, { color: "#FFFFFF", round: 100, boxShadow: _k.shadow });
+                if (state.dragging) knob.boxShadow = _k.shadow + ", 0 0 0 " + SLIDER.drag.ringSize + "px " + SLIDER.drag.ringColor;
+                if (state.focus) knob.css = { outline: "2px solid " + SLIDER.focusColor, outlineOffset: "2px" };
+                if (state.dragging) drawSliderValue(state, middle);
+            });
+            return slider;
+        };
+
+        // LABEL: The bubble of the value over the knob
+        const drawSliderValue = function (state, middle) {
+            const _v = SLIDER.value;
+            const bubble = Label({ left: middle, bottom: (SLIDER.height + SLIDER.knob.size) / 2 + _v.space, text: String(state.value), fontSize: _v.fontSize, textColor: _v.textColor, color: _v.color, round: _v.round, padding: _v.padding });
+            bubble.css = { transform: "translateX(-50%)" };
+            return bubble;
+        };
+
+        // *** PROGRESS BAR
+
+        const drawProgress = function (state) {
+            const bar = VGroup({ width: state.width, height: "auto", align: "left top", gap: PROGRESS.gap, clipContent: 0 });
+            bar.shrink = 0;
+                HGroup({ width: "100%", height: "auto", align: "left center", gap: 10 });
+                    Label({ text: state.title, fontSize: PROGRESS.title.fontSize, fontFamily: PROGRESS.title.fontFamily, textColor: PROGRESS.title.textColor, grow: 1 });
+                    Label({ text: state.value + "%", fontSize: PROGRESS.value.fontSize, textColor: PROGRESS.value.textColor });
+                endGroup();
+                const track = Box({ width: "100%", height: PROGRESS.trackHeight, color: PROGRESS.trackColor, round: 100, position: "relative" });
+                createIn(track, function () {
+                    Box(0, 0, state.value + "%", "100%", { color: PROGRESS.colors[state.status || "normal"], round: 100 });
+                });
+            endGroup();
+            return bar;
+        };
+
+        // *** TABS
+
+        // GROUP: The tabs over a thin line, the line of the selected one on it
+        const drawTabs = function (state) {
+            const bar = HGroup({ width: "auto", height: TAB.height + 1, align: "left top", gap: 4, clipContent: 0 });
+            bar.css = { borderBottom: "1px solid " + TAB.dividerColor };
+                TABS.forEach(function (tab) {
+                    drawTab(tab, !!(state.focus && tab.selected));
+                });
+            endGroup();
+            return bar;
+        };
+
+        const drawTab = function (tab, hasFocus) {
+            const item = HGroup({ width: "auto", height: TAB.height, align: "left center", gap: 8, padding: [TAB.padding, 0], color: "transparent", round: TAB.round, clipContent: 0 });
+            item.css = { position: "relative" };
+            if (tab.hover) item.color = TAB.hoverColor;
+            if (tab.disabled) item.opacity = TAB.disabledOpacity;
+            if (hasFocus) item.boxShadow = "inset 0 0 0 2px " + TAB.focusColor;
+                const label = Label({ text: tab.text, fontSize: TAB.fontSize, textColor: TAB.textColor });
+                if (tab.hover) label.textColor = TAB.hoverTextColor;
+                if (tab.selected) label.textColor = TAB.selectedTextColor;
+                if (tab.count) Label({ text: tab.count, fontSize: TAB.count.fontSize, fontFamily: TAB.count.fontFamily, textColor: TAB.count.textColor, color: TAB.count.color, round: 10, padding: TAB.count.padding, lineHeight: "1.4" });
+                if (tab.selected) Box({ left: 0, bottom: 0, width: "100%", height: 2, color: TAB.lineColor, round: 2, position: "absolute" });
+            endGroup();
+            return item;
+        };
+
+        // GROUP: The pill variant: the selected one is a white button on a gray bar
+        const drawPillTabs = function (names) {
+            const bar = HGroup({ width: "auto", height: PILL.height, align: "left center", gap: 2, padding: [PILL.padding, 0], color: PILL.color, round: PILL.round, clipContent: 0 });
+            bar.shrink = 0;
+                names.forEach(function (name, index) {
+                    const isSelected = (index === 0);
+                    const item = HGroup({ width: "auto", height: PILL.height - PILL.padding * 2, align: "center center", padding: [TAB.padding, 0], color: "transparent", round: PILL.itemRound, clipContent: 0 });
+                    if (isSelected) item.props({ color: "#FFFFFF", boxShadow: PILL.shadow });
+                        Label({ text: name, fontSize: TAB.fontSize, textColor: isSelected ? PILL.selectedTextColor : TAB.textColor });
+                    endGroup();
+                });
+            endGroup();
+            return bar;
+        };
+
+        // *** BADGE
+
+        // BOX: A button with a badge at its top right corner
+        const drawBadgeButton = function (state) {
+            const holder = Box({ width: BUTTON.height, height: BUTTON.height, color: "transparent", position: "relative", clipContent: 0 });
+            holder.shrink = 0;
+            createIn(holder, function () {
+                drawButton({ icon: "bell" });
+                if (state.isDot) Box({ right: BADGE.dotPlace, top: BADGE.dotPlace, width: 12, height: 12, color: BADGE.color, border: 2, borderColor: "#FFFFFF", round: 100 });
+                if (state.number) Label({ right: BADGE.numberPlace, top: BADGE.numberPlace, height: 18, text: state.number, fontSize: BADGE.fontSize, fontFamily: FONT.bold, textColor: "#FFFFFF", color: BADGE.color, border: 2, borderColor: "#FFFFFF", round: 100, padding: [5, 0], textAlign: "center", lineHeight: "14px", css: { minWidth: "18px" } });
+            });
+            return holder;
+        };
+
+        // *** ITEM LIST
+
+        const drawList = function (width) {
+            const list = VGroup({ width: width, height: "auto", align: "left top", gap: LIST.space, padding: LIST.padding, color: LIST.color, round: LIST.round, border: 1, borderColor: LIST.borderColor });
+                FILES.forEach(drawListRow);
+            endGroup();
+            return list;
+        };
+
+        const drawListRow = function (item) {
+            const _r = LIST.row;
+            const row = HGroup({ width: "100%", height: _r.height, align: "left center", gap: 12, padding: [_r.padding, 0], color: getRowColor(_r, item), round: _r.round });
+            if (item.disabled) row.opacity = LIST.disabledOpacity;
+                const picture = HGroup({ width: LIST.picture.size, height: LIST.picture.size, align: "center center", color: LIST.picture.color, round: LIST.picture.round });
+                picture.shrink = 0;
+                    drawIcon(item.icon, LIST.picture.iconColor, 20);
+                endGroup();
+                VGroup({ width: "auto", height: "auto", align: "left top", gap: 0, grow: 1 });
+                    Label({ text: item.text, fontSize: LIST.title.fontSize, textColor: LIST.title.textColor });
+                    Label({ text: item.description, fontSize: LIST.description.fontSize, textColor: LIST.description.textColor });
+                endGroup();
+                drawListMark(item);
+            endGroup();
+            return row;
+        };
+
+        const getRowColor = function (look, state) {
+            if (state.selected) return look.selectedColor;
+            if (state.hover) return look.hoverColor;
+            return "transparent";
+        };
+
+        const drawListMark = function (item) {
+            const _m = LIST.mark;
+            const mark = HGroup({ width: _m.size, height: _m.size, align: "center center", round: 100, border: 2, color: item.selected ? _m.color : "transparent", borderColor: item.selected ? _m.color : _m.borderColor });
+            mark.shrink = 0;
+                if (item.selected) drawIcon("check", "#FFFFFF", 12, 3);
+            endGroup();
+            return mark;
+        };
+
+        // *** DATA TABLE
+
+        // GROUP: The title with the search field, the titles of the columns, the rows
+        const drawTable = function (width) {
+            const table = VGroup({ width: width, height: "auto", align: "left top", gap: 0, color: "#FFFFFF", round: TABLE.round, border: 1, borderColor: TABLE.borderColor });
+                HGroup({ width: "100%", height: TABLE.header.height, align: "left center", gap: 12, padding: [TABLE.header.padding, 0] });
+                    Label({ text: "Orders", fontSize: TABLE.header.fontSize, fontFamily: FONT.bold, textColor: TABLE.header.textColor, grow: 1 });
+                    drawSearch({ width: 220 }, TABLE.search);
+                endGroup();
+                const titles = HGroup({ width: "100%", height: TABLE.titleRow.height, align: "left center", gap: 0, color: TABLE.titleRow.color });
+                titles.css = { borderTop: "1px solid " + TABLE.titleRow.lineColor, borderBottom: "1px solid " + TABLE.titleRow.lineColor };
+                    COLUMNS.forEach(drawColumnTitle);
+                endGroup();
+                ORDERS.forEach(drawTableRow);
+            endGroup();
+            return table;
+        };
+
+        const drawColumnTitle = function (column, index) {
+            const _t = TABLE.titleCell;
+            const cell = startTableCell(column);
+            cell.height = "100%";
+            // WHY a shadow: a border takes 1 px, the title would not stand over the texts of its column
+            if (index > 0) cell.boxShadow = "inset 1px 0 0 " + _t.lineColor;
+                Label({ text: column.title, fontSize: _t.fontSize, fontFamily: FONT.bold, textColor: _t.textColor, css: { textTransform: _t.textTransform } });
+                if (column.sorted) drawIcon("arrowUp", _t.arrowColor, 16);
+            endGroup();
+            return cell;
+        };
+
+        const drawTableRow = function (order, index) {
+            const _r = TABLE.row;
+            const isEven = (index % 2 === 1);
+            const row = HGroup({ width: "100%", height: _r.height, align: "left center", gap: 0, color: isEven ? _r.evenColor : "#FFFFFF" });
+            row.css = { borderBottom: "1px solid " + _r.lineColor };
+            if (order.hover) row.color = _r.hoverColor;
+            if (order.selected) row.color = _r.selectedColor;
+                order.cells.forEach(function (text, columnIndex) {
+                    startTableCell(COLUMNS[columnIndex]);
+                        Label({ text: text, fontSize: _r.fontSize, textColor: _r.textColor });
+                    endGroup();
+                });
+            endGroup();
+            return row;
+        };
+
+        // GROUP: A cell as wide as its column, a number at its right. Ended by the caller
+        const startTableCell = function (column) {
+            const cell = HGroup({ width: column.width || "auto", height: "auto", align: column.isNumber ? "right center" : "left center", gap: 6, padding: [TABLE.cellPadding, 0] });
+            if (column.width) cell.shrink = 0;
+            else cell.css = { flex: "1 1 0" };
+            return cell;
+        };
+
+        // *** CONTEXT MENU
+
+        const drawMenu = function (width) {
+            const menu = VGroup({ width: width, height: "auto", align: "left top", gap: 0, padding: MENU.padding, color: "#FFFFFF", round: MENU.round, border: 1, borderColor: MENU.borderColor, boxShadow: MENU.shadow, clipContent: 0 });
+                MENU_ITEMS.forEach(drawMenuItem);
+            endGroup();
+            return menu;
+        };
+
+        const drawMenuItem = function (item) {
+            const _i = MENU.item;
+            if (item.isSeparator) return drawMenuLine();
+            const row = HGroup({ width: "100%", height: _i.height, align: "left center", gap: 10, padding: [_i.padding, 0], color: item.hover ? _i.hoverColor : "transparent", round: _i.round });
+            if (item.disabled) row.opacity = _i.disabledOpacity;
+                Label({ text: item.text, fontSize: _i.fontSize, textColor: item.disabled ? _i.disabledTextColor : _i.textColor, grow: 1 });
+                if (item.shortcut) Label({ text: item.shortcut, fontSize: MENU.shortcut.fontSize, textColor: MENU.shortcut.textColor });
+                if (item.hasSubmenu) drawIcon("chevronRight", MENU.arrowColor, MENU.arrowSize);
+            endGroup();
+            return row;
+        };
+
+        const drawMenuLine = function () {
+            const line = Box({ width: "auto", height: 1, color: MENU.lineColor, position: "relative" });
+            line.css = { margin: "4px " + MENU.item.padding + "px", alignSelf: "stretch" };
+            return line;
+        };
+
+        // *** TOOLTIP
+
+        // GROUP: A bubble with a triangle under it
+        const drawBubble = function (look, text) {
+            const bubble = VGroup({ width: "auto", height: "auto", align: "center top", gap: 0, clipContent: 0 });
+                Label({ text: text, fontSize: look.fontSize, textColor: look.textColor, color: look.color, round: look.round, padding: look.padding, css: { whiteSpace: "nowrap" } });
+                // BOX: Triangle (a turned square under the label)
+                const arrow = Box({ width: look.arrow, height: look.arrow, color: look.color, position: "relative" });
+                arrow.css = { transform: "translateY(-" + (look.arrow / 2) + "px) rotate(45deg)", marginBottom: "-" + (look.arrow / 2) + "px" };
+            endGroup();
+            return bubble;
+        };
+
+        // *** TOAST
+
+        const drawToast = function (state) {
+            const color = TOAST.colors[state.type];
+            const toast = HGroup({ width: 360, height: "auto", align: "left top", gap: 12, padding: [14, 12], color: "#FFFFFF", round: TOAST.round, border: 1, borderColor: TOAST.borderColor, boxShadow: TOAST.shadow, clipContent: 0 });
+                drawIcon(state.type, color, 20).css = { marginTop: "1px" };
+                VGroup({ width: "auto", height: "auto", align: "left top", gap: 2, grow: 1 });
+                    Label({ text: state.title, fontSize: TOAST.title.fontSize, fontFamily: FONT.bold, textColor: TOAST.title.textColor });
+                    Label({ text: state.message, fontSize: TOAST.message.fontSize, textColor: TOAST.message.textColor, lineHeight: "1.45" });
+                    if (state.action) drawToastAction(state.action, color);
+                endGroup();
+                drawIcon("cross", TOAST.crossColor, 16).css = { margin: "2px 0 0 0" };
+            endGroup();
+            return toast;
+        };
+
+        const drawToastAction = function (text, color) {
+            const action = Label({ text: text, fontSize: TOAST.action.fontSize, fontFamily: FONT.bold, textColor: TOAST.action.textColor || color, color: TOAST.action.color || Alpha(color, 0.12), round: TOAST.action.round, padding: [10, 4] });
+            action.css = { marginTop: "6px" };
+            return action;
+        };
+
+        // *** DIALOG
+
+        // GROUP: The card: the title and the message, the buttons on a band at the bottom
+        const drawDialog = function () {
+            const card = VGroup({ width: 460, height: "auto", align: "left top", gap: 0, color: "#FFFFFF", round: DIALOG.round, border: DIALOG.border, borderColor: DIALOG.borderColor, boxShadow: DIALOG.shadow });
+                VGroup({ width: "100%", height: "auto", align: "left top", gap: 8, padding: [24, 22] });
+                    Label({ text: "Delete the order?", fontSize: DIALOG.title.fontSize, fontFamily: FONT.bold, textColor: DIALOG.title.textColor });
+                    Label({ width: "100%", text: "Order 1042 is removed from the list. This can not be undone.", fontSize: DIALOG.message.fontSize, textColor: DIALOG.message.textColor, lineHeight: "1.5" });
+                endGroup();
+                const footer = HGroup({ width: "100%", height: "auto", align: "right center", gap: 10, padding: DIALOG.footer.padding, color: DIALOG.footer.color, clipContent: 0 });
+                footer.css = { borderTop: DIALOG.footer.line };
+                    drawButton({ text: "Cancel", tone: "quiet", height: DIALOG.footer.buttonHeight });
+                    drawButton({ text: "Delete", tone: "danger", height: DIALOG.footer.buttonHeight });
+                endGroup();
+            endGroup();
+            return card;
+        };
+
+        // *** THE ICONS (lines of 24 x 24; the color is in the drawing)
+
+        const SVG_END = "<\/svg>";
+        const ICON_PATHS = {
+            send: '<path d="M21 3 3 10.5l7.5 3L13.5 21z"/><path d="M21 3 10.5 13.5"/>',
+            bell: '<path d="M6 9.5a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4s2-1.5 2-6.5M10 20a2.2 2.2 0 0 0 4 0"/>',
+            plus: '<path d="M12 5v14M5 12h14"/>',
+            minus: '<path d="M5 12h14"/>',
+            search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/>',
+            chevronDown: '<path d="m6 9 6 6 6-6"/>',
+            chevronLeft: '<path d="m15 6-6 6 6 6"/>',
+            chevronRight: '<path d="m9 6 6 6-6 6"/>',
+            arrowUp: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+            check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+            cross: '<path d="M6 6l12 12M18 6 6 18"/>',
+            calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 2.8v4M16 2.8v4"/>',
+            file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4"/>',
+            image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 16-5-5-9 9"/>',
+            table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 10v10"/>',
+            lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+            success: '<circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6.5"/>',
+            info: '<circle cx="12" cy="12" r="10"/><path d="M12 11v5.5M12 7.5h.01"/>',
+            warning: '<path d="M10.3 3.9 2.4 17.6A2 2 0 0 0 4.1 20.6h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4M12 17h.01"/>',
+            error: '<circle cx="12" cy="12" r="10"/><path d="m9 9 6 6M15 9l-6 6"/>',
+        };
+        // The pictures that are not lines (a filled drawing in its color)
+        const FILLED_ICONS = {
+            searchFilled: '<path d="M23.707 22.293l-5.969-5.969a10.016 10.016 0 10-1.414 1.414l5.969 5.969a1 1 0 001.414-1.414zM10 18a8 8 0 118-8 8.009 8.009 0 01-8 8z"/>',
+            calendarDrawn: '<path fill-rule="evenodd" d="M5.33 0h13.34A5.33 5.33 0 0 1 24 5.33v13.34A5.33 5.33 0 0 1 18.67 24H5.33A5.33 5.33 0 0 1 0 18.67V5.33A5.33 5.33 0 0 1 5.33 0zM2.67 9.33v9.34a2.67 2.67 0 0 0 2.66 2.66h13.34a2.67 2.67 0 0 0 2.66-2.66V9.33zM2.67 6.67h18.66V5.33a2.67 2.67 0 0 0-2.66-2.66H5.33a2.67 2.67 0 0 0-2.66 2.66zM6.67 13.33h4v4h-4zM13.33 13.33h4v4h-4z"/>',
+        };
+
+        const drawIcon = function (name, color, size, lineWidth = 2) {
+            const icon = Icon({ width: size, height: size });
+            icon.shrink = 0;
+            icon.load(getIconFile(name, color, lineWidth));
+            return icon;
+        };
+
+        const getIconFile = function (name, color, lineWidth) {
+            const svgStart = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" ';
+            if (FILLED_ICONS[name]) return toImage(svgStart + 'fill="' + color + '">' + FILLED_ICONS[name] + SVG_END);
+            return toImage(svgStart + 'fill="none" stroke="' + color + '" stroke-width="' + lineWidth + '" stroke-linecap="round" stroke-linejoin="round">' + ICON_PATHS[name] + SVG_END);
+        };
+
+        const toImage = function (svg) {
+            return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+        };
+
+        // The clock of a waiting button: the minute hand up, the hour hand to the right
+        const getClockSvg = function (look) {
+            const getHand = function (x, y, color) {
+                return '<line x1="15" y1="15" x2="' + x + '" y2="' + y + '" stroke="' + color + '" stroke-width="2" stroke-linecap="round"/>';
+            };
+            return '<svg viewBox="0 0 30 30" width="100%" height="100%" style="display: block">' +
+                '<circle cx="15" cy="15" r="14" fill="#FFFFFF" stroke="' + look.clockLineColor + '" stroke-width="2"/>' +
+                getHand(22.5, 15, look.clockLineColor) +
+                getHand(15, 5, look.clockHandColor) +
+                '<circle cx="15" cy="15" r="2" fill="' + look.clockHandColor + '"/>' +
+                SVG_END;
+        };
+
+    </script>
+
+</head>
+
+<body>
+</body>
+
+</html>
