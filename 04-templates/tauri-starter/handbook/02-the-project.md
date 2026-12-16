@@ -20,6 +20,7 @@ ui/                         THE PAGE: the files the window shows
     index.html              loads the files below, in this order
     basic/                  basic.js v26.11.10 (basic.min.js, basic.min.css, scroll-bar.min.js, the font): a copy
     comp/components.min.js  the components of the page in one file: a copy (comp/_sources.txt lists them)
+    comp/API.md             their params, functions and style packages
     backend.js              every call to Rust and every event of Rust (Backend.); the sample answers of a browser
     app.js                  the view; example 1 (Folders) and 3 (Open...)
     sizes.js                example 2 (Sizes)

@@ -89,8 +89,9 @@ const changeCount = function (step) {
 | `ContextMenu` | filtrenin sütun listesi (içindeki "Name"e bir tıklama) |
 | `Toast` | mesajlar, Ör: açılamayan bir klasör |
 
-Dosya küçültülmüştür (minified): bir bileşenin parametrelerini https://github.com/bug7a/js-components deposunun
-`comp/` klasöründeki kaynağının başlığında okuyun (Ör: `smart-button.js`). Bir parametreyi asla tahmin
+Dosya küçültülmüştür (minified): bir bileşenin parametrelerini, fonksiyonlarını ve stil paketlerini
+`ui/comp/API.md` dosyasında okuyun. Örnekleri ve ayrıntıları https://github.com/bug7a/js-components deposunun
+`comp/` klasöründeki kaynağının başlığındadır (Ör: `smart-button.js`). Bir parametreyi asla tahmin
 etmeyin.
 
 ## ui/app.js içinde ne nerede

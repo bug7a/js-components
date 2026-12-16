@@ -11,9 +11,10 @@ reaches Tauri through `window.__TAURI__` (`withGlobalTauri: true`), not through 
   of `ui/backend.js` and its command in `src-tauri/src/`.
 - **basic.js** (the objects, the groups, the events): https://bug7a.github.io/basic.js/ and its handbook
   https://bug7a.github.io/basic.js-handbook/. The library is `ui/basic/basic.min.js` (v26.11.10).
-- **The components** (`SmartButton`, `SmartTable`...): their sources and model pages are in
-  https://github.com/bug7a/js-components (folder `comp/`); the params of a component are in the header of its file.
-  Read it before you use a component for the first time; never invent a param.
+- **The components** (`SmartButton`, `SmartTable`...): `ui/comp/API.md` has the params with their defaults, the
+  functions and the style packages of every component in `ui/comp/components.min.js`. Read its part before you use a
+  component for the first time; never invent a param. Their sources and model pages, also those of the components that
+  are not here yet: https://github.com/bug7a/js-components (folder `comp/`; the params are in the header of a file).
 - **The handbook of this template** (11 chapters): `handbook/` here, or
   https://bug7a.github.io/ozdenui-tauri-template/handbook/
 - **Tauri:** https://tauri.app/ (only version 2: the code of Tauri 1 does not work here).
@@ -82,7 +83,7 @@ it).
 - Events: `obj.on("click", fn)`, a component's `onClick` / `onChange` / `onSelect` param, `page.onResize(fn)`.
 - Colors and sizes are named constants at the top of the file (`PAGE_COLOR`, `ROW_HEIGHT`).
 - The components in `ui/comp/components.min.js`: `SmartButton`, `Breadcrumbs`, `CheckBox`, `SearchInput`,
-  `ContextMenu`, `SmartTable`, `Toast` (the list is `ui/comp/_sources.txt`). Another component: put its file from
+  `ContextMenu`, `SmartTable`, `Toast` (their params: `ui/comp/API.md`). Another component: put its file from
   `comp/` of js-components into `ui/comp/` and add its `<script>` after `components.min.js` in `ui/index.html`.
 - `page` never scrolls: content taller than the window goes into a box with `scrollY: 1`, or a table.
 

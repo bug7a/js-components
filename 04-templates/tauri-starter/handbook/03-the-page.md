@@ -86,7 +86,8 @@ every file of `ui/` goes into the app.
 | `ContextMenu` | the list of the columns of the filter (a click on "Name" in it) |
 | `Toast` | the messages, Ex: a folder that could not be opened |
 
-The file is minified: read the params of a component in the header of its source, in the folder `comp/` of
+The file is minified: read the params, the functions and the style packages of a component in `ui/comp/API.md`. Its
+examples and details are in the header of its source, in the folder `comp/` of
 https://github.com/bug7a/js-components (Ex: `smart-button.js`). Never guess a param.
 
 ## Where things are in ui/app.js
