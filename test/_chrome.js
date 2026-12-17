@@ -107,6 +107,7 @@ const folderListing = function (folderPath) {
 
 // path: /comp/tabs.js is the file in the folder, /__old__/comp/tabs.js the file in the commit.
 // pages: { "/path.htm": html } made by the tool; listFolders: a folder answers with its list, as in Live Server.
+const openServers = [];
 const startServer = function ({ commit = "", pages = {}, listFolders = false } = {}) {
     const oldFiles = new Map();
 
@@ -145,6 +146,7 @@ const startServer = function ({ commit = "", pages = {}, listFolders = false } =
             response.end();
         }
     });
+    openServers.push(server);
 
     return new Promise(function (resolve) {
         server.listen(0, "127.0.0.1", LISTEN_BACKLOG, function () { resolve(server); });
@@ -172,13 +174,19 @@ const loadPuppeteer = function () {
 //      its bar of 0 px (basic.css), as in WebKit.
 const SCROLL_BAR_ARGS = ["--disable-features=OverlayScrollbar"];
 
-const launchChrome = function ({ scrollBars = false } = {}) {
+const launchChrome = async function ({ scrollBars = false } = {}) {
     const options = { headless: "new", executablePath: CHROME_FILE, args: ["--no-sandbox"] };
     if (scrollBars) {
         options.args = options.args.concat(SCROLL_BAR_ARGS);
         options.ignoreDefaultArgs = ["--hide-scrollbars"];
     }
-    return loadPuppeteer().launch(options);
+    try {
+        return await loadPuppeteer().launch(options);
+    } catch (error) {
+        // WHY: an open server keeps node running: the tool wrote its error and never ended
+        openServers.forEach(function (server) { server.close(); });
+        throw error;
+    }
 };
 
 const sleep = function (ms) {
