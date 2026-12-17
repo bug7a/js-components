@@ -1182,10 +1182,9 @@ test("Focus: the ring colors read on the page of their package (3 : 1 at least)"
         if (contrast < 3) weak.push(name + " " + color + " " + contrast.toFixed(2));
     };
     const COMPONENTS = { DataTable: DataTable, ItemList: ItemList, FullScreenSelect: FullScreenSelect, NumericKeyboard: NumericKeyboard, Slider: Slider, TreeView: TreeView };
-    const OTHER_LOOKS = ["gallery", "galleryDark"]; // (ItemList: 2.6, their own colors)
     Object.keys(COMPONENTS).forEach(function (name) {
         const Comp = COMPONENTS[name];
-        Object.keys(Comp.styles).filter((styleName) => !OTHER_LOOKS.includes(styleName)).forEach(function (styleName) {
+        Object.keys(Comp.styles).forEach(function (styleName) {
             const params = { styleName: styleName };
             const Defaults = { DataTable: DataTableDefaults, ItemList: ItemListDefaults, FullScreenSelect: FullScreenSelectDefaults, NumericKeyboard: NumericKeyboardDefaults, Slider: SliderDefaults, TreeView: TreeViewDefaults }[name];
             basic.applyStylePackage(params, Comp.styles, Defaults);
@@ -1220,4 +1219,78 @@ test("Focus: the edge of a checked CheckBox is apart from its fill, so it is see
     check("Focus: the edge of a checked CheckBox is apart from its fill, so it is seen on a fill of any color",
         atRest === "none" && hasGap === isSeen && !emptyShadow.includes("rgb(255, 255, 255)"),
         "at rest: " + atRest + " | checked: " + checkedShadow + " | empty: " + emptyShadow);
+});
+
+test("Focus: the rings near the limit before (2 - 2.8 : 1) read on their page now: the light, modern, ozden looks", async function () {
+    const weak = [];
+    const styleOf = function (Comp, Defaults, styleName) {
+        const params = { styleName: styleName };
+        basic.applyStylePackage(params, Comp.styles, Defaults);
+        mergeIntoIfMissing(params, Defaults);
+        return params.style;
+    };
+    const checkRing = function (name, color, ground) {
+        const contrast = contrastOnGround(color, ground);
+        if (contrast < 3) weak.push(name + " " + color + " " + contrast.toFixed(2));
+    };
+    const WHITE = "#FFFFFF";
+    checkRing("ChatView light", styleOf(ChatView, ChatViewDefaults, "light").focus.ringColor, WHITE);
+    checkRing("ChatView dark", styleOf(ChatView, ChatViewDefaults, "dark").focus.ringColor, DARK_GROUND);
+    const LIGHT_LOOKS = { ImageView: [ImageView, ImageViewDefaults], MenuBar: [MenuBar, MenuBarDefaults], ToolBar: [ToolBar, ToolBarDefaults], StatusBar: [StatusBar, StatusBarDefaults], MarkdownView: [MarkdownView, MarkdownViewDefaults], StepBar: [StepBar, StepBarDefaults] };
+    Object.keys(LIGHT_LOOKS).forEach(function (name) {
+        const [Comp, Defaults] = LIGHT_LOOKS[name];
+        checkRing(name + " light", styleOf(Comp, Defaults, "light").focus.ringColor, WHITE);
+    });
+    checkRing("PeriodBar", PeriodBarDefaults.style.focus.ringColor, WHITE);
+    checkRing("GraphBox light", GraphBox.THEMES.light.focusColor, WHITE);
+    checkRing("ActionButton classic", ActionButtonDefaults.style.focus.ringColor, ActionButtonDefaults.style.button.color);
+    checkRing("Stepper modern", styleOf(Stepper, StepperDefaults, "modern").focus.ringColor, WHITE);
+    checkRing("TagInput modern", styleOf(TagInput, TagInputDefaults, "modern").fieldFocus.borderColor, WHITE);
+    checkRing("SliderField modern", styleOf(SliderField, SliderFieldDefaults, "modern").boxFocus.borderColor, WHITE);
+    checkRing("SortableList modern", styleOf(SortableList, SortableListDefaults, "modern").rowFocus.borderColor, WHITE);
+    checkRing("RadioButton modern", styleOf(RadioButton, RadioButtonDefaults, "modern").focus.ringColor, WHITE);
+    checkRing("CheckBox modern", styleOf(CheckBox, CheckBoxDefaults, "modern").focus.ringColor, WHITE);
+    checkRing("TextField ozden", TextField.styles.ozden.focusBackBorderColor, TextField.styles.ozden.focusBackgroundColor);
+    checkRing("TextField modern", TextFieldDefaults.focusLineColor, TextFieldDefaults.focusBackgroundColor);
+    const action = createIn(page, function () { return ActionButton({ items: ["a", "b"] }); });
+    const isActionRing = action.btnAction.elem.classList.contains("basic-focus-ring");
+    action.remove();
+    check("Focus: the rings near the limit before (2 - 2.8 : 1) read on their page now: the light, modern, ozden looks",
+        weak.length === 0 && isActionRing, weak.join(" | ") + " | ActionButton has its ring: " + isActionRing);
+});
+
+test("Focus: a DataTable and a PageControl are one stop of Tab; their keys scroll the rows and the open page", async function () {
+    const rows = [];
+    for (let i = 1; i <= 60; i++) rows.push([i, "Name " + i]);
+    const columns = [{ key: "id", title: "#", type: "number", width: 400 }, { key: "name", title: "Name", width: 400 }];
+    const table = DataTable({ left: 0, top: 0, width: 300, height: 200, columns: columns, rows: rows, canSelect: 0 });
+    const selecting = DataTable({ left: 0, top: 0, width: 300, height: 200, columns: columns, rows: rows });
+    const pages = PageControl({ left: 0, top: 0, width: 300, height: 200, pages: ["a", "b"], pageScroll: 1 });
+    pages.startPage("a");
+        Box({ width: "100%", height: 900, position: "relative" });
+    pages.endPage();
+    await wait(80);
+    const press = function (obj, key) {
+        obj.elem.dispatchEvent(new KeyboardEvent("keydown", { key: key, bubbles: true, cancelable: true }));
+    };
+    const rowsBox = table.scrollBox.elem;
+    press(table, "ArrowDown");
+    const isDown = rowsBox.scrollTop > 0;
+    press(table, "End");
+    const isEnd = (rowsBox.scrollTop + rowsBox.clientHeight >= rowsBox.scrollHeight - 1);
+    press(table, "ArrowRight");
+    const isSide = rowsBox.scrollLeft > 0;
+    press(selecting, "ArrowRight");
+    const isSideOfSelecting = selecting.scrollBox.elem.scrollLeft > 0;
+    const pageBox = pages.getPage("a").elem;
+    press(pages, "PageDown");
+    const isPageDown = pageBox.scrollTop > 0;
+    press(pages, "ArrowDown");
+    const isArrowDown = pageBox.scrollTop > 0 && pages.value === "a"; // (the pages go to the side: Down scrolls)
+    // WHY the attribute: tabIndex reads -1 on a box without one too, which the browser still makes a stop when it scrolls
+    const stops = [rowsBox, selecting.scrollBox.elem, pageBox].map((elem) => elem.getAttribute("tabindex")).join(" ");
+    [table, selecting, pages].forEach(function (obj) { obj.remove(); });
+    check("Focus: a DataTable and a PageControl are one stop of Tab; their keys scroll the rows and the open page",
+        stops === "-1 -1 -1" && isDown && isEnd && isSide && isSideOfSelecting && isPageDown && isArrowDown,
+        "tabIndex: " + stops + " | table down, end, side: " + [isDown, isEnd, isSide, isSideOfSelecting].join(" ") + " | page: " + isPageDown + " " + isArrowDown);
 });
