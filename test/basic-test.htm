@@ -53,7 +53,7 @@
         const runTests = async function () {
 
             // *** LIBRARY INFO
-            check("basic.version", basic.version === "26.12.16", basic.version);
+            check("basic.version", basic.version === "26.12.17", basic.version);
             check("basic.library", basic.library === "basic.js", basic.library);
             check("basic.isReady", basic.isReady === 1);
 
@@ -461,6 +461,14 @@
                 !!document.getElementById("basic-focus-ring") && owner.elem.style.getPropertyValue("--basic-focus-ring") === "red");
             owner.setFocusRing("");
             check("setFocusRing(\"\"): no ring", !owner.elem.classList.contains("basic-focus-ring"));
+
+            // WHY hasFocus: in a tab behind another one no object has the focus
+            const focusedButton = createIn(page, function () { return Button(-500, -500, 100, 40, { text: "x", textColor: "rgb(200, 0, 0)" }); });
+            focusedButton.elem.focus();
+            const buttonLook = getComputedStyle(focusedButton.elem);
+            check("Button: the focus of the keyboard is a line in the color of its text", !document.hasFocus() ||
+                (buttonLook.outlineStyle === "solid" && buttonLook.outlineColor === "rgb(200, 0, 0)"), buttonLook.outline);
+            focusedButton.remove();
 
             const ownedBox = createIn(page, function () { return Box(-500, -500, 10, 10); });
             owner.own(ownedBox);

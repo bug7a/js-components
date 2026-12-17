@@ -2,12 +2,16 @@
 
 /*
 
-basic.js (v26.12.16) A lightweight JavaScript library for building web-based applications with simple code. No need to write HTML or CSS — just use basic JavaScript.
+basic.js (v26.12.17) A lightweight JavaScript library for building web-based applications with simple code. No need to write HTML or CSS — just use basic JavaScript.
 - Project Site: https://bug7a.github.io/basic.js/
 
-v26.12.16 is v26.09.18 plus the additions below. Every page and component written for the
+v26.12.17 is v26.09.18 plus the additions below. Every page and component written for the
 previous versions works unchanged (same defaults, same DOM), except the global names moved under
 basic.* in v26.10.25 (see below).
+
+WHAT IS NEW IN v26.12.17 (see basic/basic-what-is-new.md):
+- Button:     a Button reached with the keyboard (Tab) shows a line in the color of its text (basic.css); nothing
+              after a click. setFocusRing() without a color draws a darker ring (#3D7A6B)
 
 WHAT IS NEW IN v26.12.16 (see basic/basic-what-is-new.md):
 - Fix: a page without <meta charset> loads the library (a character that is not a plain space stood in the code).
@@ -92,7 +96,7 @@ SPDX-License-Identifier: Apache-2.0
 "use strict";
 const basic = {};
 
-basic.version = "26.12.16";
+basic.version = "26.12.17";
 basic.library = "basic.js";
 basic.isReady = 0; // 1 after the page object is created (before start() runs).
 
@@ -1378,7 +1382,7 @@ class Basic_UIComponent {
 
     // A focus ring for the keyboard only (:focus-visible: not after a mouse click). "" or 0: no ring.
     // WHY: Components drew it by hand with focus / blur / mousedown events.
-    setFocusRing($color = "rgba(95, 158, 160, 0.8)") {
+    setFocusRing($color = "#3D7A6B") {
         basic.addCss("basic-focus-ring", ".basic-focus-ring:focus { outline: none; }" +
             ".basic-focus-ring:focus-visible { outline: 2px solid var(--basic-focus-ring); outline-offset: -2px; }");
         const el = this._textElem;
