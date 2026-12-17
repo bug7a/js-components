@@ -21,7 +21,7 @@ const MyCompDefaults = {
         box: { color: "white", border: 1, borderColor: Black(0.15), round: 8 },
         label: { fontSize: 15, textColor: Black(0.85) },
         hover: { color: "#F5F6F4" },
-        focus: { ringColor: "rgba(95, 158, 160, 0.6)" },
+        focus: { ringColor: "#3D7A6B" },
     },
 };
 
