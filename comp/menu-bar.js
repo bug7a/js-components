@@ -82,7 +82,7 @@ const MenuBarDefaults = {
         titleHover: { color: Black(0.07), borderColor: "" }, // borderColor: the edge (title.border). "": its own
         titleOpen: { color: Black(0.11), borderColor: "" },
         disabled: { opacity: 0.4 },
-        focus: { ringColor: "rgba(63, 141, 148, 0.8)" },
+        focus: { ringColor: "#3F8D94" },
         menuStyleName: "light", // The package of its ContextMenus
         menu: { // Over that package
             item: { height: 30, fontSize: 13 },

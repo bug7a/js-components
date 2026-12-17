@@ -443,7 +443,7 @@ CheckBox.styles = {
             opacity: 0.4,
         },
         focus: {
-            ringColor: "cadetblue",
+            ringColor: "#2F5F61", // the dark cadet blue of the modern look
             gapColor: "", // (a checked mark has no fill)
         },
     },

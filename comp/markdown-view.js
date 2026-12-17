@@ -91,7 +91,7 @@ const MarkdownViewDefaults = {
         },
         codeStyleName: "light", // The package of CodeEditor whose colors the code takes
         empty: { fontSize: 14, textColor: Black(0.45) },
-        focus: { ringColor: "rgba(63, 141, 148, 0.8)" },
+        focus: { ringColor: "#3F8D94" },
         scrollBar: { bar_color: "#9A9A98", bar_mouseOverColor: "#6A6A68", bar_width: 4, bar_round: 3 },
     },
 };

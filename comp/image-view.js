@@ -73,7 +73,7 @@ const ImageViewDefaults = {
         zoomText: { fontSize: 12, width: 48 },
         empty: { fontSize: 13, textColor: Black(0.5), iconSize: 34, lineColor: Black(0.2), space: 14, round: 6 },
         error: { textColor: "#B93226" },
-        focus: { ringColor: "rgba(63, 141, 148, 0.8)" },
+        focus: { ringColor: "#3F8D94" },
     },
 };
 

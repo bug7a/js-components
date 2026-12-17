@@ -1752,7 +1752,7 @@ ItemList.styles = {
         row: { round: 10, border: 1, borderColor: "transparent", motion: "background-color 0.2s, border-color 0.2s" },
         hover: { color: Black(0.05), lineColor: "" }, // WHY: "": the lines of ozden are not filled in.
         selected: { color: "rgba(63, 141, 148, 0.1)", borderColor: "#3F8D94", opacity: 1, canSelectAgain: 1 },
-        focus: { ringColor: "rgba(63, 141, 148, 0.8)" },
+        focus: { ringColor: "#3F8D94" },
         icon: { round: 6, color: Black(0.05) },
         title: { fontSize: 14, textColor: Black(0.82), fontFamily: "" },
         desc: { fontSize: 12, textColor: Black(0.5), marginTop: 0 },

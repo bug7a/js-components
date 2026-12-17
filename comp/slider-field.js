@@ -942,7 +942,7 @@ SliderField.styles = {
     // Cadetblue fill. Same colors as the modern CheckBox, RadioButton, ProgressBar, Tabs and Stepper.
     modern: {
         box: { color: "#F1F6F6", border: 1, borderColor: "#DCE8E8", round: 100 },
-        boxFocus: { borderColor: "cadetblue" },
+        boxFocus: { borderColor: "#2F5F61" }, // (the dark cadet blue of the modern look)
         fill: { color: "#CFE2E2", hoverColor: "#C4DCDC", activeColor: "#B5D3D3", minWidth: 30, round: 100 },
         handle: { width: 3, height: 16, inset: 13, color: "#6FA3A5", hoverColor: "#4F8A8C", activeColor: "#2F5F61", round: 2 },
         tick: { size: 4, color: "#B9D2D3", minSpace: 10 },

@@ -110,7 +110,7 @@ const ChatViewDefaults = {
             stopIconColor: White(1),
         },
         empty: { fontSize: 15, textColor: Black(0.45) },
-        focus: { ringColor: "rgba(61, 122, 107, 0.6)" },
+        focus: { ringColor: "#3D7A6B" },
         scrollBar: { bar_color: "#9A9A98", bar_mouseOverColor: "#6A6A68", bar_width: 4, bar_round: 3, showDots: 0 },
     },
 };
@@ -760,7 +760,7 @@ ChatView.styles = {
             stopIconColor: "#141414",
         },
         empty: { textColor: White(0.5) },
-        focus: { ringColor: "rgba(101, 162, 147, 0.7)" },
+        focus: { ringColor: "#65A293" },
         scrollBar: { bar_color: "#8A8A88", bar_mouseOverColor: "#BFBFBD" },
     },
 

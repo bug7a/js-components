@@ -95,7 +95,7 @@ const PeriodBarDefaults = {
             passiveOpacity: 0.2, // No month before (or after) the selected one
         },
         focus: { // A ring around the capsule while the keyboard focus is on the bar
-            ringColor: "rgba(64, 165, 175, 0.9)",
+            ringColor: "#3F8D94",
             ringWidth: 3,
         },
         motion: {

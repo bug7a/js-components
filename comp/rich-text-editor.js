@@ -1036,7 +1036,7 @@ RichTextEditor.styles = {
     // Rounder, cadetblue. Same colors as the modern Stepper, SortableList, CheckBox and Tabs.
     modern: {
         box: { color: White(1), border: 1, borderColor: "#D9DADB", round: 14 },
-        boxFocus: { borderColor: "cadetblue" },
+        boxFocus: { borderColor: "#2F5F61" }, // (the dark cadet blue of the modern look)
         toolbar: { color: White(1), dividerColor: "#E3ECEC", padding: 8, gap: 2 },
         button: { size: 32, iconSize: 18, iconColor: "#4F7C7D", hoverColor: "#EEF5F5", activeColor: "#DFECEC", activeIconColor: "#2F5F61", round: 100 },
         separator: { color: "#E3ECEC" },

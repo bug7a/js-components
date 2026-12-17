@@ -1178,7 +1178,7 @@ SortableList.styles = {
     // Soft cadetblue rows, no border. Same colors as the modern Stepper, CheckBox, ProgressBar and Tabs.
     modern: {
         row: { color: "#EEF5F5", hoverColor: "#E4EFEF", border: 1, borderColor: "transparent", round: 12, padding: [14, 10], gap: 10, minHeight: 50 },
-        rowFocus: { borderColor: "cadetblue" },
+        rowFocus: { borderColor: "#2F5F61" }, // (the dark cadet blue of the modern look)
         rowDragging: { color: White(1), borderColor: "cadetblue", boxShadow: "0px 12px 28px rgba(47, 95, 97, 0.25)", scale: 1.02 },
         rowLocked: { color: "#F5F8F8" },
         handle: { iconColor: "#8FB5B6", hoverColor: "#2F5F61", size: 18 },

@@ -71,7 +71,7 @@ const StepBarDefaults = {
         },
         // ringPlace "step": the ring of basic.js around the whole step; "circle": a ring of ringWidth px around the circle,
         // ringSpace px away from it (it does not cross the lines between the steps)
-        focus: { ringColor: "rgba(63, 141, 148, 0.8)", ringPlace: "step", ringWidth: 2, ringSpace: 2 },
+        focus: { ringColor: "#3F8D94", ringPlace: "step", ringWidth: 2, ringSpace: 2 },
     },
 };
 
@@ -323,7 +323,7 @@ StepBar.createMinimalStyle = function (palette) {
         circle: { size: 20, fontSize: 11, lineWidth: 1, hoverRing: 4 },
         title: { fontSize: 12, space: 6 },
         note: { fontSize: 11 },
-        line: { size: 1, space: 5 }, // WHY 5: the ring of the keyboard (2 + 1.5 px around the circle) does not touch the line
+        line: { size: 1, space: 5 }, // WHY 5: the ring of the keyboard (2 + 2 px around the circle) does not touch the line
         colors: {
             done: palette.ink,
             doneText: palette.onInk,
@@ -336,7 +336,7 @@ StepBar.createMinimalStyle = function (palette) {
             note: palette.softText,
             hover: palette.hover,
         },
-        focus: { ringColor: palette.focus, ringPlace: "circle", ringWidth: 1.5, ringSpace: 2 },
+        focus: { ringColor: palette.focus, ringPlace: "circle", ringWidth: 2, ringSpace: 2 },
     };
 };
 StepBar.MINIMAL_COLORS = { ground: "#FFFFFF", text: Black(0.85), softText: Black(0.55), line: Black(0.2), ink: "#1F1F1F", onInk: "#FFFFFF", hover: Black(0.08), focus: "#3D8BD9" };

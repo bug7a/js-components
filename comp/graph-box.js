@@ -3597,7 +3597,7 @@ GraphBox.THEMES = {
         axisColor: "#C3C2B7",
         hoverColor: "rgba(11, 11, 11, 0.05)",
         targetColor: "#52514E",
-        focusColor: "rgba(42, 120, 214, 0.7)",
+        focusColor: "#2A78D6",
         otherColor: "#A9A8A0",
         tooltipColor: "#0B0B0B",
         tooltipTextColor: "#FFFFFF",

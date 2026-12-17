@@ -119,7 +119,7 @@ const TextFieldDefaults = {
     focusBackgroundColor: "#F3F4E0",
     hoverBackgroundColor: "", // the field under the mouse (not while it is selected). "": no change
     lineColor: "#373836",
-    focusLineColor: "#65A293",
+    focusLineColor: "#3D7A6B", // the accent of the kit (#65A293 was 2.7 : 1 on the field)
     backBorderColor: Black(0),
     focusBackBorderColor: Black(0),
     focusBackBorderWidth: 1, // px of the edge while the field is selected: 1 only the edge, 2 the edge and a 1 px line inside it
@@ -885,7 +885,7 @@ TextField.styles = {
         lineColor: Black(0),
         focusLineColor: Black(0),
         backBorderColor: Black(0.05), // a faint edge
-        focusBackBorderColor: Black(0.4),
+        focusBackBorderColor: "#3D7A6B", // the accent of the kit, as the keyboard focus of SelectBox and SearchInput ozden
         backBorderTopRound: 8,
         backBorderBottomRound: 8,
         titleBold: 1, // as ozdenDark

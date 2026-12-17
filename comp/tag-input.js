@@ -1054,7 +1054,7 @@ TagInput.styles = {
     modern: {
         field: { color: White(1), border: 1, borderColor: "#D9DADB", round: 10, padding: [8, 6], gap: 6, minHeight: 46 },
         fieldHover: { borderColor: "#A9B8B9" },
-        fieldFocus: { borderColor: "cadetblue" },
+        fieldFocus: { borderColor: "#2F5F61" }, // (the dark cadet blue of the modern look)
         fieldError: { borderColor: "tomato" },
         input: { fontSize: 15, textColor: Black(0.85), minWidth: 90, height: 30 },
         placeholder: { textColor: Black(0.4) },

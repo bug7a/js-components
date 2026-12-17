@@ -672,6 +672,7 @@ Stepper.styles = {
     modern: {
         box: { color: White(1), border: 1, borderColor: "#D9DADB", round: 100, padding: 4 },
         boxFocus: { borderColor: "cadetblue" },
+        focus: { ringColor: "#2F5F61" }, // (the dark cadet blue of the modern look)
         button: { width: 36, color: "#DFECEC", hoverColor: "#CFE2E2", activeColor: "cadetblue", round: 100, iconColor: "#2F5F61", iconSize: 14, disabledOpacity: 0.3 },
         value: { fontSize: 17, textColor: "#2F5F61", fontFamily: "opensans-bold" },
         input: { color: "#EEF5F5", textColor: "#2F5F61", round: 100 },

@@ -78,7 +78,7 @@ const StatusBarDefaults = {
             error: { text: "#C0362C", dot: "#E2604F" },
             info: { text: "#2467B8", dot: "#4A96D8" },
         },
-        focus: { ringColor: "rgba(63, 141, 148, 0.8)" },
+        focus: { ringColor: "#3F8D94" },
     },
 };
 

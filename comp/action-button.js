@@ -12,6 +12,8 @@ UI COMPONENT
   and its cover (to close it) catch clicks.
 - Style packages: "classic" (default), "ozden" (an ink button with a white icon, a
   white menu with a shadow, animated: 1). Select with styleName. (ActionButton.styles)
+- style.focus.ringColor: the ring of the keyboard focus on the button (a click does not show it). "": the ring of the
+  browser.
 - animated: 1 (context/basic-js-animated-rules.md): the button grows a little with a soft shadow under the mouse
   and gets smaller when pressed, the menu grows out of the button and closes faster, its actions come in one
   after the other and get a soft tint under the mouse. Only transform, opacity and box-shadow change; nothing at
@@ -97,6 +99,9 @@ const ActionButtonDefaults = {
         },
         cover: {
             color: "rgba(0, 0, 0, 0)", // Behind the open menu (a click on it closes the menu)
+        },
+        focus: { // The keyboard focus: a 2 px line inside the edge of the button. "": the ring of the browser
+            ringColor: "#141414",
         },
     },
 };
@@ -427,6 +432,7 @@ const ActionButton = function (params = {}) {
     box.btnAction.role = "button";
     box.btnAction.tabIndex = 0;
     box.btnAction.aria = { label: "Actions", haspopup: "menu", expanded: "false" };
+    if (_s.focus.ringColor) box.btnAction.setFocusRing(_s.focus.ringColor);
 
         // ICON: Action button icon
         box.imgIcon = createIn(box.btnAction, function () {
@@ -539,6 +545,7 @@ ActionButton.styles = {
                 shadow: "0px 4px 12px rgba(0, 0, 0, 0.18)",
                 hoverShadow: "0px 10px 24px rgba(0, 0, 0, 0.24)",
             },
+            focus: { ringColor: "" }, // (the ring of the browser is seen on the ink)
             menu: {
                 color: "#F0F0F0", // the lines between the actions
                 round: 16,
