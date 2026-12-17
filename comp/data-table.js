@@ -18,6 +18,8 @@ inside a text: comp/tiny-table.js (TinyTable).
 - A filter of the page (a scope, a status): setRowFilter(fn) shows only the rows whose data fn(data) accepts, together
   with the search. The data stays as it is (no updateRows), and only the rows near the scroll are made. null: no filter.
 - Selection: a click, the arrow keys (Home / End), Enter runs onRowClick. select(id), getSelectedData().
+- The keyboard scrolls the rows from the table (one stop of Tab): the arrows, Page Up / Down, Home / End when nothing is
+  selected (canSelect: 0), Left / Right without canSelectCell.
 - multiple: 1, more rows: Shift + a click or an arrow selects the rows between, Cmd / Ctrl + a click adds a row or takes
   it away, Cmd / Ctrl + A selects them all (selectAll()). getSelectedIds(): the selected rows in their order.
 - canSelectCell: 1, a cell of the selected row is selected too (a ring): a click, Left / Right, Tab and Shift + Tab
@@ -210,6 +212,9 @@ const DataTable = function (params = {}) {
     // THE WINDOW: only the rows near the scroll are made (WINDOW_MARGIN of a screen above and under it)
     const WINDOW_MARGIN = 0.5;
     const MIN_MARGIN = 200; // px: the least room made above and under the screen
+    const SCROLL_KEY_STEP = 40; // px: an arrow that scrolls the rows
+    const PAGE_KEY_PART = 0.9; // Page Up / Down: this part of the rows seen
+    const SIDE_KEYS = ["ArrowLeft", "ArrowRight"];
     const MAX_MADE_ROWS = 400; // more made rows than this: the farthest ones are removed (made again when they come back)
     const MAX_WINDOW_PASSES = 3; // a row measured higher or lower than its guess moves the others: the window again
     // Up to this many rows seen, all of them are made: their heights are real, so the scroll bar is exact (rows of
@@ -1079,9 +1084,41 @@ const DataTable = function (params = {}) {
         else if (rowBottom > area.scrollTop + area.clientHeight) area.scrollTop = rowBottom - area.clientHeight;
     };
 
+    // A key that scrolls the rows, [left, top] px, or null. WHY here: the box of the rows is not a stop of Tab (the
+    // browser made it a second stop of the table), so the table scrolls it.
+    const findScrollOfKey = function (key) {
+        const rows = box.scrollBox.elem;
+        const pageStep = rows.clientHeight * PAGE_KEY_PART;
+        const moves = {
+            ArrowDown: [0, SCROLL_KEY_STEP],
+            ArrowUp: [0, -SCROLL_KEY_STEP],
+            PageDown: [0, pageStep],
+            PageUp: [0, -pageStep],
+            Home: [0, -rows.scrollHeight],
+            End: [0, rows.scrollHeight],
+            ArrowRight: [SCROLL_KEY_STEP, 0],
+            ArrowLeft: [-SCROLL_KEY_STEP, 0],
+        };
+        return moves[key] || null;
+    };
+
+    // Returns 1 when the key scrolled the rows. keys: the keys it may use (all of them: null).
+    const scrollWithKey = function (event, keys) {
+        if (keys && !keys.includes(event.key)) return 0;
+        const move = findScrollOfKey(event.key);
+        if (!move) return 0;
+        event.preventDefault();
+        box.scrollBox.elem.scrollLeft += move[0];
+        box.scrollBox.elem.scrollTop += move[1];
+        return 1;
+    };
+
     const onKeyDown = function (self, event) {
         if (event.target != box.elem) return; // (a key of the search box or of a title)
-        if (!box.canSelect) return;
+        if (!box.canSelect) {
+            scrollWithKey(event, null);
+            return;
+        }
         if (typeof box.onContextMenu === "function" && isMenuKey(event)) {
             event.preventDefault();
             openMenuOfSelection(event);
@@ -1108,6 +1145,7 @@ const DataTable = function (params = {}) {
             return;
         }
         if (box.canSelectCell == 1 && onCellKey(event)) return;
+        if (box.canSelectCell != 1 && scrollWithKey(event, SIDE_KEYS)) return;
         if (event.key == "Enter" && box.selectedRow) {
             event.preventDefault();
             box.onRowClick(box, box.selectedRow);
@@ -1482,6 +1520,7 @@ const DataTable = function (params = {}) {
 
     // BOX: Scrolling area of the rows (to the side too, when the table is narrower than its columns)
     box.scrollBox = startBox(0, rowsTop, "100%", "calc(100% - " + rowsTop + "px)", { color: "transparent", scrollY: 1, scrollX: 1 });
+    box.scrollBox.tabIndex = -1; // (the table scrolls it with the keys: findScrollOfKey)
 
         // GROUP: Rows (the order: their CSS order, showRows)
         box.rowsGroup = VGroup({ width: "100%", height: "auto", align: "left top", css: { minWidth: findColumnsWidth() + "px" } });

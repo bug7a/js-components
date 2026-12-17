@@ -21,7 +21,8 @@ UI COMPONENT TEMPLATE
   autoPlay: seconds (carousel; it pauses while the mouse is over the box).
 - Inactive pages are hidden from the keyboard and screen readers (inert, aria-hidden).
 - pageScroll: 1: every page scrolls its own content, with the bar of basic/scroll-bar.js (v26.12) when it is loaded
-  before, made the first time the page scrolls (useScrollBar: 0 -> no bar).
+  before, made the first time the page scrolls (useScrollBar: 0 -> no bar). The keyboard scrolls the open page from the
+  box (one stop of Tab): Page Up / Down, and Up / Down when the pages slide to the side.
 - Events: onBeforeChange(self, fromKey, toKey) can return false to stop the change (Ex: form validation),
   onChange(self) when the new page is opened, onClose(self, key) when the old page is out of the view (after the motion).
 - onChange is NOT called when the component is created or when a page is opened with silent: 1.
@@ -154,6 +155,8 @@ const PageControl = function (params = {}) {
     const fitsOpenPage = isAutoHeight && !isVertical;
     let isFitQueued = 0;
     let items = []; // [{ key, page }]
+    const SCROLL_KEY_STEP = 40; // px: an arrow that scrolls the open page (pageScroll: 1)
+    const PAGE_KEY_PART = 0.9; // Page Up / Down: this part of the page seen
     let dotList = [];
     let panelStack = [];
     let cancelClose = null; // (box.after / box.every: stopped by remove())
@@ -482,9 +485,29 @@ const PageControl = function (params = {}) {
         box._swiped = 0;
     };
 
+    // Returns 1 when the key scrolled the open page. WHY here: a page that scrolls is not a stop of Tab (the browser
+    // made it a second stop of the control), so the box scrolls it. Up / Down open pages in slide-vertical.
+    const scrollOpenPage = function (event) {
+        if (box.pageScroll != 1) return 0;
+        const item = findItem(box.value);
+        if (!item) return 0;
+        const pageStep = item.page.elem.clientHeight * PAGE_KEY_PART;
+        const moves = { PageDown: pageStep, PageUp: -pageStep };
+        if (!isVertical) {
+            moves.ArrowDown = SCROLL_KEY_STEP;
+            moves.ArrowUp = -SCROLL_KEY_STEP;
+        }
+        const move = moves[event.key];
+        if (move === undefined) return 0;
+        event.preventDefault();
+        item.page.elem.scrollTop += move;
+        return 1;
+    };
+
     const onKeyDown = function (self, event) {
         if (box.keyboard != 1 || box.enabled != 1) return;
         if (event.target !== box.elem) return; // WHY: Inputs in the pages keep their arrow keys.
+        if (scrollOpenPage(event)) return;
         const prevKey = (isVertical) ? "ArrowUp" : "ArrowLeft";
         const nextKey = (isVertical) ? "ArrowDown" : "ArrowRight";
         if (event.key === nextKey) {
@@ -536,6 +559,8 @@ const PageControl = function (params = {}) {
         page.pageKey = key;
         if (box.pageScroll == 1 && !fitsOpenPage) {
             page.scrollY = 1;
+            // (the box scrolls it with the keys: scrollOpenPage; without keyboard: 1 the page keeps its own stop of Tab)
+            if (box.keyboard == 1) page.tabIndex = -1;
             createPageScrollBar(page);
         }
         if (fitsOpenPage) {
