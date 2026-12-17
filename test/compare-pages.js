@@ -531,7 +531,7 @@ const runPage = async function (browser, url, size, steps) {
     const context = await browser.createBrowserContext();
     try {
         const page = await context.newPage();
-        await chrome.guardPage(page);
+        await chrome.guardPage(page, { guardNetwork: false }); // WHY: watchPage lets nothing out of this computer
         const log = [];
         await page.setRequestInterception(true);
         watchPage(page, log);

@@ -2,8 +2,9 @@
 
 /*
 CHROME TOOLS: the parts the Node tools of test/ share (compare-pages.js, focus-rings.js, run-tests.js, screenshot.js):
-the server of the repository (and of an old commit), git, puppeteer and Chrome, the list of the samples, and the runs
-of the tools (a tool says when another one runs at the same time).
+the server of the repository (and of an old commit), git, puppeteer and Chrome, the guard of every page (no program of
+the computer opens, no request sends to another computer, no ad or analytics service is reached), the list of the
+samples, and the runs of the tools (a tool says when another one runs at the same time).
 
     const chrome = require("./_chrome.js");
     const server = await chrome.startServer({ commit: "HEAD", listFolders: true, pages: { "/__x__.htm": html } });
@@ -247,9 +248,79 @@ const reportErrorEvents = function () {
     });
 };
 
+// *** THE NETWORK OF A CHECK: a page a tool opens never reaches a real service and is never counted as a visitor.
+// WHY: a check pressed "Send" on the quote form of a published site (the form posts to a live mail service): a real
+//      e-mail went out and Google Ads counted a conversion. So a request that sends (not GET / HEAD / OPTIONS) to a
+//      host that is not this computer is cancelled, and so is every request to an ad or analytics service (a check
+//      is not a visitor). The page sees a failed request, as with an ad blocker. Each is written once in the terminal.
+
+const LOCAL_HOSTS = ["127.0.0.1", "localhost", "[::1]"];
+const READING_METHODS = ["GET", "HEAD", "OPTIONS"];
+const TRACKER_HOSTS = [
+    "google-analytics.com", "analytics.google.com", "googletagmanager.com", "googleadservices.com",
+    "googlesyndication.com", "doubleclick.net", "connect.facebook.net", "clarity.ms", "hotjar.com", "hotjar.io",
+    "static.cloudflareinsights.com", "plausible.io", "stats.wp.com",
+];
+const TRACKER_PATHS = ["www.google.com/pagead/", "www.google.com/ccm/", "www.facebook.com/tr"];
+const toldBlocks = new Set();
+
+const isTracker = function (url) {
+    const host = url.hostname;
+    const isTrackerHost = TRACKER_HOSTS.some(function (name) { return host === name || host.endsWith("." + name); });
+    if (isTrackerHost) return true;
+    return TRACKER_PATHS.some(function (start) { return (host + url.pathname).startsWith(start); });
+};
+
+const isLocalHost = function (host) {
+    return LOCAL_HOSTS.includes(host) || host.endsWith(".localhost");
+};
+
+// What is blocked, as the terminal says it; "" when the request may go.
+const describeBlock = function (request) {
+    let url = null;
+    try {
+        url = new URL(request.url());
+    } catch (error) {
+        return "";
+    }
+    if (url.protocol !== "http:" && url.protocol !== "https:") return "";
+    if (isTracker(url)) return "the tracker " + url.hostname;
+    if (isLocalHost(url.hostname)) return "";
+    if (READING_METHODS.includes(request.method())) return "";
+    return request.method() + " " + url.origin + url.pathname;
+};
+
+const tellBlockOnce = function (text) {
+    if (toldBlocks.has(text)) return;
+    toldBlocks.add(text);
+    console.log("  NETWORK BLOCKED " + text);
+};
+
+const guardNetwork = async function (page) {
+    await page.setRequestInterception(true);
+    await page.setCacheEnabled(true); // WHY: the interception turns the cache off; the pages load as before
+    page.on("request", function (request) {
+        if (request.isInterceptResolutionHandled()) return;
+        const block = describeBlock(request);
+        if (!block) {
+            request.continue();
+            return;
+        }
+        tellBlockOnce(block);
+        request.abort("blockedbyclient");
+    });
+    // WHY: a window.open of the page (a link with target="_blank") is a page of its own
+    page.on("popup", function (popup) {
+        if (popup) guardNetwork(popup).catch(function () {});
+    });
+};
+
 // Every page a tool opens: await chrome.guardPage(page) before its goto().
-const guardPage = function (page) {
-    return Promise.all([page.evaluateOnNewDocument(blockOuterLinks), page.evaluateOnNewDocument(reportErrorEvents)]);
+// guardNetwork: false: a tool that keeps the network away itself (compare-pages), or lets it go (--allow-network).
+const guardPage = function (page, { guardNetwork: isNetworkGuarded = true } = {}) {
+    const guards = [page.evaluateOnNewDocument(blockOuterLinks), page.evaluateOnNewDocument(reportErrorEvents)];
+    if (isNetworkGuarded) guards.push(guardNetwork(page));
+    return Promise.all(guards);
 };
 
 // The header comment of a tool, for its --help.

@@ -66,6 +66,11 @@ Options:
     --print "expr"    writes the value of a JavaScript expression of the page in the terminal, after --run (await
                       works; more than one --print: each one): a check without reading a picture
     --no-picture      only the --print values and the errors: no picture is saved
+    --allow-network   lets the page send to another computer and reach the ad and analytics services. Without it a
+                      request that sends (a form posted to a live mail service, a beacon) to a host that is not this
+                      computer, and every request to an ad or analytics service, fails as with an ad blocker, and the
+                      terminal says it once: NETWORK BLOCKED (a check never sends a real message, nor counts as a
+                      visitor of a published page)
     --scroll-bars     scroll bars that take room, as WebKit with "Show scroll bars: Always" (a mouse on a Mac) and
                       Windows: headless Chrome hides them, so a bar of the browser seen twice with a ScrollBar is not
                       in the picture without it
@@ -455,7 +460,7 @@ const takePicture = async function (browser, url, options) {
     const context = await browser.createBrowserContext();
     try {
         const page = await context.newPage();
-        await chrome.guardPage(page);
+        await chrome.guardPage(page, { guardNetwork: !options.allowNetwork });
         if (options.init) await page.evaluateOnNewDocument(options.init);
         const log = [];
         watchPage(page, log);
@@ -650,6 +655,7 @@ const readOptions = function (args) {
         else if (arg === "--name") options.name = args[++i];
         else if (arg === "--og") options.og = args[++i];
         else if (arg === "--live") options.isLive = true;
+        else if (arg === "--allow-network") options.allowNetwork = true;
         else if (arg === "--width") options.width = Number(args[++i]);
         else if (arg === "--height") options.height = Number(args[++i]);
         else if (arg === "--scale") { options.scale = Number(args[++i]); options.isScaleGiven = true; }
