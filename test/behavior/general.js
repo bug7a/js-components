@@ -3,7 +3,7 @@
 /*
 BEHAVIOR TESTS: GENERAL
 The tests of test/behavior-test.htm for the reviews of comp/, the scale of a zoomed page, the dark packages of a window, TapEffect,
-the texts of the components (as they are written; allowHtml).
+the texts of the components (as they are written; allowHtml), the focus of the keyboard (it is seen in every package).
 Every check is a bug that was found and fixed, written as its repro. A new test of a component goes into the
 file of its group (the category of the component in index/catalog.js). The page loads every file, then runs
 the tests in this order; its helpers (test, check, wait, key, pointer, findByText...) are there.
@@ -988,4 +988,236 @@ test("Texts: a component shows its texts as they are written, also after its set
     check("Texts: a component shows its texts as they are written, also after its setters; allowHtml: 1 makes them HTML",
         madeProblems.length === 0 && setterProblems.length === 0 && loadingIsPlain && htmlWorks,
         "HTML at create: " + madeProblems.join(", ") + " | after a setter: " + setterProblems.join(", ") + " | LoadingScreen plain: " + loadingIsPlain + " | allowHtml: " + htmlWorks);
+});
+
+// *** THE KEYBOARD FOCUS: it is seen in every package (node test/focus-rings.js --keyboard measures it on the samples)
+
+const DARK_GROUND = "#1A1A19"; // the dark page of the kit
+const groundOfStyle = function (styleName) { return /Dark$|^dark$/.test(styleName) ? DARK_GROUND : "#FFFFFF"; };
+const focusPackages = function () { return MinimalAccent.addPackages("minimalFocusTest", "#2A78D6"); };
+
+test("Focus: SelectBox, DatePicker, TimePicker, ColorPicker, Stepper show the keyboard on their field in every package", async function () {
+    focusPackages();
+    const faults = [];
+    const MAKERS = {
+        SelectBox: { Comp: SelectBox, params: { options: ["A", "B"] }, edgeOf: (obj) => obj.field },
+        DatePicker: { Comp: DatePicker, params: {}, edgeOf: (obj) => obj.field },
+        TimePicker: { Comp: TimePicker, params: {}, edgeOf: (obj) => obj.field },
+        ColorPicker: { Comp: ColorPicker, params: {}, edgeOf: (obj) => obj.field },
+        Stepper: { Comp: Stepper, params: {}, edgeOf: (obj) => obj },
+    };
+    Object.keys(MAKERS).forEach(function (name) {
+        const maker = MAKERS[name];
+        Object.keys(maker.Comp.styles).forEach(function (styleName) {
+            const obj = maker.Comp(Object.assign({ left: 0, top: 0, styleName: styleName }, maker.params));
+            const elem = maker.edgeOf(obj).elem;
+            elem.style.transition = "none";
+            const edgeOf = () => getComputedStyle(elem).borderTopColor;
+            const lineOf = () => getComputedStyle(elem).boxShadow;
+            const rest = edgeOf() + lineOf();
+            const restEdge = edgeOf();
+            obj.elem.focus();
+            const isKeyboard = obj.elem.matches(":focus-visible");
+            // Seen: a line of its own inside the edge, or an edge of a clearly other lightness
+            const ground = groundOfStyle(styleName);
+            const step = contrastOnGround(edgeOf(), ground) / contrastOnGround(restEdge, ground);
+            const isSeen = lineOf().includes("inset") || step >= 2;
+            obj.elem.blur();
+            const isGone = (edgeOf() + lineOf() === rest);
+            if (isKeyboard !== isSeen || !isGone) faults.push(name + " " + styleName + ": " + [isKeyboard, isSeen, isGone, step.toFixed(1)].join(" "));
+            obj.remove();
+        });
+    });
+    check("Focus: SelectBox, DatePicker, TimePicker, ColorPicker, Stepper show the keyboard on their field in every package", faults.length === 0, faults.join(" | "));
+});
+
+test("Focus: a field whose edge the page took away shows the keyboard with a line inside it (the inline calendar too)", async function () {
+    const noEdge = { border: 0 };
+    const stepper = Stepper({ left: 0, top: 0, style: { box: noEdge } });
+    const select = SelectBox({ left: 0, top: 0, options: ["A"], style: { field: noEdge } });
+    const calendar = DatePicker({ left: 0, top: 0, inline: 1, style: { panel: noEdge } });
+    const palette = ColorPicker({ left: 0, top: 0, inline: 1, style: { panel: noEdge } });
+    const targets = { stepper: [stepper, stepper], select: [select, select.field], calendar: [calendar.panel, calendar.panel], palette: [palette.panel, palette.panel] };
+    const faults = Object.keys(targets).filter(function (name) {
+        const [focused, shown] = targets[name];
+        focused.elem.focus();
+        const isSeen = shown.elem.style.boxShadow.includes("inset");
+        const isRight = (isSeen === focused.elem.matches(":focus-visible"));
+        focused.elem.blur();
+        return !isRight || shown.elem.style.boxShadow.includes("inset");
+    });
+    check("Focus: a field whose edge the page took away shows the keyboard with a line inside it (the inline calendar too)", faults.length === 0, faults.join(", "));
+    [stepper, select, calendar, palette].forEach(function (obj) { obj.remove(); });
+});
+
+test("Focus: SearchInput ozden, ozdenDark, original show a line when Tab came to them, not after a click", async function () {
+    const faults = [];
+    ["ozden", "ozdenDark", "original"].forEach(function (styleName) {
+        [0, 1].forEach(function (animated) {
+            const field = SearchInput({ left: 0, top: 0, styleName: styleName, animated: animated });
+            const input = field.txtSearch.inputElement;
+            const lineColor = () => (field.elem.style.boxShadow.match(/rgba?\([^)]*\)/) || [""])[0];
+            window.dispatchEvent(new PointerEvent("pointerdown"));
+            input.focus();
+            const afterClick = lineColor();
+            input.blur();
+            window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab" }));
+            input.focus();
+            const afterTab = lineColor();
+            input.blur();
+            const atRest = lineColor();
+            const ring = "rgb(" + MinimalAccent.toRgb(field.keyFocusColor).join(", ") + ")";
+            if (afterTab !== ring || afterClick === ring || atRest === ring) faults.push([styleName, animated, "click " + afterClick, "Tab " + afterTab, "rest " + atRest].join(" "));
+            const contrast = contrastOnGround(field.keyFocusColor, field.color);
+            if (contrast < 3) faults.push(styleName + " contrast " + contrast.toFixed(2));
+            field.remove();
+        });
+    });
+    window.dispatchEvent(new PointerEvent("pointerdown"));
+    check("Focus: SearchInput ozden, ozdenDark, original show a line when Tab came to them, not after a click", faults.length === 0, faults.join(" | "));
+});
+
+test("Focus: in a color of the page (MinimalAccent) the edge of a text field is 2 px while typing; minimal keeps 1 px", async function () {
+    const look = focusPackages();
+    const lineWhileTyping = function (styleName) {
+        const text = TextField({ left: 0, top: 0, styleName: styleName, titleText: "Name" });
+        const search = SearchInput({ left: 0, top: 0, styleName: styleName });
+        const tags = TagInput({ left: 0, top: 0, styleName: styleName });
+        const parts = [[text.input.inputElement, text.background], [search.txtSearch.inputElement, search], [tags.input.inputElement, tags.field]];
+        const lines = parts.map(function (part) {
+            part[0].focus();
+            const hasLine = part[1].elem.style.boxShadow.includes("inset");
+            part[0].blur();
+            const isGone = !part[1].elem.style.boxShadow.includes("inset");
+            return hasLine ? (isGone ? "line" : "stays") : "none";
+        });
+        [text, search, tags].forEach(function (obj) { obj.remove(); });
+        return lines.join(" ");
+    };
+    const accent = [look.light, look.dark].map(lineWhileTyping).join(", ");
+    const minimal = ["minimal", "minimalDark"].map(lineWhileTyping).join(", ");
+    check("Focus: in a color of the page (MinimalAccent) the edge of a text field is 2 px while typing; minimal keeps 1 px",
+        accent === "line line line, line line line" && minimal === "none none none, none none none", accent + " | " + minimal);
+});
+
+test("Focus: JsonEditor, PageControl, a TreeView with nothing selected, FilePicker, LabelEditor show the keyboard, nothing at blur", async function () {
+    const faults = [];
+    const checkFocus = function (name, focused, isSeen) {
+        const atRest = isSeen();
+        focused.elem.focus();
+        const isRight = (isSeen() === focused.elem.matches(":focus-visible"));
+        focused.elem.blur();
+        if (atRest || !isRight || isSeen()) faults.push(name);
+    };
+    const editor = JsonEditor({ left: 0, top: 0, width: 500, height: 300, value: [{ name: "Apple" }] });
+    const pages = PageControl({ left: 0, top: 0, width: 200, height: 100, pages: ["a", "b"] });
+    const tree = TreeView({ left: 0, top: 0, width: 200, height: 100, items: [{ key: "a", text: "A", expanded: 0, children: ["B"] }] });
+    const picker = FilePicker({ left: 0, top: 0, width: 300 });
+    const labels = LabelEditor({ left: 0, top: 0, width: 500, height: 300, labels: [{ text: "Title" }] });
+    await basic.nextFrame();
+    const shadowBoxes = (root) => Array.from(root.elem.querySelectorAll("div")).filter((elem) => elem.style.boxShadow.includes("2px inset") && elem.getBoundingClientRect().width > 100);
+    const table = editor.elem.querySelector("[tabindex='0'][class*='basic_box']:not([role])");
+    checkFocus("JsonEditor", { elem: table }, () => shadowBoxes(editor).some((elem) => getComputedStyle(elem).display !== "none" && getComputedStyle(elem).visibility !== "hidden"));
+    checkFocus("PageControl", pages, () => Boolean(pages.focusLine && pages.focusLine.visible));
+    checkFocus("TreeView", tree.listArea, () => Boolean(tree.focusLine && tree.focusLine.visible));
+    checkFocus("FilePicker", picker.zone, () => getComputedStyle(picker.zone.elem).outlineStyle === "solid");
+    const label = labels.elem.querySelector("[role=option]");
+    checkFocus("LabelEditor", { elem: label }, () => label.style.boxShadow !== "");
+
+    tree.listArea.elem.focus();
+    tree.setValue("a", 1);
+    const isRowRing = !tree.focusLine.visible; // the ring is on the row now
+    tree.setValue(null);
+    const isTreeRing = (tree.focusLine.visible == 1) === tree.listArea.elem.matches(":focus-visible");
+    tree.setValue("B", 1); // (it opens its branch)
+    tree.collapse("a");
+    const isRingOfClosed = (tree.focusLine.visible == 1) === tree.listArea.elem.matches(":focus-visible"); // the selected row is not seen
+    if (!isRowRing || !isTreeRing || !isRingOfClosed) faults.push("TreeView selection " + [isRowRing, isTreeRing, isRingOfClosed].join(" "));
+    [editor, pages, tree, picker, labels].forEach(function (obj) { obj.remove(); });
+    check("Focus: JsonEditor, PageControl, a TreeView with nothing selected, FilePicker, LabelEditor show the keyboard, nothing at blur", faults.length === 0, faults.join(", "));
+});
+
+test("Focus: everything in a PropertyPanel that Tab stops at has a ring", async function () {
+    const panel = PropertyPanel({
+        data: {
+            sections: [{
+                key: "s", title: "Layout",
+                items: [
+                    { key: "go", type: "iconButton", icon: "plus", hint: "Add" },
+                    { key: "flow", type: "segmented", value: "h", options: [{ value: "h", text: "H" }, { value: "v", text: "V" }] },
+                    { key: "font", type: "select", value: "a", options: [{ value: "a", text: "A" }] },
+                    { key: "place", type: "alignGrid", value: "left top" },
+                ],
+            }],
+        },
+    });
+    await basic.nextFrame();
+    const stops = Array.from(panel.elem.querySelectorAll("[tabindex='0']"));
+    const faults = stops.filter(function (elem) {
+        elem.focus();
+        const isRight = (getComputedStyle(elem).outlineStyle === "solid") === elem.matches(":focus-visible");
+        elem.blur();
+        return !isRight;
+    }).map((elem) => (elem.getAttribute("role") || "") + " " + (elem.getAttribute("aria-label") || ""));
+    check("Focus: everything in a PropertyPanel that Tab stops at has a ring", stops.length >= 5 && faults.length === 0, stops.length + " stops; " + faults.join(", "));
+    panel.remove();
+});
+
+test("Focus: two knobs of a RangeSlider at one place: the one the keyboard is on is over the other", async function () {
+    const slider = RangeSlider({ left: 0, top: 0, width: 200, minValue: 0, maxValue: 100, lowValue: 50, highValue: 50 });
+    const [low, high] = Array.from(slider.elem.querySelectorAll("[role=slider]"));
+    const isOver = (first, second) => Number(first.style.zIndex) > Number(second.style.zIndex);
+    low.focus();
+    const isLowOver = isOver(low, high) === low.matches(":focus-visible");
+    high.focus();
+    const isHighOver = isOver(high, low) === high.matches(":focus-visible");
+    check("Focus: two knobs of a RangeSlider at one place: the one the keyboard is on is over the other", isLowOver && isHighOver, isLowOver + " " + isHighOver);
+    slider.remove();
+});
+
+test("Focus: the ring colors read on the page of their package (3 : 1 at least)", async function () {
+    const weak = [];
+    const checkRing = function (name, color, ground) {
+        const contrast = contrastOnGround(color, ground);
+        if (contrast < 3) weak.push(name + " " + color + " " + contrast.toFixed(2));
+    };
+    const COMPONENTS = { DataTable: DataTable, ItemList: ItemList, FullScreenSelect: FullScreenSelect, NumericKeyboard: NumericKeyboard, Slider: Slider, TreeView: TreeView };
+    const OTHER_LOOKS = ["gallery", "galleryDark"]; // (ItemList: 2.6, their own colors)
+    Object.keys(COMPONENTS).forEach(function (name) {
+        const Comp = COMPONENTS[name];
+        Object.keys(Comp.styles).filter((styleName) => !OTHER_LOOKS.includes(styleName)).forEach(function (styleName) {
+            const params = { styleName: styleName };
+            const Defaults = { DataTable: DataTableDefaults, ItemList: ItemListDefaults, FullScreenSelect: FullScreenSelectDefaults, NumericKeyboard: NumericKeyboardDefaults, Slider: SliderDefaults, TreeView: TreeViewDefaults }[name];
+            basic.applyStylePackage(params, Comp.styles, Defaults);
+            mergeIntoIfMissing(params, Defaults);
+            const ring = (name === "TreeView") ? params.style.rowFocus.outlineColor : params.style.focus.ringColor;
+            checkRing(name + " " + styleName, ring, groundOfStyle(styleName));
+        });
+    });
+    checkRing("PageHeader", PageHeaderDefaults.style.focus.ringColor, "#FFFFFF");
+    checkRing("SettingsRow", SettingsRowDefaults.style.focus.ringColor, "#FFFFFF");
+    ["#FFC8C1", "#A5E5EB", "#5ABB9F"].forEach(function (ground) { checkRing("BottomBar", BottomBarDefaults.style.focus.ringColor, ground); });
+    const plain = createIn(page, function () { return Box(-500, -500, 10, 10); });
+    plain.setFocusRing();
+    const defaultRing = plain.elem.style.getPropertyValue("--basic-focus-ring");
+    plain.remove();
+    checkRing("setFocusRing()", defaultRing, "#FFFFFF");
+    checkRing("setFocusRing()", defaultRing, DARK_GROUND);
+    check("Focus: the ring colors read on the page of their package (3 : 1 at least)", weak.length === 0, weak.join(" | "));
+});
+
+test("Focus: the edge of a checked CheckBox is apart from its fill, so it is seen on a fill of any color", async function () {
+    const checkBox = CheckBox({ checked: 1, style: { checkedMark: { color: "#2F5BD7", borderColor: "#2F5BD7" } } });
+    const shadowOfMark = () => getComputedStyle(checkBox.mark.elem).boxShadow;
+    const atRest = shadowOfMark();
+    checkBox.elem.focus();
+    const isSeen = checkBox.elem.matches(":focus-visible");
+    const checkedShadow = shadowOfMark();
+    checkBox.setChecked(0);
+    const emptyShadow = shadowOfMark();
+    checkBox.remove();
+    const hasGap = checkedShadow.includes("rgb(255, 255, 255)") && checkedShadow.includes("rgb(61, 122, 107)");
+    check("Focus: the edge of a checked CheckBox is apart from its fill, so it is seen on a fill of any color",
+        atRest === "none" && hasGap === isSeen && !emptyShadow.includes("rgb(255, 255, 255)"),
+        "at rest: " + atRest + " | checked: " + checkedShadow + " | empty: " + emptyShadow);
 });
