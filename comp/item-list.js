@@ -193,7 +193,7 @@ const ItemListDefaults = {
         // chosen again: a click, Enter or Space does nothing (no onItemClick), no look under the mouse, no hand.
         selected: { color: "transparent", lineColor: "", opacity: 0.5, canSelectAgain: 0 },
         disabled: { opacity: 0.4 },
-        focus: { ringColor: "rgba(55, 56, 54, 0.5)" }, // The ring of the keyboard focus
+        focus: { ringColor: "#141414" }, // The ring of the keyboard focus. WHY so dark: the selected row is half transparent, its ring too
         icon: { size: 50, round: 4, color: "transparent" },
         title: { fontSize: 20, textColor: "rgba(0, 0, 0, 0.8)", fontFamily: "", selectedTextColor: "" },
         desc: { fontSize: 14, textColor: "gray", marginTop: -4 }, // WHY -4: the title and the description overlap a little.
@@ -1627,7 +1627,7 @@ ItemList.styles = {
     ozdenDark: {
         box: { color: "#1A1A19", borderColor: White(0.22) },
         hover: { color: "#262624", lineColor: White(0.14) },
-        focus: { ringColor: White(0.5) },
+        focus: { ringColor: "#FFFFFF" },
         title: { textColor: White(0.88) },
         desc: { textColor: White(0.45) },
         section: { textColor: White(0.4) },
@@ -1665,7 +1665,7 @@ ItemList.styles = {
         section: { padding: [12, 6], fontSize: 13, textColor: Black(0.55) }, // WHY 12: over the icons of the rows
         hover: { color: "#F2F3F0", lineColor: "" }, // WHY: "": the lines of ozden are not filled in.
         selected: { color: "#E4EFEB", opacity: 1, canSelectAgain: 1 }, // WHY 1: a click on it is an onItemClick again (the rule of ozden is its own)
-        focus: { ringColor: "rgba(61, 122, 107, 0.5)" },
+        focus: { ringColor: "#3D7A6B" },
         icon: { size: 36, round: 8, color: "#F2F3F0" },
         title: { fontSize: 15, textColor: Black(0.88), fontFamily: "opensans" },
         desc: { fontSize: 13, textColor: Black(0.55), marginTop: 0 },
@@ -1708,7 +1708,7 @@ ItemList.styles = {
         section: { padding: [12, 6], fontSize: 13, textColor: White(0.55) }, // WHY 12: over the icons of the rows
         hover: { color: White(0.07), lineColor: "" }, // WHY: "": the lines of ozden are not filled in.
         selected: { color: "rgba(101, 162, 147, 0.2)", opacity: 1, canSelectAgain: 1 }, // WHY 1: as light
-        focus: { ringColor: "rgba(101, 162, 147, 0.55)" },
+        focus: { ringColor: "#65A293" },
         icon: { size: 36, round: 8, color: White(0.07) },
         title: { fontSize: 15, textColor: White(0.9), fontFamily: "opensans" },
         desc: { fontSize: 13, textColor: White(0.55), marginTop: 0 },

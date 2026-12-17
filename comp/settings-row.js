@@ -78,7 +78,7 @@ const SettingsRowDefaults = {
             color: Black(0.2),
         },
         focus: {
-            ringColor: "rgba(95, 158, 160, 0.6)", // The ring of the keyboard focus
+            ringColor: "#3D7A6B", // The ring of the keyboard focus
         },
         motionTime: 0.3, // s: the small text fades, the title slides
     },

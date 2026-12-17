@@ -122,6 +122,7 @@ const TextFieldDefaults = {
     focusLineColor: "#65A293",
     backBorderColor: Black(0),
     focusBackBorderColor: Black(0),
+    focusBackBorderWidth: 1, // px of the edge while the field is selected: 1 only the edge, 2 the edge and a 1 px line inside it
     hoverBackBorderColor: "", // the edge under the mouse (not while it is selected). "": no change
     backBorderTopRound: 2,
     backBorderBottomRound: 0,
@@ -441,7 +442,11 @@ const TextField = function(params = {}) {
     };
 
     const paintBackBorder = function() {
-        if (box.background) box.background.borderColor = getBackBorderColor();
+        if (!box.background) return;
+        box.background.borderColor = getBackBorderColor();
+        const innerLine = box.focusBackBorderWidth - 1; // (the edge is 1 px of it)
+        if (innerLine <= 0) return;
+        box.background.boxShadow = isFieldFocused ? "inset 0 0 0 " + innerLine + "px " + box.focusBackBorderColor : "";
     };
 
     // The colors of the field while it is focused (1) or not (0): background, border and line.
@@ -838,7 +843,7 @@ TextField.styles = {
         lineColor: White(0.75), // modern #373836: the strong line under the field
         focusLineColor: "#65A293", // the same accent
         backBorderColor: Black(0),
-        focusBackBorderColor: Black(0),
+        focusBackBorderColor: "#65A293", // WHY: the line at rest is as light as the accent, so its color alone did not show the focus
 
         titleTextColor: White(0.6), // modern #555555
         inputTextColor: White(0.9), // modern #373836
@@ -970,6 +975,7 @@ TextField.createMinimalStyle = function (colors) {
         focusLineColor: "transparent",
         backBorderColor: colors.edge, // WHY edge: the line that shows the field (3:1 at least, as WCAG asks of a control)
         focusBackBorderColor: colors.ink,
+        focusBackBorderWidth: colors.focusEdgeWidth || 1, // (2: MinimalAccent)
         hoverBackBorderColor: colors.edgeHover,
         backBorderTopRound: 4,
         backBorderBottomRound: 4,

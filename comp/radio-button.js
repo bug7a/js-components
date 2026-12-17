@@ -92,6 +92,7 @@ const RadioButtonDefaults = {
         },
         focus: { // The keyboard focus: the edge of the mark in this color, 1 px thicker. "": no ring
             ringColor: "#3D7A6B", // the accent of the kit
+            ringWidth: 1, // px inside the edge
         },
     }
 };
@@ -127,7 +128,7 @@ const RadioButton = function (params = {}) {
         else label.plainText = value;
     };
 
-    // The keyboard focus (style.focus.ringColor) on the mark: its edge in that color and 1 px more inside it.
+    // The keyboard focus (style.focus) on the mark: its edge in the ring color and ringWidth px more inside it.
     // WHY on the mark, inside it: a ring around the whole object hid its text, and an outer ring was cut by the groups.
     // WHY a CSS rule: only :focus-visible knows a focus of the keyboard (not of a click).
     const showFocusOnMark = function () {
@@ -137,6 +138,7 @@ const RadioButton = function (params = {}) {
         box.elem.classList.add("radio-button-focus");
         box.mark.elem.classList.add("radio-button-mark");
         box.elem.style.setProperty("--radio-button-focus", ringColor);
+        box.elem.style.setProperty("--radio-button-focus-width", box.style.focus.ringWidth + "px");
     };
 
     const getGroupList = function () {
@@ -518,7 +520,7 @@ RadioButton.createMinimalStyle = function (colors) {
         dot: { color: colors.ink, size: 0.5, round: 100 },
         label: { fontSize: 13, textColor: colors.text },
         disabled: { opacity: 0.4 },
-        focus: { ringColor: colors.focus },
+        focus: { ringColor: colors.focus, ringWidth: 2 }, // WHY 2: on a small circle of a 1 px line one more px was hardly seen
     };
 };
 RadioButton.MINIMAL_COLORS = { line: Black(0.45), lineHover: Black(0.65), ink: "#1F1F1F", text: Black(0.85), focus: "#3D8BD9" };
@@ -529,5 +531,5 @@ RadioButton.styles.minimalDark = RadioButton.createMinimalStyle(RadioButton.MINI
 // The rule of the keyboard focus (style.focus.ringColor). WHY !important: the edge of the mark is an inline style.
 RadioButton.addFocusCss = function () {
     basic.addCss("radio-button-focus", ".radio-button-focus:focus { outline: none; }" +
-        ".radio-button-focus:focus-visible .radio-button-mark { border-color: var(--radio-button-focus) !important; box-shadow: inset 0 0 0 1px var(--radio-button-focus); }");
+        ".radio-button-focus:focus-visible .radio-button-mark { border-color: var(--radio-button-focus) !important; box-shadow: inset 0 0 0 var(--radio-button-focus-width) var(--radio-button-focus); }");
 };

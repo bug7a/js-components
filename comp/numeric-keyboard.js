@@ -52,7 +52,7 @@ const NumericKeyboardDefaults = {
         keyHover: { color: "#F7F7F7" },
         keyPressed: { color: "#E9E9E9" },
         enterKey: { color: "#141414", textColor: "white" },
-        focus: { ringColor: "rgba(95, 158, 160, 0.6)" },
+        focus: { ringColor: "#3D7A6B" },
     },
 };
 
@@ -291,7 +291,7 @@ NumericKeyboard.styles = {
         keyHover: { color: "#33353A" },
         keyPressed: { color: "#3C3E44" },
         enterKey: { color: "#F2C14E", textColor: "#1B2632" },
-        focus: { ringColor: "rgba(95, 179, 181, 0.7)" },
+        focus: { ringColor: "#65A293" },
     },
 
 };

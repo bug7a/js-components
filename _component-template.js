@@ -109,7 +109,7 @@ const CompNameDefaults = {
         pressed: { color: "#E9EBE8" },
         selected: { color: "#EAF3F2", borderColor: "cadetblue" },
         disabled: { opacity: 0.45 },
-        focus: { ringColor: "rgba(95, 158, 160, 0.6)" }, // The ring of the keyboard focus
+        focus: { ringColor: "#3D7A6B" }, // The ring of the keyboard focus
         icon: { width: 32, height: 32, color: "transparent" },
         label: { fontSize: 15, textColor: Black(0.85), fontFamily: "opensans-bold" },
         desc: { fontSize: 13, textColor: Black(0.5) },
@@ -421,7 +421,7 @@ CompName.styles = {
         hover: { color: "#33353A" },
         pressed: { color: "#3C3E44" },
         selected: { color: "#24383A", borderColor: "#5FB3B5" },
-        focus: { ringColor: "rgba(95, 179, 181, 0.7)" },
+        focus: { ringColor: "#65A293" },
         label: { fontSize: 15, textColor: "rgba(255, 255, 255, 0.92)", fontFamily: "opensans-bold" },
         desc: { fontSize: 13, textColor: "rgba(255, 255, 255, 0.55)" },
         item: { fontSize: 11, textColor: "rgba(255, 255, 255, 0.7)", color: "rgba(255, 255, 255, 0.08)", round: 9 },

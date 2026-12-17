@@ -133,7 +133,7 @@ const BottomBarDefaults = {
             space: 20, // px between the selected box and the pill
         },
         focus: {
-            ringColor: "rgba(95, 158, 160, 0.8)", // The ring of an item that has the keyboard focus
+            ringColor: "#141414", // The ring of an item that has the keyboard focus. WHY dark: it is seen on every light color of an item
         },
     }
 };

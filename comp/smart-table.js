@@ -160,7 +160,7 @@ const SmartTableDefaults = {
         highlightItemCellColor: "#FFFAEB",
         selectedItemCellColor: "#FFF4D3", // null: highlightItemCellColor (the row under the mouse)
         selectedBar: { width: 0, color: "rgba(95, 158, 160, 0.9)" }, // the line at the left of the selected row (width 0: none)
-        focusRingColor: "rgba(95, 158, 160, 0.6)", // the edge of the table when the keys move its rows
+        focusRingColor: "#3D7A6B", // the edge of the table when the keys move its rows
         highlightTitleCellColor: "white",
         titleUppercase: 1, // 1: the titles in capital letters (0: as titleDataList writes them)
         verticalScrollWidth: 20,
@@ -1836,7 +1836,7 @@ SmartTable.styles = {
             line2Color: "#27292D",
             highlightItemCellColor: "#2E3035",
             selectedItemCellColor: "#24383A",
-            focusRingColor: "rgba(95, 179, 181, 0.7)",
+            focusRingColor: "#65A293",
             highlightTitleCellColor: "#33353A",
             // WHY its own icon: invertIconColor turns only the sort and the up / down arrows
             btnScrollCenterIconFile: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 50" fill="none" stroke="#FFFFFF" stroke-opacity="0.5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17.5v15M6.5 21 10 17.5 13.5 21M6.5 29 10 32.5 13.5 29"/></svg>'),
@@ -1876,7 +1876,7 @@ SmartTable.styles = {
             highlightItemCellColor: "#F3E7C2",
             selectedItemCellColor: null, // null: highlightItemCellColor (the row under the mouse)
             selectedBar: { width: 3, color: "rgba(95, 158, 160, 0.9)" },
-            focusRingColor: "rgba(95, 158, 160, 0.6)",
+            focusRingColor: "#3D7A6B",
             highlightTitleCellColor: White(0.2),
             titleUppercase: 0,
             verticalScrollWidth: 20,

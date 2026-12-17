@@ -96,6 +96,7 @@ const TagInputDefaults = {
         },
         fieldFocus: {
             borderColor: "#141414",
+            borderWidth: 1, // px: 1 only the edge, 2 the edge and a 1 px line inside it
         },
         fieldError: {
             borderColor: "#D64545",
@@ -302,6 +303,9 @@ const TagInput = function (params = {}) {
         } else {
             box.field.borderColor = _s.field.borderColor;
         }
+        const innerLine = _s.fieldFocus.borderWidth - 1; // (the edge is 1 px of it)
+        if (innerLine <= 0) return;
+        box.field.boxShadow = isFocused ? "inset 0 0 0 " + innerLine + "px " + box.field.borderColor : "";
     };
 
     const updateCounter = function () {
@@ -1104,7 +1108,7 @@ TagInput.createMinimalStyle = function (colors) {
     return {
         field: { color: "transparent", border: 1, borderColor: colors.edge, round: 4, padding: [6, 3], gap: 4, minHeight: 28 },
         fieldHover: { borderColor: colors.edgeHover },
-        fieldFocus: { borderColor: colors.ink },
+        fieldFocus: { borderColor: colors.ink, borderWidth: colors.focusEdgeWidth || 1 }, // (2: MinimalAccent)
         fieldError: { borderColor: colors.danger },
         input: { fontSize: 13, textColor: colors.text, minWidth: 80, height: 20 },
         placeholder: { textColor: colors.faintText },

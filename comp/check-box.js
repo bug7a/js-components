@@ -17,7 +17,8 @@ UI COMPONENT TEMPLATE
   when the system asks for reduced motion. animated: 0 (default) keeps the short tick motion it always had.
   setAnimated(0/1).
 - style.focus.ringColor: the keyboard focus shows on the mark (its edge in this color, 1 px thicker), in every
-  package; a click does not show it. "": none.
+  package; a click does not show it. "": none. style.focus.gapColor: a line of this color between that edge and the fill
+  of a checked mark, so the edge is seen on a fill of any color. "": none.
 - Style packages: "light" (default; the old name "classic" works too), "modern", "dark", "minimal", "minimalDark". Select with styleName. (CheckBox.styles)
   NEW PROJECTS: use "light" on a light page and "dark" on a dark page, unless the user
   asks for another one ("modern" only when asked).
@@ -96,6 +97,7 @@ const CheckBoxDefaults = {
         },
         focus: { // The keyboard focus: the edge of the mark in this color, 1 px thicker. "": no ring
             ringColor: "#3D7A6B", // the accent of the kit
+            gapColor: White(1), // between the edge and the fill of a checked mark. "": no line
         },
     }
 };
@@ -151,6 +153,7 @@ const CheckBox = function (params = {}) {
         box.elem.classList.add("check-box-focus");
         box.mark.elem.classList.add("check-box-mark");
         box.elem.style.setProperty("--check-box-focus", ringColor);
+        box.elem.style.setProperty("--check-box-focus-gap", box.style.focus.gapColor || "transparent");
     };
 
     // The whole object background. A null color uses the color of the state below it.
@@ -441,6 +444,7 @@ CheckBox.styles = {
         },
         focus: {
             ringColor: "cadetblue",
+            gapColor: "", // (a checked mark has no fill)
         },
     },
 
@@ -463,6 +467,7 @@ CheckBox.styles = {
         },
         focus: {
             ringColor: "#A9D3C7", // WHY: lighter than the accent: #65A293 did not show around a checked mark.
+            gapColor: "", // (the light edge is seen on the fill)
         },
     },
 
@@ -481,7 +486,7 @@ CheckBox.createMinimalStyle = function (colors) {
         tick: { color: colors.ink, thickness: 1.5 },
         label: { fontSize: 13, textColor: colors.text },
         disabled: { opacity: 0.4 },
-        focus: { ringColor: colors.focus },
+        focus: { ringColor: colors.focus, gapColor: "" },
     };
 };
 CheckBox.MINIMAL_COLORS = { line: Black(0.45), lineHover: Black(0.65), ink: "#1F1F1F", text: Black(0.85), focus: "#3D8BD9" };
@@ -492,5 +497,6 @@ CheckBox.styles.minimalDark = CheckBox.createMinimalStyle(CheckBox.MINIMAL_DARK_
 // The rule of the keyboard focus (style.focus.ringColor). WHY !important: the edge of the mark is an inline style.
 CheckBox.addFocusCss = function () {
     basic.addCss("check-box-focus", ".check-box-focus:focus { outline: none; }" +
-        ".check-box-focus:focus-visible .check-box-mark { border-color: var(--check-box-focus) !important; box-shadow: inset 0 0 0 1px var(--check-box-focus); }");
+        ".check-box-focus:focus-visible .check-box-mark { border-color: var(--check-box-focus) !important; box-shadow: inset 0 0 0 1px var(--check-box-focus); }" +
+        ".check-box-focus[aria-checked='true']:focus-visible .check-box-mark { box-shadow: inset 0 0 0 1px var(--check-box-focus), inset 0 0 0 2px var(--check-box-focus-gap); }");
 };

@@ -152,7 +152,8 @@ const DataTableDefaults = {
     styleName: "light", // "light" ("classic": its old name), "plain", "dark", "minimal", "minimalDark" or a name added to DataTable.styles
     style: { // Light style package (default)
         box: { color: "white", border: 1, borderColor: Black(0.15), round: 6 },
-        focus: { ringColor: "rgba(95, 158, 160, 0.6)" },
+        focus: { ringColor: "#3D7A6B" }, // The ring of the keyboard focus
+        selectedCell: { ringColor: "rgba(95, 158, 160, 0.6)" }, // The edge of a selected cell, and of a title that is made wider
         header: { height: 60, padding: [16, 0], gap: 12 },
         headerTitle: { fontSize: 20, textColor: Black(0.75), fontFamily: "opensans-bold" },
         search: { width: 220, height: 40, fontSize: 16, searchIconSize: 20 }, // + the params of SearchInput
@@ -454,7 +455,7 @@ const DataTable = function (params = {}) {
 
     const paintEdge = function (edge) {
         const isShown = edge.isOver || (resizing && resizing.titleCell.edge == edge);
-        edge.css = { borderRightColor: isShown ? _s.focus.ringColor : "transparent" };
+        edge.css = { borderRightColor: isShown ? _s.selectedCell.ringColor : "transparent" };
     };
 
     // The least width of a column: the room of its title (the paddings, the icons) and a little of its text
@@ -664,7 +665,7 @@ const DataTable = function (params = {}) {
     const paintCellRing = function (row) {
         row.cells.forEach(function (cell) {
             const isSelectedCell = (row == box.selectedRow && cell.column == box.selectedColumn);
-            cell.css = { boxShadow: isSelectedCell ? "inset 0 0 0 " + CELL_RING_WIDTH + "px " + _s.focus.ringColor : "none" };
+            cell.css = { boxShadow: isSelectedCell ? "inset 0 0 0 " + CELL_RING_WIDTH + "px " + _s.selectedCell.ringColor : "none" };
         });
     };
 
@@ -1652,7 +1653,8 @@ DataTable.styles = {
     // For a dark page.
     dark: {
         box: { color: "#232428", border: 1, borderColor: "rgba(255, 255, 255, 0.12)", round: 6 },
-        focus: { ringColor: "rgba(95, 179, 181, 0.7)" },
+        focus: { ringColor: "#65A293" },
+        selectedCell: { ringColor: "rgba(95, 179, 181, 0.7)" },
         headerTitle: { fontSize: 20, textColor: "rgba(255, 255, 255, 0.9)", fontFamily: "opensans-bold" },
         searchStyleName: "ozdenDark",
         titleHintStyleName: "minimalDark",
@@ -1682,6 +1684,7 @@ DataTable.createMinimalStyle = function (colors) {
     return {
         box: { color: colors.ground, border: 1, borderColor: colors.line, round: 4 },
         focus: { ringColor: colors.focus },
+        selectedCell: { ringColor: colors.focus },
         header: { height: 40, padding: [12, 0], gap: 10 },
         headerTitle: { fontSize: 14, textColor: colors.text, fontFamily: "opensans-bold" },
         search: { width: 200, height: 28, fontSize: 13, searchIconSize: 14 },

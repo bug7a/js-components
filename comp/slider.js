@@ -105,7 +105,7 @@ const SliderDefaults = {
             space: 6, // px between the bubble and the thumb
         },
         focus: { // The ring around the thumb when the slider has the focus of the keyboard
-            ringColor: "", // "": the track color
+            ringColor: "#3D7A6B", // WHY not the track color (""): a light one was hardly seen on a light page
             ringWidth: 2,
             ringSpace: 2, // px between the thumb and the ring
         },
@@ -725,6 +725,7 @@ Slider.styles = {
         trackBackgroundColor: White(0.12),
         thumbColor: White(0.85),
         style: {
+            focus: { ringColor: "#65A293" },
             value: {
                 color: "#F2F2F2",
                 textColor: "#232323",
@@ -786,6 +787,7 @@ Slider.styles = {
                 round: 12,
                 boxShadow: "0 1px 3px rgba(0, 0, 0, 0.5)",
             },
+            focus: { ringColor: "#65A293" },
             dragging: {
                 width: "",
                 trackSpace: "",

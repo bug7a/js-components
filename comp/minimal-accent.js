@@ -15,7 +15,9 @@ HELPER
   packages (an app with dark windows only: { dark: { ... } }).
 - accent goes where the minimal theme draws its ink: a toggle that is on, a checked box, the fill of a slider and of a
   progress bar, the selected tab, row and day, the edge of a field while typing, the main button. The text on it (a
-  selected day, the value of a slider): white or dark, the one that reads better. The light window takes the color as it
+  selected day, the value of a slider): white or dark, the one that reads better. The edge of a field while typing is
+  2 px (1 px in the ink of the theme): a color is about as dark as the gray edge at rest, 1 px of it was hardly seen.
+  The light window takes the color as it
   is: choose one that reads on white (4.5:1, Ex: "#2A78D6"), it is the text of a selected tab too.
 - ground puts the dark window on another dark color (Ex: a night blue "#161B27") in place of #1A1A19: the ground of
   every component (a dialog, a menu, a table, a field, the code, a bubble) and the surfaces a little lighter than it (a
@@ -119,6 +121,7 @@ MinimalAccent.VERY_DARK = 0.03; // a luminance under it gets lighter under the m
 MinimalAccent.LIGHTEN_STEP = 0.05;
 // A grey at most this much lighter than the dark ground (0: the ground, 1: white) is a surface of it: #232322 is 0.04
 MinimalAccent.SURFACE_LIFT = 0.15;
+MinimalAccent.FOCUS_EDGE_WIDTH = 2; // px of the edge of a field while typing (the header: accent)
 MinimalAccent.GREY_SPREAD = 0.01; // the parts of a grey are lifted by the same amount, within this
 
 // *** PUBLIC FUNCTIONS:
@@ -240,7 +243,7 @@ MinimalAccent.liftOverDarkGround = function (color) {
 // or the red is new (MinimalAccent.addButtonLook makes it).
 MinimalAccent.paintColors = function (colors, paint) {
     const groundColors = paint.isDark ? MinimalAccent.onDarkGround(colors, paint.ground) : colors;
-    const result = Object.assign({}, groundColors, paint.ink);
+    const result = Object.assign({}, groundColors, paint.ink, { focusEdgeWidth: MinimalAccent.FOCUS_EDGE_WIDTH });
     const themeNames = paint.isDark ? ["minimalDark", "inkDark"] : ["minimal", "ink"];
     const dangerName = paint.isDark ? "minimalDangerDark" : "minimalDanger";
     for (const key of Object.keys(colors)) {

@@ -66,7 +66,7 @@ const FullScreenSelectDefaults = {
     styleName: "light", // "light" ("classic": its old name), "dark" or a name added to FullScreenSelect.styles
     style: { // Light style package (default)
         box: { color: "whitesmoke", round: 4, border: 0 },
-        focus: { ringColor: "rgba(95, 158, 160, 0.6)" },
+        focus: { ringColor: "#3D7A6B" },
         label: { left: 10, fontSize: 20, textColor: Black(0.8) },
         arrow: { size: 16, right: 8, gap: 7, opacity: 0.7, invert: 0 }, // gap: from the middle to each arrow
         panel: { color: "white", zIndex: 3000, slide: 150 }, // slide: px, from below when it opens
@@ -594,7 +594,7 @@ FullScreenSelect.styles = {
     // For a dark page.
     dark: {
         box: { color: "#2B2D31", round: 4, border: 0 },
-        focus: { ringColor: "rgba(95, 179, 181, 0.7)" },
+        focus: { ringColor: "#65A293" },
         label: { left: 10, fontSize: 20, textColor: "rgba(255, 255, 255, 0.88)" },
         arrow: { size: 16, right: 8, gap: 7, opacity: 0.7, invert: 1 },
         panel: { color: "#1E1F22", zIndex: 3000, slide: 150 },
