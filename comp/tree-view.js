@@ -115,8 +115,8 @@ const TreeViewDefaults = {
             textColor: "#141414",
             borderColor: "", // the edge of the selected row (row.border). "": its own
         },
-        rowFocus: { // Ring of the selected row while the tree has the focus of the keyboard (not after a click)
-            outlineColor: Black(0.25),
+        rowFocus: { // Ring of the selected row (none: of the tree) while the tree has the focus of the keyboard (not after a click)
+            outlineColor: "#3D7A6B",
         },
         arrow: {
             color: Black(0.45),
@@ -320,6 +320,14 @@ const TreeView = function (params = {}) {
         if (isSelected) return _s.rowSelected.color;
         if (isHover) return _s.rowHover.color;
         return "transparent";
+    };
+
+    // The line around the tree: the keyboard is on it and no row that is seen is selected (a selected row has its own ring).
+    const paintTreeFocus = function () {
+        const isKeyboardHere = (hasFocus && isKeyFocus);
+        // WHY the seen rows: the selected one can be in a branch that is closed
+        const hasSelectedRow = isKeyboardHere && getVisibleRecs().includes(recs.get(box.value));
+        box.focusLine.visible = (isKeyboardHere && !hasSelectedRow) ? 1 : 0;
     };
 
     // Colors and aria of a row. (The text is not drawn again.)
@@ -560,6 +568,7 @@ const TreeView = function (params = {}) {
         if (!box) return; // WHY: onLoadChildren can remove the tree.
 
         drawRow(rec);
+        paintTreeFocus();
         refreshScroll();
         box.onToggle(box, rec.node);
     };
@@ -580,6 +589,7 @@ const TreeView = function (params = {}) {
         box.value = rec.node.key;
         if (oldRec) paintRow(oldRec);
         paintRow(rec);
+        paintTreeFocus();
         box.listArea.aria = { activedescendant: getRowId(rec) };
         scrollRowIntoView(rec);
         if (fromUser) box.onSelect(box, rec.node);
@@ -771,6 +781,7 @@ const TreeView = function (params = {}) {
             const rec = ensureRec(value);
             if (rec) selectRec(rec, 0);
         }
+        paintTreeFocus();
         updateEmpty();
         refreshScroll();
     };
@@ -829,6 +840,7 @@ const TreeView = function (params = {}) {
             box.previousValue = box.value;
             box.value = null;
             if (oldRec) paintRow(oldRec);
+            paintTreeFocus();
             box.listArea.aria = { activedescendant: null };
             return;
         }
@@ -1030,6 +1042,11 @@ const TreeView = function (params = {}) {
 
     endBox();
 
+    // BOX: The line of the keyboard focus around the tree (paintTreeFocus). WHY over the rows: they cover the edge of the
+    // box that scrolls.
+    box.focusLine = Box(0, 0, "100%", "100%", { color: "transparent", round: _s.box.round, visible: 0 });
+    box.focusLine.boxShadow = "inset 0 0 0 2px " + _s.rowFocus.outlineColor;
+
     if (!isAutoHeight && box.useScrollBar == 1 && typeof ScrollBar !== "undefined") {
         const scrollBarProps = { scrollableBox: box.listArea, neverHide: 0, showDots: 0 };
         box.scrollBar = ScrollBar(Object.assign(scrollBarProps, _s.scrollBar));
@@ -1040,6 +1057,7 @@ const TreeView = function (params = {}) {
     const repaintSelected = function () {
         const rec = recs.get(box.value);
         if (rec) paintRow(rec);
+        paintTreeFocus();
     };
 
     // EVENTS: One listener for all the rows (the rows are drawn again often).
@@ -1125,7 +1143,7 @@ TreeView.styles = {
         row: { height: 32, fontSize: 14, textColor: Black(0.75), indent: 18, paddingLeft: 6, paddingRight: 10, gap: 8, round: 100 },
         rowHover: { color: "#EEF5F5" },
         rowSelected: { color: "#DFECEC", textColor: "#2F5F61" },
-        rowFocus: { outlineColor: "cadetblue" },
+        rowFocus: { outlineColor: "#3D7A6B" },
         arrow: { color: "cadetblue", size: 12, motion: 0.15 },
         icon: { size: 16 },
         tag: { textColor: "cadetblue", fontSize: 12 },

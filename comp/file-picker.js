@@ -128,6 +128,7 @@ const FilePickerDefaults = {
         disabled: {
             opacity: 0.4,
         },
+        focus: { ringColor: "#3D7A6B" }, // The keyboard is on the zone: a 2 px line at its edge (not after a click)
     }
 };
 
@@ -692,8 +693,9 @@ const FilePicker = function (params = {}) {
             borderColor: _s.zone.borderColor,
             round: _s.zone.round,
         });
-        box.zone.css = { borderStyle: "dashed", outline: "none" };
+        box.zone.css = { borderStyle: "dashed" };
         box.zone.role = "button";
+        box.zone.setFocusRing(_s.focus.ringColor);
         box.zone.setMotion(ZONE_MOTION);
 
             // BOX: Upload icon (a cloud and an arrow, drawn with currentColor)
@@ -856,6 +858,7 @@ FilePicker.styles = {
         itemSize: { textColor: "rgba(255, 255, 255, 0.50)" },
         badge: { color: "rgba(255, 255, 255, 0.10)", textColor: "rgba(255, 255, 255, 0.70)" },
         removeButton: { textColor: "rgba(255, 255, 255, 0.55)" },
+        focus: { ringColor: "#65A293" },
     },
 
 };
@@ -911,6 +914,7 @@ FilePicker.createMinimalStyle = function (colors) {
             badge: { color: "transparent", textColor: colors.softText, round: 3 },
             removeButton: { textColor: colors.softText, hoverColor: colors.danger },
             disabled: { opacity: 0.4 },
+            focus: { ringColor: colors.ink },
         },
     };
 };

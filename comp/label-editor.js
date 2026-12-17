@@ -129,6 +129,7 @@ const LabelEditorDefaults = {
         header: { color: White(1), dividerColor: Black(0.08), titleColor: "#1F2328", titleSize: 15 },
         list: { color: "#F4F5F2", padding: 24, gap: 12, emptyColor: Black(0.4) },
         selection: { color: "#2F6FB0", hoverColor: "rgba(47, 111, 176, 0.35)" },
+        focus: { ringColor: "#3D7A6B" }, // The keyboard is on a label or a saved style (not after a click)
         button: { color: "#1F2328", textColor: White(1), hoverColor: "#3A3F45", round: 6, fontSize: 13, height: 36 },
         secondaryButton: { color: Black(0.06), textColor: "#1F2328", hoverColor: Black(0.1), dangerTextColor: "#C0392B" },
         panel: { dividerColor: Black(0.08), gap: 18, captionColor: Black(0.5), textColor: "#1F2328", hintColor: Black(0.4) },
@@ -305,6 +306,11 @@ const LabelEditor = function (params = {}) {
         item.label.aria = { selected: isSelected ? "true" : "false" };
     };
 
+    // WHY a shadow and not the outline: the outline is the selection, a selected label can have the keyboard too.
+    const paintItemFocus = function (item, isKeyFocus) {
+        item.label.boxShadow = isKeyFocus ? "0 0 0 2px " + _s.focus.ringColor : "";
+    };
+
     const focusNextItem = function (item, step) {
         const next = items[indexOfItem(item) + step];
         if (next) next.label.elem.focus();
@@ -360,6 +366,8 @@ const LabelEditor = function (params = {}) {
         item.label.on("keydown", function (self, event) {
             onItemKeyDown(item, event);
         });
+        item.label.on("focus", function () { paintItemFocus(item, item.label.elem.matches(":focus-visible")); });
+        item.label.on("blur", function () { paintItemFocus(item, 0); });
     };
 
     const updateEmpty = function () {
@@ -476,6 +484,7 @@ const LabelEditor = function (params = {}) {
         chip.role = "button";
         chip.elem.setAttribute("title", box.texts.applyHint);
         chip.tabIndex = 0;
+        chip.setFocusRing(_s.focus.ringColor);
         chip.clickable = 1;
 
             // LABEL: Name, drawn with the style (preview)
@@ -1107,6 +1116,7 @@ LabelEditor.styles = {
             header: { color: "#232322", dividerColor: "rgba(255, 255, 255, 0.08)", titleColor: "rgba(255, 255, 255, 0.9)", titleSize: 15 },
             list: { color: "#1C1C1B", padding: 24, gap: 12, emptyColor: "rgba(255, 255, 255, 0.4)" },
             selection: { color: "#65A293", hoverColor: "rgba(101, 162, 147, 0.45)" },
+            focus: { ringColor: "#E8E8E6" }, // WHY white: the selection is in the accent
             button: { color: "#3D7A6B", textColor: White(1), hoverColor: "#4A8A7A", round: 6, fontSize: 13, height: 36 },
             secondaryButton: { color: "rgba(255, 255, 255, 0.08)", textColor: "rgba(255, 255, 255, 0.85)", hoverColor: "rgba(255, 255, 255, 0.14)", dangerTextColor: "#E57B6B" },
             panel: { dividerColor: "rgba(255, 255, 255, 0.08)", gap: 18, captionColor: "rgba(255, 255, 255, 0.5)", textColor: "rgba(255, 255, 255, 0.9)", hintColor: "rgba(255, 255, 255, 0.4)" },

@@ -18,7 +18,8 @@ UI COMPONENT TEMPLATE
 
 Keyboard (when the calendar is focused):
 - Arrow keys: move day, PageUp/PageDown: move month, Enter/Space: select, Escape: close.
-- The field the keyboard is on has the edge of style.fieldFocus (inline: the calendar has it). A click leaves none.
+- The field the keyboard is on has the edge of style.fieldFocus (inline: the calendar has it), or a 2 px line in the
+  color of style.focus.ringColor (the minimal packages). A click leaves none.
 
 Started Date: September 2026
 Webpage: https://bug7a.github.io/js-components/
@@ -66,6 +67,9 @@ const DatePickerDefaults = {
         },
         fieldFocus: {
             borderColor: "#141414",
+        },
+        focus: { // The keyboard is on the field (not after a click): a 2 px line. "": only the edge of fieldFocus
+            ringColor: "",
         },
         fieldText: {
             fontSize: 16,
@@ -166,6 +170,7 @@ const DatePicker = function (params = {}) {
     let dayCells = [];
     let monthCells = [];
     const scale = box.scale; // The px of the code below are multiplied by it, like the style.
+    const FOCUS_LINE_WIDTH = 2 * scale; // The line of the keyboard focus, with the edge of the field in it
     const PANEL_GAP = 6 * scale; // px between the field and the panel
     const SCREEN_MARGIN = 8 * scale; // px: the panel stays this far from the edges of the page
     const FIELD_GAP = 8 * scale; // Between the date text and the calendar icon
@@ -227,6 +232,25 @@ const DatePicker = function (params = {}) {
         box.dateText = (box.date) ? DatePicker.format(box.date, box.format, box.language) : "";
     };
 
+    // The line of the keyboard focus inside an object (the field; inline: the calendar) with an edge of edgeWidth px.
+    // WHY fieldFocus with no edge: a page can take the edge away (border: 0), then nothing else shows the focus.
+    const getFocusShadow = function (edgeWidth) {
+        const width = Number(edgeWidth) || 0;
+        const lineColor = _s.focus.ringColor || (width ? "" : _s.fieldFocus.borderColor);
+        return lineColor ? "inset 0 0 0 " + (FOCUS_LINE_WIDTH - width) + "px " + lineColor : "";
+    };
+
+    const getFocusEdgeColor = function () {
+        return _s.focus.ringColor || _s.fieldFocus.borderColor;
+    };
+
+    // inline: there is no field, the calendar shows the keyboard focus (its edge, and the line inside it).
+    const paintPanelFocus = function (isKeyFocus) {
+        box.panel.borderColor = isKeyFocus ? getFocusEdgeColor() : _s.panel.borderColor;
+        const shadows = [isKeyFocus ? getFocusShadow(_s.panel.border) : "", _s.panel.shadow];
+        box.panel.boxShadow = shadows.filter(function (shadow) { return shadow && shadow !== "none"; }).join(", ");
+    };
+
     const updateField = function () {
 
         if (box.inline == 1) return;
@@ -241,9 +265,10 @@ const DatePicker = function (params = {}) {
 
         let borderColor = _s.field.borderColor;
         if (isMouseOver && box.enabled == 1) borderColor = _s.fieldHover.borderColor;
-        if (isKeyFocused && box.enabled == 1) borderColor = _s.fieldFocus.borderColor;
         if (isOpen) borderColor = _s.fieldFocus.borderColor;
+        if (isKeyFocused && box.enabled == 1) borderColor = getFocusEdgeColor();
         box.field.borderColor = borderColor;
+        box.field.boxShadow = (isKeyFocused && box.enabled == 1) ? getFocusShadow(_s.field.border) : "";
 
         box.opacity = (box.enabled == 1) ? 1 : _s.disabled.opacity;
         box.cursor = (box.enabled == 1) ? "pointer" : "default";
@@ -892,11 +917,8 @@ const DatePicker = function (params = {}) {
         // WHY: Component size is "auto". A relative panel makes the container wrap it.
         box.panel.position = "relative";
 
-        // There is no field: the edge of the calendar shows the keyboard focus.
-        box.panel.on("focus", function () {
-            if (box.panel.elem.matches(":focus-visible")) box.panel.borderColor = _s.fieldFocus.borderColor;
-        });
-        box.panel.on("blur", function () { box.panel.borderColor = _s.panel.borderColor; });
+        box.panel.on("focus", function () { paintPanelFocus(box.panel.elem.matches(":focus-visible")); });
+        box.panel.on("blur", function () { paintPanelFocus(0); });
     }
 
     box.panel.on("keydown", onKeyDown);
@@ -1052,6 +1074,7 @@ DatePicker.createMinimalStyle = function (colors) {
             field: { color: "transparent", border: 1, borderColor: colors.edge, round: 4, padding: [10, 0] },
             fieldHover: { borderColor: colors.edgeHover },
             fieldFocus: { borderColor: colors.ink },
+            focus: { ringColor: colors.ink },
             fieldText: { fontSize: 13, textColor: colors.text },
             placeholder: { textColor: colors.faintText },
             icon: { color: colors.softText, svg: DatePicker.MINIMAL_ICON, size: 14 },

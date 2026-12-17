@@ -379,6 +379,8 @@ const RangeSlider = function (params = {}) {
                 return Label({ visible: 0, css: { whiteSpace: "nowrap", left: "50%", transform: "translateX(-50%)", top: "auto", width: "max-content" } });
             });
         knob.on("keydown", function (self, event) { onKnobKeyDown(knob, event); });
+        // WHY: two knobs at one place: the one the keys move was under the other, with its ring.
+        knob.on("focus", function () { if (knob.elem.matches(":focus-visible")) bringToFront(knob); });
         return knob;
     };
 
@@ -544,7 +546,7 @@ RangeSlider.styles = {
         knob: { shadow: "0 1px 3px rgba(0, 0, 0, 0.5)" },
         dragging: { ringOpacity: 0.3 },
         value: { color: "#F2F2F2", textColor: "#232323" },
-        focus: { ringColor: "rgba(111, 198, 205, 0.8)" },
+        focus: { ringColor: "#3D7A6B" }, // WHY dark: the line is on the white knob
     },
 
 };

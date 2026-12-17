@@ -15,6 +15,8 @@ UI COMPONENT TEMPLATE
    height given by the page wins over it.
 - focusBorderColor: the edge while typing, 2 px of this color ("": the edge does not change). It is a
   color, not a motion: also with animated: 0. "light" and "dark" have it. focusBorderWidth: 1 only the edge (minimal).
+- keyFocusColor: a look whose edge does not change while typing (ozden, ozdenDark, original) has a 2 px line in this
+  color when the keyboard (Tab) came to the field. A click on the field does not show it.
 - The vertical place: textOffsetY / clearIconOffsetY / searchIconOffsetY move the text and the icons from the
   middle of the box. ozden / ozdenDark: -2 / -1: center() does not count their 3 px bottom line, and the small letters
   of Open Sans sit low in their line (measured: the text was about 3 px low, the clear icon 1 px; the search icon is
@@ -81,6 +83,7 @@ const SearchInputDefaults = {
     borderBottomStyle: "2px solid rgba(0, 0, 0, 0.06)",
     focusBorderColor: "", // the edge while typing: 2 px of this color ("": it does not change)
     focusBorderWidth: 2, // px of the edge while typing: 2 the edge and a 1 px line inside it, 1 only the edge
+    keyFocusColor: "#3D7A6B", // with no focusBorderColor: a 2 px line when the keyboard (Tab), not a click, came to the field. "": none
     round: 6,
     fontSize: 20,
     textOffsetY: 0, // px: the text up (-) or down (+) from the middle of the box (the ozden packages: -2)
@@ -137,11 +140,13 @@ const SearchInput = function(params = {}) {
     const PULSE_TIME = 150; // ms
     let isHovered = 0;
     let isFocused = 0;
+    let isKeyFocused = 0; // the line of keyFocusColor is shown
     let isClearHovered = 0;
     let wasAnimated = 0;
     let isPulsing = 0;
     let cancelPulse = null;
     let restBorderColor = ""; // focusBorderColor: the edge before typing
+    let restBoxShadow = ""; // keyFocusColor: the shadow before the line
 
     // *** Public variables:
     box.publicVar = "";
@@ -257,7 +262,7 @@ const SearchInput = function(params = {}) {
     };
 
     const getRing = function() {
-        if (isFocused) return "inset 0 0 0 " + FOCUS_RING_WIDTH + "px " + box.focusRingColor;
+        if (isFocused) return "inset 0 0 0 " + FOCUS_RING_WIDTH + "px " + (isKeyFocused ? box.keyFocusColor : box.focusRingColor);
         if (isHovered) return "inset 0 0 0 " + HOVER_RING_WIDTH + "px " + box.hoverRingColor;
         return "inset 0 0 0 0 transparent";
     };
@@ -346,6 +351,17 @@ const SearchInput = function(params = {}) {
         if (isMotionOn()) return;
         const innerLine = box.focusBorderWidth - 1; // (the edge is 1 px of it)
         box.boxShadow = (isFocused && innerLine > 0) ? "inset 0 0 0 " + innerLine + "px " + box.focusBorderColor : "";
+    };
+
+    // THE LINE OF THE KEYBOARD (keyFocusColor), for a look whose edge does not change while typing. WHY not after a click:
+    // there the caret is where the user clicked; after Tab nothing else says which field has the keyboard.
+    const paintKeyFocus = function() {
+        const isShown = (isFocused && !box.focusBorderColor && box.keyFocusColor && SearchInput.isKeyboardUsed) ? 1 : 0;
+        if (isShown === isKeyFocused) return;
+        isKeyFocused = isShown;
+        if (isMotionOn()) return; // (animated: 1 draws it with its own line: getRing())
+        if (isShown) restBoxShadow = box.boxShadow;
+        box.boxShadow = isShown ? "inset 0 0 0 " + FOCUS_RING_WIDTH + "px " + box.keyFocusColor : restBoxShadow;
     };
 
     // The clear icon is shown while there is a text (and the box has room for it)
@@ -502,6 +518,7 @@ const SearchInput = function(params = {}) {
     });
     box.listenTo(box.txtSearch.inputElement, "focus", function() {
         isFocused = 1;
+        paintKeyFocus();
         paintMotion();
         paintFocusEdge();
         refreshTextWidth();
@@ -510,6 +527,7 @@ const SearchInput = function(params = {}) {
     box.listenTo(box.txtSearch.inputElement, "input", pulseSearchIcon);
     box.listenTo(box.txtSearch.inputElement, "blur", function() {
         isFocused = 0;
+        paintKeyFocus();
         paintMotion();
         paintFocusEdge();
         refreshTextWidth();
@@ -521,6 +539,8 @@ const SearchInput = function(params = {}) {
         if (!isFieldPart(event.target)) return;
         box.focus();
     });
+    SearchInput.watchKeyboard();
+
     // WHY: setMotion waits a moment before it starts: the first view does not move.
     applyAnimated();
 
@@ -531,6 +551,17 @@ const SearchInput = function(params = {}) {
 // px: while not typing, a cut text goes this far under the clear icon (its width) or the object at its end, and fades
 // out there.
 SearchInput.TEXT_UNDER_END = 20;
+
+// 1: the last thing the user used is the keyboard, 0: the mouse or a finger.
+// WHY not :focus-visible: for a text field the browser says yes after a click too.
+SearchInput.isKeyboardUsed = 0;
+
+SearchInput.watchKeyboard = function() {
+    if (SearchInput.isWatchingKeyboard) return;
+    SearchInput.isWatchingKeyboard = 1;
+    window.addEventListener("keydown", function() { SearchInput.isKeyboardUsed = 1; }, true);
+    window.addEventListener("pointerdown", function() { SearchInput.isKeyboardUsed = 0; }, true);
+};
 
 // The ::placeholder rule, added to the page once. (It touches only the inputs that have a placeholderColor.)
 SearchInput.addPlaceholderStyle = function() {
@@ -680,6 +711,7 @@ SearchInput.styles = {
         animated: 0, // 1: small hover / focus motions
         hoverRingColor: "rgba(255, 255, 255, 0.08)", // Alpha("#FFFFFF", 0.2), //
         focusRingColor: "rgba(255, 255, 255, 0.18)", // Alpha("#23BCC1", 0.6), //
+        keyFocusColor: "#65A293",
     },
 
 };
@@ -714,7 +746,7 @@ SearchInput.createMinimalStyle = function (colors) {
         borderColor: colors.edge, // WHY edge: the line that shows the field (3:1 at least)
         borderBottomStyle: "1px solid " + colors.edge,
         focusBorderColor: colors.ink,
-        focusBorderWidth: 1, // as the other minimal fields
+        focusBorderWidth: colors.focusEdgeWidth || 1, // as the other minimal fields (2: MinimalAccent)
         round: 14,
         animated: 0,
     };

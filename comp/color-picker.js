@@ -16,6 +16,8 @@ UI COMPONENT TEMPLATE
 Keyboard:
 - Field: Enter, Space or ArrowDown opens the panel.
 - Panel: Arrow keys select the color next to the selected one, Enter or Escape closes.
+- The field the keyboard is on has the edge of style.fieldFocus (inline: the palette has it), or a 2 px line in the
+  color of style.focus.ringColor (the minimal packages). A click leaves none.
 
 USAGE:
 const picker = ColorPicker({
@@ -73,6 +75,9 @@ const ColorPickerDefaults = {
         },
         fieldFocus: {
             borderColor: "#141414",
+        },
+        focus: { // The keyboard is on the field (not after a click): a 2 px line. "": only the edge of fieldFocus
+            ringColor: "",
         },
         fieldText: {
             fontSize: 15,
@@ -138,7 +143,9 @@ const ColorPicker = function (params = {}) {
 
     let isOpen = 0;
     let isMouseOver = 0;
+    let isKeyFocused = 0; // the field has the focus, and it came with the keyboard
     let swatches = []; // Created swatch boxes, in the order of box.colors
+    const FOCUS_LINE_WIDTH = 2; // The line of the keyboard focus, with the edge of the field in it
     const PANEL_SPACE = 6; // Between the field and the panel
     const PAGE_MARGIN = 8; // The panel stays this far from the edges of the page
     const OVERLAY_Z_INDEX = 1000;
@@ -149,6 +156,25 @@ const ColorPicker = function (params = {}) {
     box.value = ColorPicker.normalize(box.selectedColor);
 
     // *** PRIVATE FUNCTIONS:
+
+    // The line of the keyboard focus inside an object (the field; inline: the palette) with an edge of edgeWidth px.
+    // WHY fieldFocus with no edge: a page can take the edge away (border: 0), then nothing else shows the focus.
+    const getFocusShadow = function (edgeWidth) {
+        const width = Number(edgeWidth) || 0;
+        const lineColor = _s.focus.ringColor || (width ? "" : _s.fieldFocus.borderColor);
+        return lineColor ? "inset 0 0 0 " + (FOCUS_LINE_WIDTH - width) + "px " + lineColor : "";
+    };
+
+    const getFocusEdgeColor = function () {
+        return _s.focus.ringColor || _s.fieldFocus.borderColor;
+    };
+
+    // inline: there is no field, the palette shows the keyboard focus (its edge, and the line inside it).
+    const paintPanelFocus = function (isKeyFocus) {
+        box.panel.borderColor = isKeyFocus ? getFocusEdgeColor() : _s.panel.borderColor;
+        const shadows = [isKeyFocus ? getFocusShadow(_s.panel.border) : "", _s.panel.shadow];
+        box.panel.boxShadow = shadows.filter(function (shadow) { return shadow && shadow !== "none"; }).join(", ");
+    };
 
     const updateField = function () {
 
@@ -165,7 +191,9 @@ const ColorPicker = function (params = {}) {
         let borderColor = _s.field.borderColor;
         if (isMouseOver && box.enabled == 1) borderColor = _s.fieldHover.borderColor;
         if (isOpen) borderColor = _s.fieldFocus.borderColor;
+        if (isKeyFocused && box.enabled == 1) borderColor = getFocusEdgeColor();
         box.field.borderColor = borderColor;
+        box.field.boxShadow = (isKeyFocused && box.enabled == 1) ? getFocusShadow(_s.field.border) : "";
 
         box.opacity = (box.enabled == 1) ? 1 : _s.disabled.opacity;
         box.cursor = (box.enabled == 1) ? "pointer" : "default";
@@ -516,6 +544,17 @@ const ColorPicker = function (params = {}) {
             updateField();
         });
 
+        // WHY :focus-visible: the edge is for the keyboard, a click must not leave it.
+        box.on("focus", function () {
+            isKeyFocused = box.elem.matches(":focus-visible") ? 1 : 0;
+            updateField();
+        });
+
+        box.on("blur", function () {
+            isKeyFocused = 0;
+            updateField();
+        });
+
         // (onPageResize / own: the overlay and the panel are on the page, they are removed with the box)
         box.onPageResize(onPageResize);
         box.own(box.overlay);
@@ -525,6 +564,8 @@ const ColorPicker = function (params = {}) {
         box.panel.tabIndex = 0;
         // WHY: Component size is "auto". A relative panel makes the container wrap it.
         box.panel.position = "relative";
+        box.panel.on("focus", function () { paintPanelFocus(box.panel.elem.matches(":focus-visible")); });
+        box.panel.on("blur", function () { paintPanelFocus(0); });
     }
 
     box.panel.on("keydown", onKeyDown);
@@ -620,6 +661,7 @@ ColorPicker.createMinimalStyle = function (colors) {
             field: { color: "transparent", border: 1, borderColor: colors.edge, round: 4, padding: [8, 0], gap: 8 },
             fieldHover: { borderColor: colors.edgeHover },
             fieldFocus: { borderColor: colors.ink },
+            focus: { ringColor: colors.ink },
             fieldText: { fontSize: 13, textColor: colors.text },
             placeholder: { textColor: colors.faintText },
             fieldSwatch: { width: 16, height: 16, round: 3 },

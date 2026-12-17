@@ -77,6 +77,9 @@ const StepperDefaults = {
         boxFocus: {
             borderColor: "#141414",
         },
+        focus: { // The keyboard is on the stepper (not after a click): a 2 px line. "": only the edge of boxFocus
+            ringColor: "",
+        },
         button: {
             width: 36, // horizontal layout (compact: the width of the stacked column)
             color: Black(0.05),
@@ -133,7 +136,9 @@ const Stepper = function (params = {}) {
     let cancelHold = null; // (box.after: stopped by remove())
     let holdCount = 0;
     let isFocused = 0;
+    let isKeyFocused = 0; // the stepper has the focus, and it came with the keyboard
     const PAGE_STEPS = 10; // PageUp / PageDown
+    const FOCUS_LINE_WIDTH = 2; // The line of the keyboard focus (style.focus), the edge of the box in it
     // Hold to repeat: the first repeat waits (a normal click does not repeat), then it gets faster.
     const HOLD_FIRST_DELAY = 400;
     const HOLD_SLOW_DELAY = 400;
@@ -196,8 +201,15 @@ const Stepper = function (params = {}) {
         };
     };
 
+    // The edge of the box, and the line of the keyboard focus: the edge in its color and the rest of it inside.
+    // WHY boxFocus with no edge: a page can take the edge away (border: 0), then nothing else shows the focus.
     const updateBorder = function () {
-        box.borderColor = (isFocused || isEditing) ? _s.boxFocus.borderColor : _s.box.borderColor;
+        const edgeWidth = Number(_s.box.border) || 0;
+        const focusColor = _s.focus.ringColor || (edgeWidth ? "" : _s.boxFocus.borderColor);
+        const ringColor = isKeyFocused ? focusColor : "";
+        const edgeColor = (isFocused || isEditing) ? _s.boxFocus.borderColor : _s.box.borderColor;
+        box.borderColor = ringColor || edgeColor;
+        box.boxShadow = ringColor ? "inset 0 0 0 " + (FOCUS_LINE_WIDTH - edgeWidth) + "px " + ringColor : "";
     };
 
     // Changes the value by "steps" steps. Returns 1 when the value changed.
@@ -604,10 +616,12 @@ const Stepper = function (params = {}) {
     });
     box.on("focus", function () {
         isFocused = 1;
+        isKeyFocused = box.elem.matches(":focus-visible") ? 1 : 0;
         updateBorder();
     });
     box.on("blur", function () {
         isFocused = 0;
+        isKeyFocused = 0;
         updateBorder();
     });
     // WHY: A click on the buttons must not open the edit. It is handled in bindButton with stopPropagation.
@@ -682,6 +696,7 @@ Stepper.styles = {
         height: 50, // WHY: 42 px buttons (50 - 2 x padding)
         style: {
             box: { color: "transparent", border: 0, round: 100, padding: 4 },
+            focus: { ringColor: "#3D7A6B" },
             button: {
                 width: 42,
                 color: "white",
@@ -708,6 +723,7 @@ Stepper.styles = {
         height: 50, // WHY: 42 px buttons (50 - 2 x padding)
         style: {
             box: { color: "transparent", border: 0, round: 100, padding: 4 },
+            focus: { ringColor: "#65A293" },
             button: {
                 width: 42,
                 color: "#232322",
@@ -740,6 +756,7 @@ Stepper.createMinimalStyle = function (colors) {
         style: {
             box: { color: "transparent", border: 1, borderColor: colors.line, round: 4, padding: 0 },
             boxFocus: { borderColor: colors.ink },
+            focus: { ringColor: colors.ink },
             button: { width: 26, color: "transparent", hoverColor: colors.hover, activeColor: colors.active, border: 0, borderColor: "transparent", round: 3, iconColor: colors.text, iconSize: 12, opacity: 1, disabledOpacity: 0.3, fadeDuration: 0 },
             value: { fontSize: 13, textColor: colors.text, fontFamily: "" },
             input: { color: "transparent", textColor: colors.text, round: 0 },

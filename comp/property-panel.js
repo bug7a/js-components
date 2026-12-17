@@ -433,6 +433,17 @@ const PropertyPanel = function (params = {}) {
         obj.top = top;
     };
 
+    // The ring of the keyboard focus on everything inside an object of the panel that Tab stops at (the panel, a popup).
+    // WHY one rule: every kind of item makes its own buttons, and a new one could forget it.
+    const showKeyboardFocus = function (obj) {
+        basic.addCss("property-panel-focus", ".property-panel-focus [tabindex]:focus { outline: none; }" +
+            ".property-panel-focus [tabindex]:focus-visible { outline: 2px solid var(--property-panel-focus); outline-offset: -2px; }" +
+            // WHY outside: a check box is too small for a line inside it, and it is filled with the same color when it is on
+            ".property-panel-focus [role='checkbox']:focus-visible { outline-offset: 1px; }");
+        obj.elem.classList.add("property-panel-focus");
+        obj.elem.style.setProperty("--property-panel-focus", _s.accent.color);
+    };
+
     // anchor: the menu is placed under it. opener: the object that opens it; a click on it again closes the menu.
     const openMenu = function (anchor, opener, options, currentValue, onPick) {
         const isOpenByThisOpener = (menu && menu.opener === opener);
@@ -788,7 +799,7 @@ const PropertyPanel = function (params = {}) {
         });
         field.shrink = 0;
         field.cursor = "pointer";
-        field.css = { boxSizing: "border-box", outline: "none", paddingLeft: (config.icon) ? "0px" : "8px" };
+        field.css = { boxSizing: "border-box", paddingLeft: (config.icon) ? "0px" : "8px" };
         field.tabIndex = 0;
         field.role = "button";
         field.aria = { haspopup: "listbox", label: config.hint || config.label || config.key || "Select" };
@@ -871,7 +882,6 @@ const PropertyPanel = function (params = {}) {
         btn.round = _s.field.round;
         btn.clickable = 1;
         btn.cursor = "pointer";
-        btn.css = { outline: "none" };
         btn.setMotion("background-color 0.12s");
         btn.tabIndex = 0;
         btn.role = "button";
@@ -981,7 +991,6 @@ const PropertyPanel = function (params = {}) {
                     area.tabIndex = 0;
                     area.role = "radio";
                     area.aria = { label: align };
-                    area.css = { outline: "none" };
                     area.elem.title = align;
 
                         // BOX: The square
@@ -1345,6 +1354,7 @@ const PropertyPanel = function (params = {}) {
         menuBox.clipContent = 0; // (the list of groups is at its side)
         menuBox.role = "menu";
         menuBox.aria = { label: menu.value };
+        showKeyboardFocus(menuBox);
         let subMenu = null;
         let rowCopy = null;
 
@@ -2379,6 +2389,7 @@ const PropertyPanel = function (params = {}) {
             obj.clickable = 1;
             obj.role = "dialog";
             obj.aria = { label: hint + " color" };
+            showKeyboardFocus(obj);
 
                 // GROUP: Title and close
                 const pickerTitle = HGroup({ width: contentWidth, height: _g.itemHeight, align: "left center", gap: 4, color: "transparent" });
@@ -2876,7 +2887,6 @@ const PropertyPanel = function (params = {}) {
                     seg.clickable = 1;
                     seg.css = {
                         flexBasis: "0px",
-                        outline: "none",
                         borderRadius: radiusOf(index),
                     };
                     seg.setMotion("background-color 0.12s");
@@ -3199,7 +3209,7 @@ const PropertyPanel = function (params = {}) {
                     if (isPill) lbl.round = _s.field.round;
                     lbl.clickable = 1;
                     lbl.cursor = "pointer";
-                    lbl.css = { padding: "0px 10px", outline: "none" };
+                    lbl.css = { padding: "0px 10px" };
                     lbl.tabIndex = 0;
                     lbl.role = "tab";
                     tabLabels[tab.key] = lbl;
@@ -3510,6 +3520,7 @@ const PropertyPanel = function (params = {}) {
 
     // *** OBJECT VIEW:
 
+    showKeyboardFocus(box);
     box.boxShadow = "inset 1px 0 0 " + _ps.dividerColor;
     box.setMotion("transform " + _ps.motion + " ease");
     box.role = "complementary";

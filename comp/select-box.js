@@ -25,6 +25,8 @@ UI COMPONENT TEMPLATE
 - Clear button in the field (clearable: 1).
 - Keyboard: Enter / Space / ArrowDown opens. ArrowUp / ArrowDown / Home / End move, Enter selects,
   Escape closes, Tab closes. Typing on the closed field opens the search with the typed letter.
+- The keyboard focus on the field (Tab, not a click): the edge of style.fieldFocus, or a 2 px line in the color of
+  style.focus.ringColor (ozden, ozdenDark, the minimal packages).
 - Accessibility: combobox + listbox roles, aria-expanded, aria-selected, aria-activedescendant.
 - onChange is NOT called when the component is created or when the value is set with silent: 1.
 - Big lists: Only the first "maxRenderCount" matches are drawn. (Search shows the others.)
@@ -137,6 +139,9 @@ const SelectBoxDefaults = {
         },
         fieldFocus: {
             borderColor: "#141414",
+        },
+        focus: { // The keyboard is on the field (not after a click): a 2 px line. "": only the edge of fieldFocus
+            ringColor: "",
         },
         fieldText: {
             fontSize: 16,
@@ -323,6 +328,7 @@ const SelectBox = function (params = {}) {
     let isOpen = 0;
     let isMouseOver = 0;
     let isFocused = 0;
+    let isKeyFocused = 0; // the field has the focus, and it came with the keyboard
     let searchText = "";
     let rows = []; // Drawn option rows: [{ row, option }]
     let activeIndex = -1; // Index in rows
@@ -342,6 +348,7 @@ const SelectBox = function (params = {}) {
     const GROUP_PADDING = [8 * scale, 4 * scale]; // The title of a group of options
     const GROUP_LETTER_SPACING = 1 * scale;
     const GROUP_SPACE_TOP = 6 * scale; // Above a group title that is not the first row
+    const FOCUS_LINE_WIDTH = 2 * scale; // The line of the keyboard focus (style.focus), the edge of the field in it
     const SEARCH_GAP = 8 * scale; // The own search box: between its icon and its input
     const SEARCH_INPUT_SPACE = 4 * scale; // The own search box: its input is this much shorter than the box
     const FOOTER_PADDING = [4 * scale, 6 * scale];
@@ -459,6 +466,16 @@ const SelectBox = function (params = {}) {
         return _s.field.borderColor;
     };
 
+    // The edge of the field, and the line of the keyboard focus: the edge in its color and the rest of it inside.
+    // WHY fieldFocus with no edge: a page can take the edge away (border: 0), then nothing else shows the focus.
+    const paintFieldEdge = function () {
+        const edgeWidth = Number(_s.field.border) || 0;
+        const focusColor = _s.focus.ringColor || (edgeWidth ? "" : _s.fieldFocus.borderColor);
+        const ringColor = isKeyFocused ? focusColor : "";
+        box.field.borderColor = ringColor || getFieldBorderColor();
+        box.field.boxShadow = ringColor ? "inset 0 0 0 " + (FOCUS_LINE_WIDTH - edgeWidth) + "px " + ringColor : "";
+    };
+
     // A small SVG picture in a Label that does not shrink in a group.
     const createSvgLabel = function (svg, size) {
         const label = Label({ text: svg, width: size, height: size });
@@ -538,7 +555,7 @@ const SelectBox = function (params = {}) {
 
         box.clearButton.visible = (box.clearable == 1 && selected.length > 0 && box.enabled == 1) ? 1 : 0;
 
-        box.field.borderColor = getFieldBorderColor();
+        paintFieldEdge();
         if (_s.arrow.icon === "chevron") box.arrow.css.transform = (isOpen) ? "rotate(180deg)" : "rotate(0deg)";
 
         box.opacity = (box.enabled == 1) ? 1 : _s.disabled.opacity;
@@ -1514,10 +1531,12 @@ const SelectBox = function (params = {}) {
     box.on("keydown", onKeyDown);
     box.on("focus", function () {
         isFocused = 1;
+        isKeyFocused = box.elem.matches(":focus-visible") ? 1 : 0;
         updateField();
     });
     box.on("blur", function () {
         isFocused = 0;
+        isKeyFocused = 0;
         updateField();
     });
     box.on("mouseover", function () {
@@ -1757,6 +1776,7 @@ SelectBox.styles.ozden = {
         field: { color: "whitesmoke", border: 1, borderColor: "rgba(0, 0, 0, 0.3)", round: 4, padding: [19, 0] },
         fieldHover: { borderColor: "rgba(0, 0, 0, 0.3)" },
         fieldFocus: { borderColor: "rgba(0, 0, 0, 0.3)" },
+        focus: { ringColor: "#3D7A6B" }, // WHY: the edge of this look stays the same while it is open or clicked
         fieldText: { fontSize: 20, textColor: "rgba(0, 0, 0, 0.8)" },
         fieldOption: { iconSize: 0, iconRound: 0, iconMarginLeft: 0, gap: 12, showDescription: 0, emptyIconColor: "" }, // text in the field: your own field with createValueView
         placeholder: { textColor: Black(0.4) },
@@ -1836,6 +1856,7 @@ SelectBox.styles.ozdenDark = {
         field: { color: "#1A1A19", borderColor: White(0.22) },
         fieldHover: { borderColor: White(0.22) },
         fieldFocus: { borderColor: White(0.22) },
+        focus: { ringColor: "#65A293" },
         fieldText: { textColor: White(0.88) },
         placeholder: { textColor: White(0.4) },
         arrow: { color: "white" },
@@ -1874,6 +1895,7 @@ SelectBox.createMinimalStyle = function (colors) {
             field: { color: "transparent", border: 1, borderColor: colors.edge, round: 4, padding: [10, 0] }, // WHY edge: 3:1 at least (a control)
             fieldHover: { borderColor: colors.edgeHover },
             fieldFocus: { borderColor: colors.ink },
+            focus: { ringColor: colors.ink },
             fieldText: { fontSize: 13, textColor: colors.text },
             placeholder: { textColor: colors.faintText },
             arrow: { color: colors.softText, icon: "chevron", size: 14, opacity: 1, marginRight: 0 },

@@ -304,6 +304,7 @@ const JsonEditor = function (params = {}) {
     let headInner = null;
     let scroller = null;
     let content = null;
+    let focusLine = null;
     let activeRing = null;
     let dropLine = null;
     let editorBox = null;
@@ -2085,6 +2086,8 @@ const JsonEditor = function (params = {}) {
                 content.clickable = 1;
                 content.tabIndex = 0;
                 content.css = { outline: "none" };
+                content.on("focus", function () { focusLine.visible = content.elem.matches(":focus-visible") ? 1 : 0; });
+                content.on("blur", function () { focusLine.visible = 0; });
 
                     // BOX: The ring of the active cell, the line of a dragged row, the field of a cell
                     activeRing = Box(0, 0, 0, 0, { color: "transparent", visible: 0 });
@@ -2111,6 +2114,11 @@ const JsonEditor = function (params = {}) {
                 colorInput.tabIndex = -1;
                 content.elem.appendChild(colorInput);
             endBox();
+
+            // BOX: The line of the keyboard focus. WHY over the rows: they cover the edge of the box that scrolls.
+            focusLine = Box(0, HEAD, "100%", "calc(100% - " + HEAD + "px)", { color: "transparent", visible: 0 });
+            focusLine.boxShadow = "inset 0 0 0 2px " + C.focus;
+            focusLine.zIndex = 5;
 
             // BOX: The JSON text (over the table)
             jsonBox = startBox(0, 0, "100%", "100%", { color: C.ground, visible: 0 });

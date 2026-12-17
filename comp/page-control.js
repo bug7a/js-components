@@ -115,8 +115,9 @@ const PageControlDefaults = {
             shadow: "0 2px 8px rgba(0, 0, 0, 0.15)",
             disabledOpacity: 0.3,
         },
-        focus: {
-            outlineColor: Black(0),
+        focus: { // The keyboard is on the pages: a 2 px line at the edge and another one inside it
+            outlineColor: "#141414",
+            innerColor: "#FFFFFF", // WHY two: a page can have any color, one of them is always seen on it
         },
         disabled: {
             opacity: 0.5,
@@ -814,6 +815,11 @@ const PageControl = function (params = {}) {
         });
     }
 
+    // BOX: The line of the keyboard focus. WHY over the pages: the edge of the box itself is under them.
+    box.focusLine = Box(0, 0, "100%", "100%", { color: "transparent", round: _bs.round, visible: 0 });
+    box.focusLine.boxShadow = "inset 0 0 0 2px " + _s.focus.outlineColor + ", inset 0 0 0 4px " + _s.focus.innerColor;
+    box.focusLine.zIndex = CONTROLS_Z_INDEX;
+
     // *** OBJECT INIT CODE:
 
     box.on("pointerdown", onPointerDown);
@@ -824,12 +830,8 @@ const PageControl = function (params = {}) {
     box.on("mouseenter", function () { isHover = 1; });
     box.on("mouseleave", function () { isHover = 0; });
     // WHY :focus-visible: the ring is for the keyboard (a click focused the box and showed it too)
-    box.on("focus", function () {
-        box.boxShadow = box.elem.matches(":focus-visible") ? "inset 0 0 0 2px " + _s.focus.outlineColor : "none";
-    });
-    box.on("blur", function () {
-        box.boxShadow = "none";
-    });
+    box.on("focus", function () { box.focusLine.visible = box.elem.matches(":focus-visible") ? 1 : 0; });
+    box.on("blur", function () { box.focusLine.visible = 0; });
     box.listenTo(box.elem, "click", onClickCapture, true); // WHY: After a swipe, the click must not reach the page content.
 
     (startPages || []).forEach(function (key) { box.addPage(key); });
