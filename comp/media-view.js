@@ -113,15 +113,18 @@ const MediaView = function (params = {}) {
             box.volume = range("20%", box.volumeText, 1, 1, value => { media.volume = value; });
             const speeds = [1, 1.25, 1.5, 2, .5, .75];
             box.speed = control(box.speedText, "1×", () => {
-                media.playbackRate = speeds[(speeds.indexOf(media.playbackRate) + 1) % speeds.length];
-                box.speed.plainText = media.playbackRate + "×";
+                const rate = speeds[(speeds.indexOf(media.playbackRate) + 1) % speeds.length];
+                // WHY the default rate too: load() of the next file sets playbackRate back to it
+                media.defaultPlaybackRate = rate;
+                media.playbackRate = rate;
+                box.speed.plainText = rate + "×";
             });
             box.speed.width = 46;
+            // WHY no fail() when full screen is refused (an iframe without allow="fullscreen"): the video still plays
             if (!audio) control(box.fullscreenText, "⛶", () => {
                 if (document.fullscreenElement) document.exitFullscreen();
-                else if (box.elem.requestFullscreen) box.elem.requestFullscreen().catch(fail);
+                else if (box.elem.requestFullscreen) box.elem.requestFullscreen().catch(function () {});
                 else if (media.webkitEnterFullscreen) media.webkitEnterFullscreen();
-                else fail();
             });
         endGroup();
     endGroup();
@@ -137,6 +140,10 @@ const MediaView = function (params = {}) {
     box.listenTo(media, "error", fail);
     box.on("keydown", (self, event) => {
         if (event.target.tagName === "INPUT") return;
+        if (event.key === " " && event.repeat) {
+            event.preventDefault(); // (a held Space plays or pauses once)
+            return;
+        }
         if (event.key === " ") togglePlay();
         else if (["ArrowLeft", "ArrowRight"].includes(event.key) && Number.isFinite(media.duration)) {
             const step = event.key === "ArrowLeft" ? -5 : 5;
@@ -174,7 +181,10 @@ const MediaView = function (params = {}) {
 
 MediaView.styles = {
     light: MediaViewDefaults.style,
-    dark: { box: { color: "#232423" }, ink: "#EDEDEB", text: White(.88), soft: White(.6), line: White(.18), danger: "#FF9F93" },
+    dark: {
+        box: { color: "#232423" }, ink: "#EDEDEB", text: White(.88), soft: White(.6), line: White(.18),
+        focus: "#7FB6DE", danger: "#FF9F93",
+    },
 };
 
 

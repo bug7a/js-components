@@ -1251,12 +1251,29 @@ test("Splitter: setTheme changes the line, and the sizes and a style of the page
     split.remove();
 });
 
-test("MediaView: sources release on removal and empty controls are safe", async function () {
-    const player = MediaView({ width: 360, height: 210, styleName: "minimalDark" });
+test("MediaView: the source is released at remove; the speed stays with the next file; a refused full screen is no error", async function () {
+    // A WAV of no samples: its address is what is tested, not its sound
+    const SOUND = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+    const player = MediaView({ width: 360, height: 210, styleName: "minimalDark", mediaFile: SOUND });
     const video = player.media;
     check("MediaView: a video has controls", video.tagName === "VIDEO" && player.seek.type === "range");
+    const hadSource = video.hasAttribute("src");
+    player.speed.elem.click();
+    player.setMediaFile(SOUND);
+    const speedShown = player.speed.elem.textContent;
+    check("MediaView: the speed chosen stays with the next file, and its button says it",
+        video.playbackRate === 1.25 && speedShown === "1.25×", video.playbackRate + " " + speedShown);
     player.remove();
-    check("MediaView: the source is released", video.paused && !video.hasAttribute("src"));
+    check("MediaView: the source is released", hadSource && video.paused && !video.hasAttribute("src"), String(hadSource));
+    let errors = 0;
+    const empty = MediaView({ width: 360, height: 210, onError: function () { errors++; } });
+    const fullScreen = empty.elem.querySelector('[aria-label="Full screen"]');
+    // WHY a refusal of our own: the headless browser may allow it, an iframe without allow="fullscreen" refuses it
+    empty.elem.requestFullscreen = function () { return Promise.reject(new TypeError("Permissions check failed")); };
+    fullScreen.click();
+    await wait(20);
+    check("MediaView: a refused full screen shows no error", errors === 0 && empty.message.elem.textContent !== empty.errorText, String(errors));
+    empty.remove();
     const audio = MediaView({ audio: 1, styleName: "minimal" });
     check("MediaView: audio", audio.media.tagName === "AUDIO");
     audio.remove();

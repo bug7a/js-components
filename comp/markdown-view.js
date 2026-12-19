@@ -1050,7 +1050,9 @@ MarkdownView.createMinimalStyle = function (c) {
         ...(c.dark ? MarkdownView.styles.dark : {}), box: { color: c.ground },
         text: { textColor: c.text, strongColor: c.ink, softColor: c.soft, fontSize: 14 },
         heading: { textColor: c.ink, lineColor: c.line, fontSizes: [23, 19, 17, 15, 14, 13] },
-        link: { color: c.ink, lineColor: c.soft }, check: { onColor: c.ink, markColor: c.ground },
+        link: { color: c.ink, lineColor: c.soft },
+        // color: the box of a task not done yet, the one of light / dark (a part of check given here replaces all of it)
+        check: { color: c.dark ? White(0.35) : Black(0.3), onColor: c.ink, markColor: c.ground },
         codeStyleName: c.packageName, focus: { ringColor: c.focus },
         scrollBar: { bar_color: c.scrollBar, bar_mouseOverColor: c.scrollBar, bar_width: 3, bar_mouseOverWidth: 10,
             bar_wideHitArea: 1, showGrip: 1, bar_gripColor: c.ground, showDots: 0, neverHide: 1 },

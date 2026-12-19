@@ -3326,9 +3326,26 @@ test("DataTable: sortRows: 0 shows the arrow of a sort and calls onSort, and the
         result === "Cem,Ann,Bob ; name asc 1 ; Cem,Ann,Bob,Ada ; Ann,Bob,Cem", result); // (the old code: Ann,Bob,Cem)
 });
 
-test("MarkdownView: minimal packages follow the page accent", async function () {
-    const name = MinimalAccent.addPackages("fileViews", "#397894").dark;
+test("MinimalAccent: the file views (LeftMenu, Breadcrumbs, MarkdownView, JsonView, ImageView, MediaView) take the color of the page", async function () {
+    const ACCENT = "#397894";
+    const names = MinimalAccent.addPackages("fileViews", ACCENT);
+    const faults = [];
     for (const view of [LeftMenu, Breadcrumbs, MarkdownView, JsonView, ImageView, MediaView]) {
-        check("Minimal view " + view.name, !!view.styles[name] && !!view.styles.minimal && !!view.styles.minimalDark);
+        const accented = JSON.stringify(view.styles[names.light] || {}).toLowerCase();
+        const minimal = JSON.stringify(view.styles.minimal || {}).toLowerCase();
+        if (!accented.includes(ACCENT.toLowerCase()) || minimal.includes(ACCENT.toLowerCase())) faults.push(view.name);
+        if (!view.styles[names.dark]) faults.push(view.name + " (no dark package)");
+        const made = view({ styleName: names.dark, width: 200, height: 120 });
+        made.remove();
     }
+    check("MinimalAccent: every file view has the accent in its light package, minimal stays, the dark package is made", faults.length === 0, faults.join(", "));
+});
+
+test("MarkdownView: in minimalDark the box of a task not done yet is light (it reads on the dark ground)", async function () {
+    const view = MarkdownView({ styleName: "minimalDark", width: 300, height: 120, markdownText: "- [ ] Water the lavender" });
+    const color = getComputedStyle(view.elem).getPropertyValue("--markdown-view-check").trim();
+    const channels = (color.match(/\d+(\.\d+)?/g) || []).map(Number);
+    const isLight = channels.length >= 3 && channels[0] > 200 && channels[1] > 200 && channels[2] > 200;
+    check("MarkdownView: the box of an open task is light in minimalDark", isLight, color);
+    view.remove();
 });
