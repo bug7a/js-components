@@ -21,7 +21,8 @@
         // take (TextField, SearchInput, ItemList, Toggle, ProgressBar, SliderField): its tokens are kept, the
         // others come to them. TOKENS, SIZE, ROUND, TYPE and SHADOW are the rules; a value of a component is one of them,
         // so a rule changed here changes every component. SmartButton and Dialog are the exception: they are drawn in
-        // their ozden packages as they are (the look used for buttons and dialogs), so the rules do not reach them.
+        // their ozden packages (the look used for buttons and dialogs), so the rules do not reach them; only the main action
+        // takes the accent of the page.
         // Plain basic.js objects (no component here); under the mouse, pressed and the keyboard focus are still frames.
         // http://127.0.0.1:5505/_basic-designer/index.htm?page=_designs/light-kit-harmony.htm
 
@@ -47,7 +48,8 @@
             titleText: Black(0.65), // a small bold title over a control
             textSoft: Black(0.55), // a description, an icon
             textFaint: Black(0.38), // a placeholder
-            accent: "#3D7A6B", // the one color: on, selected, the focus
+            accent: "#3D7A6B", // the one color: on, selected, the main action, the focus
+            accentHover: "#356C5E", // the main action under the mouse (white text on it: 6.1:1)
             accentPress: "#2E5F53", // a text on accentSoft
             accentSoft: "#E4EFEB", // a selected row
             onAccent: "#FFFFFF",
@@ -82,11 +84,13 @@
 
         // *** THE COMPONENTS (their values are the rules above; SmartButton and Dialog: copies of their ozden packages)
 
-        // SmartButton.styles.ozden (the default template) with the tones cyan (the main action) and orange (a delete);
-        // the quiet one (Cancel) is ozden3, a faint edge and no line at its bottom (the secondary button of Dialog)
+        // SmartButton.styles.ozden (the default template) with the tone orange (a delete); the quiet one (Cancel) is
+        // ozden3, a faint edge and no line at its bottom (the secondary button of Dialog). The main action is the accent of
+        // the page in place of the tone cyan: a filled thing of the page is that green (Toggle, CheckBox, Slider...), a
+        // cyan beside it is a second accent. WHY a white text and icon: the dark text of the tones is 3.4:1 on it, white 5:1
         const OZDEN_BOTTOM_LINE = "inset 0 -2px 0 rgba(0, 0, 0, 0.25)";
         const BUTTON = {
-            note: 'styleName "ozden" · gray, a dark edge and a line at its bottom; the main action cyan, a delete orange',
+            note: 'styleName "ozden" · gray, a dark edge and a line at its bottom; the main action in the accent of the page, a delete orange',
             height: 44,
             round: 4,
             padding: 16,
@@ -98,13 +102,13 @@
             tones: {
                 neutral: { color: "#E3E3E3", hoverColor: "#D9D9D9", pressColor: "#D9D9D9", borderColor: Black(0.35), hoverBorderColor: Black(0.35), bottomLine: OZDEN_BOTTOM_LINE, textColor: Black(0.7), iconColor: "#000000", iconOpacity: 0.8, focusOffset: -2 },
                 quiet: { color: "#E3E3E3", hoverColor: "#D9D9D9", pressColor: "#D9D9D9", borderColor: Black(0.1), hoverBorderColor: Black(0.1), bottomLine: "none", textColor: Black(0.7), iconColor: "#000000", iconOpacity: 0.8, focusOffset: -2 },
-                main: { color: "#5BBAC1", hoverColor: "#50AEB5", pressColor: "#50AEB5", borderColor: Black(0.35), hoverBorderColor: Black(0.35), bottomLine: OZDEN_BOTTOM_LINE, textColor: Black(0.75), iconColor: "#000000", iconOpacity: 0.8, focusOffset: -2 },
+                main: { color: TOKENS.accent, hoverColor: TOKENS.accentHover, pressColor: TOKENS.accentHover, borderColor: Black(0.35), hoverBorderColor: Black(0.35), bottomLine: OZDEN_BOTTOM_LINE, textColor: TOKENS.onAccent, iconColor: TOKENS.onAccent, iconOpacity: 0.8, focusOffset: -2 },
                 danger: { color: "#DE815B", hoverColor: "#D4724B", pressColor: "#D4724B", borderColor: Black(0.35), hoverBorderColor: Black(0.35), bottomLine: OZDEN_BOTTOM_LINE, textColor: Black(0.75), iconColor: "#000000", iconOpacity: 0.8, focusOffset: -2 },
             },
             // a flat light gray button: no line at its bottom (drawButton), a faint edge, a faint text and icon
             disabled: { color: "#EBEBEA", borderColor: Black(0.1), textColor: Black(0.3), iconOpacity: 0.25, opacity: 1 },
             press: { scale: 0.94, brightness: 0.92 },
-            focusColor: "#141414", // the first ring color of SmartButton that is well seen on these buttons and on white
+            focusColor: "#141414", // the first ring color of SmartButton that is well seen on these buttons and on white (on the accent: 3.7:1)
             waiting: { contentOpacity: 0.18, clockSize: 30, clockLineColor: "#141414", clockHandColor: "indianred" },
         };
 
@@ -1425,7 +1429,7 @@
 
         // *** THE RULES AND WHAT THEY CHANGED (only in this draft)
 
-        const COLOR_NAMES = ["surface", "soft", "softer", "track", "line", "lineStrong", "markLine", "text", "titleText", "textSoft", "textFaint", "accent", "accentPress", "accentSoft", "danger", "warning", "success", "info", "ink"];
+        const COLOR_NAMES = ["surface", "soft", "softer", "track", "line", "lineStrong", "markLine", "text", "titleText", "textSoft", "textFaint", "accent", "accentHover", "accentPress", "accentSoft", "danger", "warning", "success", "info", "ink"];
         const HEIGHT_SAMPLES = [
             { size: SIZE.control, text: "44 · a control" },
             { size: SIZE.row, text: "36 · a row, a day" },
@@ -1443,7 +1447,7 @@
             { size: TYPE.tiny, text: "11 · a number", fontFamily: FONT.bold },
         ];
         const CHANGES = [
-            { rule: "SmartButton, Dialog", today: 'styleName "light": SmartButton ozden2 (no line at its bottom), Dialog ozden with those buttons', here: "Their ozden packages, the look used for them; the rules of this page do not reach them: a gray button with a line at its bottom, cyan for the main action, orange for a delete, a 20 px text, corners of 4, a dark ring; the dialog with its 2 px dark edge and 40 px buttons on a gray band" },
+            { rule: "SmartButton, Dialog", today: 'styleName "light": SmartButton ozden2 (no line at its bottom), Dialog ozden with those buttons', here: "Their ozden packages, the look used for them; the rules of this page do not reach them: a gray button with a line at its bottom, orange for a delete, the main action in the accent with a white text (not cyan), a 20 px text, corners of 4, a dark ring; the dialog with its 2 px dark edge and 40 px buttons on a gray band" },
             { rule: "The accent: on, selected, focus", today: "Five colors: green (TextField, Toggle...), black (SelectBox, Tabs, CheckBox...), turquoise (SmartButton, Slider), blue (the text buttons of DatePicker), yellow (the row of DataTable)", here: "One: the green the kit already took. Filled when it is on, its tint for a selected row" },
             { rule: "Text sizes", today: "Eight: 11, 12, 13, 14, 15, 16, 17, 20", here: "Four: 11, 13, 15, 18" },
             { rule: "Corners", today: "Six: 4, 5, 6, 8, 10, 50", here: "Three: 12 a surface, 8 a control, 6 what is in them" },
