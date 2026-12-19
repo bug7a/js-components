@@ -15,7 +15,7 @@ UI COMPONENT
 - A text of JSON: setJsonText(). A text that is not JSON shows its error, it does not stop the page.
 - Keyboard: the keys of TreeView: the arrows, Home, End, a letter jumps to a key.
 - height: a number or "100%": its rows scroll inside it. "auto": it grows with its rows.
-- Style packages: "light" (default), "dark". Select with styleName (JsonView.styles), or later with setTheme().
+- Style packages: "light" (default), "dark", "minimal", "minimalDark". Select with styleName (JsonView.styles), or later with setTheme().
 
 USAGE:
 const view = JsonView({
@@ -301,7 +301,7 @@ const JsonView = function (params = {}) {
                 emptyText: box.emptyText,
                 useScrollBar: box.useScrollBar,
                 ariaLabel: box.ariaLabel,
-                styleName: "light",
+                styleName: _s.treeStyleName || "light",
                 style: _s.tree,
                 onSelect: onTreeSelect,
                 onToggle: onToggle,
@@ -595,3 +595,23 @@ JsonView.styles = {
     },
 
 };
+
+JsonView.createMinimalStyle = function (c) {
+    return {
+        ...(c.dark ? JsonView.styles.dark : {}), box: { color: c.ground },
+        treeStyleName: c.packageName, menuStyleName: c.packageName, error: { textColor: c.danger },
+        tree: { row: { textColor: c.text, height: 28 }, rowHover: { color: c.hover },
+            rowSelected: { color: c.hover, textColor: c.ink }, arrow: { color: c.soft },
+            empty: { textColor: c.soft }, rowFocus: { outlineColor: c.focus } },
+    };
+};
+JsonView.MINIMAL_COLORS = {
+    ground: "#FFFFFF", ink: "#1F1F1F", text: Black(.85), soft: Black(.55), line: Black(.2), hover: Black(.06),
+    focus: "#3D8BD9", danger: "#C24A36", scrollBar: "#373836", packageName: "minimal", dark: false,
+};
+JsonView.MINIMAL_DARK_COLORS = {
+    ground: "#1A1A19", ink: "#EDEDEB", text: White(.88), soft: White(.55), line: White(.18), hover: White(.08),
+    focus: "#7FB6DE", danger: "#FF9F93", scrollBar: "#CFCFCD", packageName: "minimalDark", dark: true,
+};
+JsonView.styles.minimal = JsonView.createMinimalStyle(JsonView.MINIMAL_COLORS);
+JsonView.styles.minimalDark = JsonView.createMinimalStyle(JsonView.MINIMAL_DARK_COLORS);

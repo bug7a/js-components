@@ -478,3 +478,14 @@ test("Tabs: every package has a ring for the keyboard focus that is seen (not tr
     });
     check("Tabs: every package has a ring for the keyboard focus that is seen (not transparent), gone at blur", faults.length === 0, faults.join(" | "));
 });
+
+test("LeftMenu: a pinned menu stays open and reports a path only inside its box", async function () {
+    let name = "";
+    const menu = LeftMenu({ styleName: "minimal", pinned: 1, expandedWidth: 178, onDrop: (self, paths) => { name = paths[0]; } });
+    menu.collapse();
+    const rect = menu.elem.getBoundingClientRect();
+    menu.dropPaths(["in"], rect.left + 5, rect.top + 5);
+    menu.dropPaths(["out"], rect.right + 5, rect.top + 5);
+    check("LeftMenu: pinned drop target", menu.width === 178 && menu.state === "expanded" && name === "in");
+    menu.remove();
+});

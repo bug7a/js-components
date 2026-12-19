@@ -7,7 +7,8 @@ CodeEditor - v26.12
 UI COMPONENT
 - A text editor for code: line numbers, colors by language, the line of the cursor. A long line does not wrap: the
   view scrolls sideways.
-- Languages: "python", "javascript", "go", "ruby", "json", "html", "css", "sql", "bash", "text". CodeEditor.languages
+- Languages: "python", "javascript", "go", "ruby", "json", "html", "css", "sql", "bash", "text",
+  "typescript", "rust", "markdown", "yaml", "toml", "xml", "c", "cpp", "java" and "php". CodeEditor.languages
   takes your own.
 - The typing is the <textarea> of the browser: selection, copy, paste, undo and the input of every language work as
   they do everywhere. The colors are drawn behind it, only for the lines that are seen, so a file of 100000 lines stays
@@ -1797,6 +1798,42 @@ CodeEditor.languages = {
     },
 
 };
+
+// Keep every original character so the colored layer aligns with the editor.
+CodeEditor.languages.typescript = {
+    ...CodeEditor.languages.javascript,
+    keywords: CodeEditor.languages.javascript.keywords.concat("interface type enum namespace declare implements public private abstract keyof readonly as satisfies".split(" ")),
+    builtins: CodeEditor.languages.javascript.builtins.concat("any string number boolean void never unknown".split(" ")),
+};
+CodeEditor.languages.xml = { tokenize: CodeEditor.tokenizeHtml };
+CodeEditor.languages.markdown = {
+    tokenize: function (line, state) {
+        if (/^\s*(```|~~~)/.test(line)) return { parts: [["keyword", line]], state: state ? null : "code" };
+        if (state) return { parts: [["string", line]], state };
+        const marker = /^(\s*(?:#{1,6}|>|[-+*]|\d+\.)\s+)(.*)$/.exec(line);
+        if (marker) return { parts: [["keyword", marker[1]], ["builtin", marker[2]]], state: null };
+        const tokens = line.split(/(`[^`]*`|\*\*[^*]+\*\*)/g);
+        return { parts: tokens.map((word, i) => [i % 2 ? "string" : "", word]), state: null };
+    },
+};
+CodeEditor.languages.yaml = {
+    lineComment: "#", strings: ['"', "'"], keywords: ["true", "false", "null", "yes", "no"], propertyWords: 1, indentAfter: ":",
+};
+CodeEditor.languages.toml = {
+    lineComment: "#", strings: ['"""', '"', "'"], multiLineStrings: ['"""'], keywords: ["true", "false"],
+};
+CodeEditor.braceLanguage = function (words) {
+    return {
+        lineComment: "//", blockComment: ["/*", "*/"], strings: ['"', "'"], callWords: 1, indentAfter: "{[(",
+        keywords: "if else while for return break continue true false static const ".concat(words).split(" "),
+    };
+};
+CodeEditor.languages.rust = CodeEditor.braceLanguage("as async await crate dyn enum extern fn impl in let loop match mod move mut pub ref self struct super trait type unsafe use where");
+CodeEditor.languages.c = CodeEditor.braceLanguage("auto case char default do double enum float goto int long register short signed sizeof struct switch typedef union unsigned void volatile");
+CodeEditor.languages.cpp = CodeEditor.braceLanguage(CodeEditor.languages.c.keywords.join(" ") + " bool class constexpr delete namespace new nullptr private protected public template this throw try catch using virtual");
+CodeEditor.languages.java = CodeEditor.braceLanguage("abstract boolean byte case catch char class default do double enum extends final float implements import instanceof int interface long new null package private protected public short super switch this throw throws try void");
+CodeEditor.languages.php = CodeEditor.braceLanguage("array as case catch class default do echo elseif extends foreach function include namespace new null private protected public require switch throw try use var");
+CodeEditor.languages.php.variables = "$";
 
 // *** STYLE PACKAGES:
 // USAGE: CodeEditor({ styleName: "dark" })

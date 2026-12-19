@@ -6,6 +6,7 @@ Breadcrumbs - v26.09
 
 UI COMPONENT TEMPLATE
 - Shows the location of the current page in a hierarchy. (Ex: Home / Products / Laptops)
+- Style packages: light, dark, minimal and minimalDark.
 - The last item is the current page: not clickable, bold, aria-current="page".
 - Separator: "chevron" (drawn with code) or any text. (Ex: "/", "›", "•")
 - Collapse: With maxItems, the middle items are shown as "…". Click it to expand.
@@ -45,6 +46,7 @@ const BreadcrumbsDefaults = {
     ariaLabel: "Breadcrumb",
     onClick: function (self, item, index) { }, // return false: Do not go to item.url
     onChange: function (self) { }, // When items change with code or trimOnClick.
+    styleName: "light",
     style: {
         layout: {
             gap: 4,
@@ -85,6 +87,7 @@ const BreadcrumbsDefaults = {
 const Breadcrumbs = function (params = {}) {
 
     // Merge params:
+    basic.applyStylePackage(params, Breadcrumbs.styles, BreadcrumbsDefaults);
     mergeIntoIfMissing(params, BreadcrumbsDefaults);
 
     // Edit params, if needed:
@@ -522,3 +525,23 @@ Breadcrumbs.fromPath = function (path, rootText = "Home", divider = "/") {
 };
 // USAGE: Breadcrumbs.fromPath("/docs/2026/report.pdf")
 // -> [{ text: "Home", key: "/" }, { text: "docs", key: "/docs" }, { text: "2026", key: "/docs/2026" }, { text: "report.pdf", key: "/docs/2026/report.pdf" }]
+
+Breadcrumbs.styles = { light: BreadcrumbsDefaults.style, dark: { item: { textColor: White(.65) }, itemHover: { textColor: White(.9), color: White(.08) }, current: { textColor: White(.9) }, separator: { textColor: White(.5) } } };
+
+Breadcrumbs.createMinimalStyle = function (c) {
+    return {
+        layout: { gap: 2 }, item: { fontSize: 13, padding: [4, 4], textColor: c.soft },
+        itemHover: { textColor: c.ink, color: c.hover }, current: { textColor: c.text },
+        separator: { textColor: c.soft, size: 5 }, focus: { color: c.focus },
+    };
+};
+Breadcrumbs.MINIMAL_COLORS = {
+    ground: "#FFFFFF", ink: "#1F1F1F", text: Black(.85), soft: Black(.55), line: Black(.2), hover: Black(.06),
+    focus: "#3D8BD9", danger: "#C24A36", scrollBar: "#373836", packageName: "minimal", dark: false,
+};
+Breadcrumbs.MINIMAL_DARK_COLORS = {
+    ground: "#1A1A19", ink: "#EDEDEB", text: White(.88), soft: White(.55), line: White(.18), hover: White(.08),
+    focus: "#7FB6DE", danger: "#FF9F93", scrollBar: "#CFCFCD", packageName: "minimalDark", dark: true,
+};
+Breadcrumbs.styles.minimal = Breadcrumbs.createMinimalStyle(Breadcrumbs.MINIMAL_COLORS);
+Breadcrumbs.styles.minimalDark = Breadcrumbs.createMinimalStyle(Breadcrumbs.MINIMAL_DARK_COLORS);

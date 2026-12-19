@@ -1250,3 +1250,14 @@ test("Splitter: setTheme changes the line, and the sizes and a style of the page
     check("Splitter: setTheme changes the line, and the sizes and a style of the page stay", changed && pageStyleStays && lineColor() === atFirst, [changed, pageStyleStays, lineColor()].join(" "));
     split.remove();
 });
+
+test("MediaView: sources release on removal and empty controls are safe", async function () {
+    const player = MediaView({ width: 360, height: 210, styleName: "minimalDark" });
+    const video = player.media;
+    check("MediaView: a video has controls", video.tagName === "VIDEO" && player.seek.type === "range");
+    player.remove();
+    check("MediaView: the source is released", video.paused && !video.hasAttribute("src"));
+    const audio = MediaView({ audio: 1, styleName: "minimal" });
+    check("MediaView: audio", audio.media.tagName === "AUDIO");
+    audio.remove();
+});

@@ -15,7 +15,7 @@ UI COMPONENT
 - A plot that is drawn again does not blink: setImage() keeps the old picture until the new one is ready, and a new
   picture of the same size keeps the zoom and the place. (A picture of another size opens fitted.)
 - The pixels stay sharp from 300% up (pixelatedZoom), to look at a picture pixel by pixel.
-- Style packages: "light" (default), "dark". Select with styleName (ImageView.styles), or later with setTheme().
+- Style packages: "light" (default), "dark", "minimal", "minimalDark". Select with styleName (ImageView.styles), or later with setTheme().
 
 USAGE:
 const view = ImageView({ width: 600, height: 400, imageFile: "photo.jpg", altText: "A cat" });
@@ -596,3 +596,22 @@ ImageView.styles = {
     },
 
 };
+
+ImageView.createMinimalStyle = function (c) {
+    return {
+        box: { color: c.ground, round: 0, border: 0 },
+        toolbar: { color: c.ground, borderColor: c.line, shadow: "none", round: 4, padding: 1 },
+        toolButton: { textColor: c.ink, hoverColor: c.hover, size: 28, round: 4 },
+        empty: { textColor: c.soft, lineColor: c.line }, error: { textColor: c.danger }, focus: { ringColor: c.focus },
+    };
+};
+ImageView.MINIMAL_COLORS = {
+    ground: "#FFFFFF", ink: "#1F1F1F", text: Black(.85), soft: Black(.55), line: Black(.2), hover: Black(.06),
+    focus: "#3D8BD9", danger: "#C24A36", scrollBar: "#373836", packageName: "minimal", dark: false,
+};
+ImageView.MINIMAL_DARK_COLORS = {
+    ground: "#1A1A19", ink: "#EDEDEB", text: White(.88), soft: White(.55), line: White(.18), hover: White(.08),
+    focus: "#7FB6DE", danger: "#FF9F93", scrollBar: "#CFCFCD", packageName: "minimalDark", dark: true,
+};
+ImageView.styles.minimal = ImageView.createMinimalStyle(ImageView.MINIMAL_COLORS);
+ImageView.styles.minimalDark = ImageView.createMinimalStyle(ImageView.MINIMAL_DARK_COLORS);

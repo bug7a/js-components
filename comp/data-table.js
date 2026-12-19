@@ -22,6 +22,7 @@ inside a text: comp/tiny-table.js (TinyTable).
   selected (canSelect: 0), Left / Right without canSelectCell.
 - multiple: 1, more rows: Shift + a click or an arrow selects the rows between, Cmd / Ctrl + a click adds a row or takes
   it away, Cmd / Ctrl + A selects them all (selectAll()). getSelectedIds(): the selected rows in their order.
+  selectIds(ids, silent): restore a selection from those ids, skipping filtered and missing rows.
 - canSelectCell: 1, a cell of the selected row is selected too (a ring): a click, Left / Right, Tab and Shift + Tab
   (Tab goes on to the next row). selectCell(id, key), box.selectedColumn.
 - Cmd / Ctrl + C copies the selected rows as TSV: a tab between the values, a line for each row (they paste into a
@@ -1387,6 +1388,19 @@ const DataTable = function (params = {}) {
         return 1;
     };
     // USAGE: table.selectCell(5, "city")
+
+    box.selectIds = function (ids, silent = 0) {
+        if (box.multiple != 1 || !box.canSelect) return;
+        const wanted = new Set(ids);
+        const items = box.shownRows.filter(item => wanted.has(item.id));
+        if (!items.length) return box.clearSelection(silent);
+        const prior = box.getSelectedIds();
+        selectItem(items[0], "only", 1);
+        setSelectedItems(items);
+        if (!silent && (prior.length != items.length || items.some((item, i) => item.id !== prior[i]))) {
+            box.onSelect(box, box.selectedRow);
+        }
+    };
 
     // multiple: every row that is seen (the search). Cmd / Ctrl + A.
     box.selectAll = function (silent = 0) {

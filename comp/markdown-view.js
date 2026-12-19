@@ -18,7 +18,7 @@ UI COMPONENT
   "json", "html", "css", "sql", "bash" (and "py", "js", "rb", "sh"...).
 - height: a number or "100%": the text scrolls inside it (basic/scroll-bar.js when it is loaded). "auto": it grows with its text.
 - A click on a link: onLinkClick when it is given, else a new tab. A link to "#a-heading" goes to that heading of the text.
-- Style packages: "light" (default), "dark". Select with styleName (MarkdownView.styles), or later with setTheme().
+- Style packages: "light" (default), "dark", "minimal", "minimalDark". Select with styleName (MarkdownView.styles), or later with setTheme().
 
 USAGE:
 const view = MarkdownView({
@@ -1044,3 +1044,25 @@ MarkdownView.styles = {
     },
 
 };
+
+MarkdownView.createMinimalStyle = function (c) {
+    return {
+        ...(c.dark ? MarkdownView.styles.dark : {}), box: { color: c.ground },
+        text: { textColor: c.text, strongColor: c.ink, softColor: c.soft, fontSize: 14 },
+        heading: { textColor: c.ink, lineColor: c.line, fontSizes: [23, 19, 17, 15, 14, 13] },
+        link: { color: c.ink, lineColor: c.soft }, check: { onColor: c.ink, markColor: c.ground },
+        codeStyleName: c.packageName, focus: { ringColor: c.focus },
+        scrollBar: { bar_color: c.scrollBar, bar_mouseOverColor: c.scrollBar, bar_width: 3, bar_mouseOverWidth: 10,
+            bar_wideHitArea: 1, showGrip: 1, bar_gripColor: c.ground, showDots: 0, neverHide: 1 },
+    };
+};
+MarkdownView.MINIMAL_COLORS = {
+    ground: "#FFFFFF", ink: "#1F1F1F", text: Black(.85), soft: Black(.55), line: Black(.2), hover: Black(.06),
+    focus: "#3D8BD9", danger: "#C24A36", scrollBar: "#373836", packageName: "minimal", dark: false,
+};
+MarkdownView.MINIMAL_DARK_COLORS = {
+    ground: "#1A1A19", ink: "#EDEDEB", text: White(.88), soft: White(.55), line: White(.18), hover: White(.08),
+    focus: "#7FB6DE", danger: "#FF9F93", scrollBar: "#CFCFCD", packageName: "minimalDark", dark: true,
+};
+MarkdownView.styles.minimal = MarkdownView.createMinimalStyle(MarkdownView.MINIMAL_COLORS);
+MarkdownView.styles.minimalDark = MarkdownView.createMinimalStyle(MarkdownView.MINIMAL_DARK_COLORS);

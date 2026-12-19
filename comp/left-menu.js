@@ -19,6 +19,10 @@ UI COMPONENT TEMPLATE
   SmartButton in light tones, dark icons and a dark scroll bar). A package is a package of params (LeftMenu.styles):
   LeftMenu({ styleName: "light" }), LeftMenu({ styleName: "light", selectedColor: "#DCEBEC" }) (a param wins).
   Samples: 02-comp-examples/left-menu.htm (dark), left-menu-2.htm (light).
+- minimal and minimalDark: compact rows. pinned: 1 keeps the expanded width.
+- markDrop(clientX, clientY) marks the target, dropPaths(paths, clientX, clientY) passes paths and the target
+  to onDrop. clearDrop() cancels. An item with reorderable: 1 can move before another or to the end through
+  onReorder(self, item, beforeItem). The owner applies the new order. onItemContext(self, item, event) handles right clicks.
 - An item: { key, type: "button", text, iconFile, dontSelect } (dontSelect: 1: a click opens it, the selection stays)
   or a title { key, type: "header", text }. addItemToTop(item) / addItemToBottom(item) add one later.
 
@@ -36,6 +40,11 @@ SPDX-License-Identifier: Apache-2.0
 // Default values:
 const LeftMenuDefaults = {
     key: "0",
+    pinned: 0,
+    compact: 0,
+    onItemContext: null,
+    onDrop: null,
+    onReorder: null,
     expandedWidth: 250,           // Expanded width on hover
     itemHeight: 40,               // The height of a button item
     topBarHeight: 40,             // Height of top bar to account for
@@ -99,7 +108,7 @@ const LeftMenu = function(params = {}) {
             return;
         }
         const backColor = (look === "selected") ? box.selectedColor : box.hoverColor;
-        buttonBox.css.background = `linear-gradient(to right, ${backColor} 0%, rgba(0,0,0,0) 100%)`;
+        buttonBox.css.background = box.compact ? backColor : `linear-gradient(to right, ${backColor} 0%, rgba(0,0,0,0) 100%)`;
         buttonBox.icon.opacity = 1;
         buttonBox.textLabel.textColor = box.selectedTextColor;
     };
@@ -120,14 +129,14 @@ const LeftMenu = function(params = {}) {
 
             HGroup({
                 align: "left center",
-                gap: 20,
-                padding: [8, 0],
+                gap: box.compact ? 10 : 20,
+                padding: [box.compact ? 16 : 8, 0],
             });
 
                 // Icon
                 buttonBox.icon = Icon({
-                    width: 24,
-                    height: 24,
+                    width: box.compact ? 17 : 24,
+                    height: box.compact ? 17 : 24,
                     color: "transparent",
                     opacity: ICON_OPACITY,
                 });
@@ -140,7 +149,8 @@ const LeftMenu = function(params = {}) {
                 // Text label (hidden when collapsed)
                 buttonBox.textLabel = Label({
                     textColor: box.textColor,
-                    fontSize: 18,
+                    fontSize: box.compact ? 13 : 18,
+                    ...(box.compact ? { width: box.expandedWidth - 54, ellipsis: 1 } : {}),
                     color: "transparent",
                 });
                 setText(buttonBox.textLabel, item.text);
@@ -148,6 +158,15 @@ const LeftMenu = function(params = {}) {
             endGroup();
 
         endBox();
+
+        if (item.muted) buttonBox.opacity = .55;
+        if (box.onItemContext) buttonBox.on("contextmenu", (self, event) => {
+            event.preventDefault();
+            box.onItemContext(box, item, event);
+        });
+        if (item.reorderable && box.onReorder) buttonBox.on("pointerdown", (self, event) => {
+            if (event.button === 0) drag = { item, y: event.clientY };
+        });
 
         // Click handler
         buttonBox.on("click", function(self, event) {
@@ -161,7 +180,8 @@ const LeftMenu = function(params = {}) {
                 return;
             }
 
-            if (selectedItemKey != item.key) {
+            if (skipClick) return;
+            if (selectedItemKey != item.key || item.dontSelect) {
                 if (!item.dontSelect) {
                     selectItem(item.key);
                 }
@@ -198,6 +218,14 @@ const LeftMenu = function(params = {}) {
             position: "relative",
         });
         headerBox.data = item;
+        if (box.compact) {
+            const title = Label(16, 0, box.expandedWidth - 26, 29, {
+                fontFamily: "opensans-bold", fontSize: 12, textColor: box.titleColor, lineHeight: "29px", ellipsis: 1,
+            });
+            setText(title, item.text);
+            endBox();
+            return headerBox;
+        }
 
             // BOX: Line
             Box(0, 0, 100, 1, {
@@ -275,7 +303,7 @@ const LeftMenu = function(params = {}) {
 
     // Collapse menu
     const collapseMenu = function() {
-        if (!isExpanded) return;
+        if (box.pinned || !isExpanded) return;
 
         isExpanded = 0;
         box.state = "collapsed";
@@ -303,6 +331,33 @@ const LeftMenu = function(params = {}) {
         if (!box || !useTapMode || !isExpanded) return;
         if (box.elem.contains(event.target)) return;
         collapseMenu();
+    };
+
+    let drag = null;
+    let skipClick = false;
+    let dropTarget = null;
+
+    box.clearDrop = function () {
+        if (dropTarget) dropTarget.css.boxShadow = "";
+        dropTarget = null;
+    };
+    box.markDrop = function (x, y) {
+        box.clearDrop();
+        const contains = function (part) {
+            const rect = part.elem.getBoundingClientRect();
+            return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
+        };
+        if (!contains(box)) return null;
+        dropTarget = itemElements.find(contains) || box.scrollableBox;
+        dropTarget.css.boxShadow = "inset 0 0 0 2px " + box.selectedTextColor;
+        return dropTarget.data || null;
+    };
+    box.dropPaths = function (paths, x, y) {
+        const target = box.markDrop(x, y);
+        const accepted = !!dropTarget && !!box.onDrop;
+        box.clearDrop();
+        if (accepted) box.onDrop(box, paths, target);
+        return accepted;
     };
 
     // *** PUBLIC FUNCTIONS:
@@ -416,12 +471,12 @@ const LeftMenu = function(params = {}) {
     box.cursor = "default";
     box.color = box.backgroundColor;
     box.height = `calc(100% - ${box.topBarHeight}px)`;
-    box.width = WIDTH;
+    box.width = box.pinned ? box.expandedWidth : WIDTH;
     box.bottom = 0;
     box.left = 0;
     box.round = 0;
 
-        const SPACE_BETWEEN = 30;
+        const SPACE_BETWEEN = box.compact ? 8 : 30;
     
         box.scrollableBox = startBox(0, SPACE_BETWEEN, box.expandedWidth, 0);
         that.color = "transparent";
@@ -460,6 +515,8 @@ const LeftMenu = function(params = {}) {
             bar_color: box.scrollBarColor,
             neverHide: 0,
             showDots: 1,
+            ...(box.compact ? { bar_width: 3, bar_mouseOverWidth: 10, bar_wideHitArea: 1, showGrip: 1,
+                bar_gripColor: box.backgroundColor, showDots: 0, neverHide: 1 } : {}),
         });
 
         const resizeScrollableBox = function() {
@@ -506,6 +563,32 @@ const LeftMenu = function(params = {}) {
     // *** OBJECT INIT CODE:
     
     box.setOpenOnClick(box.openOnClick);
+    if (box.pinned) expandMenu();
+    if (box.onReorder) {
+        const cancel = function () {
+            drag = null;
+            box.clearDrop();
+            box.after(0, () => { skipClick = false; });
+        };
+        box.listenTo(window, "pointermove", (self, event) => {
+            if (!drag || (!skipClick && Math.abs(event.clientY - drag.y) < 5)) return;
+            skipClick = true;
+            box.markDrop(event.clientX, event.clientY);
+        });
+        box.listenTo(window, "pointerup", (self, event) => {
+            if (!drag) return;
+            const item = drag.item;
+            const target = box.markDrop(event.clientX, event.clientY);
+            const accepted = skipClick && dropTarget && (!target || target.reorderable);
+            cancel();
+            if (accepted && item !== target) box.onReorder(box, item, target);
+        });
+        box.listenTo(window, "blur", cancel);
+        box.listenTo(window, "pointercancel", cancel);
+        box.listenTo(window, "keydown", (self, event) => {
+            if (event.key === "Escape" && drag) cancel();
+        });
+    }
 
     // Hover events for expansion (mouse)
     box.on("mouseenter", function() {
@@ -558,3 +641,21 @@ LeftMenu.styles = {
     },
 
 };
+
+LeftMenu.createMinimalStyle = function (c) {
+    return {
+        style: {}, compact: 1, itemHeight: 31, topBarHeight: 0, backgroundColor: c.ground,
+        hoverColor: c.hover, selectedColor: c.hover, titleColor: c.soft, textColor: c.text,
+        selectedTextColor: c.ink, invertIconColor: 0, lineColor: c.line, scrollBarColor: c.scrollBar,
+    };
+};
+LeftMenu.MINIMAL_COLORS = {
+    ground: "#FFFFFF", ink: "#1F1F1F", text: Black(.85), soft: Black(.55), line: Black(.2), hover: Black(.06),
+    focus: "#3D8BD9", danger: "#C24A36", scrollBar: "#373836", packageName: "minimal", dark: false,
+};
+LeftMenu.MINIMAL_DARK_COLORS = {
+    ground: "#1A1A19", ink: "#EDEDEB", text: White(.88), soft: White(.55), line: White(.18), hover: White(.08),
+    focus: "#7FB6DE", danger: "#FF9F93", scrollBar: "#CFCFCD", packageName: "minimalDark", dark: true,
+};
+LeftMenu.styles.minimal = LeftMenu.createMinimalStyle(LeftMenu.MINIMAL_COLORS);
+LeftMenu.styles.minimalDark = LeftMenu.createMinimalStyle(LeftMenu.MINIMAL_DARK_COLORS);

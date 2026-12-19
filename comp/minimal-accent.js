@@ -68,6 +68,12 @@ const MinimalAccent = {};
 // function...), so they are not on window, and a page with a strict Content Security Policy (a Tauri app) refuses
 // Function() and eval, which could reach them by a name.
 MinimalAccent.COMPONENTS = {
+    LeftMenu: () => ((typeof LeftMenu !== "undefined") ? LeftMenu : null),
+    MediaView: () => ((typeof MediaView !== "undefined") ? MediaView : null),
+    MarkdownView: () => ((typeof MarkdownView !== "undefined") ? MarkdownView : null),
+    JsonView: () => ((typeof JsonView !== "undefined") ? JsonView : null),
+    ImageView: () => ((typeof ImageView !== "undefined") ? ImageView : null),
+    Breadcrumbs: () => ((typeof Breadcrumbs !== "undefined") ? Breadcrumbs : null),
     Accordion: () => ((typeof Accordion !== "undefined") ? Accordion : null),
     ChatView: () => ((typeof ChatView !== "undefined") ? ChatView : null),
     CheckBox: () => ((typeof CheckBox !== "undefined") ? CheckBox : null),

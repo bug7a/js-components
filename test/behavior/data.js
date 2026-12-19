@@ -3114,6 +3114,8 @@ test("DataTable: multiple: Shift and Cmd / Ctrl with a click or an arrow, Cmd / 
         onCopy: function (self, text) { copied = text; },
     });
     await wait(30);
+    table.selectIds([1, 4, 999], 1);
+    const restored = table.getSelectedIds().join(",");
     clickDataTableRow(table, 2);
     clickDataTableRow(table, 4, { shiftKey: true });
     const range = table.getSelectedIds().join(",");
@@ -3139,8 +3141,8 @@ test("DataTable: multiple: Shift and Cmd / Ctrl with a click or an arrow, Cmd / 
     table.elem.dispatchEvent(copyEvent);
     const isCopied = copyEvent.defaultPrevented && copyEvent.clipboardData.getData("text/plain") === table.getSelectedText() && copied === table.getSelectedText();
     table.remove();
-    const result = [range, takenAway, added, painted, byKeys, JSON.stringify(tsv), sorted, afterSearch, all, JSON.stringify(titles), isCopied].join(" | ");
-    const expected = ["2,3,4", "2,4", "2,4,5", "01011", "1,2,3", JSON.stringify('1\tAnn\tOslo\n2\tBob\t"Tab\there"\n3\tCem\t"A ""quote"""'),
+    const result = [restored, range, takenAway, added, painted, byKeys, JSON.stringify(tsv), sorted, afterSearch, all, JSON.stringify(titles), isCopied].join(" | ");
+    const expected = ["1,4", "2,3,4", "2,4", "2,4,5", "01011", "1,2,3", JSON.stringify('1\tAnn\tOslo\n2\tBob\t"Tab\there"\n3\tCem\t"A ""quote"""'),
         "3,2,1", "1", 5, JSON.stringify("#\tName\tCity"), "true"].join(" | ");
     check("DataTable: multiple: Shift and Cmd / Ctrl with a click or an arrow, Cmd / Ctrl + A; the selected rows in their order, as TSV, to the copy event",
         result === expected, result);
@@ -3309,4 +3311,11 @@ test("DataTable: sortRows: 0 shows the arrow of a sort and calls onSort, and the
     const result = [order, state, afterAdd, sorted].join(" ; ");
     check("DataTable: sortRows: 0 shows the arrow of a sort and calls onSort, and the rows keep the order of their data (a server orders them)",
         result === "Cem,Ann,Bob ; name asc 1 ; Cem,Ann,Bob,Ada ; Ann,Bob,Cem", result); // (the old code: Ann,Bob,Cem)
+});
+
+test("MarkdownView: minimal packages follow the page accent", async function () {
+    const name = MinimalAccent.addPackages("fileViews", "#397894").dark;
+    for (const view of [LeftMenu, Breadcrumbs, MarkdownView, JsonView, ImageView, MediaView]) {
+        check("Minimal view " + view.name, !!view.styles[name] && !!view.styles.minimal && !!view.styles.minimalDark);
+    }
 });

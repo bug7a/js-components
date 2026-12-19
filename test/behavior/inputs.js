@@ -2127,3 +2127,12 @@ test("LogView, ImageView, MenuBar and StatusBar: the dark package changes their 
     const isRight = pairs.every(function (row) { return row[0] !== row[1] && row[2] === "rgb(1, 2, 3)" && row[3] === row[0]; });
     check("LogView, ImageView, MenuBar and StatusBar: the dark package changes their colors, and never the light one", isRight, JSON.stringify(pairs));
 });
+
+test("CodeEditor: more file languages preserve the source", async function () {
+    const source = "fn main() { /* sample */ }";
+    for (const name of ["rust", "typescript", "markdown", "xml", "yaml", "toml", "c", "cpp", "java", "php"]) {
+        const label = Label({ text: CodeEditor.colorHtml(source, name, "minimalDark") });
+        check("CodeEditor: " + name, !!CodeEditor.languages[name] && label.elem.textContent === source);
+        label.remove();
+    }
+});
