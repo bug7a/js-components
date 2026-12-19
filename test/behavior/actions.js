@@ -1830,3 +1830,16 @@ test("LightButton: setLabelText, setIconFile and setTone change it after create 
         result === "44 | true | <b>Add</b> | 0 | true | rgb(123, 195, 98)", result);
     button.remove();
 });
+
+test("SmartButton: a disabled ink button in the minimal theme shows its icon (the white of the tone is not kept)", async function () {
+    const ICON = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><\/svg>');
+    const filters = [];
+    for (const [styleName, tone, expected] of [["minimal", "ink", "none"], ["minimalDark", "inkDark", SmartButton.WHITE_ICON]]) {
+        const button = SmartButton({ styleName: styleName, tone: tone, labelText: "Save", iconFile: ICON, enabled: 0 });
+        const filter = button.icon.elem.style.filter || "none";
+        filters.push(styleName + ": " + filter);
+        if (filter !== expected) filters.push("(expected " + expected + ")");
+        button.remove();
+    }
+    check("SmartButton: the icon of a disabled ink button keeps the filter of the template", !filters.some(function (text) { return text.startsWith("(expected"); }), filters.join(" | "));
+});

@@ -871,7 +871,11 @@ SmartButton.createMinimalTemplate = function (colors) {
             box: { color: "transparent", border: 1, borderColor: colors.line, round: 4, boxShadow: "none" },
             hover: { color: "transparent", borderColor: colors.lineHover },
             focus: { ringColors: [colors.focus].concat(SmartButton.MINIMAL_RINGS), groundColor: colors.ground || "" },
-            disabled: { color: "transparent", borderColor: colors.disabledLine, textColor: colors.disabledText, iconOpacity: 0.4 },
+            // iconFilter: the one of the template, not of a tone (ink turns the icon white: on no fill it was not seen)
+            disabled: {
+                color: "transparent", borderColor: colors.disabledLine, textColor: colors.disabledText, iconOpacity: 0.4,
+                iconFilter: colors.iconFilter,
+            },
             press: { scale: 0.97, brightness: 1 },
             waiting: { clock: colors.clock, contentOpacity: 0.12, clockSize: 16, space: 6 },
             ask: {
