@@ -46,7 +46,7 @@ At most 7, the biggest gain for the user first. Ways of doing the same thing go 
 ## The report (in Turkish)
 
 1. **A table of the three questions:** the dot (🟢 yes / 🟡 mostly, small gaps / 🟠 a real gap / 🔴 no), the question, one line of why. Its first line names the user and the main tasks that were tried.
-2. **Pictures:** only for an interface suggestion that a picture shows, cropped to that part (`_screenshots/YYYY-MM-DD-<target>-kalite.png`), each with its link `[path](path)` and one line that says what to look at.
+2. **Pictures:** only for an interface suggestion that a picture shows, cropped to that part (`_screenshots/YYYY-MM-DD-HHMMSS-<target>-kalite.png`), each with its link `[path](path)` and one line that says what to look at.
 3. **Bilmen gerekenler:** what was tried and what was not (a big project), a big bug seen in passing (for `/hatabul`).
 4. **Öneriler**, numbered, each:
    **N. Title** (küçük / orta / büyük): **Bugün:** what the user meets, and how it was seen. **Öneri:** the change in one or two lines. **Kazanç:** who gains what. A missing feature adds **Benzerlerinde:** the works that have it.

@@ -11,7 +11,7 @@ SCREENSHOT: one picture of a page (or of a part of it) for a report, in one comm
     node test/screenshot.js tabs.htm --before HEAD~2 --name tabs-fix
     node test/screenshot.js _screenshots/try.htm --before    a page outside git (a page of yours to try a component):
                                                              the same page with basic/ and comp/ of the commit | now
-    node test/screenshot.js --join 2026-11-09-hero-old.png 2026-11-09-hero-new.png --label "before: amber" \
+    node test/screenshot.js --join 2026-11-09-101500-hero-old.png 2026-11-09-101620-hero-new.png --label "before: amber" \
         --label "after: teal" --name hero-colors             two pictures of yours side by side, with labels (Ex: a
                                                              page outside git that changed itself)
     node test/screenshot.js stepper.htm --print "document.title" --print "page.width" --no-picture
@@ -55,8 +55,10 @@ Options:
     --join a b [c...] no page: the pictures side by side, a on the left (a path, or a name in _screenshots/;
                       .png, .jpg, .webp); --name: a-vs-b by default. Take the old state first with --name, then the new
                       one, then join them. The labels are as large as the pictures need (a picture of 2x pixels: 2x)
-    --label "text"    the label of a picture of --join, the left one first (its file name without the date by default)
-    --name what       the file: _screenshots/YYYY-MM-DD-what.png (the name of the page by default)
+    --label "text"    the label of a picture of --join, the left one first (its file name without the date and the time
+                      by default)
+    --name what       the file: _screenshots/YYYY-MM-DD-HHMMSS-what.png (the name of the page by default; the time of the
+                      day after the date, so the folder lists the pictures in the order they were taken)
     --og file.jpg     the link preview of a site (og:image): the first screen of the page in a window of 1200 x 630,
                       its scroll bars hidden, a JPEG into this file of the repository, not into _screenshots/ (not
                       with --before or --clip). With --height: a taller one (the picture of the README: 1250)
@@ -587,9 +589,9 @@ const findPicture = function (name) {
     return { file: file, type: type };
 };
 
-// "2026-11-09-hero-old.png" -> "hero-old"
+// "2026-11-09-101500-hero-old.png" -> "hero-old" (an older picture has the date alone: "2026-11-09-hero-old.png")
 const nameOfPicture = function (file) {
-    return path.basename(file).replace(/\.\w+$/, "").replace(/^\d{4}-\d{2}-\d{2}-/, "");
+    return path.basename(file).replace(/\.\w+$/, "").replace(/^\d{4}-\d{2}-\d{2}-(\d{6}-)?/, "");
 };
 
 const joinPictures = async function (options) {
@@ -604,7 +606,7 @@ const joinPictures = async function (options) {
     const name = options.name || sides.map(function (side) { return nameOfPicture(side.file); }).join("-vs-");
     deleteOldPictures();
     fs.mkdirSync(SCREENSHOTS_FOLDER, { recursive: true });
-    const file = path.join(SCREENSHOTS_FOLDER, todayText() + "-" + name + ".png");
+    const file = path.join(SCREENSHOTS_FOLDER, timeStampText() + "-" + name + ".png");
     const browser = await chrome.launchChrome();
     const run = chrome.startRun("screenshot");
     try {
@@ -620,10 +622,14 @@ const joinPictures = async function (options) {
 
 // *** START:
 
-const todayText = function () {
+// "2026-12-19-143052": the date, then the time of the day with no separator
+// WHY the time: a file list sorted by name (VS Code) shows the pictures of a day in the order they were taken
+const timeStampText = function () {
     const now = new Date();
     const twoDigits = function (number) { return String(number).padStart(2, "0"); };
-    return now.getFullYear() + "-" + twoDigits(now.getMonth() + 1) + "-" + twoDigits(now.getDate());
+    const dayText = now.getFullYear() + "-" + twoDigits(now.getMonth() + 1) + "-" + twoDigits(now.getDate());
+    const timeText = twoDigits(now.getHours()) + twoDigits(now.getMinutes()) + twoDigits(now.getSeconds());
+    return dayText + "-" + timeText;
 };
 
 const readOptions = function (args) {
@@ -708,7 +714,7 @@ const main = async function () {
     const origin = (options.isLive) ? LIVE_SERVER : "http://127.0.0.1:" + server.address().port;
     // WHY --og into the repository: the link preview is a file of the site (assets/og-image.jpg)
     const file = (options.og) ? path.resolve(ROOT, options.og)
-        : path.join(SCREENSHOTS_FOLDER, todayText() + "-" + options.name + ".png");
+        : path.join(SCREENSHOTS_FOLDER, timeStampText() + "-" + options.name + ".png");
     let hasError = false;
     const run = chrome.startRun("screenshot");
 

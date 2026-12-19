@@ -28,7 +28,7 @@ Target: $ARGUMENTS (a component name, a `comp/` file or a page). If it is empty,
 
 ## Check and finish
 
-- Open the page headless (puppeteer-core is in `__video/node_modules`; Live Server on port 5505), read the console errors and look at the screenshot; fix what is wrong. Crop the screenshot to the draft (`_screenshots/YYYY-MM-DD-<name>-taslak.png`).
+- Open the page headless (puppeteer-core is in `__video/node_modules`; Live Server on port 5505), read the console errors and look at the screenshot; fix what is wrong. Crop the screenshot to the draft (`_screenshots/YYYY-MM-DD-HHMMSS-<name>-taslak.png`).
 - Add a row for it to the table of `_designs/readme.md`.
 - The report: the draft's path, its basic.js Designer address, the screenshot after the table.
 - Carrying changes back to the component is NOT part of this command: the user edits the draft in basic.js Designer and sends it with **Send to AI** (a note like "bileşene aktar" when needed). Say this in one line at the end.
