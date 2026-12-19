@@ -71,6 +71,7 @@ SPDX-License-Identifier: Apache-2.0 -->
             startBox(x, 386, 144, 168);
             LeftMenu({
                 expandedWidth: 144, topBarHeight: 0, pinned: 1,
+                invertIconColor: 0, // (the icons are pictures in color, not black icon files)
                 styleName: filesStyle, items: [
                     { type: "header", key: "heading", text: "Favorites" },
                     { type: "button", iconFile: "../assets/cards/lavender.png", text: "Studio", key: "studio", reorderable: 1 },
@@ -79,9 +80,7 @@ SPDX-License-Identifier: Apache-2.0 -->
                 onReorder: function (self, item, before) {
                     const items = self.items.filter(entry => entry !== item);
                     items.splice(before ? items.indexOf(before) : items.length, 0, item);
-                    self.items = items;
-                    items.forEach(entry => self.removeItem(entry.key));
-                    items.forEach(entry => self.addItemToTop(entry));
+                    self.setItems(items);
                 },
             });
             endBox();

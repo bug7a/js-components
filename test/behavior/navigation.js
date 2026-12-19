@@ -489,3 +489,92 @@ test("LeftMenu: a pinned menu stays open and reports a path only inside its box"
     check("LeftMenu: pinned drop target", menu.width === 178 && menu.state === "expanded" && name === "in");
     menu.remove();
 });
+
+test("LeftMenu: minimalDark inverts the black icon files as dark does; minimal does not", async function () {
+    const ITEMS = [{ key: "home", type: "button", text: "Home", iconFile: "../comp/left-menu/home.png" }];
+    const filterOf = function (styleName) {
+        const menu = LeftMenu({ styleName: styleName, pinned: 1, items: ITEMS });
+        const isInverted = [...menu.elem.querySelectorAll("*")].some(function (el) { return /invert/.test(el.style.filter); });
+        menu.remove();
+        return isInverted ? "invert" : "none";
+    };
+    const dark = filterOf("minimalDark");
+    const light = filterOf("minimal");
+    check("LeftMenu: minimalDark inverts the icons, minimal does not", /invert/.test(dark) && !/invert/.test(light), dark + " | " + light);
+});
+
+test("LeftMenu: a drop goes before a row (upper half) or after it (lower half); a row scrolled out of sight is no target", async function () {
+    const holder = Box(0, 0, 200, 150);
+    const items = [{ key: "title", type: "header", text: "Favorites" }];
+    for (let i = 0; i < 12; i++) items.push({ key: "f" + i, type: "button", text: "Folder " + i, reorderable: 1 });
+    let dropped = null;
+    const menu = createIn(holder, function () {
+        return LeftMenu({ styleName: "minimal", pinned: 1, expandedWidth: 200, items: items,
+            onDrop: function (self, paths, target, beforeItem) { dropped = { target: target, before: beforeItem }; } });
+    });
+    menu.addItemToBottom({ key: "settings", type: "button", text: "Settings" });
+    await wait(50);
+    const rowOf = function (key) {
+        return [...menu.elem.querySelectorAll("*")].find(function (el) { return el.textContent === "Folder " + key && el.childElementCount === 0; });
+    };
+    const rowRect = function (key) {
+        let el = rowOf(key);
+        while (el && el.getBoundingClientRect().height < menu.itemHeight - 1) el = el.parentElement;
+        return el.getBoundingClientRect();
+    };
+    const second = rowRect(1);
+    const x = second.left + 20;
+    menu.dropPaths(["a"], x, second.top + 3);
+    const upper = dropped && dropped.before && dropped.before.key;
+    menu.dropPaths(["b"], x, second.bottom - 3);
+    const lower = dropped && dropped.before && dropped.before.key;
+    // The bottom item lies over rows scrolled out of sight: it is the target, not a hidden row
+    const settings = [...menu.elem.querySelectorAll("*")].find(function (el) { return el.textContent === "Settings" && el.childElementCount === 0; });
+    const settingsRect = settings.getBoundingClientRect();
+    menu.dropPaths(["c"], x, settingsRect.top + settingsRect.height / 2);
+    const overBottom = dropped && dropped.target && dropped.target.key;
+    const overBottomBefore = dropped ? dropped.before : "none";
+    check("LeftMenu: the upper half of a row: before it; the lower half: before the next row",
+        upper === "f1" && lower === "f2", upper + " " + lower);
+    check("LeftMenu: a bottom item over hidden rows is the target (the drop goes to the end)",
+        overBottom === "settings" && overBottomBefore === null, overBottom + " " + overBottomBefore);
+    menu.remove();
+    holder.remove();
+});
+
+test("LeftMenu: a drag ends at a move without a pressed button; setItems keeps the selection and the bottom items", async function () {
+    const items = ["a", "b", "c"].map(function (key) { return { key: key, type: "button", text: "Item " + key, reorderable: 1 }; });
+    const moves = [];
+    const menu = LeftMenu({ styleName: "minimal", pinned: 1, items: items,
+        onReorder: function (self, item, beforeItem) { moves.push(item.key + ">" + (beforeItem ? beforeItem.key : "end")); } });
+    menu.addItemToBottom({ key: "settings", type: "button", text: "Settings" });
+    menu.setSelectedItem("b");
+    const rowRect = function (text) {
+        let el = [...menu.elem.querySelectorAll("*")].find(function (other) { return other.textContent === text && other.childElementCount === 0; });
+        while (el && el.getBoundingClientRect().height < menu.itemHeight - 1) el = el.parentElement;
+        return el;
+    };
+    const send = function (target, type, x, y, buttons) {
+        target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 7, isPrimary: true, button: 0, buttons: buttons }));
+    };
+    const rowA = rowRect("Item a");
+    const a = rowA.getBoundingClientRect();
+    const c = rowRect("Item c").getBoundingClientRect();
+    // A drag of a to the lower half of c: a goes to the end
+    send(rowA, "pointerdown", a.left + 20, a.top + 5, 1);
+    send(window, "pointermove", a.left + 20, c.bottom - 3, 1);
+    send(window, "pointerup", a.left + 20, c.bottom - 3, 0);
+    // A drag released outside the window: the next move has no button, the next release does nothing
+    send(rowA, "pointerdown", a.left + 20, a.top + 5, 1);
+    send(window, "pointermove", a.left + 20, c.bottom - 3, 1);
+    send(window, "pointermove", a.left + 20, c.bottom - 3, 0);
+    send(window, "pointerup", a.left + 20, c.bottom - 3, 0);
+    await wait(10);
+    check("LeftMenu: a drag to the lower half of the last row goes to the end; a lost release reorders nothing",
+        moves.join(",") === "a>end", moves.join(","));
+    menu.setItems([items[2], items[0], items[1]]);
+    const texts = [...menu.topBox.elem.querySelectorAll("*")].filter(function (el) { return el.childElementCount === 0 && /^Item/.test(el.textContent); }).map(function (el) { return el.textContent; });
+    check("LeftMenu: setItems puts the new order, the selection and the bottom item stay",
+        texts.join(",") === "Item c,Item a,Item b" && menu.getSelectedItem().key === "b" && !!rowRect("Settings"), texts.join(",") + " " + (menu.getSelectedItem() || {}).key);
+    menu.remove();
+});

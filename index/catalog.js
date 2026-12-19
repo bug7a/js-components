@@ -75,8 +75,8 @@ CATALOG.COMPONENTS = [
     {
         key: "breadcrumbs", name: "Breadcrumbs", cat: "navigation",
         source: "comp/breadcrumbs.js", samples: ["02-comp-examples/breadcrumbs.htm", { file: "02-comp-examples/media-view.htm", title: "Minimal file views" }],
-        en: "Shows where the current page is in a hierarchy: Home / Products / Laptops.",
-        tr: "Sayfanın bir hiyerarşideki yerini gösterir: Ana sayfa / Ürünler / Dizüstü.",
+        en: "Shows where the current page is in a hierarchy: Home / Products / Laptops. Light, dark and minimal themes.",
+        tr: "Sayfanın bir hiyerarşideki yerini gösterir: Ana sayfa / Ürünler / Dizüstü. Aydınlık, karanlık ve minimal tema.",
     },
     {
         key: "page-control", name: "PageControl", cat: "navigation",
@@ -320,8 +320,8 @@ CATALOG.COMPONENTS = [
     {
         key: "json-view", name: "JsonView", cat: "data",
         source: "comp/json-view.js", deps: ["comp/tree-view.js", "comp/context-menu.js"], samples: ["02-comp-examples/json-view.htm", { file: "02-comp-examples/gallery-styled.htm", title: "Gallery" }, { file: "02-comp-examples/media-view.htm", title: "Minimal file views" }],
-        en: "A value of JSON as a tree: the answer of a server, a settings file. Keys and values in colors, the path of a row, right click to copy. A list of a million items opens at once. A text that is not JSON shows its error. Light and dark themes.",
-        tr: "JSON değerini ağaç olarak gösterir: sunucu cevabı, ayar dosyası. Renkli anahtar ve değerler, satırın yolu, sağ tıkla kopyalama. Bir milyon öğelik liste hemen açılır. JSON olmayan metin hatasını gösterir. Aydınlık ve karanlık tema.",
+        en: "A value of JSON as a tree: the answer of a server, a settings file. Keys and values in colors, the path of a row, right click to copy. A list of a million items opens at once. A text that is not JSON shows its error. Light, dark and minimal themes.",
+        tr: "JSON değerini ağaç olarak gösterir: sunucu cevabı, ayar dosyası. Renkli anahtar ve değerler, satırın yolu, sağ tıkla kopyalama. Bir milyon öğelik liste hemen açılır. JSON olmayan metin hatasını gösterir. Aydınlık, karanlık ve minimal tema.",
     },
     {
         key: "json-editor", name: "JsonEditor", cat: "data",
@@ -332,8 +332,8 @@ CATALOG.COMPONENTS = [
     {
         key: "markdown-view", name: "MarkdownView", cat: "data",
         source: "comp/markdown-view.js", deps: ["comp/code-editor.js"], samples: ["02-comp-examples/markdown-view.htm", { file: "02-comp-examples/gallery-styled.htm", title: "Gallery" }, { file: "02-comp-examples/media-view.htm", title: "Minimal file views" }],
-        en: "A text written in Markdown, drawn on the page: a report, the answer of an AI. Headings, lists, tables, pictures, code with colors and a button that copies it. A text is never read as HTML. A text that comes piece by piece. Light and dark themes.",
-        tr: "Markdown ile yazılmış bir metni sayfada çizer: rapor, yapay zekâ cevabı. Başlıklar, listeler, tablolar, resimler, renkli ve kopyalanan kod. Metin hiçbir zaman HTML olarak okunmaz. Parça parça gelen metin. Aydınlık ve karanlık tema.",
+        en: "A text written in Markdown, drawn on the page: a report, the answer of an AI. Headings, lists, tables, pictures, code with colors and a button that copies it. A text is never read as HTML. A text that comes piece by piece. Light, dark and minimal themes.",
+        tr: "Markdown ile yazılmış bir metni sayfada çizer: rapor, yapay zekâ cevabı. Başlıklar, listeler, tablolar, resimler, renkli ve kopyalanan kod. Metin hiçbir zaman HTML olarak okunmaz. Parça parça gelen metin. Aydınlık, karanlık ve minimal tema.",
     },
     {
         key: "chat-view", name: "ChatView", cat: "data",
@@ -405,21 +405,23 @@ CATALOG.COMPONENTS = [
             { file: "02-comp-examples/code-editor-2.htm", title: "A small code editor: MenuBar, Splitter, TreeView, CodeEditor, LogView and StatusBar" },
             { file: "02-comp-examples/code-editor-3-sql-completion.htm", title: "SQL completion: tables, their columns after a dot, keywords (minimal)" },
             { file: "02-comp-examples/minimal-theme.htm", title: "Minimal theme (minimal, minimalDark)" },
-            { file: "02-comp-examples/gallery-styled.htm", title: "Gallery" }, { file: "02-comp-examples/media-view.htm", title: "Minimal file views" }],
-        en: "A text editor for code: line numbers, colors for Python, JavaScript, Go, Ruby, JSON, HTML, CSS, SQL and Bash, indent keys, code completion (your items, the columns of a table after a dot, the keywords), and a file of 100000 lines stays fast. Light, dark and minimal themes.",
-        tr: "Kod için metin düzenleyici: satır numaraları; Python, JavaScript, Go, Ruby, JSON, HTML, CSS, SQL ve Bash için renkler; girinti tuşları; kod tamamlama (kendi öğeleriniz, noktadan sonra bir tablonun sütunları, anahtar kelimeler); 100000 satırlık dosyada bile hızlı. Aydınlık, karanlık ve minimal tema.",
+            { file: "02-comp-examples/gallery-styled.htm", title: "Gallery" },
+            { file: "02-comp-examples/media-view.htm", title: "Minimal file views" },
+        ],
+        en: "A text editor for code: line numbers, colors for Python, JavaScript, TypeScript, Go, Ruby, Rust, Java, C / C++, PHP, JSON, HTML, XML, CSS, SQL, YAML, TOML, Markdown and Bash, indent keys, code completion (your items, the columns of a table after a dot, the keywords), and a file of 100000 lines stays fast. Light, dark and minimal themes.",
+        tr: "Kod için metin düzenleyici: satır numaraları; Python, JavaScript, TypeScript, Go, Ruby, Rust, Java, C / C++, PHP, JSON, HTML, XML, CSS, SQL, YAML, TOML, Markdown ve Bash için renkler; girinti tuşları; kod tamamlama (kendi öğeleriniz, noktadan sonra bir tablonun sütunları, anahtar kelimeler); 100000 satırlık dosyada bile hızlı. Aydınlık, karanlık ve minimal tema.",
     },
     {
         key: "media-view", name: "MediaView", cat: "pages",
         source: "comp/media-view.js", samples: ["02-comp-examples/media-view.htm"],
-        en: "Audio and video with playback, seeking, volume, speed and full-screen controls.",
-        tr: "Ses ve video oynatma, zaman çizgisi, ses düzeyi, hız ve tam ekran denetimleri.",
+        en: "A player for a video or a sound file of the page or of the computer: play and pause, the time line, volume, speed and full screen, Space and the arrow keys. Light, dark and minimal themes.",
+        tr: "Sayfadaki ya da bilgisayardaki video ve ses dosyası için oynatıcı: oynat ve duraklat, zaman çizgisi, ses düzeyi, hız ve tam ekran, Space ve ok tuşları. Aydınlık, karanlık ve minimal tema.",
     },
     {
         key: "image-view", name: "ImageView", cat: "pages",
         source: "comp/image-view.js", samples: ["02-comp-examples/image-view.htm", { file: "02-comp-examples/gallery-styled.htm", title: "Gallery" }, { file: "02-comp-examples/media-view.htm", title: "Minimal file views" }],
-        en: "A place to look at a picture or a plot: zoom with the wheel or two fingers, move with a drag, a small toolbar. A plot that is drawn again does not blink. Light and dark themes.",
-        tr: "Resim ya da grafiğe bakma alanı: tekerlek ya da iki parmakla yakınlaştırma, sürükleyerek kaydırma, küçük araç çubuğu. Yeniden çizilen grafik yanıp sönmez. Aydınlık ve karanlık tema.",
+        en: "A place to look at a picture or a plot: zoom with the wheel or two fingers, move with a drag, a small toolbar. A plot that is drawn again does not blink. Light, dark and minimal themes.",
+        tr: "Resim ya da grafiğe bakma alanı: tekerlek ya da iki parmakla yakınlaştırma, sürükleyerek kaydırma, küçük araç çubuğu. Yeniden çizilen grafik yanıp sönmez. Aydınlık, karanlık ve minimal tema.",
     },
     {
         key: "web-view", name: "WebView", cat: "pages",
@@ -682,9 +684,12 @@ CATALOG.COMPONENTS = [
         source: "comp/left-menu.js",
         samples: [
             { file: "02-comp-examples/left-menu.htm", title: "Dark" },
-            { file: "02-comp-examples/left-menu-2.htm", title: "Light" }, { file: "02-comp-examples/media-view.htm", title: "Minimal file views" }],
-        en: "Icon side menu that opens on hover, or with a tap on touch screens. Style packages: dark (default) and light (for a light page).",
-        tr: "Fareyle üzerine gelince, dokunmatik ekranda dokununca açılan ikonlu yan menü. Stil paketleri: dark (varsayılan) ve light (açık renkli sayfa için).",
+            { file: "02-comp-examples/left-menu-2.htm", title: "Light" },
+            { file: "02-comp-examples/left-menu-3-minimal.htm", title: "Minimal side bar with favorites" },
+            { file: "02-comp-examples/media-view.htm", title: "Minimal file views" },
+        ],
+        en: "Icon side menu that opens on hover, or with a tap on touch screens; or a side bar that stays open (pinned). Folders dropped on it, favorites dragged into a new order, a right click menu. Style packages: dark (default), light, minimal and minimalDark.",
+        tr: "Fareyle üzerine gelince, dokunmatik ekranda dokununca açılan ikonlu yan menü; ya da hep açık duran yan çubuk (pinned). Üzerine bırakılan klasörler, sürükleyerek sıralanan favoriler, sağ tık menüsü. Stil paketleri: dark (varsayılan), light, minimal ve minimalDark.",
     },
     {
         key: "tooltip", name: "Tooltip", cat: "feedback",

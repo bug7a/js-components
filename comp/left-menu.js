@@ -2,7 +2,7 @@
 
 /*
 
-LeftMenu - v26.09
+LeftMenu - v26.12
 
 UI COMPONENT TEMPLATE
 - You can customize, this template code as you need:
@@ -19,12 +19,21 @@ UI COMPONENT TEMPLATE
   SmartButton in light tones, dark icons and a dark scroll bar). A package is a package of params (LeftMenu.styles):
   LeftMenu({ styleName: "light" }), LeftMenu({ styleName: "light", selectedColor: "#DCEBEC" }) (a param wins).
   Samples: 02-comp-examples/left-menu.htm (dark), left-menu-2.htm (light).
-- minimal and minimalDark: compact rows. pinned: 1 keeps the expanded width.
-- markDrop(clientX, clientY) marks the target, dropPaths(paths, clientX, clientY) passes paths and the target
-  to onDrop. clearDrop() cancels. An item with reorderable: 1 can move before another or to the end through
-  onReorder(self, item, beforeItem). The owner applies the new order. onItemContext(self, item, event) handles right clicks.
-- An item: { key, type: "button", text, iconFile, dontSelect } (dontSelect: 1: a click opens it, the selection stays)
-  or a title { key, type: "header", text }. addItemToTop(item) / addItemToBottom(item) add one later.
+- minimal and minimalDark: compact rows (13 px text, 17 px icons; compact: 1). Their dark package inverts the icons as
+  dark does (black icon files); an app that draws its icons in the colors of the theme gives invertIconColor: 0.
+  pinned: 1 keeps the menu open at expandedWidth (a side bar, no hover).
+- Drops (paths from a list or from the system): markDrop(clientX, clientY) while they move over the page, then
+  dropPaths(paths, clientX, clientY): onDrop(self, paths, target, beforeItem) when they fall inside the menu
+  (target: the item under them or null; beforeItem: where they go among the reorderable items, null: at the end).
+  clearDrop() when they leave. Over a reorderable item a line shows its place (the upper half: before it, the lower
+  half: after it), elsewhere a ring around the items.
+- An item with reorderable: 1 can be dragged before or after another reorderable item, or to the end:
+  onReorder(self, item, beforeItem). The owner applies the new order with setItems(items).
+- onItemContext(self, item, event): the right click of a button item (open a ContextMenu).
+- An item: { key, type: "button", text, iconFile, dontSelect, muted, reorderable } (dontSelect: 1: a click opens it,
+  the selection stays; muted: 1: drawn faint, Ex: a favorite whose folder is gone) or a title { key, type: "header",
+  text }. addItemToTop(item) / addItemToBottom(item) add one later. setItems(items) puts new items in the place of
+  the ones of items (the bottom items stay; the selection and the scroll stay when their item is still there).
 
 Started Date: December 2024
 Webpage: https://bug7a.github.io/js-components/
@@ -40,11 +49,11 @@ SPDX-License-Identifier: Apache-2.0
 // Default values:
 const LeftMenuDefaults = {
     key: "0",
-    pinned: 0,
-    compact: 0,
-    onItemContext: null,
-    onDrop: null,
-    onReorder: null,
+    pinned: 0,                    // 1: always open at expandedWidth (a side bar: no hover, no collapse)
+    compact: 0,                   // 1: small rows, the look of the minimal packages
+    onItemContext: null,          // function (self, item, event): the right click of a button item
+    onDrop: null,                 // function (self, paths, target, beforeItem): paths dropped inside the menu (dropPaths)
+    onReorder: null,              // function (self, item, beforeItem): a reorderable item dragged to a new place (null: the end)
     expandedWidth: 250,           // Expanded width on hover
     itemHeight: 40,               // The height of a button item
     topBarHeight: 40,             // Height of top bar to account for
@@ -86,6 +95,17 @@ const LeftMenu = function(params = {}) {
     const itemElements = [];      // Array to store item UI elements
     const WIDTH = 40;             // Collapsed width (only the icons)
     const ICON_OPACITY = 0.6;     // The icon of an item that is not hovered or selected
+    const ICON_SIZE = box.compact ? 17 : 24;
+    const TEXT_SIZE = box.compact ? 13 : 18;
+    const ROW_GAP = box.compact ? 10 : 20;          // between the icon and the text
+    const ROW_PADDING = box.compact ? 16 : 8;       // at the left of a row
+    const COMPACT_TEXT_ROOM = 54;                   // the icon, the gap and the paddings of a compact row
+    const COMPACT_HEADER_LEFT = 16;
+    const COMPACT_HEADER_RIGHT = 10;
+    const HEADER_HEIGHT = 29;
+    const MUTED_OPACITY = 0.55;
+    const DRAG_THRESHOLD = 5;                       // px a pressed item moves before it is dragged
+    const DROP_LINE = 2;                            // px of the line and the ring of a drop
 
     // *** PUBLIC VARIABLES:
     box.publicVar = 1;
@@ -129,14 +149,14 @@ const LeftMenu = function(params = {}) {
 
             HGroup({
                 align: "left center",
-                gap: box.compact ? 10 : 20,
-                padding: [box.compact ? 16 : 8, 0],
+                gap: ROW_GAP,
+                padding: [ROW_PADDING, 0],
             });
 
                 // Icon
                 buttonBox.icon = Icon({
-                    width: box.compact ? 17 : 24,
-                    height: box.compact ? 17 : 24,
+                    width: ICON_SIZE,
+                    height: ICON_SIZE,
                     color: "transparent",
                     opacity: ICON_OPACITY,
                 });
@@ -149,24 +169,31 @@ const LeftMenu = function(params = {}) {
                 // Text label (hidden when collapsed)
                 buttonBox.textLabel = Label({
                     textColor: box.textColor,
-                    fontSize: box.compact ? 13 : 18,
-                    ...(box.compact ? { width: box.expandedWidth - 54, ellipsis: 1 } : {}),
+                    fontSize: TEXT_SIZE,
                     color: "transparent",
                 });
                 setText(buttonBox.textLabel, item.text);
+                // WHY a width: a long name of a narrow side bar ends with "..." instead of going under its edge
+                if (box.compact) that.props({ width: box.expandedWidth - COMPACT_TEXT_ROOM, ellipsis: 1 });
 
             endGroup();
 
         endBox();
 
-        if (item.muted) buttonBox.opacity = .55;
-        if (box.onItemContext) buttonBox.on("contextmenu", (self, event) => {
-            event.preventDefault();
-            box.onItemContext(box, item, event);
-        });
-        if (item.reorderable && box.onReorder) buttonBox.on("pointerdown", (self, event) => {
-            if (event.button === 0) drag = { item, y: event.clientY };
-        });
+        if (item.muted) buttonBox.opacity = MUTED_OPACITY;
+
+        if (box.onItemContext) {
+            buttonBox.on("contextmenu", function (self, event) {
+                event.preventDefault();
+                box.onItemContext(box, item, event);
+            });
+        }
+
+        if (item.reorderable && box.onReorder) {
+            buttonBox.on("pointerdown", function (self, event) {
+                if (event.button === 0) drag = { item: item, y: event.clientY };
+            });
+        }
 
         // Click handler
         buttonBox.on("click", function(self, event) {
@@ -212,15 +239,22 @@ const LeftMenu = function(params = {}) {
 
         const headerBox = startBox({
             width: "100%",
-            height: 29,
+            height: HEADER_HEIGHT,
             color: "transparent",
             clickable: 1,
             position: "relative",
         });
         headerBox.data = item;
+
+        // The compact title: a small bold text, no line
         if (box.compact) {
-            const title = Label(16, 0, box.expandedWidth - 26, 29, {
-                fontFamily: "opensans-bold", fontSize: 12, textColor: box.titleColor, lineHeight: "29px", ellipsis: 1,
+            const titleWidth = box.expandedWidth - COMPACT_HEADER_LEFT - COMPACT_HEADER_RIGHT;
+            const title = Label(COMPACT_HEADER_LEFT, 0, titleWidth, HEADER_HEIGHT, {
+                fontFamily: "opensans-bold",
+                fontSize: 12,
+                textColor: box.titleColor,
+                lineHeight: HEADER_HEIGHT + "px",
+                ellipsis: 1,
             });
             setText(title, item.text);
             endBox();
@@ -333,31 +367,121 @@ const LeftMenu = function(params = {}) {
         collapseMenu();
     };
 
-    let drag = null;
-    let skipClick = false;
-    let dropTarget = null;
+    // DROPS AND REORDER:
+    let drag = null;              // { item, y }: a reorderable item pressed (dragged after DRAG_THRESHOLD px)
+    let skipClick = false;        // WHY: the click that ends a drag must not open the item
+    let dropMark = null;          // the part that shows the drop (a row or the items' box)
+    let dropTarget = null;        // the item under the drop, or null
+    let dropBefore = null;        // where the drop goes among the reorderable items (null: at the end)
+    let isDropMarked = 0;
+
+    const isPointIn = function (rect, x, y) {
+        return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
+    };
+
+    // WHY the scrolling box too: a row scrolled out of sight keeps its place, under the bottom items or above the box
+    const findItemAt = function (x, y) {
+        const scrollRect = box.scrollableBox.elem.getBoundingClientRect();
+        const found = itemElements.find(function (element) {
+            if (!isPointIn(element.elem.getBoundingClientRect(), x, y)) return false;
+            const isBottomItem = box.bottomBox.elem.contains(element.elem);
+            return isBottomItem || isPointIn(scrollRect, x, y);
+        });
+        return found || null;
+    };
+
+    // The item after this row in its box (null: it is the last one)
+    const findNextItem = function (element) {
+        const next = element.elem.nextElementSibling;
+        const found = itemElements.find(function (other) { return other.elem === next; });
+        return found ? found.data : null;
+    };
+
+    // Marks where a drop at x, y goes. isReorder: an item of the menu is dragged (it goes only among the reorderable
+    // items); else paths are dropped (anywhere in the menu, at the end when not over a reorderable item).
+    const markDropAt = function (x, y, isReorder) {
+        box.clearDrop();
+        if (!isPointIn(box.elem.getBoundingClientRect(), x, y)) return null;
+        const element = findItemAt(x, y);
+        const target = element ? element.data : null;
+        if (element && target.reorderable) {
+            const rect = element.elem.getBoundingClientRect();
+            const isUpperHalf = (y < rect.top + rect.height / 2);
+            const lineY = isUpperHalf ? DROP_LINE : -DROP_LINE;
+            dropBefore = isUpperHalf ? target : findNextItem(element);
+            dropMark = element;
+            dropMark.css.boxShadow = `inset 0 ${lineY}px 0 0 ${box.selectedTextColor}`;
+        } else if (isReorder && element) {
+            return null; // WHY: a reorderable item does not go among the fixed items (a place, a title)
+        } else {
+            dropBefore = null;
+            dropMark = box.scrollableBox;
+            dropMark.css.boxShadow = `inset 0 0 0 ${DROP_LINE}px ${box.selectedTextColor}`;
+        }
+        dropTarget = target;
+        isDropMarked = 1;
+        return target;
+    };
 
     box.clearDrop = function () {
-        if (dropTarget) dropTarget.css.boxShadow = "";
+        if (dropMark) dropMark.css.boxShadow = "";
+        dropMark = null;
         dropTarget = null;
+        dropBefore = null;
+        isDropMarked = 0;
     };
+    // USAGE: menu.clearDrop() // The drop left the window, or it was cancelled.
+
+    // Returns the item under x, y (null: none, or outside the menu)
     box.markDrop = function (x, y) {
-        box.clearDrop();
-        const contains = function (part) {
-            const rect = part.elem.getBoundingClientRect();
-            return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
-        };
-        if (!contains(box)) return null;
-        dropTarget = itemElements.find(contains) || box.scrollableBox;
-        dropTarget.css.boxShadow = "inset 0 0 0 2px " + box.selectedTextColor;
-        return dropTarget.data || null;
+        return markDropAt(x, y, false);
     };
+    // USAGE: menu.markDrop(event.clientX, event.clientY) // While paths are dragged over the page.
+
+    // Returns 1 when the menu took the paths (they fell inside it and onDrop is given)
     box.dropPaths = function (paths, x, y) {
-        const target = box.markDrop(x, y);
-        const accepted = !!dropTarget && !!box.onDrop;
+        markDropAt(x, y, false);
+        const isAccepted = isDropMarked && (typeof box.onDrop === "function");
+        const target = dropTarget;
+        const beforeItem = dropBefore;
         box.clearDrop();
-        if (accepted) box.onDrop(box, paths, target);
-        return accepted;
+        if (isAccepted) box.onDrop(box, paths, target, beforeItem);
+        return isAccepted ? 1 : 0;
+    };
+    // USAGE: menu.dropPaths(["/Users/me/Music"], event.clientX, event.clientY)
+
+    const cancelDrag = function () {
+        drag = null;
+        box.clearDrop();
+        box.after(0, function () { skipClick = false; }); // (after the click of the same press)
+    };
+
+    const onDragMove = function (self, event) {
+        if (!drag) return;
+        // WHY: a press released outside the window sends no pointerup; a move with no button ends that drag
+        if (event.buttons === 0) {
+            cancelDrag();
+            return;
+        }
+        const isStill = Math.abs(event.clientY - drag.y) < DRAG_THRESHOLD;
+        if (!skipClick && isStill) return;
+        skipClick = true;
+        markDropAt(event.clientX, event.clientY, true);
+    };
+
+    const onDragEnd = function (self, event) {
+        if (!drag) return;
+        const item = drag.item;
+        const wasDragged = skipClick;
+        markDropAt(event.clientX, event.clientY, true);
+        const isAccepted = wasDragged && isDropMarked;
+        const beforeItem = dropBefore;
+        cancelDrag();
+        if (!isAccepted) return;
+        // (dropped on its own place: just before or just after itself)
+        const element = itemElements.find(function (other) { return other.data === item; });
+        if (beforeItem === item || (element && findNextItem(element) === beforeItem)) return;
+        box.onReorder(box, item, beforeItem);
     };
 
     // *** PUBLIC FUNCTIONS:
@@ -438,6 +562,27 @@ const LeftMenu = function(params = {}) {
 
     };
 
+    // The items of the scrolling part change (a new order, a favorite more). The bottom items stay.
+    box.setItems = function (items) {
+        const selectedKey = selectedItemKey;
+        const scrollTop = box.scrollableBox.elem.scrollTop;
+        const topItems = itemElements.filter(function (element) { return box.topBox.elem.contains(element.elem); });
+        // WHY by the row, not by its key: a bottom item may have the same key
+        if (topItems.some(function (element) { return element.data.key === selectedKey; })) box.clearSelection();
+        topItems.forEach(function (element) {
+            const index = itemElements.indexOf(element);
+            element.remove();
+            itemList.splice(index, 1);
+            itemElements.splice(index, 1);
+        });
+        box.items = items;
+        items.forEach(function (item) { box.addItemToTop(item); });
+        const isStillThere = items.some(function (item) { return item.key === selectedKey; });
+        if (selectedKey !== null && isStillThere) selectItem(selectedKey);
+        box.scrollableBox.elem.scrollTop = scrollTop;
+    };
+    // USAGE: menu.setItems([{ key: "music", type: "button", text: "Music", iconFile: "music.svg" }])
+
     // Get selected item
     box.getSelectedItem = function() {
         return itemList.find(item => item.key === selectedItemKey);
@@ -477,6 +622,15 @@ const LeftMenu = function(params = {}) {
     box.round = 0;
 
         const SPACE_BETWEEN = box.compact ? 8 : 30;
+        const COMPACT_SCROLL_BAR = {
+            bar_width: 3,
+            bar_mouseOverWidth: 10,
+            bar_wideHitArea: 1,
+            showGrip: 1,
+            bar_gripColor: box.backgroundColor,
+            showDots: 0,
+            neverHide: 1,
+        };
     
         box.scrollableBox = startBox(0, SPACE_BETWEEN, box.expandedWidth, 0);
         that.color = "transparent";
@@ -515,8 +669,8 @@ const LeftMenu = function(params = {}) {
             bar_color: box.scrollBarColor,
             neverHide: 0,
             showDots: 1,
-            ...(box.compact ? { bar_width: 3, bar_mouseOverWidth: 10, bar_wideHitArea: 1, showGrip: 1,
-                bar_gripColor: box.backgroundColor, showDots: 0, neverHide: 1 } : {}),
+            // The bar of the minimal theme: thin, wider under the mouse, a grip in the color of the menu
+            ...(box.compact ? COMPACT_SCROLL_BAR : {}),
         });
 
         const resizeScrollableBox = function() {
@@ -564,29 +718,15 @@ const LeftMenu = function(params = {}) {
     
     box.setOpenOnClick(box.openOnClick);
     if (box.pinned) expandMenu();
+
+    // The drag of a reorderable item (on the window: the pointer leaves the menu while it moves)
     if (box.onReorder) {
-        const cancel = function () {
-            drag = null;
-            box.clearDrop();
-            box.after(0, () => { skipClick = false; });
-        };
-        box.listenTo(window, "pointermove", (self, event) => {
-            if (!drag || (!skipClick && Math.abs(event.clientY - drag.y) < 5)) return;
-            skipClick = true;
-            box.markDrop(event.clientX, event.clientY);
-        });
-        box.listenTo(window, "pointerup", (self, event) => {
-            if (!drag) return;
-            const item = drag.item;
-            const target = box.markDrop(event.clientX, event.clientY);
-            const accepted = skipClick && dropTarget && (!target || target.reorderable);
-            cancel();
-            if (accepted && item !== target) box.onReorder(box, item, target);
-        });
-        box.listenTo(window, "blur", cancel);
-        box.listenTo(window, "pointercancel", cancel);
-        box.listenTo(window, "keydown", (self, event) => {
-            if (event.key === "Escape" && drag) cancel();
+        box.listenTo(window, "pointermove", onDragMove);
+        box.listenTo(window, "pointerup", onDragEnd);
+        box.listenTo(window, "blur", cancelDrag);
+        box.listenTo(window, "pointercancel", cancelDrag);
+        box.listenTo(window, "keydown", function (self, event) {
+            if (event.key === "Escape" && drag) cancelDrag();
         });
     }
 
@@ -642,11 +782,23 @@ LeftMenu.styles = {
 
 };
 
+// The minimal theme (_designs/minimal-theme.htm): compact rows on the ground of the window, a line at its right side,
+// the selection a faint row with the ink of the text. minimalDark inverts the icons as dark does.
 LeftMenu.createMinimalStyle = function (c) {
     return {
-        style: {}, compact: 1, itemHeight: 31, topBarHeight: 0, backgroundColor: c.ground,
-        hoverColor: c.hover, selectedColor: c.hover, titleColor: c.soft, textColor: c.text,
-        selectedTextColor: c.ink, invertIconColor: 0, lineColor: c.line, scrollBarColor: c.scrollBar,
+        style: {},
+        compact: 1,
+        itemHeight: 31,
+        topBarHeight: 0,
+        backgroundColor: c.ground,
+        hoverColor: c.hover,
+        selectedColor: c.hover,
+        titleColor: c.soft,
+        textColor: c.text,
+        selectedTextColor: c.ink,
+        invertIconColor: c.dark ? 1 : 0,
+        lineColor: c.line,
+        scrollBarColor: c.scrollBar,
     };
 };
 LeftMenu.MINIMAL_COLORS = {
