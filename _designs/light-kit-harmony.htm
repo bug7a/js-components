@@ -20,13 +20,14 @@
         // the components look like one family next to each other. The base is the light look the kit already started to
         // take (TextField, SearchInput, ItemList, Toggle, ProgressBar, SliderField): its tokens are kept, the
         // others come to them. TOKENS, SIZE, ROUND, TYPE and SHADOW are the rules; a value of a component is one of them,
-        // so a rule changed here changes every component. Plain basic.js objects (no component here); under the mouse,
-        // pressed and the keyboard focus are still frames.
+        // so a rule changed here changes every component. SmartButton and Dialog are the exception: they are drawn in
+        // their ozden packages as they are (the look used for buttons and dialogs), so the rules do not reach them.
+        // Plain basic.js objects (no component here); under the mouse, pressed and the keyboard focus are still frames.
         // http://127.0.0.1:5505/_basic-designer/index.htm?page=_designs/light-kit-harmony.htm
 
         const PAGE_TEXT = {
             title: "The light look in harmony",
-            note: "The same components and states with one set of rules. The rules and what they changed are at the end; how the components look today: light-kit-now.htm",
+            note: "The same components and states with one set of rules; SmartButton and Dialog keep their ozden packages, the look used for them. The rules and what they changed are at the end; how the components look today: light-kit-now.htm",
         };
 
         const FONT = { regular: "opensans", bold: "opensans-bold" };
@@ -46,14 +47,11 @@
             titleText: Black(0.65), // a small bold title over a control
             textSoft: Black(0.55), // a description, an icon
             textFaint: Black(0.38), // a placeholder
-            accent: "#3D7A6B", // the one color: on, selected, the main action, the focus
-            accentHover: "#356C5E",
-            accentPress: "#2E5F53",
+            accent: "#3D7A6B", // the one color: on, selected, the focus
+            accentPress: "#2E5F53", // a text on accentSoft
             accentSoft: "#E4EFEB", // a selected row
             onAccent: "#FFFFFF",
-            danger: "#C9463F", // delete, an error, a badge (white text on it: 4.7:1)
-            dangerHover: "#B83D38",
-            dangerPress: "#A63631",
+            danger: "#C9463F", // an error, a badge (white text on it: 4.7:1)
             warning: "#C8683A", // a value that is not valid, a warning
             success: "#2B8543",
             info: "#3B78B5",
@@ -75,36 +73,39 @@
         const TYPE = { title: 18, text: 15, small: 13, tiny: 11 };
         const SHADOW = {
             float: "0 8px 24px rgba(0, 0, 0, 0.12)", // a menu, a list of options, a calendar, a toast
-            dialog: "0 16px 48px rgba(0, 0, 0, 0.2)",
             knob: "0 1px 3px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(0, 0, 0, 0.05)",
         };
         const DISABLED_OPACITY = 0.4;
         // THE FOCUS: what has an edge gets it 2 px and in the accent; what is small or filled gets a ring 2 px away
         const FOCUS_LINE = "inset 0 0 0 1px " + TOKENS.accent; // with the 1 px edge: 2 px
-        const FOCUS_INSIDE = -2;
         const FOCUS_OUTSIDE = 2;
 
-        // *** THE COMPONENTS (their values are the rules above)
+        // *** THE COMPONENTS (their values are the rules above; SmartButton and Dialog: copies of their ozden packages)
 
+        // SmartButton.styles.ozden (the default template) with the tones cyan (the main action) and orange (a delete);
+        // the quiet one (Cancel) is ozden3, a faint edge and no line at its bottom (the secondary button of Dialog)
+        const OZDEN_BOTTOM_LINE = "inset 0 -2px 0 rgba(0, 0, 0, 0.25)";
         const BUTTON = {
-            note: "white, one line; the main action in the accent",
-            height: SIZE.control,
-            round: ROUND.control,
+            note: 'styleName "ozden" · gray, a dark edge and a line at its bottom; the main action cyan, a delete orange',
+            height: 44,
+            round: 4,
             padding: 16,
             iconSideTrim: 2,
             gap: 8,
-            icon: { size: SIZE.icon },
-            label: { fontSize: TYPE.text, fontFamily: FONT.bold },
+            icon: { size: 24 },
+            label: { fontSize: 20, fontFamily: FONT.regular },
+            // WHY pressColor is the hover color: a press has no color of its own, it darkens the color under the mouse (press)
             tones: {
-                neutral: { color: TOKENS.surface, hoverColor: TOKENS.soft, pressColor: TOKENS.softer, borderColor: TOKENS.line, hoverBorderColor: TOKENS.lineStrong, bottomLine: "none", textColor: TOKENS.text, iconColor: "#000000", iconOpacity: 0.75, focusOffset: FOCUS_INSIDE },
-                quiet: { color: TOKENS.surface, hoverColor: TOKENS.soft, pressColor: TOKENS.softer, borderColor: TOKENS.line, hoverBorderColor: TOKENS.lineStrong, bottomLine: "none", textColor: TOKENS.text, iconColor: "#000000", iconOpacity: 0.75, focusOffset: FOCUS_INSIDE },
-                main: { color: TOKENS.accent, hoverColor: TOKENS.accentHover, pressColor: TOKENS.accentPress, borderColor: TOKENS.accent, hoverBorderColor: TOKENS.accentHover, bottomLine: "none", textColor: TOKENS.onAccent, iconColor: TOKENS.onAccent, iconOpacity: 1, focusOffset: FOCUS_OUTSIDE },
-                danger: { color: TOKENS.danger, hoverColor: TOKENS.dangerHover, pressColor: TOKENS.dangerPress, borderColor: TOKENS.danger, hoverBorderColor: TOKENS.dangerHover, bottomLine: "none", textColor: "#FFFFFF", iconColor: "#FFFFFF", iconOpacity: 1, focusOffset: FOCUS_OUTSIDE },
+                neutral: { color: "#E3E3E3", hoverColor: "#D9D9D9", pressColor: "#D9D9D9", borderColor: Black(0.35), hoverBorderColor: Black(0.35), bottomLine: OZDEN_BOTTOM_LINE, textColor: Black(0.7), iconColor: "#000000", iconOpacity: 0.8, focusOffset: -2 },
+                quiet: { color: "#E3E3E3", hoverColor: "#D9D9D9", pressColor: "#D9D9D9", borderColor: Black(0.1), hoverBorderColor: Black(0.1), bottomLine: "none", textColor: Black(0.7), iconColor: "#000000", iconOpacity: 0.8, focusOffset: -2 },
+                main: { color: "#5BBAC1", hoverColor: "#50AEB5", pressColor: "#50AEB5", borderColor: Black(0.35), hoverBorderColor: Black(0.35), bottomLine: OZDEN_BOTTOM_LINE, textColor: Black(0.75), iconColor: "#000000", iconOpacity: 0.8, focusOffset: -2 },
+                danger: { color: "#DE815B", hoverColor: "#D4724B", pressColor: "#D4724B", borderColor: Black(0.35), hoverBorderColor: Black(0.35), bottomLine: OZDEN_BOTTOM_LINE, textColor: Black(0.75), iconColor: "#000000", iconOpacity: 0.8, focusOffset: -2 },
             },
-            disabled: { color: "", borderColor: "", textColor: "", iconOpacity: 0.75, opacity: DISABLED_OPACITY },
-            press: { scale: 0.97, brightness: 1 },
-            focusColor: TOKENS.accent,
-            waiting: { contentOpacity: 0.18, clockSize: 26, clockLineColor: "#2A2D2B", clockHandColor: TOKENS.accent },
+            // a flat light gray button: no line at its bottom (drawButton), a faint edge, a faint text and icon
+            disabled: { color: "#EBEBEA", borderColor: Black(0.1), textColor: Black(0.3), iconOpacity: 0.25, opacity: 1 },
+            press: { scale: 0.94, brightness: 0.92 },
+            focusColor: "#141414", // the first ring color of SmartButton that is well seen on these buttons and on white
+            waiting: { contentOpacity: 0.18, clockSize: 30, clockLineColor: "#141414", clockHandColor: "indianred" },
         };
 
         const FIELD = {
@@ -348,16 +349,19 @@
             colors: { success: TOKENS.success, info: TOKENS.info, warning: TOKENS.warning, error: TOKENS.danger },
         };
 
+        // Dialog.styles.ozden (the default): Cancel is its secondary button (BUTTON quiet), Delete its danger one (orange)
         const DIALOG = {
-            note: "a light package: one thin line, buttons as high as the fields",
-            coverColor: Black(0.45),
-            round: ROUND.surface,
-            border: 1,
-            borderColor: TOKENS.line,
-            shadow: SHADOW.dialog,
-            title: { fontSize: TYPE.title, textColor: TOKENS.text },
-            message: { fontSize: TYPE.text, textColor: TOKENS.textSoft },
-            footer: { color: TOKENS.surface, line: "1px solid " + TOKENS.line, padding: [24, 16], buttonHeight: SIZE.control },
+            note: 'styleName "ozden" · a dark 2 px edge, the buttons of SmartButton ozden on a gray band',
+            coverColor: Black(0.8),
+            round: 8,
+            border: 2,
+            borderColor: "#232323",
+            shadow: "0 10px 30px rgba(0, 0, 0, 0.08), inset 0 -3px 0 rgba(0, 0, 0, 0.06)",
+            padding: [24, 22],
+            gap: 8,
+            title: { fontSize: 20, textColor: "#1B1F23" },
+            message: { fontSize: 16, textColor: Black(0.55) },
+            footer: { color: "#FAFAF9", line: "1px solid " + Black(0.1), padding: [16, 14], gap: 10, buttonHeight: 40 },
         };
 
         // *** THE PAGE OF THE DRAFT (its own look, not a component's)
@@ -1345,11 +1349,11 @@
         // GROUP: The card: the title and the message, the buttons on a band at the bottom
         const drawDialog = function () {
             const card = VGroup({ width: 460, height: "auto", align: "left top", gap: 0, color: "#FFFFFF", round: DIALOG.round, border: DIALOG.border, borderColor: DIALOG.borderColor, boxShadow: DIALOG.shadow });
-                VGroup({ width: "100%", height: "auto", align: "left top", gap: 8, padding: [24, 22] });
+                VGroup({ width: "100%", height: "auto", align: "left top", gap: DIALOG.gap, padding: DIALOG.padding });
                     Label({ text: "Delete the order?", fontSize: DIALOG.title.fontSize, fontFamily: FONT.bold, textColor: DIALOG.title.textColor });
                     Label({ width: "100%", text: "Order 1042 is removed from the list. This can not be undone.", fontSize: DIALOG.message.fontSize, textColor: DIALOG.message.textColor, lineHeight: "1.5" });
                 endGroup();
-                const footer = HGroup({ width: "100%", height: "auto", align: "right center", gap: 10, padding: DIALOG.footer.padding, color: DIALOG.footer.color, clipContent: 0 });
+                const footer = HGroup({ width: "100%", height: "auto", align: "right center", gap: DIALOG.footer.gap, padding: DIALOG.footer.padding, color: DIALOG.footer.color, clipContent: 0 });
                 footer.css = { borderTop: DIALOG.footer.line };
                     drawButton({ text: "Cancel", tone: "quiet", height: DIALOG.footer.buttonHeight });
                     drawButton({ text: "Delete", tone: "danger", height: DIALOG.footer.buttonHeight });
@@ -1421,7 +1425,7 @@
 
         // *** THE RULES AND WHAT THEY CHANGED (only in this draft)
 
-        const COLOR_NAMES = ["surface", "soft", "softer", "track", "line", "lineStrong", "markLine", "text", "titleText", "textSoft", "textFaint", "accent", "accentHover", "accentPress", "accentSoft", "danger", "warning", "success", "info", "ink"];
+        const COLOR_NAMES = ["surface", "soft", "softer", "track", "line", "lineStrong", "markLine", "text", "titleText", "textSoft", "textFaint", "accent", "accentPress", "accentSoft", "danger", "warning", "success", "info", "ink"];
         const HEIGHT_SAMPLES = [
             { size: SIZE.control, text: "44 · a control" },
             { size: SIZE.row, text: "36 · a row, a day" },
@@ -1439,6 +1443,7 @@
             { size: TYPE.tiny, text: "11 · a number", fontFamily: FONT.bold },
         ];
         const CHANGES = [
+            { rule: "SmartButton, Dialog", today: 'styleName "light": SmartButton ozden2 (no line at its bottom), Dialog ozden with those buttons', here: "Their ozden packages, the look used for them; the rules of this page do not reach them: a gray button with a line at its bottom, cyan for the main action, orange for a delete, a 20 px text, corners of 4, a dark ring; the dialog with its 2 px dark edge and 40 px buttons on a gray band" },
             { rule: "The accent: on, selected, focus", today: "Five colors: green (TextField, Toggle...), black (SelectBox, Tabs, CheckBox...), turquoise (SmartButton, Slider), blue (the text buttons of DatePicker), yellow (the row of DataTable)", here: "One: the green the kit already took. Filled when it is on, its tint for a selected row" },
             { rule: "Text sizes", today: "Eight: 11, 12, 13, 14, 15, 16, 17, 20", here: "Four: 11, 13, 15, 18" },
             { rule: "Corners", today: "Six: 4, 5, 6, 8, 10, 50", here: "Three: 12 a surface, 8 a control, 6 what is in them" },
@@ -1447,7 +1452,7 @@
             { rule: "Keyboard focus", today: "Green (TextField, CheckBox, RadioButton, Tabs, Slider, ItemList, DataTable) or black (SmartButton, SelectBox, DatePicker, Stepper, Toggle), 1 to 3 px", here: "An edge turns 2 px green; a small or a filled thing gets a ring 2 px away" },
             { rule: "Disabled", today: "Opacity 0.3, 0.4 or 0.75, or a gray of its own (SmartButton, ContextMenu)", here: "Opacity 0.4" },
             { rule: "Delete, error, warning", today: "Orange (the delete button, TextField), two reds (Badge and ProgressBar, Toast), amber (Toast), two greens", here: "One red, one orange, one green, one blue" },
-            { rule: "Shadows", today: "Seven", here: "Three: a panel, a dialog, a knob" },
+            { rule: "Shadows", today: "Seven", here: "Two: a panel, a knob (Dialog keeps its ozden shadow)" },
             { rule: "Bubbles", today: "Tooltip: white with no edge (lost on a white page); Slider: dark", here: "Both dark" },
             { rule: "One line for the eye", today: "The first column of DataTable starts 6 px before its title, an option 4 px after the text of its field", here: "Both start on the same line" },
         ];
