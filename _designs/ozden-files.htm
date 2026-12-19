@@ -40,13 +40,18 @@
             },
         };
         const FRAME = { width: 1140, height: 644, title: 32, status: 28, side: 182, list: 496, preview: 460 };
-        const SIZE = { control: 28, round: 4, row: 34, head: 32, toolbar: 48, gap: 28, margin: 30 };
+        const SIZE = { control: 28, round: 4, row: 32, tabs: 36, head: 32, toolbar: 48, gap: 28, margin: 30 };
         const BODY = FRAME.height - FRAME.title - FRAME.status - 2;
         const FONT = { normal: "opensans", bold: "opensans-bold", code: "Menlo, Consolas, monospace" };
         const BOARD = { ground: "#E7E9ED", text: "#252A32", soft: "#556070", lights: ["#FF5F57", "#FEBC2E", "#28C840"] };
         const FILM = { paper: "#FAEFD9", red: "#993D2A", ink: "#392D29" };
         const STATES = [
             ["note", "Unsaved text", "Kaydedilmemiş metin"],
+            ["tabs", "Switch folders · Studio", "Klasör değiştir · Studio"],
+            ["settings", "Settings · Window layout", "Ayarlar · Pencere düzeni"],
+            ["hidden", "Sidebar hidden", "Sol menü kapalı"],
+            ["compare", "Compare folders", "Klasörleri karşılaştır"],
+            ["noPreview", "Compare folders · Preview off", "Klasör karşılaştırma · Önizleme kapalı"],
             ["code", "Source code", "Kaynak kodu"],
             ["image", "Image", "Resim"],
             ["video", "Video", "Video"],
@@ -54,7 +59,6 @@
             ["markdown", "Markdown", "Markdown"],
             ["binary", "Binary file", "İkili dosya"],
             ["large", "Large text · read only", "Büyük metin · salt okunur"],
-            ["compare", "Compare folders", "Klasörleri karşılaştır"],
             ["drop", "Drop a favorite", "Favorilere bırak"],
             ["path", "Type a path", "Yol yaz"],
             ["empty", "Empty folder", "Boş klasör"],
@@ -84,7 +88,16 @@
             ["csv", "species.csv", "file", "18 KB", "17 10:32", "CSV", "CSV"],
             ["css", "style.css", "code", "5 KB", "16 10:20", "CSS", "CSS"],
         ];
+        const STUDIO = [
+            ["drafts", "Drafts", "folder", "—", "19 12:50", "Folder", "Klasör"],
+            ["prints", "Prints", "folder", "—", "18 17:00", "Folder", "Klasör"],
+            ["cover", "cover.png", "image", "260 KB", "19 11:00", "PNG", "PNG"],
+            ["image", "lavender.png", "image", "124 KB", "18 15:20", "PNG", "PNG"],
+            ["palette", "palette.json", "code", "1 KB", "17 13:50", "JSON", "JSON"],
+            ["poster", "poster.pdf", "file", "2 MB", "16 10:10", "PDF", "PDF"],
+        ];
         const PATHS = {
+            close: "M6 6l12 12M6 18L18 6",
             home: "M3 10l9-7 9 7v11h-6v-7H9v7H3z",
             desktop: "M3 4h18v12H3zM12 16v4M7 20h10",
             download: "M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4",
@@ -168,7 +181,6 @@
             const width = FRAME.side;
             startBox(0, FRAME.title, width, BODY, { color: theme.side });
                 caption(18, 0, 128, 46, tx("Places", "Yerler"), theme.soft, 12, "left", FONT.bold);
-                mark(146, 15, "menu", theme.soft);
                 PLACES.forEach(([icon, en, tr], i) => {
                     mark(18, 52 + i * 31, icon, theme.soft);
                     caption(45, 45 + i * 31, 128, 31, tx(en, tr), theme.text);
@@ -177,21 +189,38 @@
                 caption(18, 314, 144, 36, tx("Favorites", "Favoriler"), theme.soft, 12, "left", FONT.bold);
                 ["Herbarium", "Studio", "Archive"].forEach((name, i) => {
                     const y = 350 + i * 32;
-                    if (!i) Box(9, y, 164, 31, { round: 5, color: theme.selected });
+                    const active = i === (state === "tabs" ? 1 : 0);
+                    if (active) Box(9, y, 164, 31, { round: 5, color: theme.selected });
                     fileMark(theme, 18, y + 7, "folder");
-                    caption(45, y, 120, 31, name, theme.text, 13, "left", i ? FONT.normal : FONT.bold);
+                    caption(45, y, 120, 31, name, theme.text, 13, "left", active ? FONT.bold : FONT.normal);
                 });
                 if (dropping) {
                     Box(9, 448, 164, 43, { color: theme.tint, border: 1, borderColor: theme.focus, round: 5 });
                     mark(18, 461, "plus", theme.blue);
                     caption(43, 448, 126, 43, tx("Add here", "Buraya ekle"), theme.blue, 12, "left", FONT.bold);
                 }
-                rule(0, BODY - 45, width, 1, theme.line);
-                mark(18, BODY - 30, "settings", theme.soft);
-                caption(45, BODY - 45, 91, 45, tx("Settings", "Ayarlar"), theme.text);
-                mark(146, BODY - 30, "info", theme.soft);
                 rule(width - 1, 0, 1, BODY, theme.line);
             endBox();
+        }
+
+        // Tabs.createMinimalStyle: underline, 13 px labels, a close button and a trailing add button.
+        function drawTabs(theme, state, width, right = false) {
+            const first = { empty: "Print", denied: "Private" }[state] || "Herbarium";
+            const labels = right ? ["Herbarium", "Backup"] : [first, "Studio", "Archive"];
+            const selected = state === "tabs" ? 1 : 0;
+            let x = 8;
+            rule(0, SIZE.tabs - 1, width, 1, theme.line);
+            labels.forEach((name, i) => {
+                const active = i === selected;
+                const tabWidth = name === "Herbarium" ? 132 : 107;
+                if (active) rule(x, SIZE.tabs - 2, tabWidth, 2, theme.ink);
+                const ink = active ? theme.ink : theme.soft;
+                mark(x + 8, 11, "folder", active ? theme.folder : theme.soft, 14, active);
+                caption(x + 28, 0, tabWidth - 50, SIZE.tabs, name, ink);
+                mark(x + tabWidth - 20, 12, "close", theme.soft, 12);
+                x += tabWidth + 2;
+            });
+            mark(x + 7, 10, "plus", theme.soft);
         }
 
         function drawPath(theme, state, width, backup = false) {
@@ -211,7 +240,7 @@
                 mark(136, 18, "next", theme.soft, 12);
                 caption(155, 0, 64, 48, backup ? "Backup" : "Projects", theme.soft);
                 mark(217, 18, "next", theme.soft, 12);
-                caption(236, 0, 84, 48, "Herbarium", theme.text, 13, "left", FONT.bold);
+                caption(236, 0, 84, 48, state === "tabs" ? "Studio" : "Herbarium", theme.text, 13, "left", FONT.bold);
                 if (state === "empty" || state === "denied") {
                     mark(321, 18, "next", theme.soft, 12);
                     caption(340, 0, 66, 48, state === "empty" ? "Print" : "Private", theme.text);
@@ -222,36 +251,40 @@
             rule(0, SIZE.toolbar - 1, width, 1, theme.line);
         }
 
-        function drawTable(theme, state, selected) {
-            const width = FRAME.list;
-            startBox(FRAME.side, FRAME.title, width, BODY, { color: theme.ground });
-                drawPath(theme, state, width);
-                rule(0, SIZE.toolbar, width, SIZE.head, theme.side);
-                caption(16, 48, 74, 32, tx("Name", "Ad"), theme.text, 12, "left", FONT.bold);
-                mark(tx(58, 38), 58, "up", theme.text, 12);
-                caption(188, 48, 68, 32, tx("Size", "Boyut"), theme.soft, 12, "right");
-                caption(279, 48, 108, 32, tx("Modified", "Değişiklik"), theme.soft, 12);
-                caption(405, 48, 82, 32, tx("Kind", "Tür"), theme.soft, 12);
-                rule(0, 79, width, 1, theme.line);
-                if (!selected) drawMessage(theme, state, width);
-                else FILES.forEach((row, i) => drawRow(theme, row, i, row === selected));
+        function drawTable(theme, state, selected, rows) {
+            const left = state === "hidden" ? 0 : FRAME.side;
+            const width = FRAME.side + FRAME.list - left;
+            startBox(left, FRAME.title, width, BODY, { color: theme.ground });
+                drawTabs(theme, state, width);
+                startBox(0, SIZE.tabs, width, BODY - SIZE.tabs, { color: theme.ground });
+                    drawPath(theme, state, width);
+                    rule(0, SIZE.toolbar, width, SIZE.head, theme.side);
+                    caption(16, 48, 74, 32, tx("Name", "Ad"), theme.text, 12, "left", FONT.bold);
+                    mark(tx(58, 38), 58, "up", theme.text, 12);
+                    caption(width - 308, 48, 68, 32, tx("Size", "Boyut"), theme.soft, 12, "right");
+                    caption(width - 217, 48, 108, 32, tx("Modified", "Değişiklik"), theme.soft, 12);
+                    caption(width - 91, 48, 82, 32, tx("Kind", "Tür"), theme.soft, 12);
+                    rule(0, 79, width, 1, theme.line);
+                    if (!selected) drawMessage(theme, state, width);
+                    else rows.forEach((row, i) => drawRow(theme, row, i, row === selected, width));
+                endBox();
                 rule(width - 1, 0, 1, BODY, theme.line);
             endBox();
         }
 
-        function drawRow(theme, row, index, active) {
+        function drawRow(theme, row, index, active, width) {
             const y = SIZE.toolbar + SIZE.head + index * SIZE.row;
             const [, name, kind, size, date, en, tr] = row;
             const ink = active ? theme.text : theme.soft;
             if (active) {
-                rule(0, y, FRAME.list - 1, SIZE.row, theme.selected);
+                rule(0, y, width - 1, SIZE.row, theme.selected);
                 rule(0, y, 3, SIZE.row, theme.ink);
             }
             fileMark(theme, 16, y + 8, kind);
-            caption(42, y, 152, SIZE.row, name, theme.text, 13, "left", active ? FONT.bold : FONT.normal);
-            caption(196, y, 60, SIZE.row, size, ink, 12, "right");
-            caption(279, y, 116, SIZE.row, stamp(date), ink, 12);
-            caption(405, y, 88, SIZE.row, tx(en, tr), ink, 12);
+            caption(42, y, width - 344, SIZE.row, name, theme.text, 13, "left", active ? FONT.bold : FONT.normal);
+            caption(width - 300, y, 60, SIZE.row, size, ink, 12, "right");
+            caption(width - 217, y, 116, SIZE.row, stamp(date), ink, 12);
+            caption(width - 91, y, 88, SIZE.row, tx(en, tr), ink, 12);
         }
 
         function drawMessage(theme, state, width) {
@@ -301,6 +334,7 @@
             Label(25, y, width, "auto", { plainText: value, fontSize: 14, textColor: theme.text, lineHeight: "24px" });
         }
 
+        // TextAreaField in the panel, with soft wrapping and no counter or title row.
         function drawNote(theme) {
             paragraph(theme, 120, tx("Field notes · 19 December", "Saha notları · 19 Aralık"));
             paragraph(theme, 168, tx(
@@ -470,7 +504,7 @@
             const painters = {
                 note: drawNote, code: drawCode, image: drawImage, video: t => drawPlayer(t, true),
                 audio: t => drawPlayer(t, false), markdown: drawMarkdown, binary: t => drawDetails(t, false),
-                large: drawLarge, drop: t => drawDetails(t, true), path: drawImage, json: drawTree,
+                large: drawLarge, drop: t => drawDetails(t, true), json: drawTree,
             };
             startBox(FRAME.side + FRAME.list, FRAME.title, FRAME.preview, BODY, { color: theme.ground });
                 if (row) {
@@ -494,62 +528,126 @@
             ["proof.pdf", "file", "", "", "2 MB", "18 10:20", "Only right", "Yalnız sağda", "purple"],
         ];
 
-        function drawCompareSide(theme, right) {
-            const offset = right ? 547 : 0;
+        // The same comparison with six more rows visible in place of the shared preview.
+        const MORE_DIFFS = [
+            ["README.md", "markdown", "4 KB", "18 12:15", "4 KB", "18 12:15", "Same", "Aynı", "soft"],
+            ["seeds.bin", "binary", "96 KB", "15 10:19", "96 KB", "15 10:19", "Same", "Aynı", "soft"],
+            ["species.csv", "file", "18 KB", "17 10:32", "18 KB", "17 10:32", "Same", "Aynı", "soft"],
+            ["style.css", "code", "5 KB", "16 10:20", "5 KB", "16 10:20", "Same", "Aynı", "soft"],
+            ["tags.json", "code", "2 KB", "15 11:10", "2 KB", "15 11:10", "Same", "Aynı", "soft"],
+            ["timeline.txt", "file", "7 KB", "15 11:30", "7 KB", "15 11:30", "Same", "Aynı", "soft"],
+        ];
+        const COMPARE = { width: 409, right: 547, actions: 48, preview: 192, head: SIZE.toolbar + SIZE.head };
+
+        function drawCompareSide(theme, right, rows, height) {
+            const offset = right ? COMPARE.right : 0;
             const sizeIndex = right ? 4 : 2;
-            startBox(offset, 0, 409, 350, { color: "transparent" });
-                drawPath(theme, "compare", 409, right);
-                caption(16, 48, 164, 32, tx("Name", "Ad"), theme.text, 12, "left", FONT.bold);
-                caption(200, 48, 65, 32, tx("Size", "Boyut"), theme.soft, 12, "right");
-                caption(288, 48, 108, 32, tx("Modified", "Değişiklik"), theme.soft, 12);
-                DIFFS.forEach((row, i) => {
-                    const y = 80 + i * SIZE.row;
-                    if (!row[sizeIndex]) {
-                        caption(16, y, 40, SIZE.row, "—", theme.soft);
-                        return;
-                    }
-                    fileMark(theme, 16, y + 8, row[1]);
-                    caption(43, y, 155, SIZE.row, row[0], theme.text, 13, "left", i === 1 ? FONT.bold : FONT.normal);
-                    caption(200, y, 65, SIZE.row, row[sizeIndex], theme.soft, 12, "right");
-                    caption(288, y, 115, SIZE.row, stamp(row[sizeIndex + 1]), theme.soft, 12);
-                });
+            startBox(offset, 0, COMPARE.width, height, { color: "transparent" });
+                drawTabs(theme, "compare", COMPARE.width, right);
+                startBox(0, SIZE.tabs, COMPARE.width, height - SIZE.tabs, { color: "transparent" });
+                    drawPath(theme, "compare", COMPARE.width, right);
+                    caption(16, 48, 164, 32, tx("Name", "Ad"), theme.text, 12, "left", FONT.bold);
+                    caption(200, 48, 65, 32, tx("Size", "Boyut"), theme.soft, 12, "right");
+                    caption(288, 48, 108, 32, tx("Modified", "Değişiklik"), theme.soft, 12);
+                    rows.forEach((row, i) => {
+                        const y = COMPARE.head + i * SIZE.row;
+                        if (!row[sizeIndex]) {
+                            caption(16, y, 40, SIZE.row, "—", theme.soft);
+                            return;
+                        }
+                        fileMark(theme, 16, y + 8, row[1]);
+                        caption(43, y, 155, SIZE.row, row[0], theme.text, 13, "left", i === 1 ? FONT.bold : FONT.normal);
+                        caption(200, y, 65, SIZE.row, row[sizeIndex], theme.soft, 12, "right");
+                        caption(288, y, 115, SIZE.row, stamp(row[sizeIndex + 1]), theme.soft, 12);
+                    });
+                endBox();
             endBox();
         }
 
-        function drawCompare(theme) {
-            const width = FRAME.list + FRAME.preview;
-            startBox(FRAME.side, FRAME.title, width, BODY, { color: theme.ground });
-                rule(0, 48, width, SIZE.head, theme.side);
-                rule(0, 79, width, 1, theme.line);
-                rule(0, 114, width, SIZE.row, theme.selected);
-                rule(0, 114, 3, SIZE.row, theme.ink);
-                drawCompareSide(theme, false);
-                drawCompareSide(theme, true);
-                button(theme, 419, 10, 118, tx("Compare", "Karşılaştır"), "", true);
-                rule(409, 0, 1, 318, theme.line);
-                rule(546, 0, 1, 318, theme.line);
-                caption(410, 48, 136, 32, tx("Result", "Sonuç"), theme.soft, 12, "center");
-                DIFFS.forEach((row, i) => {
-                    const y = 80 + i * SIZE.row;
-                    caption(410, y, 136, SIZE.row, tx(row[6], row[7]), theme[row[8]], 12, "center", FONT.bold);
-                });
-                rule(0, 318, width, 1, theme.line);
-                Box(16, 336, 14, 14, { color: "transparent", round: 3, border: 1, borderColor: theme.edge });
-                caption(39, 319, 151, 48, tx("Differences only", "Yalnız farklar"), theme.text);
-                button(theme, 191, 329, 162, tx("Compare contents", "İçeriği karşılaştır"));
-                button(theme, 606, 329, 156, tx("Copy left", "Sola kopyala"), "left").opacity = .4;
-                button(theme, 772, 329, 166, tx("Review copy", "Kopyayı incele"), "right", true);
-                rule(0, 367, width, 1, theme.line);
-                rule(456, 366, 44, 3, theme.edge);
-                fileMark(theme, 18, 388, "file");
-                caption(46, 381, 408, 32, "field-notes.txt   ·   2 KB", theme.text, 14, "left", FONT.bold);
-                caption(445, 381, 348, 32, tx("Left pane  ·  Preview", "Sol panel  ·  Önizleme"), theme.soft, 12, "right");
-                button(theme, 813, 383, 125, tx("Open", "Aç"), "open");
-                paragraph(theme, 432, tx("Field notes · 19 December", "Saha notları · 19 Aralık"), 854);
-                paragraph(theme, 478, tx(
+        function drawCompareActions(theme, y, width) {
+            rule(0, y, width, 1, theme.line);
+            Box(16, y + 17, 14, 14, { color: "transparent", round: 3, border: 1, borderColor: theme.edge });
+            caption(39, y, 151, 48, tx("Differences only", "Yalnız farklar"), theme.text);
+            button(theme, 191, y + 10, 162, tx("Compare contents", "İçeriği karşılaştır"));
+            button(theme, 606, y + 10, 156, tx("Copy left", "Sola kopyala"), "left").opacity = .4;
+            button(theme, 772, y + 10, 166, tx("Review copy", "Kopyayı incele"), "right", true);
+        }
+
+        function drawBottomPreview(theme, y, width) {
+            startBox(0, y, width, COMPARE.preview, { color: theme.ground });
+                rule(0, 0, width, 1, theme.line);
+                rule(456, 0, 44, 3, theme.edge);
+                fileMark(theme, 18, 20, "file");
+                caption(46, 13, 408, 32, "field-notes.txt   ·   2 KB", theme.text, 14, "left", FONT.bold);
+                caption(445, 13, 348, 32, tx("Left pane  ·  Preview", "Sol panel  ·  Önizleme"), theme.soft, 12, "right");
+                button(theme, 813, 15, 125, tx("Open", "Aç"), "open");
+                paragraph(theme, 63, tx("Field notes · 19 December", "Saha notları · 19 Aralık"), 854);
+                paragraph(theme, 107, tx(
                     "The lavender by the stone wall is still in bloom. A few stems have grown through the fence toward the morning sun.",
                     "Taş duvarın dibindeki lavanta hâlâ çiçekte. Birkaç dal çitin arasından geçip sabah güneşine doğru uzamış."
                 ), 716);
+            endBox();
+        }
+
+        function drawCompare(theme, showPreview) {
+            const width = FRAME.list + FRAME.preview;
+            const height = BODY - COMPARE.actions - (showPreview ? COMPARE.preview : 0);
+            const rows = showPreview ? DIFFS : DIFFS.concat(MORE_DIFFS);
+            const top = SIZE.tabs + COMPARE.head;
+            startBox(FRAME.side, FRAME.title, width, BODY, { color: theme.ground });
+                rule(0, top - SIZE.head, width, SIZE.head, theme.side);
+                rule(0, top - 1, width, 1, theme.line);
+                rule(0, top + SIZE.row, width, SIZE.row, theme.selected);
+                rule(0, top + SIZE.row, 3, SIZE.row, theme.ink);
+                drawCompareSide(theme, false, rows, height);
+                drawCompareSide(theme, true, rows, height);
+                button(theme, 419, SIZE.tabs + 10, 118, tx("Compare", "Karşılaştır"), "", true);
+                rule(409, 0, 1, height, theme.line);
+                rule(546, 0, 1, height, theme.line);
+                caption(410, top - SIZE.head, 136, SIZE.head, tx("Result", "Sonuç"), theme.soft, 12, "center");
+                rows.forEach((row, i) => {
+                    const y = top + i * SIZE.row;
+                    caption(410, y, 136, SIZE.row, tx(row[6], row[7]), theme[row[8]], 12, "center", FONT.bold);
+                });
+                if (showPreview) rule(401, top, 3, 102, theme.edge);
+                drawCompareActions(theme, height, width);
+                if (showPreview) drawBottomPreview(theme, height + COMPARE.actions, width);
+            endBox();
+        }
+
+        function drawChoice(theme, y, label, value) {
+            caption(23, y, 185, 28, label, theme.text);
+            Box(210, y, 212, 28, { color: "transparent", border: 1, borderColor: theme.edge, round: 4 });
+            caption(220, y, 166, 28, value, theme.text);
+            mark(397, y + 7, "down", theme.soft, 14);
+        }
+
+        function drawSettings(theme) {
+            const width = 446;
+            const height = 366;
+            const left = (FRAME.width - 2 - width) / 2;
+            const top = FRAME.title + (BODY - height) / 2;
+            rule(0, FRAME.title, FRAME.width - 2, BODY + FRAME.status, Black(.33));
+            startBox(left, top, width, height, { color: theme.ground, round: 8, border: 1, borderColor: theme.line });
+                caption(23, 12, 340, 31, tx("Settings", "Ayarlar"), theme.text, 17, "left", FONT.bold);
+                mark(402, 19, "close", theme.soft);
+                rule(0, 55, width, 1, theme.line);
+                const dark = theme === LOOKS.minimalDark;
+                drawChoice(theme, 75, tx("Language", "Dil"), tx("English", "Türkçe"));
+                drawChoice(theme, 115, tx("Theme", "Tema"), dark ? tx("Dark", "Koyu") : tx("Light", "Açık"));
+                drawChoice(theme, 155, tx("Text size", "Yazı boyutu"), "100%");
+                rule(23, 202, 399, 1, theme.grid);
+                caption(23, 220, 174, 28, tx("Sidebar", "Sol menü"), theme.text);
+                Box(210, 220, 212, 28, { color: "transparent", border: 1, borderColor: theme.line, round: 4 });
+                Box(212, 222, 124, 24, { color: theme.ink, round: 3 });
+                caption(212, 220, 124, 28, tx("Always open", "Her zaman açık"), theme.onInk, 12, "center");
+                caption(336, 220, 84, 28, tx("Hidden", "Kapalı"), theme.text, 12, "center");
+                Box(23, 270, 16, 16, { color: theme.ink, round: 3 });
+                mark(24, 271, "check", theme.onInk, 14);
+                caption(49, 263, 368, 28, tx("Show preview below both panes", "İki panel modunda önizlemeyi altta göster"), theme.text);
+                rule(0, 307, width, 1, theme.line);
+                button(theme, 225, 322, 93, tx("Cancel", "Vazgeç"));
+                button(theme, 328, 322, 94, tx("Apply", "Uygula"), "", true);
             endBox();
         }
 
@@ -561,26 +659,29 @@
             mark(137, 495, "cursor", theme.ink, 21, true);
         }
 
-        function drawStatus(theme, state, row) {
+        function drawStatus(theme, state, row, count) {
             const y = FRAME.title + BODY;
+            const split = state === "compare" || state === "noPreview";
             let status = tx("No items", "0 öğe");
-            let detail = "";
             if (row) {
-                status = FILES.length + tx(" items   ·   1 selected", " öğe   ·   1 seçili");
+                status = count + tx(" items   ·   1 selected", " öğe   ·   1 seçili");
                 if (row[2] !== "folder") status += "   ·   " + row[3];
-                detail = tx("Two panes", "İki panel");
             }
-            if (state === "compare") status = tx("7 items   ·   5 differences   ·   1 selected", "7 öğe   ·   5 fark   ·   1 seçili");
+            if (split) status = tx("13 items   ·   5 differences   ·   1 selected", "13 öğe   ·   5 fark   ·   1 seçili");
             if (state === "denied") status = tx("Could not read folder", "Klasör okunamadı");
             if (state === "drop") status = tx("Release to add Illustrations to Favorites", "Illustrations klasörünü favorilere eklemek için bırakın");
             if (state === "path") status = tx("Enter to open   ·   Esc to cancel", "Enter ile aç   ·   Esc ile vazgeç");
             rule(0, y, FRAME.width, FRAME.status, theme.side);
             rule(0, y, FRAME.width, 1, theme.line);
             caption(16, y, 788, FRAME.status, status, theme.soft, 12);
-            if (detail) {
-                mark(1035, y + 7, "split", theme.soft, 14);
-                caption(1056, y, 80, FRAME.status, detail, theme.soft, 12);
-            }
+            // Settings must stay reachable when the sidebar is hidden.
+            mark(900, y + 7, "split", theme.soft, 14);
+            const layout = split ? tx("Single pane", "Tek panel") : tx("Two panes", "İki panel");
+            caption(921, y, 84, FRAME.status, layout, theme.soft, 12);
+            rule(1009, y + 7, 1, 14, theme.line);
+            mark(1024, y + 7, "settings", theme.soft, 14);
+            caption(1045, y, 62, FRAME.status, tx("Settings", "Ayarlar"), theme.soft, 12);
+            mark(1110, y + 7, "info", theme.soft, 14);
         }
 
         function drawWindow(theme, state) {
@@ -588,16 +689,19 @@
                 width: FRAME.width, height: FRAME.height, position: "relative", round: 10, color: theme.ground,
                 border: 1, borderColor: Black(.23), boxShadow: "0 5px 15px rgba(0,0,0,.10)", clipContent: 1,
             });
-                const selected = FILES.find(row => row[0] === (state === "path" ? "image" : state));
+                const rows = state === "tabs" ? STUDIO : FILES;
+                const preview = ["path", "tabs", "settings", "hidden"].includes(state) ? "image" : state;
+                const selected = rows.find(row => row[0] === preview);
                 drawTitle(theme);
-                drawSide(theme, state);
-                if (state === "compare") drawCompare(theme);
+                if (state !== "hidden") drawSide(theme, state);
+                if (state === "compare" || state === "noPreview") drawCompare(theme, state === "compare");
                 else {
-                    drawTable(theme, state, selected);
-                    drawPreview(theme, state, selected);
+                    drawTable(theme, state, selected, rows);
+                    drawPreview(theme, preview, selected);
                 }
                 if (state === "drop") drawDrag(theme);
-                drawStatus(theme, state, selected);
+                drawStatus(theme, state, selected, rows.length);
+                if (state === "settings") drawSettings(theme);
             endBox();
             return frame;
         }
@@ -620,6 +724,7 @@
         }
 
         function start() {
+            document.documentElement.lang = TURKISH ? "tr" : "en";
             page.color = BOARD.ground;
             startBox(0, 0, "100%", "100%", { color: "transparent", scrollX: 1, scrollY: 1 });
                 VGroup({ width: "max-content", height: "auto", align: "left top", gap: SIZE.gap, padding: SIZE.margin, clipContent: 0 });
