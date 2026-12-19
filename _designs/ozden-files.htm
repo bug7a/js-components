@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <title>Ozden Files · Minimal</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="../basic/basic.css">
+    <script src="../basic/basic.js"></script>
+    <script>
+        /* Bismillah */
+        /*
+        DRAFT DESIGN of Ozden Files · Stage 0
+        Still frames for basic.js Designer, with no components or filesystem.
+        http://127.0.0.1:5505/_basic-designer/index.htm?page=_designs/ozden-files.htm
+
+        Started Date: December 2026
+        Webpage: https://bug7a.github.io/
+        Copyright 2026 Bugra Ozden <bugra.ozden@gmail.com> (https://bug7a.github.io/)
+        Licensed under the Apache License, Version 2.0
+        SPDX-License-Identifier: Apache-2.0
+        */
+
+        "use strict";
+
+        // *** STYLE PACKAGES: minimal-theme.htm and ozden-db.htm, with the file colors of Ozden FTP.
+        const LOOKS = {
+            minimal: {
+                ground: "#FFFFFF", side: "#F6F7F8", title: "#EFEFEE", ink: "#1F1F1F", onInk: "#FFFFFF",
+                text: Black(.85), soft: Black(.58), line: Black(.20), grid: Black(.08), edge: Black(.45),
+                focus: "#3D8BD9", selected: Black(.06), blue: "#386AA7", tint: "#E2EFFC", folder: "#C48726",
+                green: "#187958", amber: "#925906", danger: "#C24A36", changed: "#E0A800",
+                purple: "#814E9D", keyword: "#8A2F8E", string: "#1F7A3D", builtin: "#00717A",
+            },
+            minimalDark: {
+                ground: "#1A1A19", side: "#232423", title: "#2B2B29", ink: "#EDEDEB", onInk: "#1A1A19",
+                text: White(.88), soft: White(.60), line: White(.18), grid: White(.08), edge: White(.42),
+                focus: "#7FB6DE", selected: White(.08), blue: "#93BFFF", tint: "#263E54", folder: "#EFBA62",
+                green: "#7FE3B5", amber: "#F0B56A", danger: "#FF9F93", changed: "#F1C74A",
+                purple: "#CCA5F0", keyword: "#D7A2E8", string: "#8FD694", builtin: "#6FC6CD",
+            },
+        };
+        const FRAME = { width: 1140, height: 644, title: 32, status: 28, side: 182, list: 496, preview: 460 };
+        const SIZE = { control: 28, round: 4, row: 34, head: 32, toolbar: 48, gap: 28, margin: 30 };
+        const BODY = FRAME.height - FRAME.title - FRAME.status - 2;
+        const FONT = { normal: "opensans", bold: "opensans-bold", code: "Menlo, Consolas, monospace" };
+        const BOARD = { ground: "#E7E9ED", text: "#252A32", soft: "#556070", lights: ["#FF5F57", "#FEBC2E", "#28C840"] };
+        const FILM = { paper: "#FAEFD9", red: "#993D2A", ink: "#392D29" };
+        const STATES = [
+            ["note", "Unsaved text", "Kaydedilmemiş metin"],
+            ["code", "Source code", "Kaynak kodu"],
+            ["image", "Image", "Resim"],
+            ["video", "Video", "Video"],
+            ["audio", "Audio", "Ses"],
+            ["markdown", "Markdown", "Markdown"],
+            ["binary", "Binary file", "İkili dosya"],
+            ["large", "Large text · read only", "Büyük metin · salt okunur"],
+            ["compare", "Compare folders", "Klasörleri karşılaştır"],
+            ["drop", "Drop a favorite", "Favorilere bırak"],
+            ["path", "Type a path", "Yol yaz"],
+            ["empty", "Empty folder", "Boş klasör"],
+            ["denied", "Permission denied", "İzin hatası"],
+            ["json", "JSON tree", "JSON ağacı"],
+        ];
+        const TURKISH = new URLSearchParams(location.search).get("lang") !== "en";
+        const tx = (english, turkish) => TURKISH ? turkish : english;
+        const PLACES = [
+            ["home", "Home", "Ev"], ["desktop", "Desktop", "Masaüstü"], ["file", "Documents", "Belgeler"],
+            ["download", "Downloads", "İndirilenler"], ["image", "Pictures", "Resimler"], ["audio", "Music", "Müzik"],
+            ["video", "Videos", "Videolar"], ["drive", "Macintosh HD", "Macintosh HD"],
+        ];
+        const FILES = [
+            ["drop", "Illustrations", "folder", "—", "18 16:20", "Folder", "Klasör"],
+            ["printFolder", "Print", "folder", "—", "18 14:30", "Folder", "Klasör"],
+            ["privateFolder", "Private", "folder", "—", "17 09:00", "Folder", "Klasör"],
+            ["json", "catalog.json", "code", "3 KB", "19 10:40", "JSON", "JSON"],
+            ["large", "export.log", "file", "50 MB", "19 10:35", "Log", "Günlük"],
+            ["note", "field-notes.txt", "file", "2 KB", "19 11:42", "Text", "Metin"],
+            ["audio", "garden.wav", "audio", "8 MB", "16 07:20", "Audio", "Ses"],
+            ["code", "index.js", "code", "6 KB", "18 15:12", "JavaScript", "JavaScript"],
+            ["image", "lavender.png", "image", "124 KB", "18 15:20", "PNG", "PNG"],
+            ["video", "poppy.mp4", "video", "24 MB", "17 18:04", "Video", "Video"],
+            ["markdown", "README.md", "markdown", "4 KB", "18 12:15", "Markdown", "Markdown"],
+            ["binary", "seeds.bin", "binary", "96 KB", "15 10:19", "Binary", "İkili"],
+            ["csv", "species.csv", "file", "18 KB", "17 10:32", "CSV", "CSV"],
+            ["css", "style.css", "code", "5 KB", "16 10:20", "CSS", "CSS"],
+        ];
+        const PATHS = {
+            home: "M3 10l9-7 9 7v11h-6v-7H9v7H3z",
+            desktop: "M3 4h18v12H3zM12 16v4M7 20h10",
+            download: "M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4",
+            drive: "M3 14l3-9h12l3 9v5H3zM3 14h18M16 16.5h1",
+            folder: "M2 6q0-2 2-2h6l2 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2z",
+            file: "M5 3h9l5 5v13H5zM14 3v6h5M9 13h6M9 17h4",
+            code: "M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16",
+            markdown: "M2 5h20v14H2zM5 15V9l3 4 3-4v6M17 9v6m-2-2 2 2 2-2",
+            binary: "M4 5h4v5H4zM14 5h2v5M6 14h2v5M14 14h4v5h-4z",
+            image: "M3 3h18v18H3zM3 17l5-5 4 4 4-5 5 6M8 8h.5",
+            video: "M3 6h12v12H3zM15 10l6-3v10l-6-3",
+            audio: "M9 17V6l11-3v11M9 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0M20 14a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+            back: "M14 5l-7 7 7 7", next: "M9 5l7 7-7 7", up: "M5 11l7-7 7 7M12 4v16",
+            down: "M5 9l7 7 7-7", right: "M3 12h17m-7-7 7 7-7 7", left: "M21 12H4m7-7-7 7 7 7",
+            more: "M4 12h1M12 12h1M20 12h1", split: "M3 4h18v16H3zM12 4v16", menu: "M3 4h18v16H3zM9 4v16",
+            search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6",
+            settings: "M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z",
+            info: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6M12 7v.3",
+            open: "M14 4h6v6M20 4L10 14M10 5H4v15h15v-6", save: "M4 3h13l4 4v14H4zM8 3v6h8V3M8 21v-7h9v7",
+            lock: "M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3",
+            plus: "M5 12h14M12 5v14", minus: "M5 12h14", fit: "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6",
+            speaker: "M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6M19 6q6 6 0 12",
+            pause: "M7 5h3v14H7zM15 5h3v14h-3z", play: "M7 4v16l12-8z",
+            check: "M4 12l5 5L20 6", cursor: "M3 2l17 10-8 1 5 8-3 1-5-8-5 6z",
+        };
+        const FILE_INKS = { folder: "folder", audio: "purple", image: "green", video: "danger", code: "blue", markdown: "blue" };
+        const draftFrames = {};
+
+        // *** SMALL PARTS
+        function caption(x, y, width, height, value, color, size = 13, align = "left", font = FONT.normal) {
+            return Label(x, y, width, height, {
+                plainText: value, textColor: color, fontSize: size, textAlign: align, fontFamily: font,
+                lineHeight: height + "px", css: { whiteSpace: "pre" },
+            });
+        }
+
+        function rule(x, y, width, height, color) {
+            return Box(x, y, width, height, { color });
+        }
+
+        function mark(x, y, name, color, size = 16, solid = false) {
+            const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" stroke="' + color +
+                '" fill="' + (solid ? color : "none") + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+                '<path d="' + PATHS[name] + '"/><\/svg>';
+            const icon = Icon(x, y, size, size);
+            icon.load("data:image/svg+xml;utf8," + encodeURIComponent(svg));
+            return icon;
+        }
+
+        function button(theme, x, y, width, value, icon, primary = false) {
+            const ink = primary ? theme.onInk : theme.text;
+            const control = startBox(x, y, width, SIZE.control, { color: "transparent" });
+                Box(0, 0, width, SIZE.control, {
+                    round: SIZE.round, color: primary ? theme.ink : "transparent",
+                    border: 1, borderColor: primary ? theme.ink : theme.line,
+                });
+                if (icon) mark(9, 7, icon, ink, 14);
+                const offset = icon ? 20 : 0;
+                caption(offset, 0, width - offset, SIZE.control, value, ink, 12, "center");
+            endBox();
+            return control;
+        }
+
+        function fileMark(theme, x, y, kind, size = 17) {
+            mark(x, y, kind, theme[FILE_INKS[kind]] || theme.soft, size, kind === "folder");
+        }
+
+        function stamp(value) {
+            return value.slice(0, 2) + tx(" Dec  ", " Ara  ") + value.slice(3);
+        }
+
+        function drawTitle(theme) {
+            rule(0, 0, FRAME.width, FRAME.title, theme.title);
+            BOARD.lights.forEach((color, i) => Box(13 + i * 20, 10, 12, 12, { color, round: 6 }));
+            caption(0, 0, FRAME.width - 2, FRAME.title, "Ozden Files", theme.text, 12, "center", FONT.bold);
+            rule(0, FRAME.title - 1, FRAME.width, 1, theme.line);
+        }
+
+        function drawSide(theme, state) {
+            const dropping = state === "drop";
+            const width = FRAME.side;
+            startBox(0, FRAME.title, width, BODY, { color: theme.side });
+                caption(18, 0, 128, 46, tx("Places", "Yerler"), theme.soft, 12, "left", FONT.bold);
+                mark(146, 15, "menu", theme.soft);
+                PLACES.forEach(([icon, en, tr], i) => {
+                    mark(18, 52 + i * 31, icon, theme.soft);
+                    caption(45, 45 + i * 31, 128, 31, tx(en, tr), theme.text);
+                });
+                rule(16, 308, width - 32, 1, theme.line);
+                caption(18, 314, 144, 36, tx("Favorites", "Favoriler"), theme.soft, 12, "left", FONT.bold);
+                ["Herbarium", "Studio", "Archive"].forEach((name, i) => {
+                    const y = 350 + i * 32;
+                    if (!i) Box(9, y, 164, 31, { round: 5, color: theme.selected });
+                    fileMark(theme, 18, y + 7, "folder");
+                    caption(45, y, 120, 31, name, theme.text, 13, "left", i ? FONT.normal : FONT.bold);
+                });
+                if (dropping) {
+                    Box(9, 448, 164, 43, { color: theme.tint, border: 1, borderColor: theme.focus, round: 5 });
+                    mark(18, 461, "plus", theme.blue);
+                    caption(43, 448, 126, 43, tx("Add here", "Buraya ekle"), theme.blue, 12, "left", FONT.bold);
+                }
+                rule(0, BODY - 45, width, 1, theme.line);
+                mark(18, BODY - 30, "settings", theme.soft);
+                caption(45, BODY - 45, 91, 45, tx("Settings", "Ayarlar"), theme.text);
+                mark(146, BODY - 30, "info", theme.soft);
+                rule(width - 1, 0, 1, BODY, theme.line);
+            endBox();
+        }
+
+        function drawPath(theme, state, width, backup = false) {
+            mark(14, 16, "back", theme.text);
+            mark(42, 16, "next", theme.line);
+            mark(70, 16, "up", theme.text);
+            rule(98, 14, 1, 20, theme.line);
+            if (state === "path") {
+                Box(108, 10, 307, 28, { round: 4, color: theme.ground, border: 1, borderColor: theme.focus });
+                HGroup({ left: 118, top: 10, width: 265, height: 28, gap: 1, align: "left center" });
+                    Label({ plainText: "~/Projects/Herbarium/Print", fontFamily: FONT.code, fontSize: 13, textColor: theme.text });
+                    Box({ width: 1, height: 18, color: theme.ink, position: "relative" });
+                endGroup();
+                mark(390, 17, "right", theme.soft, 14);
+            } else {
+                mark(113, 16, backup ? "drive" : "home", theme.soft);
+                mark(136, 18, "next", theme.soft, 12);
+                caption(155, 0, 64, 48, backup ? "Backup" : "Projects", theme.soft);
+                mark(217, 18, "next", theme.soft, 12);
+                caption(236, 0, 84, 48, "Herbarium", theme.text, 13, "left", FONT.bold);
+                if (state === "empty" || state === "denied") {
+                    mark(321, 18, "next", theme.soft, 12);
+                    caption(340, 0, 66, 48, state === "empty" ? "Print" : "Private", theme.text);
+                }
+            }
+            mark(width - 65, 16, "search", theme.text);
+            mark(width - 33, 16, "more", theme.text);
+            rule(0, SIZE.toolbar - 1, width, 1, theme.line);
+        }
+
+        function drawTable(theme, state, selected) {
+            const width = FRAME.list;
+            startBox(FRAME.side, FRAME.title, width, BODY, { color: theme.ground });
+                drawPath(theme, state, width);
+                rule(0, SIZE.toolbar, width, SIZE.head, theme.side);
+                caption(16, 48, 74, 32, tx("Name", "Ad"), theme.text, 12, "left", FONT.bold);
+                mark(tx(58, 38), 58, "up", theme.text, 12);
+                caption(188, 48, 68, 32, tx("Size", "Boyut"), theme.soft, 12, "right");
+                caption(279, 48, 108, 32, tx("Modified", "Değişiklik"), theme.soft, 12);
+                caption(405, 48, 82, 32, tx("Kind", "Tür"), theme.soft, 12);
+                rule(0, 79, width, 1, theme.line);
+                if (!selected) drawMessage(theme, state, width);
+                else FILES.forEach((row, i) => drawRow(theme, row, i, row === selected));
+                rule(width - 1, 0, 1, BODY, theme.line);
+            endBox();
+        }
+
+        function drawRow(theme, row, index, active) {
+            const y = SIZE.toolbar + SIZE.head + index * SIZE.row;
+            const [, name, kind, size, date, en, tr] = row;
+            const ink = active ? theme.text : theme.soft;
+            if (active) {
+                rule(0, y, FRAME.list - 1, SIZE.row, theme.selected);
+                rule(0, y, 3, SIZE.row, theme.ink);
+            }
+            fileMark(theme, 16, y + 8, kind);
+            caption(42, y, 152, SIZE.row, name, theme.text, 13, "left", active ? FONT.bold : FONT.normal);
+            caption(196, y, 60, SIZE.row, size, ink, 12, "right");
+            caption(279, y, 116, SIZE.row, stamp(date), ink, 12);
+            caption(405, y, 88, SIZE.row, tx(en, tr), ink, 12);
+        }
+
+        function drawMessage(theme, state, width) {
+            const locked = state === "denied";
+            const ink = locked ? theme.danger : theme.soft;
+            Box(42, 211, width - 84, 195, { color: "transparent", round: 8, css: { border: "1px dashed " + theme.line } });
+            mark(width / 2 - 15, 243, locked ? "lock" : "folder", ink, 30);
+            const title = locked ? tx("Permission denied", "Erişim izni yok") : tx("This folder is empty", "Bu klasör boş");
+            const hint = locked ? tx("You cannot read the Private folder.", "Private klasörünü okuma izniniz yok.") :
+                tx("Drop files here to copy them.", "Dosyaları kopyalamak için buraya bırakın.");
+            caption(0, 283, width, 24, title, theme.text, 15, "center", FONT.bold);
+            caption(0, 311, width, 20, hint, theme.soft, 13, "center");
+            if (locked) button(theme, 182, 352, 132, tx("Go back", "Geri dön"), "back");
+        }
+
+        // *** PREVIEW: the header stays in place when the selected type changes.
+        function drawHeader(theme, state, row) {
+            const [, name, kind, size, date] = row;
+            const dirty = state === "note";
+            fileMark(theme, 18, 18, kind, 20);
+            caption(47, 10, 214, 34, name, theme.text, 15, "left", FONT.bold);
+            caption(253, 10, 189, 34, [size, stamp(date)].join("   ·   "), theme.soft, 12, "right");
+            if (dirty) {
+                Box(171, 23, 8, 8, { color: theme.changed, round: 4 });
+                caption(315, 50, 127, 28, tx("Unsaved", "Kaydedilmedi"), theme.amber, 12, "right");
+            }
+            const editable = ["code", "note", "markdown", "json"].includes(state);
+            let x = 18;
+            if (editable) {
+                let label = tx("Edit", "Düzenle");
+                if (dirty || state === "code") label = tx("Save  ⌘S", "Kaydet  ⌘S");
+                button(theme, x, 50, 109, label, dirty || state === "code" ? "save" : "code", dirty);
+                x += 117;
+            }
+            button(theme, x, 50, 72, tx("Open", "Aç"), "open");
+            button(theme, x + 80, 50, 90, tx("Reveal", "Göster"), "folder");
+            rule(0, 93, FRAME.preview, 1, theme.line);
+        }
+
+        function drawFooter(theme, left, right) {
+            rule(0, BODY - 37, FRAME.preview, 1, theme.grid);
+            caption(18, BODY - 36, 242, 36, left, theme.soft, 12);
+            caption(264, BODY - 36, 178, 36, right, theme.soft, 12, "right");
+        }
+
+        function paragraph(theme, y, value, width = 405) {
+            Label(25, y, width, "auto", { plainText: value, fontSize: 14, textColor: theme.text, lineHeight: "24px" });
+        }
+
+        function drawNote(theme) {
+            paragraph(theme, 120, tx("Field notes · 19 December", "Saha notları · 19 Aralık"));
+            paragraph(theme, 168, tx(
+                "The lavender by the stone wall is still in bloom. A few stems have grown through the fence toward the morning sun.",
+                "Taş duvarın dibindeki lavanta hâlâ çiçekte. Birkaç dal çitin arasından geçip sabah güneşine doğru uzamış."
+            ));
+            paragraph(theme, 264, tx(
+                "For the spring edition, put the seed capsule beside the flower. Keep both drawings at the same scale.",
+                "Bahar baskısında tohum kapsülünü çiçeğin yanına koyalım. İki çizim de aynı ölçekte olsun."
+            ));
+            paragraph(theme, 360, tx("Next visit", "Bir sonraki ziyaret"));
+            paragraph(theme, 396, tx("– Record the garden before sunrise.", "– Gün doğmadan bahçenin sesini kaydet."));
+            paragraph(theme, 422, tx("– Measure the new shoots.", "– Yeni sürgünleri ölç."));
+            rule(25, 452, 1, 20, theme.ink);
+            drawFooter(theme, tx("Plain text  ·  Wrap lines", "Düz metin  ·  Satır kaydırma"), "UTF-8   ·   LF");
+        }
+
+        function drawCode(theme) {
+            const lines = [
+                ["import", " { plants } ", "from", ' "./catalog.js"', ";"], [],
+                ["export function", " ", "inBloom", "(month) {"],
+                ["  return", " plants.", "filter", "(plant =>"],
+                ["    plant.months.", "includes", "(month)"],
+                ["  );"], ["}"], [],
+                ["const", " april = ", "inBloom", "(4);"], [],
+                ["for", " (", "const", " plant ", "of", " april) {"],
+                ["  console.", "log", "(plant.name);"], ["}"],
+            ];
+            rule(42, 94, 1, BODY - 131, theme.grid);
+            lines.forEach((parts, i) => {
+                const y = 110 + i * 23;
+                if (i === 8) rule(0, y, FRAME.preview, 23, theme.selected);
+                caption(3, y, 28, 23, String(i + 1), theme.soft, 12, "right", FONT.code);
+                HGroup({ left: 56, top: y, width: 394, height: 23, gap: 0, align: "left center" });
+                    for (const part of parts) {
+                        let ink = theme.text;
+                        if (/^(import|from|export|return|const|for|of)/.test(part.trim())) ink = theme.keyword;
+                        if (part.includes('"')) ink = theme.string;
+                        if (["inBloom", "filter", "includes", "log"].includes(part)) ink = theme.builtin;
+                        Label({ plainText: part, fontFamily: FONT.code, fontSize: 13, textColor: ink, css: { whiteSpace: "pre" } });
+                    }
+                endGroup();
+            });
+            drawFooter(theme, "JavaScript", "UTF-8   ·   LF");
+        }
+
+        function drawImage(theme) {
+            Icon(38, 123, 384, 384).load("../assets/cards/lavender.png");
+            drawFooter(theme, "512 × 512 px   ·   PNG", "");
+            mark(303, 555, "minus", theme.text);
+            caption(320, 546, 64, 36, "75%", theme.text, 12, "center");
+            mark(385, 555, "plus", theme.text);
+            mark(423, 555, "fit", theme.text);
+        }
+
+        function drawFilm() {
+            startBox(18, 178, 424, 239, { color: FILM.paper, round: 5 });
+                Icon(180, 0, 240, 240).load("../assets/cards/poppy.png");
+                caption(26, 64, 182, 24, "HERBARIUM    /    04", FILM.red, 11, "left", FONT.bold);
+                caption(24, 90, 174, 46, "Papaver", FILM.ink, 34, "left", "Georgia, serif");
+                caption(26, 145, 172, 20, "Papaver rhoeas", FILM.red);
+            endBox();
+        }
+
+        function drawAudio(theme) {
+            mark(213, 160, "audio", theme.purple, 34);
+            caption(0, 201, FRAME.preview, 33, "garden.wav", theme.text, 17, "center", FONT.bold);
+            caption(0, 236, FRAME.preview, 21, "44.1 kHz   ·   16 bit   ·   " + tx("Stereo", "İki kanal"), theme.soft, 12, "center");
+            for (let i = 0; i < 84; i++) {
+                const peak = Math.abs(Math.sin(i * .48) * Math.cos(i * .12));
+                const height = Math.round(5 + 30 * peak + 12 * Math.sin(i * 2) ** 2);
+                Box(21 + i * 5, 340 - height, 3, 2 * height, { color: i < 30 ? theme.purple : theme.line, round: 2 });
+            }
+        }
+
+        function drawPlayer(theme, video) {
+            if (video) drawFilm();
+            else drawAudio(theme);
+            const progress = video ? 106 : 150;
+            rule(18, 459, 424, 3, theme.line);
+            rule(18, 459, progress, 3, theme.ink);
+            Box(12 + progress, 455, 12, 12, { color: theme.ink, round: 6 });
+            mark(18, 484, video ? "play" : "pause", theme.ink, 20, true);
+            caption(52, 478, 135, 32, video ? "00:18  /  01:12" : "00:17  /  00:48", theme.text, 12, "left", FONT.code);
+            mark(232, 486, "speaker", theme.text);
+            rule(257, 493, 69, 2, theme.line);
+            rule(257, 493, 49, 2, theme.ink);
+            Box(302, 490, 8, 8, { color: theme.ink, round: 4 });
+            button(theme, 349, 480, 52, "1×");
+            if (video) mark(422, 485, "fit", theme.text, 18);
+            drawFooter(theme, video ? "MP4   ·   1920 × 1080" : "WAV   ·   PCM", video ? "24 fps" : "1 411 kbps");
+        }
+
+        function drawMarkdown(theme) {
+            caption(25, 116, 390, 40, tx("The field guide", "Arazi rehberi"), theme.text, 23, "left", FONT.bold);
+            rule(25, 167, 410, 1, theme.line);
+            paragraph(theme, 184, tx(
+                "A pocket guide to the plants of the Aegean coast. Each entry pairs a drawing with a field recording.",
+                "Ege kıyılarındaki bitkiler için bir cep rehberi. Her çizime bitkinin bulunduğu yerde alınan bir ses kaydı eşlik ediyor."
+            ));
+            caption(25, 274, 399, 30, tx("Spring edition", "Bahar baskısı"), theme.text, 17, "left", FONT.bold);
+            const entries = [tx("Collect the illustrations", "Çizimleri topla"), tx("Edit the recordings", "Kayıtları düzenle"), tx("Prepare the print files", "Baskı dosyalarını hazırla")];
+            entries.forEach((entry, i) => {
+                const y = 322 + i * 32;
+                Box(25, y + 6, 15, 15, { border: 1, borderColor: theme.edge, round: 3, color: i < 2 ? theme.ink : "transparent" });
+                if (i < 2) mark(26, y + 7, "check", theme.onInk, 13);
+                caption(50, y, 374, 26, entry, theme.text, 14);
+            });
+            rule(25, 454, 3, 38, theme.blue);
+            caption(42, 454, 386, 38, tx("Keep the original scans in Illustrations.", "Özgün taramaları Illustrations klasöründe sakla."), theme.soft);
+            drawFooter(theme, "Markdown", tx("Preview", "Önizleme"));
+        }
+
+        function drawLarge(theme) {
+            Box(15, 109, 430, 57, { color: theme.selected, round: 5 });
+            mark(28, 129, "lock", theme.amber);
+            caption(55, 115, 371, 21, tx("Read only", "Salt okunur"), theme.amber, 13, "left", FONT.bold);
+            caption(55, 137, 382, 21, tx("Showing the first 64 KB of 50 MB.", "50 MB dosyanın yalnızca ilk 64 KB’ı gösteriliyor."), theme.text, 12);
+            const plants = ["Anemone", "Borago", "Crocus", "Dahlia", "Echinacea", "Ficus", "Ginkgo", "Hedera", "Iris", "Juniperus", "Laurus", "Lavandula", "Mentha", "Narcissus", "Olea"];
+            plants.forEach((plant, i) => {
+                const line = "10:34:" + (20 + i) + "    INFO    exported   " + plant + ".png";
+                caption(20, 185 + i * 23, 418, 23, line, theme.text, 12, "left", FONT.code);
+            });
+            drawFooter(theme, tx("Log file", "Günlük dosyası"), "UTF-8   ·   CRLF");
+        }
+
+        function drawDetails(theme, folder) {
+            const rows = [
+                [tx("Kind", "Tür"), folder ? tx("Folder", "Klasör") : tx("Binary file", "İkili dosya")],
+                [tx("Size", "Boyut"), folder ? tx("Calculate size", "Boyutu hesapla") : "96 KB"],
+                [tx("Created", "Oluşturma"), stamp("14 09:50")],
+                [tx("Modified", "Değişiklik"), stamp(folder ? "18 16:20" : "15 10:19")],
+                [tx("Permissions", "İzinler"), folder ? "rwxr-xr-x" : "rw-r--r--"],
+            ];
+            fileMark(theme, 206, 134, folder ? "folder" : "binary", 48);
+            caption(0, 192, FRAME.preview, 32, folder ? tx("18 items", "18 öğe") : tx("Preview unavailable", "Önizleme yok"), theme.text, 15, "center", FONT.bold);
+            rows.forEach(([key, value], i) => {
+                const y = 253 + 36 * i;
+                caption(36, y, 157, 36, key, theme.soft);
+                if (folder && i === 1) button(theme, 205, y + 4, 144, value);
+                else caption(205, y, 218, 36, value, theme.text);
+                rule(36, y + 35, 388, 1, theme.grid);
+            });
+            if (!folder) button(theme, 112, 474, 236, tx("Open in default app", "Varsayılan programla aç"), "open");
+        }
+
+        function drawTree(theme) {
+            const data = [
+                [0, "catalog", "{ 3 }"], [1, "edition", '"Spring"'], [1, "year", "2026"],
+                [1, "plants", "[ 2 ]"], [2, "0", "{ 2 }"], [3, "name", '"Lavandula"'],
+                [3, "print", "true"], [2, "1", "{ 2 }"], [3, "name", '"Papaver"'], [3, "print", "false"],
+            ];
+            data.forEach(([depth, key, value], i) => {
+                const x = 18 + depth * 24;
+                const y = 112 + i * 30;
+                const branch = value.startsWith("{") || value.startsWith("[");
+                if (branch) mark(x, y + 8, "down", theme.soft, 14);
+                caption(x + 22, y, 107, 30, key, theme.text, 13, "left", FONT.code);
+                let color = value.includes('"') ? theme.string : theme.keyword;
+                if (branch) color = theme.soft;
+                caption(x + 136, y, 150, 30, value, color, 13, "left", FONT.code);
+            });
+            drawFooter(theme, "JSON", tx("Tree", "Ağaç"));
+        }
+
+        function drawPreview(theme, state, row) {
+            const painters = {
+                note: drawNote, code: drawCode, image: drawImage, video: t => drawPlayer(t, true),
+                audio: t => drawPlayer(t, false), markdown: drawMarkdown, binary: t => drawDetails(t, false),
+                large: drawLarge, drop: t => drawDetails(t, true), path: drawImage, json: drawTree,
+            };
+            startBox(FRAME.side + FRAME.list, FRAME.title, FRAME.preview, BODY, { color: theme.ground });
+                if (row) {
+                    drawHeader(theme, state, row);
+                    painters[state](theme);
+                } else {
+                    mark(215, 249, "file", theme.edge, 30);
+                    caption(0, 292, FRAME.preview, 30, tx("Select a file to preview it.", "Önizleme için bir dosya seçin."), theme.soft, 13, "center");
+                }
+            endBox();
+        }
+
+        // *** COMPARISON: a shared status column keeps matching names on the same line.
+        const DIFFS = [
+            ["catalog.json", "code", "3 KB", "19 10:40", "3 KB", "18 09:30", "Left newer", "Sol daha yeni", "blue"],
+            ["field-notes.txt", "file", "2 KB", "19 11:42", "", "", "Only left", "Yalnız solda", "green"],
+            ["garden.wav", "audio", "8 MB", "16 07:20", "8 MB", "16 07:20", "Same", "Aynı", "soft"],
+            ["index.js", "code", "6 KB", "18 15:12", "4 KB", "18 15:12", "Size differs", "Boyut farklı", "amber"],
+            ["lavender.png", "image", "124 KB", "18 15:20", "124 KB", "19 10:22", "Right newer", "Sağ daha yeni", "blue"],
+            ["poppy.mp4", "video", "24 MB", "17 18:04", "24 MB", "17 18:04", "Same", "Aynı", "soft"],
+            ["proof.pdf", "file", "", "", "2 MB", "18 10:20", "Only right", "Yalnız sağda", "purple"],
+        ];
+
+        function drawCompareSide(theme, right) {
+            const offset = right ? 547 : 0;
+            const sizeIndex = right ? 4 : 2;
+            startBox(offset, 0, 409, 350, { color: "transparent" });
+                drawPath(theme, "compare", 409, right);
+                caption(16, 48, 164, 32, tx("Name", "Ad"), theme.text, 12, "left", FONT.bold);
+                caption(200, 48, 65, 32, tx("Size", "Boyut"), theme.soft, 12, "right");
+                caption(288, 48, 108, 32, tx("Modified", "Değişiklik"), theme.soft, 12);
+                DIFFS.forEach((row, i) => {
+                    const y = 80 + i * SIZE.row;
+                    if (!row[sizeIndex]) {
+                        caption(16, y, 40, SIZE.row, "—", theme.soft);
+                        return;
+                    }
+                    fileMark(theme, 16, y + 8, row[1]);
+                    caption(43, y, 155, SIZE.row, row[0], theme.text, 13, "left", i === 1 ? FONT.bold : FONT.normal);
+                    caption(200, y, 65, SIZE.row, row[sizeIndex], theme.soft, 12, "right");
+                    caption(288, y, 115, SIZE.row, stamp(row[sizeIndex + 1]), theme.soft, 12);
+                });
+            endBox();
+        }
+
+        function drawCompare(theme) {
+            const width = FRAME.list + FRAME.preview;
+            startBox(FRAME.side, FRAME.title, width, BODY, { color: theme.ground });
+                rule(0, 48, width, SIZE.head, theme.side);
+                rule(0, 79, width, 1, theme.line);
+                rule(0, 114, width, SIZE.row, theme.selected);
+                rule(0, 114, 3, SIZE.row, theme.ink);
+                drawCompareSide(theme, false);
+                drawCompareSide(theme, true);
+                button(theme, 419, 10, 118, tx("Compare", "Karşılaştır"), "", true);
+                rule(409, 0, 1, 318, theme.line);
+                rule(546, 0, 1, 318, theme.line);
+                caption(410, 48, 136, 32, tx("Result", "Sonuç"), theme.soft, 12, "center");
+                DIFFS.forEach((row, i) => {
+                    const y = 80 + i * SIZE.row;
+                    caption(410, y, 136, SIZE.row, tx(row[6], row[7]), theme[row[8]], 12, "center", FONT.bold);
+                });
+                rule(0, 318, width, 1, theme.line);
+                Box(16, 336, 14, 14, { color: "transparent", round: 3, border: 1, borderColor: theme.edge });
+                caption(39, 319, 151, 48, tx("Differences only", "Yalnız farklar"), theme.text);
+                button(theme, 191, 329, 162, tx("Compare contents", "İçeriği karşılaştır"));
+                button(theme, 606, 329, 156, tx("Copy left", "Sola kopyala"), "left").opacity = .4;
+                button(theme, 772, 329, 166, tx("Review copy", "Kopyayı incele"), "right", true);
+                rule(0, 367, width, 1, theme.line);
+                rule(456, 366, 44, 3, theme.edge);
+                fileMark(theme, 18, 388, "file");
+                caption(46, 381, 408, 32, "field-notes.txt   ·   2 KB", theme.text, 14, "left", FONT.bold);
+                caption(445, 381, 348, 32, tx("Left pane  ·  Preview", "Sol panel  ·  Önizleme"), theme.soft, 12, "right");
+                button(theme, 813, 383, 125, tx("Open", "Aç"), "open");
+                paragraph(theme, 432, tx("Field notes · 19 December", "Saha notları · 19 Aralık"), 854);
+                paragraph(theme, 478, tx(
+                    "The lavender by the stone wall is still in bloom. A few stems have grown through the fence toward the morning sun.",
+                    "Taş duvarın dibindeki lavanta hâlâ çiçekte. Birkaç dal çitin arasından geçip sabah güneşine doğru uzamış."
+                ), 716);
+            endBox();
+        }
+
+        function drawDrag(theme) {
+            startBox(149, 509, 147, 34, { color: theme.ground, round: 5, border: 1, borderColor: theme.focus });
+                fileMark(theme, 12, 8, "folder");
+                caption(37, 0, 106, 32, "Illustrations", theme.text, 12, "left", FONT.bold);
+            endBox();
+            mark(137, 495, "cursor", theme.ink, 21, true);
+        }
+
+        function drawStatus(theme, state, row) {
+            const y = FRAME.title + BODY;
+            let status = tx("No items", "0 öğe");
+            let detail = "";
+            if (row) {
+                status = FILES.length + tx(" items   ·   1 selected", " öğe   ·   1 seçili");
+                if (row[2] !== "folder") status += "   ·   " + row[3];
+                detail = tx("Two panes", "İki panel");
+            }
+            if (state === "compare") status = tx("7 items   ·   5 differences   ·   1 selected", "7 öğe   ·   5 fark   ·   1 seçili");
+            if (state === "denied") status = tx("Could not read folder", "Klasör okunamadı");
+            if (state === "drop") status = tx("Release to add Illustrations to Favorites", "Illustrations klasörünü favorilere eklemek için bırakın");
+            if (state === "path") status = tx("Enter to open   ·   Esc to cancel", "Enter ile aç   ·   Esc ile vazgeç");
+            rule(0, y, FRAME.width, FRAME.status, theme.side);
+            rule(0, y, FRAME.width, 1, theme.line);
+            caption(16, y, 788, FRAME.status, status, theme.soft, 12);
+            if (detail) {
+                mark(1035, y + 7, "split", theme.soft, 14);
+                caption(1056, y, 80, FRAME.status, detail, theme.soft, 12);
+            }
+        }
+
+        function drawWindow(theme, state) {
+            const frame = startBox({
+                width: FRAME.width, height: FRAME.height, position: "relative", round: 10, color: theme.ground,
+                border: 1, borderColor: Black(.23), boxShadow: "0 5px 15px rgba(0,0,0,.10)", clipContent: 1,
+            });
+                const selected = FILES.find(row => row[0] === (state === "path" ? "image" : state));
+                drawTitle(theme);
+                drawSide(theme, state);
+                if (state === "compare") drawCompare(theme);
+                else {
+                    drawTable(theme, state, selected);
+                    drawPreview(theme, state, selected);
+                }
+                if (state === "drop") drawDrag(theme);
+                drawStatus(theme, state, selected);
+            endBox();
+            return frame;
+        }
+
+        // *** OBJECT VIEW: one row per state, with the column names repeated for long vertical scrolls.
+        function drawState([key, en, tr], index) {
+            draftFrames[key] = {};
+            HGroup({ hug: 1, align: "left top", gap: SIZE.gap, clipContent: 0 });
+                Object.entries(LOOKS).forEach(([name, theme]) => {
+                    VGroup({ hug: 1, align: "left top", gap: 10, clipContent: 0 });
+                        HGroup({ width: FRAME.width, height: 26, align: "left center", gap: 11 });
+                            Label({ plainText: String(index + 1).padStart(2, "0"), fontFamily: FONT.code, fontSize: 13, textColor: BOARD.soft });
+                            Label({ plainText: tx(en, tr), fontFamily: FONT.bold, fontSize: 15, textColor: BOARD.text, grow: 1 });
+                            Label({ plainText: name, fontFamily: FONT.code, fontSize: 13, textColor: BOARD.soft });
+                        endGroup();
+                        draftFrames[key][name] = drawWindow(theme, key);
+                    endGroup();
+                });
+            endGroup();
+        }
+
+        function start() {
+            page.color = BOARD.ground;
+            startBox(0, 0, "100%", "100%", { color: "transparent", scrollX: 1, scrollY: 1 });
+                VGroup({ width: "max-content", height: "auto", align: "left top", gap: SIZE.gap, padding: SIZE.margin, clipContent: 0 });
+                    Label({ plainText: tx("Ozden Files  ·  Window draft", "Ozden Files  ·  Pencere taslağı"), fontFamily: FONT.bold, fontSize: 21, textColor: BOARD.text });
+                    STATES.forEach(drawState);
+                endGroup();
+            endBox();
+        }
+    </script>
+</head>
+<body></body>
+</html>
