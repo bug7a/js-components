@@ -1395,6 +1395,8 @@ const DataTable = function (params = {}) {
         const items = box.shownRows.filter(item => wanted.has(item.id));
         if (!items.length) return box.clearSelection(silent);
         const prior = box.getSelectedIds();
+        // WHY: a selection restored after setRows may start outside the virtual window.
+        scrollToItem(items[0]);
         selectItem(items[0], "only", 1);
         setSelectedItems(items);
         if (!silent && (prior.length != items.length || items.some((item, i) => item.id !== prior[i]))) {

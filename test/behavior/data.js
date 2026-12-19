@@ -3105,6 +3105,19 @@ test("DataTable: onCopy gets the cell that was selected at the press, though ano
     check("DataTable: onCopy gets the cell that was selected at the press, though another one is selected when the clipboard answers; an empty cell is copied too", result === expected, result);
 });
 
+test("DataTable: selectIds restores distant rows before they have a view", async function () {
+    const table = DataTable({
+        left: 0, top: 0, width: 300, height: 180, multiple: 1, rowHeight: 32,
+        columns: [{ key: "id", title: "Number" }],
+        rows: Array.from({ length: 1000 }, (_, i) => [i]),
+    });
+    await wait(30);
+    table.selectIds([911, 978], 1);
+    const result = table.getSelectedId() + " " + table.getSelectedIds().join();
+    table.remove();
+    check("DataTable: selectIds restores distant rows before they have a view", result === "911 911,978", result);
+});
+
 test("DataTable: multiple: Shift and Cmd / Ctrl with a click or an arrow, Cmd / Ctrl + A; the selected rows in their order, as TSV, to the copy event", async function () {
     const rows = [[1, "Ann", "Oslo"], [2, "Bob", "Tab\there"], [3, "Cem", 'A "quote"'], [4, "Dan", "Two\nlines"], [5, "Eve", "Rome"]];
     let copied = "";
