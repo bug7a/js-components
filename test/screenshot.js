@@ -85,6 +85,11 @@ Options:
                       scrolls to the side is not counted
 
 It prints the file, and the errors of the page (exit code 1 when the page throws, or --clip or --click finds nothing).
+When the network of this computer changes while the page runs (a Wi-Fi roam, a wake), Chrome drops the requests that
+wait for a connection (net::ERR_NETWORK_CHANGED): the page is loaded again once, 2 s later, with its steps, and the
+first line says it (NETWORK CHANGED: Chrome dropped 14 requests of the page ...). What it prints then is of the second
+load; a drop in it is printed as any failed request (REQUEST FAILED). A 404 (NOT FOUND) and a request that failed for
+another reason are printed as they are, with no new load.
 When another tool with Chrome runs at the same time (another session), it says so at the end (a NOTE).
 The pictures older than 48 hours in _screenshots/ are deleted first (never readme.md).
 The server lists a folder as Live Server does, so the Open Folder of basic.js Designer works in it.
@@ -458,10 +463,12 @@ const waitForReady = async function (page, expression, log) {
     log.push({ isError: true, text: "WAIT-FOR ERROR not true after " + (LOAD_TIMEOUT / 1000) + " s: " + expression });
 };
 
-const takePicture = async function (browser, url, options) {
+// drops: the requests Chrome dropped because the network of the computer changed (chrome.runAgainOnNetworkChange).
+const takePictureOnce = async function (browser, url, options, drops) {
     const context = await browser.createBrowserContext();
     try {
         const page = await context.newPage();
+        chrome.watchNetworkDrops(page, drops);
         await chrome.guardPage(page, { guardNetwork: !options.allowNetwork });
         if (options.init) await page.evaluateOnNewDocument(options.init);
         const log = [];
@@ -528,6 +535,17 @@ const takePicture = async function (browser, url, options) {
     } finally {
         await context.close();
     }
+};
+
+// The picture of a page; its log begins with NETWORK CHANGED when the page was loaded again for a change of the network.
+const takePicture = async function (browser, url, options) {
+    const notes = [];
+    const tellRunAgain = function (text) { notes.push({ isError: false, text: text }); };
+    const result = await chrome.runAgainOnNetworkChange(function (drops) {
+        return takePictureOnce(browser, url, options, drops);
+    }, tellRunAgain);
+    result.log.unshift(...notes);
+    return result;
 };
 
 // *** SIDE BY SIDE: two pictures with their labels, drawn by the browser itself (no image library).

@@ -61,6 +61,10 @@ The results:
     LIVE    it differs, and it differs from itself too in the same parts, in any of the runs of the old page or of
             the new one (a live chart, a running animation, a timer): this tool can not tell; read the lines it prints
     DIFF    a real difference. The exit code is 1, the pictures and the texts are in the folder it prints
+A run of a page in which Chrome dropped a request because the network of this computer changed (net::ERR_NETWORK_CHANGED:
+a Wi-Fi roam, a wake) is run again once, 2 s later, and a line says it (1280, the old page: NETWORK CHANGED: ...). WHY:
+its failed requests were a difference of that load: a real difference became LIVE (exit 0), and a drop in every try a
+false DIFF. A second drop is not run again.
 A difference of the picture prints where the pixels changed: the box (x, y), how many pixels, and how many of them
 changed strongly (more than 40 of 255 in a color: more than the smoothing of an edge). The old | new picture of that
 part is saved as -diff.png, enlarged when it is small. A change of 3 of 255 or less is not counted: it is not seen,
@@ -527,10 +531,12 @@ const waitForReady = async function (page, expression) {
 // --moving-clock: it goes on).
 // Also { pressedBefore, pressedNow } (not with --press-all): the keys of the objects the earlier states pressed (they
 // are not pressed), and the set the keys of the ones this run presses go into (stepsOfState()).
-const runPage = async function (browser, url, size, steps) {
+// drops: the requests Chrome dropped because the network of the computer changed (chrome.runAgainOnNetworkChange).
+const runPageOnce = async function (browser, url, size, steps, drops) {
     const context = await browser.createBrowserContext();
     try {
         const page = await context.newPage();
+        chrome.watchNetworkDrops(page, drops);
         await chrome.guardPage(page, { guardNetwork: false }); // WHY: watchPage lets nothing out of this computer
         const log = [];
         await page.setRequestInterception(true);
@@ -580,6 +586,20 @@ const runPage = async function (browser, url, size, steps) {
     } finally {
         await context.close();
     }
+};
+
+// A run of a page, loaded again once when the network of the computer changed while it ran (the line says it).
+// WHY its own set of pressed objects: only the run that counts tells the next states what it pressed.
+const runPage = async function (browser, url, size, steps) {
+    const whichPage = (url.includes(OLD_PATH + "/")) ? "the old page" : "the new page";
+    const tellRunAgain = function (text) { console.log("  " + size.width + ", " + whichPage + ": " + text); };
+    let pressedInRun = null;
+    const run = await chrome.runAgainOnNetworkChange(function (drops) {
+        pressedInRun = (steps.pressedNow) ? new Set() : null;
+        return runPageOnce(browser, url, size, Object.assign({}, steps, { pressedNow: pressedInRun }), drops);
+    }, tellRunAgain);
+    if (pressedInRun) pressedInRun.forEach(function (key) { steps.pressedNow.add(key); });
+    return run;
 };
 
 // *** COMPARING TWO RUNS:

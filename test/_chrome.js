@@ -4,11 +4,13 @@
 CHROME TOOLS: the parts the Node tools of test/ share (compare-pages.js, focus-rings.js, run-tests.js, screenshot.js):
 the server of the repository (and of an old commit), git, puppeteer and Chrome, the guard of every page (no program of
 the computer opens, no request sends to another computer, no ad or analytics service is reached), the list of the
-samples, and the runs of the tools (a tool says when another one runs at the same time).
+samples, a page loaded again once when the network of the computer changed while it ran (Chrome dropped one of its
+requests: net::ERR_NETWORK_CHANGED), and the runs of the tools (a tool says when another one runs at the same time).
 
     const chrome = require("./_chrome.js");
     const server = await chrome.startServer({ commit: "HEAD", listFolders: true, pages: { "/__x__.htm": html } });
     const browser = await chrome.launchChrome();          // { scrollBars: true }: bars that take room
+    const result = await chrome.runAgainOnNetworkChange(runPageOnce, tell); // runPageOnce(drops): watchNetworkDrops
     const run = chrome.startRun("screenshot");   // ... run.noteOthers() on the way; run.end() in a finally
 */
 
@@ -329,6 +331,58 @@ const helpText = function (toolFile) {
     return header.replace("/*", "").trim();
 };
 
+// *** A CHANGE OF THE NETWORK OF THE COMPUTER: a page whose request Chrome dropped for it is loaded again once.
+// WHY: when the network of the Mac changes (a Wi-Fi roam, a wake), Chrome drops every request still waiting for a
+//      connection, those to the tool's own server on 127.0.0.1 too (net::ERR_NETWORK_CHANGED). A script of the HTML
+//      that the parser had not reached is asked for again, but a picture, a fetch, a script added by code or the page
+//      itself is not: the page was broken by the computer, not by its code; and a failed request in one load of
+//      compare-pages made a real difference LIVE. Any other failed request (net::ERR_ABORTED, NETWORK BLOCKED) and a
+//      404 stay as they are.
+
+const NETWORK_CHANGE_ERRORS = ["net::ERR_NETWORK_CHANGED", "net::ERR_NETWORK_IO_SUSPENDED"];
+const NETWORK_SETTLE_TIME = 2000; // ms before the second load. WHY: a roam sets the addresses again for about 2 s
+
+const namedNetworkChange = function (text) {
+    return NETWORK_CHANGE_ERRORS.find(function (name) { return String(text).includes(name); }) || "";
+};
+
+// The requests of the page that Chrome dropped because the network changed go into drops ({ url, reason }).
+const watchNetworkDrops = function (page, drops) {
+    page.on("requestfailed", function (request) {
+        const reason = namedNetworkChange(request.failure() && request.failure().errorText);
+        if (reason) drops.push({ url: request.url(), reason: reason });
+    });
+};
+
+const describeNetworkDrops = function (drops) {
+    const reasons = [...new Set(drops.map(function (drop) { return drop.reason; }))].join(", ");
+    const count = (drops.length === 1) ? "1 request" : drops.length + " requests";
+    return "NETWORK CHANGED: Chrome dropped " + count + " of the page (" + reasons + ": the network of this computer "
+        + "changed while it ran), so it is loaded again";
+};
+
+// A run of a page, again once when Chrome dropped one of its requests because the network changed. A drop in the second
+// run is not run again: its failed requests are its result, as any failed request.
+//     const result = await chrome.runAgainOnNetworkChange(function (drops) {
+//         ... chrome.watchNetworkDrops(page, drops) before page.goto() ...
+//     }, function (text) { console.log(text); });
+const runAgainOnNetworkChange = async function (runOnce, tellRunAgain) {
+    const drops = [];
+    let result = null;
+    try {
+        result = await runOnce(drops);
+    } catch (error) {
+        // WHY the message too: when the page itself is dropped, its goto() fails with the reason and no request is left
+        const reason = namedNetworkChange(error.message);
+        if (!reason && drops.length === 0) throw error;
+        if (reason) drops.push({ url: "", reason: reason });
+    }
+    if (drops.length === 0) return result;
+    tellRunAgain(describeNetworkDrops(drops));
+    await sleep(NETWORK_SETTLE_TIME);
+    return runOnce([]);
+};
+
 // *** THE RUNS OF THE TOOLS: a tool that opens Chrome says when another one runs at the same time.
 // WHY: two browsers side by side change the timing (a test fails, a picture is taken in a motion, compare-pages finds
 //      false differences), and the sessions of one folder run the tools at the same time.
@@ -433,4 +487,5 @@ module.exports = {
     ROOT, SAMPLES_FOLDER, OLD_PATH,
     runGit, readGitLines, isInCommit,
     listSamples, toPagePath, startServer, launchChrome, guardPage, sleep, waitUntilTrue, helpText, startRun,
+    watchNetworkDrops, runAgainOnNetworkChange,
 };
