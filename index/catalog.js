@@ -686,10 +686,11 @@ CATALOG.COMPONENTS = [
             { file: "02-comp-examples/left-menu.htm", title: "Dark" },
             { file: "02-comp-examples/left-menu-2.htm", title: "Light" },
             { file: "02-comp-examples/left-menu-3-minimal.htm", title: "Minimal side bar with favorites" },
+            { file: "02-comp-examples/left-menu-4-right.htm", title: "A menu at each side" },
             { file: "02-comp-examples/media-view.htm", title: "Minimal file views" },
         ],
-        en: "Icon side menu that opens on hover, or with a tap on touch screens; or a side bar that stays open (pinned). Folders dropped on it, favorites dragged into a new order, a right click menu. Style packages: dark (default), light, minimal and minimalDark.",
-        tr: "Fareyle üzerine gelince, dokunmatik ekranda dokununca açılan ikonlu yan menü; ya da hep açık duran yan çubuk (pinned). Üzerine bırakılan klasörler, sürükleyerek sıralanan favoriler, sağ tık menüsü. Stil paketleri: dark (varsayılan), light, minimal ve minimalDark.",
+        en: "Icon side menu that opens on hover, or with a tap on touch screens; or a side bar that stays open (pinned). At the left or the right side of the window (side). Folders dropped on it, favorites dragged into a new order, a right click menu. Style packages: dark (default), light, minimal and minimalDark.",
+        tr: "Fareyle üzerine gelince, dokunmatik ekranda dokununca açılan ikonlu yan menü; ya da hep açık duran yan çubuk (pinned). Pencerenin solunda ya da sağında (side). Üzerine bırakılan klasörler, sürükleyerek sıralanan favoriler, sağ tık menüsü. Stil paketleri: dark (varsayılan), light, minimal ve minimalDark.",
     },
     {
         key: "tooltip", name: "Tooltip", cat: "feedback",

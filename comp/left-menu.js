@@ -21,12 +21,15 @@ UI COMPONENT TEMPLATE
   Samples: 02-comp-examples/left-menu.htm (dark), left-menu-2.htm (light).
 - minimal and minimalDark: compact rows (13 px text, 17 px icons; compact: 1). Their dark package inverts the icons as
   dark does (black icon files); an app that draws its icons in the colors of the theme gives invertIconColor: 0.
-  pinned: 1 keeps the menu open at expandedWidth (a side bar, no hover).
+  pinned: 1 keeps the menu open at expandedWidth (a side bar, no hover). A closed compact menu shows a short line in
+  the place of a title (its text would be cut by the 40 px of the icons).
+- side: "right" puts the menu at the right side of its box: it opens to the left, its icons stay at the edge, the texts
+  end next to them and its line is at its left side (give it an expandedShadow that falls to the left).
 - Drops (paths from a list or from the system): markDrop(clientX, clientY) while they move over the page, then
   dropPaths(paths, clientX, clientY): onDrop(self, paths, target, beforeItem) when they fall inside the menu
   (target: the item under them or null; beforeItem: where they go among the reorderable items, null: at the end).
   clearDrop() when they leave. Over a reorderable item a line shows its place (the upper half: before it, the lower
-  half: after it), elsewhere a ring around the items.
+  half: after it), elsewhere a ring around the items. A closed hover menu opens while the drop is over it.
 - An item with reorderable: 1 can be dragged before or after another reorderable item, or to the end:
   onReorder(self, item, beforeItem). The owner applies the new order with setItems(items).
 - onItemContext(self, item, event): the right click of a button item (open a ContextMenu).
@@ -50,7 +53,8 @@ SPDX-License-Identifier: Apache-2.0
 const LeftMenuDefaults = {
     key: "0",
     pinned: 0,                    // 1: always open at expandedWidth (a side bar: no hover, no collapse)
-    compact: 0,                   // 1: small rows, the look of the minimal packages
+    side: "left",                 // "left" or "right": the side of its box (Only at create time)
+    compact: 0,                  // 1: small rows, the look of the minimal packages
     onItemContext: null,          // function (self, item, event): the right click of a button item
     onDrop: null,                 // function (self, paths, target, beforeItem): paths dropped inside the menu (dropPaths)
     onReorder: null,              // function (self, item, beforeItem): a reorderable item dragged to a new place (null: the end)
@@ -106,6 +110,8 @@ const LeftMenu = function(params = {}) {
     const MUTED_OPACITY = 0.55;
     const DRAG_THRESHOLD = 5;                       // px a pressed item moves before it is dragged
     const DROP_LINE = 2;                            // px of the line and the ring of a drop
+    const CLOSED_LINE_OPACITY = 0.5;
+    const isRightSide = (box.side === "right");
 
     // *** PUBLIC VARIABLES:
     box.publicVar = 1;
@@ -128,9 +134,22 @@ const LeftMenu = function(params = {}) {
             return;
         }
         const backColor = (look === "selected") ? box.selectedColor : box.hoverColor;
-        buttonBox.css.background = box.compact ? backColor : `linear-gradient(to right, ${backColor} 0%, rgba(0,0,0,0) 100%)`;
+        const direction = isRightSide ? "to left" : "to right"; // (from the side of the icons)
+        buttonBox.css.background = box.compact ? backColor : `linear-gradient(${direction}, ${backColor} 0%, rgba(0,0,0,0) 100%)`;
         buttonBox.icon.opacity = 1;
         buttonBox.textLabel.textColor = box.selectedTextColor;
+    };
+
+    // A compact title: its text while the menu is open, a short line while it is closed
+    const paintHeader = function (headerBox) {
+        if (!headerBox.title) return;
+        const isOpen = isExpanded || box.pinned;
+        headerBox.title.visible = isOpen ? 1 : 0;
+        headerBox.closedLine.visible = isOpen ? 0 : 1;
+    };
+
+    const paintHeaders = function () {
+        itemElements.forEach(function (element) { paintHeader(element); });
     };
 
     // Create a menu button item
@@ -147,13 +166,7 @@ const LeftMenu = function(params = {}) {
         buttonBox.cursor = "pointer";
         buttonBox.data = item;
 
-            HGroup({
-                align: "left center",
-                gap: ROW_GAP,
-                padding: [ROW_PADDING, 0],
-            });
-
-                // Icon
+            const createIcon = function () {
                 buttonBox.icon = Icon({
                     width: ICON_SIZE,
                     height: ICON_SIZE,
@@ -165,8 +178,10 @@ const LeftMenu = function(params = {}) {
                 if (box.invertIconColor == 1) {
                     that.css.filter = "invert(100%)";
                 }
+            };
 
-                // Text label (hidden when collapsed)
+            // Text label (hidden when collapsed)
+            const createText = function () {
                 buttonBox.textLabel = Label({
                     textColor: box.textColor,
                     fontSize: TEXT_SIZE,
@@ -175,6 +190,23 @@ const LeftMenu = function(params = {}) {
                 setText(buttonBox.textLabel, item.text);
                 // WHY a width: a long name of a narrow side bar ends with "..." instead of going under its edge
                 if (box.compact) that.props({ width: box.expandedWidth - COMPACT_TEXT_ROOM, ellipsis: 1 });
+                if (isRightSide) that.textAlign = "right";
+            };
+
+            HGroup({
+                align: isRightSide ? "right center" : "left center",
+                gap: ROW_GAP,
+                padding: [ROW_PADDING, 0],
+            });
+
+                // WHY this order: the icons stay at the edge of the menu, in the 40 px seen while it is closed
+                if (isRightSide) {
+                    createText();
+                    createIcon();
+                } else {
+                    createIcon();
+                    createText();
+                }
 
             endGroup();
 
@@ -246,17 +278,26 @@ const LeftMenu = function(params = {}) {
         });
         headerBox.data = item;
 
-        // The compact title: a small bold text, no line
+        // The compact title: a small bold text, no line. While the menu is closed: a short line under the icons.
         if (box.compact) {
             const titleWidth = box.expandedWidth - COMPACT_HEADER_LEFT - COMPACT_HEADER_RIGHT;
-            const title = Label(COMPACT_HEADER_LEFT, 0, titleWidth, HEADER_HEIGHT, {
+            headerBox.title = Label(COMPACT_HEADER_LEFT, 0, titleWidth, HEADER_HEIGHT, {
                 fontFamily: "opensans-bold",
                 fontSize: 12,
                 textColor: box.titleColor,
                 lineHeight: HEADER_HEIGHT + "px",
                 ellipsis: 1,
             });
-            setText(title, item.text);
+            setText(headerBox.title, item.text);
+            headerBox.closedLine = Box(ROW_PADDING, Math.round(HEADER_HEIGHT / 2), ICON_SIZE, 1, {
+                color: box.titleColor,
+                opacity: CLOSED_LINE_OPACITY,
+            });
+            if (isRightSide) {
+                headerBox.title.props({ right: COMPACT_HEADER_LEFT, textAlign: "right" });
+                headerBox.closedLine.right = ROW_PADDING;
+            }
+            paintHeader(headerBox);
             endBox();
             return headerBox;
         }
@@ -267,9 +308,10 @@ const LeftMenu = function(params = {}) {
             });
             that.top = 14;
             that.opacity = 0.50;
+            if (isRightSide) that.right = 0;
 
             AutoLayout({
-                align: "left center",
+                align: isRightSide ? "right center" : "left center",
                 padding: [40, 0],
             });
 
@@ -331,6 +373,7 @@ const LeftMenu = function(params = {}) {
         box.state = "expanded";
         box.width = box.expandedWidth;
         paintShadow();
+        paintHeaders();
 
         box.onMenuToggle(box, 1);
     };
@@ -340,9 +383,11 @@ const LeftMenu = function(params = {}) {
         if (box.pinned || !isExpanded) return;
 
         isExpanded = 0;
+        isOpenedByDrop = 0;
         box.state = "collapsed";
         box.width = WIDTH;
         paintShadow();
+        paintHeaders();
 
         box.onMenuToggle(box, 0);
     };
@@ -400,7 +445,7 @@ const LeftMenu = function(params = {}) {
     // Marks where a drop at x, y goes. isReorder: an item of the menu is dragged (it goes only among the reorderable
     // items); else paths are dropped (anywhere in the menu, at the end when not over a reorderable item).
     const markDropAt = function (x, y, isReorder) {
-        box.clearDrop();
+        clearDropMark();
         if (!isPointIn(box.elem.getBoundingClientRect(), x, y)) return null;
         const element = findItemAt(x, y);
         const target = element ? element.data : null;
@@ -423,18 +468,40 @@ const LeftMenu = function(params = {}) {
         return target;
     };
 
-    box.clearDrop = function () {
+    const clearDropMark = function () {
         if (dropMark) dropMark.css.boxShadow = "";
         dropMark = null;
         dropTarget = null;
         dropBefore = null;
         isDropMarked = 0;
     };
+
+    // A closed hover menu opens while paths are dragged over it: its texts show where they go.
+    let isOpenedByDrop = 0;
+    const closeAfterDrop = function () {
+        if (!isOpenedByDrop) return;
+        isOpenedByDrop = 0;
+        // WHY :hover: a mouse that is still over the menu keeps it open, as its hover does
+        if (!box.elem.matches(":hover")) collapseMenu();
+    };
+
+    box.clearDrop = function () {
+        clearDropMark();
+        closeAfterDrop();
+    };
     // USAGE: menu.clearDrop() // The drop left the window, or it was cancelled.
 
     // Returns the item under x, y (null: none, or outside the menu)
     box.markDrop = function (x, y) {
-        return markDropAt(x, y, false);
+        const target = markDropAt(x, y, false);
+        if (!isDropMarked) {
+            closeAfterDrop();
+            return target;
+        }
+        if (isExpanded || box.pinned || useTapMode) return target;
+        expandMenu();
+        isOpenedByDrop = 1;
+        return markDropAt(x, y, false); // (again: the rows are wider now)
     };
     // USAGE: menu.markDrop(event.clientX, event.clientY) // While paths are dragged over the page.
 
@@ -452,7 +519,7 @@ const LeftMenu = function(params = {}) {
 
     const cancelDrag = function () {
         drag = null;
-        box.clearDrop();
+        clearDropMark();
         box.after(0, function () { skipClick = false; }); // (after the click of the same press)
     };
 
@@ -618,7 +685,9 @@ const LeftMenu = function(params = {}) {
     box.height = `calc(100% - ${box.topBarHeight}px)`;
     box.width = box.pinned ? box.expandedWidth : WIDTH;
     box.bottom = 0;
-    box.left = 0;
+    // WHY right: the menu grows to the left from the edge of its box (side: "right")
+    if (isRightSide) box.right = 0;
+    else box.left = 0;
     box.round = 0;
 
         const SPACE_BETWEEN = box.compact ? 8 : 30;
@@ -633,6 +702,7 @@ const LeftMenu = function(params = {}) {
         };
     
         box.scrollableBox = startBox(0, SPACE_BETWEEN, box.expandedWidth, 0);
+        if (isRightSide) that.right = 0; // (the part seen while it is closed: the icons at the edge)
         that.color = "transparent";
         that.scrollY = 1;
 
@@ -699,7 +769,8 @@ const LeftMenu = function(params = {}) {
             width: box.expandedWidth,
         });
         that.bottom = SPACE_BETWEEN;
-        that.left = 0;
+        if (isRightSide) that.right = 0;
+        else that.left = 0;
         that.color = "transparent";
         box.bottomBox.onResize(queueResize);
         page.onResize(queueResize);
@@ -712,6 +783,7 @@ const LeftMenu = function(params = {}) {
     //     border takes a px of the 40 px of the icons
     if (box.lineColor) {
         box.line = Box({ right: 0, top: 0, width: 1, height: "100%", color: box.lineColor });
+        if (isRightSide) box.line.left = 0;
     }
 
     // *** OBJECT INIT CODE:

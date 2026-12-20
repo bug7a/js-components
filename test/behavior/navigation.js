@@ -578,3 +578,69 @@ test("LeftMenu: a drag ends at a move without a pressed button; setItems keeps t
         texts.join(",") === "Item c,Item a,Item b" && menu.getSelectedItem().key === "b" && !!rowRect("Settings"), texts.join(",") + " " + (menu.getSelectedItem() || {}).key);
     menu.remove();
 });
+
+test("LeftMenu: side right: closed, its icons are at the right edge of its box; open, it grows to the left and the icons stay", async function () {
+    const holder = Box(0, 0, 400, 300);
+    const items = [{ key: "files", type: "header", text: "Favorite files" }, { key: "a", type: "button", text: "Notes", iconFile: "" }];
+    const menu = createIn(holder, function () {
+        return LeftMenu({ styleName: "minimal", side: "right", expandedWidth: 220, openOnClick: 0, items: items });
+    });
+    await wait(30);
+    const rowIcon = function () {
+        const text = [...menu.elem.querySelectorAll("*")].find(function (el) { return el.textContent === "Notes" && el.childElementCount === 0; });
+        return [...text.parentElement.children].find(function (el) { return el !== text; }).getBoundingClientRect();
+    };
+    const box = holder.elem.getBoundingClientRect();
+    const closed = menu.elem.getBoundingClientRect();
+    const closedIcon = rowIcon();
+    menu.expand();
+    const open = menu.elem.getBoundingClientRect();
+    const openIcon = rowIcon();
+    const result = [Math.round(box.right - closed.right), Math.round(closed.width), closedIcon.left >= closed.left && closedIcon.right <= closed.right,
+        Math.round(box.right - open.right), Math.round(open.width), Math.round(openIcon.left - closedIcon.left)].join(" | ");
+    menu.remove();
+    holder.remove();
+    check("LeftMenu: side right: closed, its icons are at the right edge of its box; open, it grows to the left and the icons stay",
+        result === "0 | 40 | true | 0 | 220 | 0", result);
+});
+
+test("LeftMenu: a closed compact menu shows a short line in the place of a title; open, the title", async function () {
+    const items = [{ key: "places", type: "header", text: "Places" }, { key: "a", type: "button", text: "Home", iconFile: "" }];
+    const menu = LeftMenu({ styleName: "minimal", openOnClick: 0, items: items });
+    const title = [...menu.elem.querySelectorAll("*")].find(function (el) { return el.textContent === "Places" && el.childElementCount === 0; });
+    const line = [...title.parentElement.children].find(function (el) { return el !== title; });
+    const seen = function () { return [title.checkVisibility(), line.checkVisibility()].join(" "); };
+    const closed = seen();
+    menu.expand();
+    const open = seen();
+    menu.remove();
+    const pinned = LeftMenu({ styleName: "minimal", pinned: 1, items: items });
+    const pinnedTitle = [...pinned.elem.querySelectorAll("*")].find(function (el) { return el.textContent === "Places" && el.childElementCount === 0; });
+    const isPinnedTitleSeen = pinnedTitle.checkVisibility();
+    pinned.remove();
+    const result = [closed, open, isPinnedTitleSeen].join(" | ");
+    check("LeftMenu: a closed compact menu shows a short line in the place of a title; open, the title", result === "false true | true false | true", result);
+});
+
+test("LeftMenu: a closed hover menu opens while a drop is over it and closes when it leaves; a pinned one stays", async function () {
+    const items = [{ key: "a", type: "button", text: "Projects", iconFile: "", reorderable: 1 }];
+    const menu = LeftMenu({ styleName: "minimal", openOnClick: 0, items: items, onDrop: function () {} });
+    const rect = menu.elem.getBoundingClientRect();
+    menu.markDrop(rect.left + 20, rect.top + 30);
+    const over = menu.state;
+    const openRect = menu.elem.getBoundingClientRect();
+    menu.markDrop(openRect.left + 150, rect.top + 30); // (in the open menu, outside its closed 40 px)
+    const stillOver = menu.state;
+    menu.markDrop(openRect.right + 40, rect.top + 30);
+    const left = menu.state;
+    menu.markDrop(rect.left + 20, rect.top + 30);
+    menu.clearDrop();
+    const cleared = menu.state;
+    menu.markDrop(rect.left + 20, rect.top + 30);
+    const accepted = menu.dropPaths(["/x"], rect.left + 20, rect.top + 30);
+    const dropped = menu.state;
+    menu.remove();
+    const result = [over, stillOver, left, cleared, accepted, dropped].join(" | ");
+    check("LeftMenu: a closed hover menu opens while a drop is over it and closes when it leaves",
+        result === "expanded | expanded | collapsed | collapsed | 1 | collapsed", result);
+});
