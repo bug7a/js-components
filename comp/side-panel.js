@@ -286,6 +286,15 @@ const SidePanel = function (params = {}) {
         self.opacity = 1;
     };
 
+    // WHY: a field focused in the panel while it is still out of its area (a search field focused right after open())
+    //      made the browser scroll the area, which never scrolls: the page jumped aside and the panel stood at once in
+    //      its place, then the page slid back. The scroll is undone before the frame is drawn.
+    const keepAreaStill = function () {
+        const areaElem = area.elem;
+        if (areaElem.scrollLeft) areaElem.scrollLeft = 0;
+        if (areaElem.scrollTop) areaElem.scrollTop = 0;
+    };
+
     const onKeyDown = function (self, event) {
         if (event.code !== "Escape") return;
         // WHY after the event: a list opened from the panel can listen on window too, after the panel
@@ -551,6 +560,7 @@ const SidePanel = function (params = {}) {
 
     // (listenTo / onPageResize / own: removed with the box)
     box.listenTo(window, "keydown", onKeyDown);
+    box.listenTo(area.elem, "scroll", keepAreaStill);
     if (backdrop) box.own(backdrop); // WHY: It is on the page (or in the container), not in the box.
 
     layout();

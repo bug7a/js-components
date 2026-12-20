@@ -413,6 +413,25 @@ test("SidePanel: fade 0 only slides (its opacity stays 1 while it opens)", async
     check("SidePanel: fade 0 only slides (its opacity stays 1 while it opens)", isSlideOnly && fadingStart === "0" && Number(fadingMiddle) < 1, "fade 0: " + opacities.join(" / ") + " (" + transition + "), fade 1: " + fadingStart + " / " + fadingMiddle);
 });
 
+test("SidePanel: a field focused right after open() does not scroll the page aside: the panel slides in", async function () {
+    const panel = SidePanel({ side: "right", panelSize: 300, duration: 300 });
+    panel.startBody();
+        Input({ width: 200, height: 30, position: "relative" });
+    panel.endBody();
+    panel.open();
+    const field = panel.elem.querySelector("input");
+    field.focus(); // WHY at once: a search field focused by the page that opens the panel
+    await basic.nextFrame();
+    await basic.nextFrame();
+    const scrolled = page.elem.scrollLeft + page.elem.scrollTop;
+    const isFocused = (document.activeElement === field);
+    const left = Math.round(panel.elem.getBoundingClientRect().left);
+    const openLeft = Math.round(page.width - 300);
+    panel.remove();
+    const result = [scrolled, isFocused, left > openLeft].join(" | ");
+    check("SidePanel: a field focused right after open() does not scroll the page aside: the panel slides in", result === "0 | true | true", result);
+});
+
 // *** STATUS BAR (comp/status-bar.js)
 
 test("StatusBar: a message with a time goes back to the lasting one, a new message stops the old time", async function () {
