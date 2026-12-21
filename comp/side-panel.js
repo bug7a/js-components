@@ -22,6 +22,9 @@ UI COMPONENT
 - The content goes into the body with startBody() ... endBody(). The body scrolls when it is tall, with the bar of
   basic/scroll-bar.js (v26.12) when it is loaded before, made the first time it scrolls (useScrollBar: 0 -> no bar).
 - onBeforeClose can stop the closing. (Ex: unsaved changes.)
+- A field focused right after open() is still out of the screen while the panel slides in: focus it with
+  focus({ preventScroll: true }). Without it the browser scrolls the page aside to show the field; WebKit (Safari,
+  Tauri on macOS) draws that frame, so the whole page jumps aside for a moment.
 - Everything is drawn with code (no image files needed). Accessibility: role="dialog", aria-modal.
 - Style packages: "light" (default; the old name "classic" works too), "modern", "dark", "minimal", "minimalDark".
   Select with styleName. (SidePanel.styles)
@@ -33,6 +36,9 @@ panel.startBody();
 panel.endBody();
 
 button.on("click", panel.open);
+
+panel.open();
+searchField.inputElement.focus({ preventScroll: true }); // the field is still out of the screen
 
 SidePanel({ side: "bottom", panelSize: 280, styleName: "dark", titleText: "Share" });
 SidePanel({ side: "left", panelSize: 320, showBackdrop: 0, onClose: (self) => println("closed") });
@@ -288,7 +294,9 @@ const SidePanel = function (params = {}) {
 
     // WHY: a field focused in the panel while it is still out of its area (a search field focused right after open())
     //      made the browser scroll the area, which never scrolls: the page jumped aside and the panel stood at once in
-    //      its place, then the page slid back. The scroll is undone before the frame is drawn.
+    //      its place, then the page slid back. Chrome runs this before the frame is drawn. WebKit (Safari, Tauri on
+    //      macOS) scrolls in the layout of the next frame and draws it, so this comes one frame late there: only a
+    //      focus({ preventScroll: true }) keeps the page still (the header says so).
     const keepAreaStill = function () {
         const areaElem = area.elem;
         if (areaElem.scrollLeft) areaElem.scrollLeft = 0;
