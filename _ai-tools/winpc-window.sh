@@ -24,6 +24,8 @@
 #             Without it the tool looks first and, when one is there, starts nothing and ends with exit code 3.
 # Before a picture of a browser window: say so to the user (a window opens on the screen of winpc for a few seconds).
 # The picture holds only the window, never the whole screen. Nothing is left on winpc: the task is removed.
+# No picture when the window is gone or another one is in front of it at that moment (the log says so): the part of
+# the screen copied would show the windows of the person at winpc.
 #
 # Started Date: November 2026
 # Webpage: https://bug7a.github.io/js-components/
@@ -92,6 +94,7 @@ public class WinpcWindow { [DllImport("user32.dll")] public static extern bool S
  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint id);
  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+ [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
  [DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int state);
  delegate bool EnumProc(IntPtr h, IntPtr p);
  public static IntPtr Found; public static string FoundTitle;
@@ -154,13 +157,18 @@ if ($handle -eq [IntPtr]::Zero) { "no window with the title '$($settings.title)'
     $w = $r.Right - $r.Left; $h = $r.Bottom - $r.Top
     $area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
     "place: $($r.Left),$($r.Top), size $w x $h; its middle $($r.Left + $w / 2),$($r.Top + $h / 2); the middle of the screen $($area.Width / 2),$($area.Height / 2)" | Out-File $log -Append -Encoding utf8
-    $bitmap = New-Object System.Drawing.Bitmap $w, $h
-    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-    $graphics.CopyFromScreen($r.Left, $r.Top, 0, 0, $bitmap.Size)
-    $bitmap.Save("$here\window.png")
+    # WHY: the copy is of the screen, not of the window: a window that closed (its program ended early) or that
+    #      Windows kept behind (it may refuse SetForegroundWindow) would give a picture of the windows of the person
+    $isInFront = [WinpcWindow]::IsWindow($handle) -and [WinpcWindow]::GetForegroundWindow() -eq $handle -and $w -gt 0 -and $h -gt 0
+    if (-not $isInFront) { "no picture: the window is gone or not in front (the screen of the person is not copied)" | Out-File $log -Append -Encoding utf8 } else {
+        $bitmap = New-Object System.Drawing.Bitmap $w, $h
+        $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+        $graphics.CopyFromScreen($r.Left, $r.Top, 0, 0, $bitmap.Size)
+        $bitmap.Save("$here\window.png")
+        $graphics.Dispose(); $bitmap.Dispose()
+    }
     # WHY: a program without a console (-H windowsgui, pythonw, rubyw) that starts powershell shows its console window
     "new console windows: $((& $consoleQuery) - $consolesBefore)" | Out-File $log -Append -Encoding utf8
-    $graphics.Dispose(); $bitmap.Dispose()
     if ($settings.keysafter) {
         [WinpcWindow]::SetForegroundWindow($handle) | Out-Null
         Start-Sleep -Milliseconds 300
