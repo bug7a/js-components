@@ -1099,6 +1099,8 @@ const Tabs = function (params = {}) {
                 gap: 0,
                 css: { minWidth: "0" },
             });
+            // WHY on the row, not on the strip: the line also goes under the arrows and the + button
+            if (!isPill) box.barRow.css.borderBottom = dividerLine;
         }
 
             // LABEL: Left arrow
@@ -1127,7 +1129,6 @@ const Tabs = function (params = {}) {
             } else {
                 box.strip.css = { flex: "1 1 0", minWidth: "0", overflowY: "hidden" };
                 box.strip.scrollX = 1;
-                if (!isPill) box.strip.css.borderBottom = dividerLine;
             }
 
                 // GROUP: Strip inner (indicator + tabs)

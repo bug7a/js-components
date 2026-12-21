@@ -479,6 +479,20 @@ test("Tabs: every package has a ring for the keyboard focus that is seen (not tr
     check("Tabs: every package has a ring for the keyboard focus that is seen (not transparent), gone at blur", faults.length === 0, faults.join(" | "));
 });
 
+test("Tabs: the line goes on under the + button to the end of the bar; no line in the pill variant", async function () {
+    const TABS = [{ key: "a", text: "First" }, { key: "b", text: "Second" }];
+    const lineOf = function (params) {
+        const tabs = Tabs({ width: 400, addButton: 1, tabs: TABS, ...params });
+        const row = tabs.barRow.elem;
+        const isUnderButton = row.contains(tabs.addTabButton.elem) && row.getBoundingClientRect().right >= tabs.addTabButton.elem.getBoundingClientRect().right;
+        const lines = [row, tabs.strip.elem].map(function (elem) { return parseFloat(getComputedStyle(elem).borderBottomWidth); });
+        tabs.remove();
+        return isUnderButton + " " + lines.join(" ");
+    };
+    const result = lineOf({}) + " | " + lineOf({ variant: "pill" });
+    check("Tabs: the line goes on under the + button to the end of the bar; no line in the pill variant", result === "true 1 0 | true 0 0", result);
+});
+
 test("LeftMenu: a pinned menu stays open and reports a path only inside its box", async function () {
     let name = "";
     const menu = LeftMenu({ styleName: "minimal", pinned: 1, expandedWidth: 178, onDrop: (self, paths) => { name = paths[0]; } });
