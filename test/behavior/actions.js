@@ -597,6 +597,33 @@ test("TagInput: a long suggestion list shows the scroll bar of the kit, a short 
         isShown && hasNoBarWhenShort, "shown when long: " + isShown + ", no bar when short: " + hasNoBarWhenShort);
 });
 
+test("TagInput: the arrow opens every suggestion, a new text can still be added; Escape closes only the list", async function () {
+    const suggestions = [];
+    for (let n = 1; n <= 12; n++) suggestions.push("tag " + n);
+    const tags = TagInput({ showArrow: 1, tags: ["tag 1"], suggestions: suggestions });
+    const input = tags.input.inputElement;
+    const press = function (key) {
+        const event = new KeyboardEvent("keydown", { key: key, bubbles: true, cancelable: true });
+        input.dispatchEvent(event);
+        return event.defaultPrevented;
+    };
+    await basic.nextFrame();
+    input.value = "new text";
+    tags.arrowButton.elem.click();
+    const count = tags.panel.elem.querySelectorAll("[role=option]").length;
+    const isOpen = tags.panel.visible == 1;
+    const isUsed = press("Escape"); // (a Dialog closes only with an Escape nobody used)
+    const isClosed = tags.panel.visible == 0;
+    press("Enter");
+    const plain = TagInput({ showArrow: 1 });
+    const hasArrow = plain.arrowButton.visible == 1;
+    const result = [isOpen, count, isUsed, isClosed, tags.getTags().join(","), hasArrow].join(" | ");
+    tags.remove();
+    plain.remove();
+    check("TagInput: the arrow opens every suggestion, a new text can still be added; Escape closes only the list",
+        result === "true | 11 | true | true | tag 1,new text | false", result);
+});
+
 test("TagInput minimal: the typed part of a suggestion is bold with no fill", async function () {
     const tags = TagInput({ styleName: "minimal", suggestions: ["fitness", "film"] });
     await basic.nextFrame();

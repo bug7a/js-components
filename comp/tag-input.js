@@ -9,6 +9,8 @@ UI COMPONENT TEMPLATE
 - Type a text and press Enter (or a separator like ",") to add a tag. The tags are shown as chips with a remove (x) button.
 - Suggestions: a list of known tags is shown under the field while typing. (ArrowUp / ArrowDown, Enter, mouse)
   allowCustom: 0 -> Only the suggestions can be added (Ex: fixed categories).
+  showArrow: 1 -> An arrow at the end of the field, as in SelectBox: it opens the whole list of the suggestions that are
+  not added yet (a new text can still be typed; allowCustom).
   A long list scrolls, with the bar of basic/scroll-bar.js (v26.12) when it is loaded before, made the first time it
   scrolls (useScrollBar: 0 -> no bar).
 - Rules: unique (case-insensitive), maxTags, minLength / maxLength, lowercase, and a custom validate() function.
@@ -57,6 +59,7 @@ const TagInputDefaults = {
     suggestions: [], // ["audio", "fitness", ...] Shown while typing. (Tags that are already added are hidden.)
     allowCustom: 1, // 0: Only the suggestions can be added.
     showSuggestionsOnFocus: 0, // 1: The suggestion list opens also when the input is empty.
+    showArrow: 0, // 1: An arrow at the end of the field opens and closes the whole list (only when there are suggestions). (Only at create time)
     maxSuggestions: 8,
     maxTags: 0, // 0: No limit
     minLength: 1,
@@ -78,6 +81,7 @@ const TagInputDefaults = {
         short: "A tag needs at least {min} characters.",
         long: "A tag can have up to {max} characters.",
         notAllowed: "Choose a tag from the list.",
+        remove: "Remove {tag}", // the name of the x of a tag for a screen reader
     },
     useScrollBar: 1, // basic/scroll-bar.js on a long suggestion list (when it is loaded before). 0: no bar.
     styleName: "light", // "light" ("classic": its old name), "modern", "dark", "minimal", "minimalDark" or a name added to TagInput.styles
@@ -205,8 +209,11 @@ const TagInput = function (params = {}) {
     let cancelMessage = null; // (box.after: the timers are stopped by remove())
     let cancelError = null;
     let isRendering = 0;
+    let isWholeList = 0; // The list was opened with the arrow: not filtered with the typed text
     const MESSAGE_DURATION = 2500; // ms: the reject message is shown
     const SHAKE_END_DELAY = 350; // ms: a little longer than the "tagInputShake 0.3s" animation
+    const ARROW_SIZE = 16;
+    const ARROW_ROOM = ARROW_SIZE + 6; // at the right of the chips
     const PANEL_SPACE = 4; // Between the field and the panel
     const PAGE_MARGIN = 8; // The panel stays this far from the edges of the page
     const MIN_PANEL_WIDTH = 160;
@@ -406,7 +413,7 @@ const TagInput = function (params = {}) {
             remove.cursor = "pointer";
             remove.css.borderRadius = "3px";
             remove.role = "button";
-            remove.aria = { label: "Remove " + tag };
+            remove.aria = { label: format(box.messages.remove, { tag: tag }) };
 
         endGroup();
 
@@ -462,7 +469,7 @@ const TagInput = function (params = {}) {
     };
 
     const getFilteredSuggestions = function () {
-        const text = box.input.text.trim().toLocaleLowerCase();
+        const text = isWholeList ? "" : box.input.text.trim().toLocaleLowerCase();
         const list = box.suggestions.filter(function (s) {
             if (hasTag(s)) return false;
             return (!text) || s.toLocaleLowerCase().includes(text);
@@ -472,7 +479,7 @@ const TagInput = function (params = {}) {
         };
         // Suggestions that start with the text come first.
         if (text) list.sort(function (a, b) { return startsWithText(b) - startsWithText(a); });
-        return list.slice(0, box.maxSuggestions);
+        return isWholeList ? list : list.slice(0, box.maxSuggestions);
     };
 
     // Label with the typed text highlighted (safe HTML)
@@ -591,7 +598,7 @@ const TagInput = function (params = {}) {
         const text = box.input.text.trim();
         // No list when there is nothing to show.
         if (!box.suggestions.length) return closePanel();
-        if (!text && box.showSuggestionsOnFocus != 1 && box.allowCustom == 1) return closePanel();
+        if (!text && !isWholeList && box.showSuggestionsOnFocus != 1 && box.allowCustom == 1) return closePanel();
         renderList();
         if (!filtered.length && box.allowCustom == 1) return closePanel(); // Custom tags: an empty list is not useful.
         if (!isOpen) {
@@ -610,6 +617,24 @@ const TagInput = function (params = {}) {
         activeIndex = -1;
         box.input.inputElement.setAttribute("aria-expanded", "false");
         box.input.inputElement.removeAttribute("aria-activedescendant");
+    };
+
+    // The arrow: the whole list, also when a text is typed
+    const toggleWholeList = function () {
+        const wasOpen = isOpen;
+        box.input.inputElement.focus({ preventScroll: true });
+        if (wasOpen) {
+            closePanel();
+            return;
+        }
+        isWholeList = 1;
+        openPanel();
+        isWholeList = 0;
+    };
+
+    const paintArrow = function () {
+        if (!box.arrowButton) return;
+        box.arrowButton.visible = box.suggestions.length ? 1 : 0;
     };
 
     // Adds the typed text (or a suggestion) and clears the input.
@@ -823,6 +848,7 @@ const TagInput = function (params = {}) {
 
     box.setSuggestions = function (suggestions) {
         box.suggestions = (suggestions || []).map(normalize).filter(Boolean);
+        paintArrow();
         if (isOpen) openPanel();
     };
     // USAGE: tagInput.setSuggestions(["a", "b"])
@@ -913,6 +939,23 @@ const TagInput = function (params = {}) {
             box.input.inputElement.setAttribute("aria-controls", id + "-list");
             box.input.inputElement.maxLength = (box.maxLength > 0) ? box.maxLength + 8 : 524288; // WHY: A little longer, so the "long" message can be shown.
 
+            // LABEL: Arrow (opens the whole list). At the first row of the field, over its right padding.
+            if (box.showArrow == 1) {
+                box.field.css.paddingRight = _s.field.padding[0] + ARROW_ROOM + "px";
+                box.arrowButton = Label({
+                    text: TagInput.getArrowSvg(_s.tagRemove.color, ARROW_SIZE),
+                    right: _s.field.padding[0],
+                    top: Math.round((_s.field.minHeight - ARROW_SIZE) / 2) - _s.field.border,
+                    width: ARROW_SIZE,
+                    height: ARROW_SIZE,
+                    lineHeight: "0",
+                    position: "absolute",
+                    clickable: 1,
+                });
+                box.arrowButton.cursor = "pointer";
+                box.arrowButton.aria = { hidden: "true" }; // (the keyboard opens the list with ArrowDown)
+            }
+
         endGroup();
 
         // GROUP: Bottom row (message, counter)
@@ -983,6 +1026,15 @@ const TagInput = function (params = {}) {
     });
     box.field.on("mouseleave", function () { updateFieldBorder(); });
 
+    if (box.arrowButton) {
+        // WHY: the press must not take the focus from the input (the blur and the focus would open the list again)
+        box.arrowButton.on("mousedown", function (self, event) { event.preventDefault(); });
+        box.arrowButton.on("click", function (self, event) {
+            event.stopPropagation();
+            if (box.enabled == 1) toggleWholeList();
+        });
+    }
+
     box.input.inputElement.addEventListener("focus", function () {
         isFocused = 1;
         updateFieldBorder();
@@ -1014,6 +1066,7 @@ const TagInput = function (params = {}) {
     box.maxTags = Math.max(0, Number(box.maxTags) || 0);
     (startTags || []).forEach(function (tag) { addOne(tag, 1, 1); });
     renderChips();
+    paintArrow();
     box.setEnabled(box.enabled);
 
     return endObject(box);
@@ -1029,6 +1082,10 @@ TagInput.escapeHtml = basic.escapeHtml; // (the name is kept: other code may use
 
 TagInput.getCloseSvg = function (color) {
     return '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+};
+
+TagInput.getArrowSvg = function (color, size) {
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
 };
 
 // Placeholder color and the shake animation can not be set with inline styles.
