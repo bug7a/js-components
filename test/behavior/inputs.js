@@ -2232,6 +2232,29 @@ test("LogView, ImageView, MenuBar and StatusBar: the dark package changes their 
     check("LogView, ImageView, MenuBar and StatusBar: the dark package changes their colors, and never the light one", isRight, JSON.stringify(pairs));
 });
 
+test("CodeEditor: gutter.fontSize makes the line numbers smaller; the rows keep the height of the code and the code starts right after them", async function () {
+    const make = function (fontSize) {
+        return CodeEditor({ left: 0, top: 0, width: 400, height: 300, value: Array(12).fill("text").join("\n"),
+            style: { text: { fontSize: 20, lineHeight: 30 }, gutter: { fontSize: fontSize } } });
+    };
+    const measure = function (editor) {
+        const number = editor.gutterLayer.elem.querySelector(".code-editor-active-number");
+        const gap = editor.codeArea.elem.getBoundingClientRect().left - editor.gutter.elem.getBoundingClientRect().right;
+        return { size: getComputedStyle(number).fontSize, width: editor.gutter.elem.offsetWidth, gap: Math.abs(gap) < 1,
+            rows: editor.gutterLayer.elem.offsetHeight === editor.codeLayer.elem.offsetHeight, numbers: editor.gutterLayer.elem.textContent.split("\n").length };
+    };
+    const same = make(0);
+    const small = make(12);
+    await wait(30);
+    const a = measure(same);
+    const b = measure(small);
+    const isPlain = !same.gutterLayer.elem.querySelector("[style]");
+    same.remove();
+    small.remove();
+    const isRight = a.size === "20px" && b.size === "12px" && b.width < a.width && a.gap && b.gap && a.rows && b.rows && b.numbers === 12 && isPlain;
+    check("CodeEditor: gutter.fontSize makes the line numbers smaller; the rows keep the height of the code and the code starts right after them",
+        isRight, JSON.stringify([a, b, isPlain])); // (the old code: 20px in both)
+});
 test("CodeEditor: more file languages preserve the source", async function () {
     const source = "fn main() { /* sample */ }";
     for (const name of ["rust", "typescript", "markdown", "xml", "yaml", "toml", "c", "cpp", "java", "php"]) {

@@ -45,7 +45,8 @@ inside a text: comp/tiny-table.js (TinyTable).
   again when the value of the row changes (updateRows, updateRow).
 - The rows scroll with the ScrollBar of basic.js (basic/scroll-bar.js, load it first; useScrollBar: 0 turns it off).
 - A table narrower than its columns (a phone): the rows scroll to the side and the titles go with them; an "auto"
-  column is never narrower than its minWidth.
+  column is never narrower than its minWidth. A column with hideBelow: 440 is hidden while the table is narrower than
+  440 px (the others take its room); its value stays in the data, the sort, the search and a copy.
 - THE WINDOW: up to 300 rows seen, all of them are made (their heights are real, the scroll bar is exact). More: only
   the rows of the screen and half a screen above and under it are made; the others are the empty room of the scroll
   (their measured height, or the mean of the measured rows), so the scroll bar is as long as all the rows. A scroll
@@ -68,6 +69,7 @@ A COLUMN:
     type: "number",       // "text" (default) or "number": how it is sorted (a text of a long number by all its digits)
     width: 100,           // a number or "auto" (default): the "auto" columns share the width that is left
     minWidth: 100,        // an "auto" column is never narrower (default 100); a narrower table scrolls to the side
+    hideBelow: 0,         // px: hidden while the table is narrower than this (0: always shown)
     align: "left",        // "left" (default), "center", "right"
     sortable: 1,          // a click on the title sorts the rows
     resizable: 1,         // a drag of the edge at the right of the title changes the width (not under its title)
@@ -233,6 +235,7 @@ const DataTable = function (params = {}) {
     let measuredCount = 0;
     let isWindowQueued = 0;
     let lastWidth = 0;
+    let tableWidth = 0; // the width the hidden columns were found with (hideBelow)
     let selectedItems = new Set(); // multiple: the selected records
     let anchorItem = null; // multiple: where a selection with Shift starts
     let resizing = null; // a drag of the edge of a title: { titleCell, startX, startWidth, minWidth }
@@ -265,9 +268,18 @@ const DataTable = function (params = {}) {
         return box.columns.find(function (column) { return column.key == key; }) || null;
     };
 
+    // hideBelow: a column of a narrow table. (WHY not at 0: a table in a hidden box has no width yet)
+    const isHiddenColumn = function (column) {
+        return tableWidth > 0 && tableWidth < column.hideBelow;
+    };
+
+    const findShownColumns = function () {
+        return box.columns.filter(function (column) { return !isHiddenColumn(column); });
+    };
+
     // The width the columns need: a narrower table scrolls to the side.
     const findColumnsWidth = function () {
-        return box.columns.reduce(function (sum, column) {
+        return findShownColumns().reduce(function (sum, column) {
             return sum + ((column.width == "auto") ? column.minWidth : Number(column.width));
         }, 0);
     };
@@ -280,6 +292,7 @@ const DataTable = function (params = {}) {
     // WHY the minimum: with a minimum of 0, a narrow table (a phone) gave its "auto" column no width, and its text
     //     broke after every letter, so every row was very tall.
     const applyColumnWidth = function (cell, column) {
+        if (column.hideBelow) cell.visible = isHiddenColumn(column) ? 0 : 1;
         if (column.width == "auto") {
             cell.width = 0;
             cell.css = { flex: "1 1 0", minWidth: column.minWidth + "px" };
@@ -298,6 +311,15 @@ const DataTable = function (params = {}) {
             applyColumnWidth(row.cells[index], column);
         });
         box.rowsGroup.css = { minWidth: findColumnsWidth() + "px" };
+    };
+
+    // The table has another width: the columns with hideBelow come or go
+    const refreshHiddenColumns = function () {
+        const wereHidden = box.columns.map(isHiddenColumn);
+        tableWidth = box.width;
+        box.columns.forEach(function (column, i) {
+            if (isHiddenColumn(column) != wereHidden[i]) applyColumn(column);
+        });
     };
 
     // A new width: the text of an "auto" row may take more or fewer lines, so the heights are measured again
@@ -874,6 +896,7 @@ const DataTable = function (params = {}) {
     // A new width: the text of an "auto" row may take more or fewer lines, so every height is measured again
     const onRowsResize = function () {
         const width = box.scrollBox.elem.clientWidth;
+        refreshHiddenColumns();
         if (width != lastWidth && box.rowHeight == "auto") {
             items.forEach(forgetHeight);
         }
@@ -999,7 +1022,8 @@ const DataTable = function (params = {}) {
         if (id === null) return;
         const row = box.scrollToRow(id);
         if (!row) return;
-        const cell = row.cells.find(function (item) { return item.column == box.selectedColumn; }) || row.cells[0];
+        const shownCells = row.cells.filter(function (item) { return !isHiddenColumn(item.column); });
+        const cell = shownCells.find(function (item) { return item.column == box.selectedColumn; }) || shownCells[0];
         const rect = (cell || row).elem.getBoundingClientRect();
         box.onContextMenu(box, row, cell ? cell.column : null, rect.left, rect.bottom, event);
     };
@@ -1025,7 +1049,7 @@ const DataTable = function (params = {}) {
     // canSelectCell: Left / Right move the selected cell in its row, Tab (isWrapping) goes on to the next row.
     // Returns 0 when Tab is at the end (or the start) of the table: the focus leaves the table.
     const moveCell = function (step, isWrapping) {
-        const columns = box.columns;
+        const columns = findShownColumns();
         if (!columns.length || !box.shownRows.length) return 0;
         if (!box.selectedRow || box.selectedRow.item.shownIndex == -1) {
             moveSelection(-Infinity, "only");
@@ -1512,6 +1536,7 @@ const DataTable = function (params = {}) {
     box.tabIndex = 0;
     box.aria = { label: box.titleText || "Table" };
 
+    tableWidth = box.width;
     const headerHeight = createHeader();
     const rowsTop = headerHeight + _s.titleRow.height;
 
@@ -1603,6 +1628,7 @@ DataTable.fitColumns = function (columns) {
             type: "text",
             width: "auto",
             minWidth: 100, // px: the least width of an "auto" column (a narrower table scrolls to the side)
+            hideBelow: 0, // px: hidden while the table is narrower than this (0: always shown)
             align: "left",
             sortable: 0,
             resizable: 0,

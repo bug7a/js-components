@@ -126,7 +126,7 @@ const CodeEditorDefaults = {
             paddingX: 10,
             paddingY: 8,
         },
-        gutter: { color: "#F6F6F4", lineColor: Black(0.08), textColor: Black(0.38), activeTextColor: Black(0.8), space: 1 }, // space: letters at each side
+        gutter: { color: "#F6F6F4", lineColor: Black(0.08), textColor: Black(0.38), activeTextColor: Black(0.8), space: 1, fontSize: 0 }, // space: letters at each side; fontSize: of the numbers (0: as the code)
         activeLine: { color: "rgba(91, 186, 193, 0.1)" },
         selection: { color: "rgba(91, 186, 193, 0.35)" },
         placeholder: { color: Black(0.4) },
@@ -416,7 +416,10 @@ const CodeEditor = function (params = {}) {
             const number = (isActive) ? '<span class="code-editor-active-number">' + (i + 1) + "</span>" : String(i + 1);
             numbers.push(number + "\n".repeat(rowCountOfLine(i) - 1));
         }
-        box.gutterLayer.text = numbers.join("\n");
+        const text = numbers.join("\n");
+        // WHY line-height 0 in a span: the rows keep the height of the code, and smaller numbers stand on its base line
+        box.gutterLayer.text = _s.gutter.fontSize ?
+            '<span style="font-size: ' + _s.gutter.fontSize + 'px; line-height: 0">' + text + "</span>" : text;
     };
 
     // LAYOUT: the layers follow the scroll of the textarea
@@ -433,7 +436,9 @@ const CodeEditor = function (params = {}) {
     // LAYOUT: the gutter is as wide as the number of the last line
     const refreshGutterWidth = function () {
         const digits = Math.max(MIN_GUTTER_DIGITS, String(lines.length).length);
-        const letters = digits + 2 * _s.gutter.space;
+        // (in letters of the code: smaller numbers take less room)
+        const digitSize = _s.gutter.fontSize ? _s.gutter.fontSize / _s.text.fontSize : 1;
+        const letters = digits * digitSize + 2 * _s.gutter.space;
         const width = (box.showLineNumbers == 1) ? "calc(" + letters + "ch + 1px)" : "0px";
         box.gutter.visible = (box.showLineNumbers == 1) ? 1 : 0;
         box.gutter.css.width = width;

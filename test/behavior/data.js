@@ -3323,6 +3323,35 @@ test("DataTable: paintCell paints a cell when it is made (also a row the scroll 
         result === "rgb(255, 0, 0) / rgba(0, 0, 0, 0) ; rgba(0, 0, 0, 0) ; rgb(255, 0, 0) ; rgb(255, 0, 0) ; italic", result); // (the old code: no paintCell)
 });
 
+test("DataTable: a column with hideBelow is hidden while the table is narrower, in the rows made later too; the keys pass over it and it comes back", async function () {
+    const table = DataTable({
+        left: 0, top: 0, width: 500, height: 300, rowHeight: 30, canSelectCell: 1,
+        columns: [{ key: "name", title: "Name", minWidth: 120 }, { key: "kind", title: "Kind", width: 80, hideBelow: 440 }, { key: "size", title: "Size", width: 90 }],
+        rows: Array.from({ length: 2000 }, function (unused, index) { return { id: index + 1, name: "Name " + (index + 1), kind: "Text", size: index }; }),
+    });
+    const look = async function (width) {
+        table.width = width;
+        await wait(60);
+        const shown = table.titleCells.map(function (cell) { return cell.elem.offsetWidth > 0 ? 1 : 0; }).join("");
+        const cells = new Set(table.rowList.filter(function (row) { return row.elem.offsetWidth > 0; }).map(function (row) { return row.cells.map(function (cell) { return cell.elem.offsetWidth > 0 ? 1 : 0; }).join(""); }));
+        const area = table.scrollBox.elem;
+        return shown + " " + Array.from(cells).join("/") + " " + (area.scrollWidth > area.clientWidth ? "scrolls" : "fits") + " " + table.titleCells[0].elem.offsetWidth;
+    };
+    const wide = await look(500);
+    const narrow = await look(250);
+    table.scrollToRow(1990);
+    const later = await look(260);
+    table.selectCell(1990, "name");
+    table.elem.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    const passed = table.selectedColumn.key;
+    const again = await look(500);
+    table.remove();
+    const result = [wide, narrow, later, passed, again].join(" ; ");
+    // (the box has a line of 1 px at each side)
+    check("DataTable: a column with hideBelow is hidden while the table is narrower, in the rows made later too; the keys pass over it and it comes back",
+        result === "111 111 fits 328 ; 101 101 fits 158 ; 101 101 fits 168 ; size ; 111 111 fits 328", result); // (the old code: 111 at every width, "scrolls" at 250)
+});
+
 test("DataTable: sortRows: 0 shows the arrow of a sort and calls onSort, and the rows keep the order of their data (a server orders them)", async function () {
     let sorts = 0;
     const columns = [{ key: "id", title: "#", type: "number", width: 60, sortable: 1 }, { key: "name", title: "Name", sortable: 1 }];
