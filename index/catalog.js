@@ -188,8 +188,8 @@ CATALOG.COMPONENTS = [
     {
         key: "tag-input", name: "TagInput", cat: "inputs",
         source: "comp/tag-input.js", samples: ["02-comp-examples/tag-input.htm", "02-comp-examples/minimal-theme.htm"],
-        en: "A field of chips for tags, keywords or e-mails, with suggestions, validation and paste splitting.",
-        tr: "Etiket, anahtar kelime veya e-posta için çipli alan: öneriler, doğrulama ve yapıştırınca bölme.",
+        en: "A field of chips for tags, keywords or e-mails, with suggestions (an arrow opens them all, as in a SelectBox), validation and paste splitting.",
+        tr: "Etiket, anahtar kelime veya e-posta için çipli alan: öneriler (bir ok hepsini açar, SelectBox gibi), doğrulama ve yapıştırınca bölme.",
     },
     {
         key: "stepper", name: "Stepper", cat: "inputs",
@@ -688,10 +688,11 @@ CATALOG.COMPONENTS = [
             { file: "02-comp-examples/left-menu-2.htm", title: "Light" },
             { file: "02-comp-examples/left-menu-3-minimal.htm", title: "Minimal side bar with favorites" },
             { file: "02-comp-examples/left-menu-4-right.htm", title: "A menu at each side" },
+            { file: "02-comp-examples/left-menu-5-sections.htm", title: "Titles that move and are renamed" },
             { file: "02-comp-examples/media-view.htm", title: "Minimal file views" },
         ],
-        en: "Icon side menu that opens on hover, or with a tap on touch screens; or a side bar that stays open (pinned). At the left or the right side of the window (side). Folders dropped on it, favorites dragged into a new order, a right click menu. Style packages: dark (default), light, minimal and minimalDark.",
-        tr: "Fareyle üzerine gelince, dokunmatik ekranda dokununca açılan ikonlu yan menü; ya da hep açık duran yan çubuk (pinned). Pencerenin solunda ya da sağında (side). Üzerine bırakılan klasörler, sürükleyerek sıralanan favoriler, sağ tık menüsü. Stil paketleri: dark (varsayılan), light, minimal ve minimalDark.",
+        en: "Icon side menu that opens on hover, or with a tap on touch screens; or a side bar that stays open (pinned). At the left or the right side of the window (side). Folders dropped on it, favorites and titles dragged into a new order, a second line under an item, a right click menu. Style packages: dark (default), light, minimal and minimalDark.",
+        tr: "Fareyle üzerine gelince, dokunmatik ekranda dokununca açılan ikonlu yan menü; ya da hep açık duran yan çubuk (pinned). Pencerenin solunda ya da sağında (side). Üzerine bırakılan klasörler, sürükleyerek sıralanan favoriler ve başlıklar, öğe altında ikinci satır, sağ tık menüsü. Stil paketleri: dark (varsayılan), light, minimal ve minimalDark.",
     },
     {
         key: "tooltip", name: "Tooltip", cat: "feedback",

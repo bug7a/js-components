@@ -593,6 +593,82 @@ test("LeftMenu: a drag ends at a move without a pressed button; setItems keeps t
     menu.remove();
 });
 
+test("LeftMenu: a title is dragged with its section, an item goes to another section, not among fixed items", async function () {
+    const items = [
+        { key: "top", type: "button", text: "Row top", reorderable: 1 },
+        { key: "A", type: "header", text: "Title A", reorderable: 1 },
+        { key: "a1", type: "button", text: "Row a1", reorderable: 1 },
+        { key: "a2", type: "button", text: "Row a2", reorderable: 1 },
+        { key: "B", type: "header", text: "Title B", reorderable: 1 },
+        { key: "C", type: "header", text: "Title C", reorderable: 1 },
+        { key: "c1", type: "button", text: "Row c1" },
+    ];
+    let moves = [];
+    const menu = LeftMenu({ styleName: "minimal", pinned: 1, items: items,
+        onReorder: function (self, item, beforeItem) { moves.push(item.key + ">" + (beforeItem ? beforeItem.key : "end")); } });
+    await wait(30);
+    const rowOf = function (text) {
+        return [...menu.topBox.elem.children].find(function (el) { return el.textContent === text; });
+    };
+    const send = function (target, type, y, buttons) {
+        const x = menu.elem.getBoundingClientRect().left + 40;
+        target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 7, isPrimary: true, button: 0, buttons: buttons }));
+    };
+    // share: 0 the top of the row it is dropped on, 1 its bottom
+    const dragTo = async function (text, targetText, share) {
+        const row = rowOf(text);
+        const rect = row.getBoundingClientRect();
+        const target = rowOf(targetText).getBoundingClientRect();
+        const y = target.top + target.height * share;
+        send(row, "pointerdown", rect.top + 5, 1);
+        send(window, "pointermove", y, 1);
+        send(window, "pointerup", y, 0);
+        await wait(5);
+    };
+    await dragTo("Title C", "Title A", 0.2);     // before the section A
+    await dragTo("Title A", "Row c1", 0.9);      // after the last section
+    await dragTo("Title A", "Row top", 0.1);     // the items with no title stay on top: its own place
+    await dragTo("Title B", "Row top", 0.1);     // (so: before the first title)
+    const titles = moves.join(",");
+    moves = [];
+    await dragTo("Row a1", "Title A", 0.2);      // the end of the part with no title
+    await dragTo("Row top", "Title A", 0.8);     // the start of A
+    await dragTo("Row a1", "Title B", 0.8);      // into the empty section B
+    await dragTo("Row a1", "Title C", 0.8);      // C holds fixed items: the end of B
+    await dragTo("Row a1", "Row c1", 0.5);       // not among the fixed items
+    menu.setItems([items[1], items[5], items[6], items[4], items[2]]); // A, C with its fixed item, B with a1
+    await dragTo("Row a1", "Title B", 0.2);      // over B are fixed items: the start of B, where it is
+    await dragTo("Row a1", "Title A", 0.8);      // the start of A
+    const rows = moves.join(",");
+    menu.remove();
+    check("LeftMenu: a dragged title goes before or after a whole section, never over the items with no title", titles === "C>A,A>end,B>A", titles);
+    check("LeftMenu: an item goes to the end of the section over a title or to its start; fixed items take none", rows === "a1>A,top>a1,a1>C,a1>C,a1>C", rows);
+});
+
+test("LeftMenu: a second line makes the row taller; the right click of an item, of a title and of the empty part", async function () {
+    const clicks = [];
+    const menu = LeftMenu({ styleName: "minimal", pinned: 1, items: [
+            { key: "A", type: "header", text: "Title A" },
+            { key: "a1", type: "button", text: "Shopping", descriptionText: "<b>list.txt" },
+            { key: "a2", type: "button", text: "Plain" },
+        ],
+        onItemContext: function (self, item) { clicks.push(item.key); },
+        onEmptyContext: function () { clicks.push("empty"); } });
+    await wait(30);
+    const rows = [...menu.topBox.elem.children];
+    const heights = rows.map(function (row) { return Math.round(row.getBoundingClientRect().height); });
+    const isTaller = heights[1] > heights[2] && heights[2] === menu.itemHeight;
+    const iconWidths = [1, 2].map(function (index) { return rows[index].firstElementChild.firstElementChild.getBoundingClientRect().width; });
+    const isPlainText = rows[1].textContent === "Shopping<b>list.txt";
+    [rows[0], rows[1], menu.scrollableBox.elem].forEach(function (elem) {
+        elem.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    });
+    menu.remove();
+    check("LeftMenu: a second line (descriptionText) makes the row taller and is plain text", isTaller && isPlainText, heights.join(" "));
+    check("LeftMenu: the icon of a row with a second line is as wide as the others", Math.abs(iconWidths[0] - iconWidths[1]) < 0.1 && iconWidths[0] > 16, iconWidths.join(" "));
+    check("LeftMenu: the right click of a title, of an item, of the empty part", clicks.join(",") === "A,a1,empty", clicks.join(","));
+});
+
 test("LeftMenu: side right: closed, its icons are at the right edge of its box; open, it grows to the left and the icons stay", async function () {
     const holder = Box(0, 0, 400, 300);
     const items = [{ key: "files", type: "header", text: "Favorite files" }, { key: "a", type: "button", text: "Notes", iconFile: "" }];
