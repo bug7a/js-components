@@ -365,7 +365,7 @@ test("SidePanel: container: it is made in the box, covers only the box and follo
     panel.open();
     await wait(50);
     const backdrop = panel.elem.previousElementSibling;
-    const isInBox = panel.elem.parentElement === column.elem && backdrop.parentElement === column.elem;
+    const isInBox = column.elem.contains(panel.elem) && column.elem.contains(backdrop);
     const backdropRect = backdrop.getBoundingClientRect();
     const isOverBox = backdropRect.width === 400 && backdropRect.height === 300;
     const widthBefore = panel.width;
@@ -421,6 +421,8 @@ test("SidePanel: a field focused right after open() does not scroll the page asi
     panel.open();
     const field = panel.elem.querySelector("input");
     field.focus(); // WHY at once: a search field focused by the page that opens the panel
+    // WHY right after focus(): WebKit draws a scroll of the page before any scroll event, so nothing may scroll at all
+    const scrolledAtOnce = page.elem.scrollLeft + page.elem.scrollTop + panel.elem.parentElement.scrollLeft;
     await basic.nextFrame();
     await basic.nextFrame();
     const scrolled = page.elem.scrollLeft + page.elem.scrollTop;
@@ -428,8 +430,8 @@ test("SidePanel: a field focused right after open() does not scroll the page asi
     const left = Math.round(panel.elem.getBoundingClientRect().left);
     const openLeft = Math.round(page.width - 300);
     panel.remove();
-    const result = [scrolled, isFocused, left > openLeft].join(" | ");
-    check("SidePanel: a field focused right after open() does not scroll the page aside: the panel slides in", result === "0 | true | true", result);
+    const result = [scrolledAtOnce, scrolled, isFocused, left > openLeft].join(" | ");
+    check("SidePanel: a field focused right after open() does not scroll the page aside: the panel slides in", result === "0 | 0 | true | true", result);
 });
 
 // *** STATUS BAR (comp/status-bar.js)

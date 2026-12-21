@@ -22,9 +22,8 @@ UI COMPONENT
 - The content goes into the body with startBody() ... endBody(). The body scrolls when it is tall, with the bar of
   basic/scroll-bar.js (v26.12) when it is loaded before, made the first time it scrolls (useScrollBar: 0 -> no bar).
 - onBeforeClose can stop the closing. (Ex: unsaved changes.)
-- A field focused right after open() is still out of the screen while the panel slides in: focus it with
-  focus({ preventScroll: true }). Without it the browser scrolls the page aside to show the field; WebKit (Safari,
-  Tauri on macOS) draws that frame, so the whole page jumps aside for a moment.
+- The backdrop and the panel are in a layer of their own that covers the page (or the container) and clips them
+  without making room to scroll (overflow: clip): a field can be focused right after open(), the page never moves.
 - Everything is drawn with code (no image files needed). Accessibility: role="dialog", aria-modal.
 - Style packages: "light" (default; the old name "classic" works too), "modern", "dark", "minimal", "minimalDark".
   Select with styleName. (SidePanel.styles)
@@ -36,9 +35,6 @@ panel.startBody();
 panel.endBody();
 
 button.on("click", panel.open);
-
-panel.open();
-searchField.inputElement.focus({ preventScroll: true }); // the field is still out of the screen
 
 SidePanel({ side: "bottom", panelSize: 280, styleName: "dark", titleText: "Share" });
 SidePanel({ side: "left", panelSize: 320, showBackdrop: 0, onClose: (self) => println("closed") });
@@ -143,6 +139,18 @@ const SidePanel = function (params = {}) {
     const previousContainer = getDefaultContainerBox();
     setDefaultContainerBox(area);
 
+    // BOX: The layer of the backdrop and the panel. It covers the area and clips them; nothing can scroll it.
+    // WHY: The closed panel waits out of the area to slide in. Out of an area that clips with overflow: hidden, it made
+    //      room to scroll to: a field focused right after open() made the browser scroll the area (the page) to it,
+    //      and the whole page jumped aside (WebKit draws that frame before any scroll event). overflow: clip cuts the
+    //      same, but makes no room to scroll to. (An engine without clip keeps hidden: only the layer scrolls then.)
+    // WHY its z-index: basic.zIndexAbove() reads the layer of a field (its ancestor on the page): a list opened from a
+    //      field in the panel goes over the panel.
+    const layer = Box(0, 0, "100%", "100%", { color: "transparent", zIndex: SidePanel.Z_INDEX + 1, css: { overflow: "clip" } });
+    // WHY: In a group (HGroup / VGroup) a new object is a flex item. The layer covers it instead.
+    if (!isOnPage) layer.position = "absolute";
+    setDefaultContainerBox(layer);
+
     // BOX: The backdrop is created first, so it stays behind the panel.
     if (params.showBackdrop == 1) {
         backdrop = Box(0, 0, "100%", "100%", {
@@ -152,8 +160,6 @@ const SidePanel = function (params = {}) {
             clickable: 1,
             zIndex: SidePanel.Z_INDEX,
         });
-        // WHY: In a group (HGroup / VGroup) a new object is a flex item. The backdrop covers it instead.
-        if (!isOnPage) backdrop.position = "absolute";
     }
 
     // BOX: Component container. This is the box that slides.
@@ -290,17 +296,6 @@ const SidePanel = function (params = {}) {
         if (box.isOpened === 0) return;
         self.css.transform = OPEN_TRANSFORM;
         self.opacity = 1;
-    };
-
-    // WHY: a field focused in the panel while it is still out of its area (a search field focused right after open())
-    //      made the browser scroll the area, which never scrolls: the page jumped aside and the panel stood at once in
-    //      its place, then the page slid back. Chrome runs this before the frame is drawn. WebKit (Safari, Tauri on
-    //      macOS) scrolls in the layout of the next frame and draws it, so this comes one frame late there: only a
-    //      focus({ preventScroll: true }) keeps the page still (the header says so).
-    const keepAreaStill = function () {
-        const areaElem = area.elem;
-        if (areaElem.scrollLeft) areaElem.scrollLeft = 0;
-        if (areaElem.scrollTop) areaElem.scrollTop = 0;
     };
 
     const onKeyDown = function (self, event) {
@@ -451,8 +446,6 @@ const SidePanel = function (params = {}) {
         clipContent: 1,
     });
     if (_s.panel.round > 0) box.css.borderRadius = getFacingCorners();
-    // WHY: In a group (HGroup / VGroup) a new object is a flex item. The panel is placed by layout() instead.
-    if (!isOnPage) box.position = "absolute";
     box.role = "dialog";
     box.aria = {
         modal: (box.showBackdrop == 1) ? "true" : "false",
@@ -568,8 +561,7 @@ const SidePanel = function (params = {}) {
 
     // (listenTo / onPageResize / own: removed with the box)
     box.listenTo(window, "keydown", onKeyDown);
-    box.listenTo(area.elem, "scroll", keepAreaStill);
-    if (backdrop) box.own(backdrop); // WHY: It is on the page (or in the container), not in the box.
+    box.own(layer); // WHY: It is on the page (or in the container), around the box. The backdrop goes with it.
 
     layout();
     followAreaSize();
