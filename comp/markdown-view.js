@@ -12,6 +12,9 @@ UI COMPONENT
   a text. No script of a text runs. A picture with a remote address stays a link: a browser loads a picture by itself, so its
   server would learn that the text was opened, and its address can carry data (the answer of an AI). A text you trust:
   remotePictures: 1. A picture of the page and a data: address are always drawn.
+- pictureAddress(address): the page gives the address a picture is drawn from, before these rules: a file next to the
+  document in an address of its own (a desktop app: its asset address). "": the description stays as a text. null or
+  undefined: the rules above. The page answers for the address it gives (it is not checked).
 - A text that comes piece by piece: appendText(). Only the blocks that changed are drawn again, and the view follows the end
   until the reader scrolls up.
 - Code: a button copies it. comp/code-editor.js, when it is loaded, gives it colors: "python", "javascript", "go", "ruby",
@@ -31,6 +34,8 @@ view.appendText("\n\nThe next words");
 view.getMarkdownText();
 view.getHeadings();                     // [{ id: "another-text", level: 1, text: "Another text" }]
 view.scrollToHeading("another-text");
+// The pictures written next to the document, from an address of the page; the others as always
+MarkdownView({ markdownText: "![A plant](plant.png)", pictureAddress: function (address) { return ownPictures[address]; } });
 view.setTheme("dark");
 
 MarkdownView.parse("# Hi").title;       // "Hi": the text without a view
@@ -57,6 +62,7 @@ const MarkdownViewDefaults = {
     emptyText: "", // Shown when there is no text
     autoScroll: 1, // 1: with appendText() the view follows the end, until the reader scrolls up
     remotePictures: 0, // 1: a picture with an http address is drawn, not a link (See the note at the top)
+    pictureAddress: null, // function (address): the address a picture is drawn from. "": its description. null (or no answer): as it is written. setPictureAddress()
     useScrollBar: 1, // basic/scroll-bar.js (when it is loaded), with a height that is not "auto". 0: the scrollbar of the browser
     ariaLabel: "Document",
     copyText: "Copy", // The button of a code
@@ -137,7 +143,7 @@ const MarkdownView = function (params = {}) {
     };
 
     const parseText = function () {
-        return MarkdownView.parse(box.markdownText, { remotePictures: box.remotePictures });
+        return MarkdownView.parse(box.markdownText, { remotePictures: box.remotePictures, pictureAddress: box.pictureAddress });
     };
 
     // BLOCKS: each kind of block as objects
@@ -460,6 +466,13 @@ const MarkdownView = function (params = {}) {
         goToEnd();
     };
 
+    // The pictures are drawn again from the addresses it gives (Ex: a picture the page can show now).
+    box.setPictureAddress = function (pictureAddress) {
+        box.pictureAddress = pictureAddress;
+        drawAgain();
+    };
+    // USAGE: view.setPictureAddress(function (address) { return ownPictures[address]; })
+
     // Another style package while it is on the page. A style given by the page stays over it.
     box.setTheme = function (styleName) {
         box.styleName = styleName;
@@ -614,9 +627,10 @@ MarkdownView.codeHtml = function (code, language) {
 // { type: "heading", level, html, text, id }, { type: "p", html }, { type: "list", html }, { type: "table", html },
 // { type: "quote", blocks }, { type: "code", language, code }, { type: "line" }
 
-// options: { remotePictures: 1 }. Returns { blocks, title }.
+// options: { remotePictures: 1, pictureAddress: function (address) {} }. Returns { blocks, title }.
 MarkdownView.parse = function (text, options = {}) {
-    const context = { usedIds: Object.create(null), remotePictures: basic.isOn(options.remotePictures) }; // WHY null: a heading can be named "constructor".
+    const context = { usedIds: Object.create(null), remotePictures: basic.isOn(options.remotePictures), // WHY null: a heading can be named "constructor".
+        pictureAddress: (typeof options.pictureAddress === "function") ? options.pictureAddress : null };
     const lines = String((text === null || text === undefined) ? "" : text).replace(/\r\n?/g, "\n").split("\n");
     const blocks = MarkdownView.parseBlocks(lines, context);
     const firstHeading = MarkdownView.headingsOf(blocks).find(function (heading) { return heading.level === 1; });
@@ -980,6 +994,9 @@ MarkdownView.linkHtml = function (address, labelHtml) {
 
 MarkdownView.pictureHtml = function (address, description, context) {
     const text = basic.escapeHtml(description);
+    const own = (context.pictureAddress) ? context.pictureAddress(address) : null;
+    if (own === "") return text;
+    if (own !== null && own !== undefined) return '<img src="' + basic.escapeHtml(String(own)) + '" alt="' + text + '">';
     if (!MarkdownView.isSafeAddress(address, MarkdownView.PICTURE_SCHEMES)) return text;
     if (!context.remotePictures && MarkdownView.REMOTE_ADDRESS.test(address)) return MarkdownView.linkHtml(address, text || basic.escapeHtml(address));
     return '<img src="' + basic.escapeHtml(address) + '" alt="' + text + '">';

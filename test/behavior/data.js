@@ -1561,6 +1561,25 @@ test("MarkdownView: a picture with a remote address stays a link, until remotePi
     view.remove();
 });
 
+test("MarkdownView: pictureAddress gives the address a picture is drawn from (\"\": its description, no answer: as written)", async function () {
+    const own = { "plant.png": "asset://localhost/plant.png", "far.png": "" };
+    const text = "![Plant](plant.png) ![Far](far.png) ![Other](https://a.com/o.png) ![Near](near.png)";
+    const view = MarkdownView({ width: 500, height: 200, markdownText: text, pictureAddress: function (address) { return own[address]; } });
+    await wait(30);
+    const sources = function () {
+        return Array.from(view.blockGroup.elem.querySelectorAll("img")).map(function (picture) { return picture.getAttribute("src"); }).join();
+    };
+    const first = sources() + " | " + view.blockGroup.elem.textContent.includes("Far") + " | " +
+        Array.from(view.blockGroup.elem.querySelectorAll("a")).map(function (link) { return link.textContent; }).join();
+    own["far.png"] = "asset://localhost/far.png";
+    view.setPictureAddress(function (address) { return own[address]; });
+    const later = sources();
+    view.remove();
+    const result = first + " || " + later;
+    check("MarkdownView: pictureAddress gives the address a picture is drawn from", result ===
+        "asset://localhost/plant.png,near.png | true | Other || asset://localhost/plant.png,asset://localhost/far.png,near.png", result);
+});
+
 test("MarkdownView: a link: onLinkClick gets its address; without it the browser opens a new tab; \"#\" goes to the heading", async function () {
     const addresses = [];
     const text = "[out](https://a.com/x) [in](#calisma-ozeti) [in too](#çalışma-özeti) [none](#nothing)\n\n" + "A line\n\n".repeat(60) + "# Çalışma Özeti\n\n" + "A line\n\n".repeat(60);
