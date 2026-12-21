@@ -28,6 +28,8 @@ UI COMPONENT TEMPLATE
   activates, Delete closes a closable tab. Tab key moves the focus out of the bar (roving tabindex).
 - Accessibility: tablist / tab / tabpanel roles, aria-selected, aria-controls.
 - onChange is NOT called when the component is created or when the value is set with silent: 1.
+- onReselect: a click (or Enter / Space) on the tab that is already active. Ex: back to the top of its page, or
+  close what that tab opened. It is called after the tab took the focus, so it may move the focus.
 - Style packages: "light" (default; the old name "classic" works too), "modern", "dark". Select with styleName. (Tabs.styles)
 - Everything is drawn with code (no image files needed).
 - scale: multiplies every size (the style, width / height / barWidth / panelHeight, the spaces in the code).
@@ -96,6 +98,7 @@ const TabsDefaults = {
     enabled: 1,
     ariaLabel: "Tabs",
     onChange: function (self) { }, // self.value, self.previousValue, self.getActiveTab()
+    onReselect: function (self) { }, // A click (or Enter / Space) on the active tab: self.value
     onClose: function (self, tab) { }, // Return false to keep the tab.
     onAdd: function (self) { },
     styleName: "light", // "light" ("classic": its old name), "modern", "dark", "minimal", "minimalDark" or a name added to Tabs.styles
@@ -561,6 +564,14 @@ const Tabs = function (params = {}) {
         return enabledItems[(index + step + count) % count]; // WHY: % wraps around at both ends.
     };
 
+    // A click or Enter / Space. WHY onReselect last: the page may move the focus away from the tab.
+    const activateTab = function (item) {
+        const wasActive = (box.value === item.tab.key);
+        box.setValue(item.tab.key);
+        focusTab(item);
+        if (wasActive) box.onReselect(box);
+    };
+
     // Delete key: the focus goes to the tab that takes the place of the closed one.
     const closeTabByKeyboard = function (item) {
         const index = getEnabledItems().indexOf(item);
@@ -582,7 +593,7 @@ const Tabs = function (params = {}) {
         else if (key === nextKey) focusTab(getNeighborItem(item, 1));
         else if (key === "Home") focusTab(enabledItems[0]);
         else if (key === "End") focusTab(enabledItems[enabledItems.length - 1]);
-        else if (key === "Enter" || key === " ") box.setValue(item.tab.key);
+        else if (key === "Enter" || key === " ") activateTab(item);
         else if (key === "Delete" && isClosable(item.tab)) closeTabByKeyboard(item);
         else return; // Another key: the browser keeps it.
 
@@ -735,8 +746,7 @@ const Tabs = function (params = {}) {
 
         group.on("click", function () {
             if (box.enabled != 1 || tab.disabled) return;
-            box.setValue(tab.key);
-            focusTab(item);
+            activateTab(item);
         });
         group.onHoverChange(function (self, isOver) {
             item.isHovered = isOver;

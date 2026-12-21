@@ -493,6 +493,22 @@ test("Tabs: the line goes on under the + button to the end of the bar; no line i
     check("Tabs: the line goes on under the + button to the end of the bar; no line in the pill variant", result === "true 1 0 | true 0 0", result);
 });
 
+test("Tabs: a click or Enter on the active tab calls onReselect after the focus, not onChange; another tab only onChange", async function () {
+    const calls = [];
+    const tabs = Tabs({ left: 0, top: 0, width: 300, tabs: ["Orders", "Customers"], value: "Orders",
+        onChange: function (self) { calls.push("change " + self.value); },
+        onReselect: function (self) { calls.push("again " + self.value + (document.activeElement === self.elem.querySelector("[aria-selected=true]") ? " focused" : "")); },
+    });
+    const [orders, customers] = tabs.elem.querySelectorAll("[role=tab]");
+    orders.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    customers.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    customers.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    tabs.remove();
+    const result = calls.join(", ");
+    check("Tabs: a click or Enter on the active tab calls onReselect after the focus, not onChange; another tab only onChange",
+        result === "again Orders focused, change Customers, again Customers focused", result);
+});
+
 test("LeftMenu: a pinned menu stays open and reports a path only inside its box", async function () {
     let name = "";
     const menu = LeftMenu({ styleName: "minimal", pinned: 1, expandedWidth: 178, onDrop: (self, paths) => { name = paths[0]; } });
