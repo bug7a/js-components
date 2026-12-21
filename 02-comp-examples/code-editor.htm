@@ -225,6 +225,10 @@
                     onChange: function (self) { eachEditor(function (editor) { editor.setShowLineNumbers(self.checked); }); },
                 });
                 CheckBox({
+                    labelText: "Wrap long lines",
+                    onChange: function (self) { eachEditor(function (editor) { editor.setWrapLines(self.checked); }); },
+                });
+                CheckBox({
                     labelText: "Read only",
                     onChange: function (self) { eachEditor(function (editor) { editor.setReadOnly(self.checked); }); },
                 });

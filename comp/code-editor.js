@@ -7,6 +7,9 @@ CodeEditor - v26.12
 UI COMPONENT
 - A text editor for code: line numbers, colors by language, the line of the cursor. A long line does not wrap: the
   view scrolls sideways.
+- wrapLines: 1: a long line goes on in the next row, under one number (a text to read and write: a note, a log). With
+  it the font can be any font (style.text.fontFamily), its letters need not be of one width. Every line is measured
+  once at each width of the editor: made for a text of up to some thousand long lines.
 - Languages: "python", "javascript", "go", "ruby", "json", "html", "css", "sql", "bash", "text",
   "typescript", "rust", "markdown", "yaml", "toml", "xml", "c", "cpp", "java" and "php". CodeEditor.languages
   takes your own.
@@ -51,11 +54,14 @@ editor.getSelectedText();
 editor.setLanguage("javascript");
 editor.setReadOnly(1);
 editor.setShowLineNumbers(0);
+editor.setWrapLines(1);            // a long line goes on in the next row
 editor.setTabSize(2);
-editor.goToLine(120);
+editor.goToLine(120);              // the cursor goes there too
+editor.scrollToLine(120);          // only the view (editor.getTopLine(): the line at its top)
 editor.focusEditor();
 editor.setTheme("dark");
 CodeEditor({ styleName: "dark", placeholder: "Write here", changeDelay: 150 });
+CodeEditor({ language: "text", wrapLines: 1, style: { text: { fontFamily: "opensans", fontSize: 20, lineHeight: 30 } } });
 
 CODE COMPLETION:
 const sqlEditor = CodeEditor({ language: "sql", completionItems: [
@@ -98,6 +104,7 @@ const CodeEditorDefaults = {
     tabSize: 4, // The spaces of one level
     readOnly: 0,
     showLineNumbers: 1,
+    wrapLines: 0, // 1: a long line goes on in the next row (0: the view scrolls sideways)
     placeholder: "",
     changeDelay: 0, // ms: onChange waits for the typing to rest
     ariaLabel: "Code",
@@ -195,6 +202,12 @@ const CodeEditor = function (params = {}) {
     let cancelChange = null; // The waiting onChange (changeDelay)
     let canLeaveWithTab = 0; // 1: Escape was pressed: the next Tab leaves the editor
     let isCodeEdit = 0; // 1: a key of the editor or a completion changes the text (it is not typing)
+    // Wrapped lines (wrapLines). Without it every line is one row and these are not used.
+    let lineRows = [0]; // lineRows[i]: the rows of line i. 0: not measured yet
+    let rowStarts = [0, 1]; // rowStarts[i]: the rows over line i. The last one: all the rows
+    let measuredWidth = ""; // The room of the text when the lines were measured
+    let measureElem = null; // The lines are measured in it, out of sight
+    let topLine = 1; // The line at the top of the view (from 1): it stays there at a new width
     // Code completion
     const COMPLETION_LINE_SPACE = 2; // px between the line of the caret and the list
     const PAGE_SIDE_SPACE = 8; // px between the list and the sides of the page
@@ -255,15 +268,132 @@ const CodeEditor = function (params = {}) {
         return _s.text.lineHeight;
     };
 
+    // *** WRAPPED LINES:
+
+    const isWrapped = function () {
+        return (box.wrapLines == 1);
+    };
+
+    // The rows over a line, and the rows of a line
+    const rowOfLine = function (lineIndex) {
+        return (isWrapped()) ? rowStarts[lineIndex] : lineIndex;
+    };
+
+    const rowCountOfLine = function (lineIndex) {
+        return (isWrapped()) ? rowStarts[lineIndex + 1] - rowStarts[lineIndex] : 1;
+    };
+
+    const lineOfRow = function (row) {
+        if (!isWrapped()) return row;
+        let first = 0;
+        let last = lines.length - 1;
+        while (first < last) {
+            const middle = Math.ceil((first + last) / 2);
+            if (rowStarts[middle] <= row) first = middle;
+            else last = middle - 1;
+        }
+        return first;
+    };
+
+    const forgetLineRows = function () {
+        lineRows = new Array(lines.length).fill(0);
+    };
+
+    // A changed text: only the lines between the same start and the same end are measured again.
+    const keepLineRows = function (newLines, firstChanged) {
+        const mostSame = Math.min(lines.length, newLines.length) - firstChanged;
+        let sameAtEnd = 0;
+        while (sameAtEnd < mostSame && lines[lines.length - 1 - sameAtEnd] === newLines[newLines.length - 1 - sameAtEnd]) sameAtEnd++;
+        const changed = new Array(newLines.length - firstChanged - sameAtEnd).fill(0);
+        lineRows = lineRows.slice(0, firstChanged).concat(changed, lineRows.slice(lineRows.length - sameAtEnd));
+    };
+
+    const createMeasureElem = function () {
+        measureElem = document.createElement("div");
+        measureElem.className = "code-editor-layer code-editor-wrapped";
+        measureElem.setAttribute("aria-hidden", "true");
+        Object.assign(measureElem.style, { position: "absolute", left: "0", top: "0", visibility: "hidden" });
+        box.codeArea.elem.appendChild(measureElem);
+    };
+
+    // The room of the text, as in the textarea: without its bar and its padding.
+    // WHY calc and the computed width: the area can be a part of a pixel wide and offsetWidth is rounded: a word could
+    //     go to another row than in the textarea.
+    const fitTextRoom = function () {
+        const elem = textarea();
+        const barWidth = elem.offsetWidth - elem.clientWidth;
+        const roomCss = "calc(100% - " + (2 * _s.text.paddingX + barWidth) + "px)";
+        const width = roomCss + getComputedStyle(box.codeArea.elem).width;
+        if (width === measuredWidth) return;
+        measuredWidth = width;
+        box.codeLayer.css.width = roomCss;
+        measureElem.style.width = roomCss;
+        forgetLineRows();
+    };
+
+    const measureWaitingLines = function () {
+        const waiting = [];
+        const copies = document.createDocumentFragment();
+        lineRows.forEach(function (rows, lineIndex) {
+            if (rows > 0) return;
+            const copy = document.createElement("div");
+            copy.textContent = lines[lineIndex];
+            copies.appendChild(copy);
+            waiting.push({ lineIndex: lineIndex, copy: copy });
+        });
+        measureElem.style.tabSize = box.tabSize;
+        measureElem.appendChild(copies);
+        waiting.forEach(function (line) {
+            lineRows[line.lineIndex] = Math.max(1, Math.round(line.copy.offsetHeight / lineHeight())); // an empty line: 0 px
+        });
+        measureElem.textContent = "";
+    };
+
+    // Returns 1 when the rows changed: a new text, a new width or a new font
+    const refreshLineRows = function () {
+        if (!isWrapped()) return 0;
+        const isSeen = (textarea().clientWidth > 0); // WHY: a hidden editor has no width; its new lines are measured when it is shown
+        if (!measureElem) createMeasureElem();
+        if (isSeen) fitTextRoom();
+        if (!lineRows.includes(0)) return 0;
+        if (isSeen) measureWaitingLines();
+        rowStarts = [0];
+        lineRows.forEach(function (rows, lineIndex) { rowStarts.push(rowStarts[lineIndex] + Math.max(1, rows)); });
+        return 1;
+    };
+
+    // Where a place of a line is seen, from the start of the text: { left, top }
+    const positionInLine = function (line, column) {
+        const text = lines[line.index];
+        if (!isWrapped()) return { left: measureCodeWidth(text.slice(0, column)), top: line.index * lineHeight() };
+        const rest = document.createElement("span"); // WHY the rest: a word goes to the next row as a whole
+        rest.textContent = text.slice(column) || "\u200b";
+        measureElem.append(text.slice(0, column), rest);
+        const row = rowOfLine(line.index) + Math.round(rest.offsetTop / lineHeight());
+        const left = rest.offsetLeft;
+        measureElem.textContent = "";
+        return { left: left, top: row * lineHeight() };
+    };
+
+    const applyWrapLines = function () {
+        textarea().wrap = (isWrapped()) ? "soft" : "off";
+        [textarea(), box.codeLayer.elem].forEach(function (elem) { elem.classList.toggle("code-editor-wrapped", isWrapped()); });
+        measuredWidth = "";
+        forgetLineRows();
+        if (!isWrapped()) box.codeLayer.css.width = "auto";
+    };
+
     // CONTENT: the lines that are seen and the ones around them. force: also when they are the same lines.
     const drawVisibleLines = function (force) {
         const elem = textarea();
-        const firstSeen = Math.floor(elem.scrollTop / lineHeight());
+        const isMoved = refreshLineRows();
+        const firstRow = Math.floor(elem.scrollTop / lineHeight());
         const seenCount = Math.ceil(elem.clientHeight / lineHeight()) + 1;
-        const lastSeen = Math.min(lines.length - 1, firstSeen + seenCount);
+        const firstSeen = lineOfRow(firstRow);
+        const lastSeen = Math.min(lines.length - 1, lineOfRow(firstRow + seenCount));
         const isInDrawnLines = (firstSeen >= drawnFirstLine && lastSeen <= drawnLastLine);
 
-        if (force || !isInDrawnLines) {
+        if (force || isMoved || !isInDrawnLines) {
             drawnFirstLine = Math.max(0, firstSeen - BUFFER_LINES);
             drawnLastLine = Math.min(lines.length - 1, lastSeen + BUFFER_LINES);
             makeStatesUpTo(drawnLastLine);
@@ -283,7 +413,8 @@ const CodeEditor = function (params = {}) {
         const numbers = [];
         for (let i = drawnFirstLine; i <= drawnLastLine; i++) {
             const isActive = (i + 1 === box.cursorLine);
-            numbers.push((isActive) ? '<span class="code-editor-active-number">' + (i + 1) + "</span>" : String(i + 1));
+            const number = (isActive) ? '<span class="code-editor-active-number">' + (i + 1) + "</span>" : String(i + 1);
+            numbers.push(number + "\n".repeat(rowCountOfLine(i) - 1));
         }
         box.gutterLayer.text = numbers.join("\n");
     };
@@ -291,11 +422,12 @@ const CodeEditor = function (params = {}) {
     // LAYOUT: the layers follow the scroll of the textarea
     const placeLayers = function () {
         const elem = textarea();
-        const top = _s.text.paddingY + drawnFirstLine * lineHeight() - elem.scrollTop;
+        const top = _s.text.paddingY + rowOfLine(drawnFirstLine) * lineHeight() - elem.scrollTop;
         const left = _s.text.paddingX - elem.scrollLeft;
         box.codeLayer.css.transform = "translate(" + left + "px, " + top + "px)";
         box.gutterLayer.css.transform = "translateY(" + top + "px)";
-        box.activeLine.top = _s.text.paddingY + (box.cursorLine - 1) * lineHeight() - elem.scrollTop;
+        box.activeLine.top = _s.text.paddingY + rowOfLine(box.cursorLine - 1) * lineHeight() - elem.scrollTop;
+        box.activeLine.height = rowCountOfLine(box.cursorLine - 1) * lineHeight();
     };
 
     // LAYOUT: the gutter is as wide as the number of the last line
@@ -318,6 +450,7 @@ const CodeEditor = function (params = {}) {
         let firstChanged = 0;
         const shorter = Math.min(lines.length, newLines.length);
         while (firstChanged < shorter && lines[firstChanged] === newLines[firstChanged]) firstChanged++;
+        if (isWrapped()) keepLineRows(newLines, firstChanged);
         lines = newLines;
         lineStates.length = Math.min(lineStates.length, lines.length);
         validStateCount = Math.min(validStateCount, firstChanged + 1, lines.length);
@@ -724,7 +857,8 @@ const CodeEditor = function (params = {}) {
 
     const isCompletionLineSeen = function () {
         const elem = textarea();
-        const top = _s.text.paddingY + lineOfPlace(completionPlace.wordStart).index * lineHeight() - elem.scrollTop;
+        const line = lineOfPlace(completionPlace.wordStart);
+        const top = _s.text.paddingY + positionInLine(line, completionPlace.wordStart - line.start).top - elem.scrollTop;
         return (top >= 0 && top + lineHeight() <= elem.clientHeight);
     };
 
@@ -743,9 +877,9 @@ const CodeEditor = function (params = {}) {
 
         const rect = elem.getBoundingClientRect();
         const line = lineOfPlace(completionPlace.wordStart);
-        const textBefore = box.value.slice(line.start, completionPlace.wordStart);
-        const wordLeft = withPageZoom(rect.left) + _s.text.paddingX + measureCodeWidth(textBefore) - elem.scrollLeft;
-        const lineTop = withPageZoom(rect.top) + _s.text.paddingY + line.index * lineHeight() - elem.scrollTop;
+        const word = positionInLine(line, completionPlace.wordStart - line.start);
+        const wordLeft = withPageZoom(rect.left) + _s.text.paddingX + word.left - elem.scrollLeft;
+        const lineTop = withPageZoom(rect.top) + _s.text.paddingY + word.top - elem.scrollTop;
         const lineBottom = lineTop + lineHeight();
         const roomBelow = page.height - PAGE_SIDE_SPACE - lineBottom - COMPLETION_LINE_SPACE;
         const roomAbove = lineTop - COMPLETION_LINE_SPACE - PAGE_SIDE_SPACE;
@@ -952,7 +1086,6 @@ const CodeEditor = function (params = {}) {
         box.gutterLayer.css = { ...fontCss, color: _s.gutter.textColor };
         box.codeLayer.css = { ...fontCss, color: text.color, tabSize: box.tabSize };
         box.activeLine.color = _s.activeLine.color;
-        box.activeLine.height = text.lineHeight;
         Object.assign(textarea().style, fontCss, {
             padding: text.paddingY + "px " + text.paddingX + "px",
             caretColor: text.caretColor,
@@ -963,12 +1096,14 @@ const CodeEditor = function (params = {}) {
         Object.keys(_s.kinds).forEach(function (kind) { variables["--code-editor-" + kind] = _s.kinds[kind]; });
         Object.keys(variables).forEach(function (name) { box.elem.style.setProperty(name, variables[name]); });
         refreshGutterWidth();
+        forgetLineRows(); // the font can be another one
         drawVisibleLines(1);
     };
 
     // Everything of a new text
     const showValue = function () {
         lines = [""];
+        lineRows = [0];
         lineStates = [null];
         validStateCount = 1;
         readValue();
@@ -1026,13 +1161,40 @@ const CodeEditor = function (params = {}) {
     box.setShowLineNumbers = function (value) {
         box.showLineNumbers = basic.isOn(value) ? 1 : 0;
         refreshGutterWidth();
+        drawVisibleLines(0);
     };
     // USAGE: editor.setShowLineNumbers(0)
+
+    // The line at the top of the view stays there.
+    box.setWrapLines = function (value) {
+        const line = box.getTopLine();
+        closeCompletion();
+        box.wrapLines = basic.isOn(value) ? 1 : 0;
+        applyWrapLines();
+        drawVisibleLines(1);
+        textarea().scrollLeft = 0;
+        box.scrollToLine(line);
+    };
+    // USAGE: editor.setWrapLines(1)
+
+    // The line at the top of the view (from 1), and a line put there. The cursor stays where it is.
+    box.getTopLine = function () {
+        return Math.min(lines.length, lineOfRow(Math.floor(textarea().scrollTop / lineHeight())) + 1);
+    };
+
+    box.scrollToLine = function (lineNumber) {
+        const line = basic.clamp(Math.round(lineNumber), 1, lines.length);
+        textarea().scrollTop = rowOfLine(line - 1) * lineHeight();
+        drawVisibleLines(0);
+    };
+    // USAGE: other.scrollToLine(editor.getTopLine())
 
     box.setTabSize = function (size) {
         box.tabSize = size;
         textarea().style.tabSize = size;
         box.codeLayer.css.tabSize = size;
+        forgetLineRows();
+        drawVisibleLines(0);
     };
     // USAGE: editor.setTabSize(2)
 
@@ -1044,7 +1206,7 @@ const CodeEditor = function (params = {}) {
         for (let i = 0; i < line - 1; i++) place += lines[i].length + 1;
         elem.focus({ preventScroll: true });
         elem.setSelectionRange(place, place);
-        const top = (line - 1) * lineHeight();
+        const top = rowOfLine(line - 1) * lineHeight();
         const margin = CARET_MARGIN_LINES * lineHeight();
         const isSeen = (top - margin >= elem.scrollTop && top + lineHeight() + margin <= elem.scrollTop + elem.clientHeight);
         if (!isSeen) elem.scrollTop = Math.max(0, top - elem.clientHeight / 2);
@@ -1113,6 +1275,9 @@ const CodeEditor = function (params = {}) {
         ".code-editor-textarea::-webkit-scrollbar-thumb:horizontal:hover, .code-editor-textarea::-webkit-scrollbar-thumb:horizontal:active { border-width: var(--code-editor-bar-hover-border-h); border-radius: var(--code-editor-bar-hover-round-h); background-image: var(--code-editor-bar-grip-h); }" +
         ".code-editor-textarea::-webkit-scrollbar-corner { background: transparent; }" +
         ".code-editor-layer { white-space: pre; font-variant-ligatures: none; overflow: visible; width: max-content; }" +
+        ".code-editor-wrapped { white-space: pre-wrap; overflow-wrap: break-word; }" +
+        // WHY scroll: a bar that comes with a longer text would make the room narrower and move the rows again
+        ".code-editor-textarea.code-editor-wrapped { overflow: hidden scroll; }" +
         ".code-editor-active-number { color: var(--code-editor-active-number); }" +
         CodeEditor.KIND_NAMES.map(function (kind) { return ".code-editor-" + kind + " { color: var(--code-editor-" + kind + "); }"; }).join("")
     );
@@ -1144,7 +1309,6 @@ const CodeEditor = function (params = {}) {
     // TEXTAREA: The typing. A raw element: basic.js has no object of more lines. Its text is transparent, over the colors.
     box.textareaElem = document.createElement("textarea");
     box.textareaElem.classList.add("code-editor-textarea");
-    box.textareaElem.wrap = "off";
     box.textareaElem.spellcheck = false;
     box.textareaElem.setAttribute("autocomplete", "off");
     box.textareaElem.setAttribute("autocorrect", "off");
@@ -1159,7 +1323,10 @@ const CodeEditor = function (params = {}) {
 
     box.listenTo(textarea(), "input", onInput);
     box.listenTo(textarea(), "input", function (self, event) { onCompletionInput(event); }); // after onInput: it reads the new text
-    box.listenTo(textarea(), "scroll", function () { drawVisibleLines(0); });
+    box.listenTo(textarea(), "scroll", function () {
+        drawVisibleLines(0);
+        topLine = box.getTopLine();
+    });
     box.listenTo(textarea(), "keydown", function (self, event) { onKeyDown(event); });
     box.listenTo(textarea(), "keyup", readCursor);
     box.listenTo(textarea(), "mouseup", readCursor);
@@ -1171,8 +1338,19 @@ const CodeEditor = function (params = {}) {
         refreshCompletion();
     });
     // WHY: The first drawing has no height when the box is not on the page yet; a new height shows more lines.
-    box.onResize(function () { drawVisibleLines(0); });
+    box.onResize(function () {
+        const widthBefore = measuredWidth;
+        drawVisibleLines(0);
+        // WHY topLine and not the scroll now: the browser may already have shortened it to the new height of the text
+        if (isWrapped() && widthBefore !== "" && widthBefore !== measuredWidth) box.scrollToLine(topLine);
+    });
+    // WHY: a font that comes after the first drawing has letters of other widths
+    box.listenTo(document.fonts, "loadingdone", function () {
+        forgetLineRows();
+        drawVisibleLines(0);
+    });
 
+    applyWrapLines();
     readValue();
     applyLook();
     box.setCompletionItems(params.completionItems); // WHY: a copy: the default [] is not shared between editors

@@ -1676,6 +1676,110 @@ test("CodeEditor: only the lines that are seen are drawn; a big text stays fast;
     editor.remove();
 });
 
+// The numbers with the empty rows between them: "1..2" = line 1 has three rows
+const editorRowsOf = function (editor) {
+    return editor.gutterLayer.elem.textContent.replace(/\n/g, ".").replace(/\.(?=\d)/g, " ");
+};
+
+test("CodeEditor wrapLines: a long line goes on in the next row under one number, its rows are the rows of the textarea at every width; typing, goToLine, a new width, a hidden editor", async function () {
+    const LONG_LINE = "Thin leaves, silver-green on both sides; the first flowers opened a week earlier. ";
+    const text = ["short", LONG_LINE.repeat(3), "", "\tşğü 😀 " + LONG_LINE, "x".repeat(150), "a    b    ".repeat(30), "last"].join("\n");
+    const editor = makeEditor({ language: "text", value: text, wrapLines: 1, height: 100,
+        style: { text: { fontFamily: "opensans", fontSize: 20, lineHeight: 30 } } });
+    await document.fonts.ready;
+    const area = editor.textareaElem;
+    // WHY scrollHeight: the only number the browser gives of the rows of a textarea
+    const isSameRows = function () {
+        const rows = editor.gutterLayer.elem.textContent.split("\n").length;
+        const height = area.scrollHeight - 2 * editor.style.text.paddingY;
+        return height === rows * 30 && editor.codeLayer.elem.offsetHeight === height;
+    };
+    const wrongWidths = [];
+    for (let width = 260; width < 560; width += 9.7) {
+        editor.width = width;
+        await wait(20); // onResize
+        if (!isSameRows()) wrongWidths.push(width);
+    }
+    const isNeverSideways = area.scrollWidth === area.clientWidth;
+
+    editor.width = 500;
+    await wait(20);
+    const rowsBefore = editorRowsOf(editor);
+    area.focus();
+    area.setSelectionRange(5, 5);
+    editor.insertText(" " + LONG_LINE);
+    const isTyped = isSameRows() && editorRowsOf(editor).startsWith("1.") && !rowsBefore.startsWith("1.");
+    const isWholeLineMarked = editor.activeLine.height > 30 && editor.activeLine.height % 30 === 0;
+    document.execCommand("undo");
+    const isUndone = editorRowsOf(editor) === rowsBefore;
+
+    editor.goToLine(7);
+    const lastTop = editor.codeLayer.elem.offsetHeight - 30;
+    const isLineSeen = lastTop >= area.scrollTop && lastTop < area.scrollTop + area.clientHeight && editor.cursorLine === 7;
+
+    editor.setWrapLines(0);
+    const isOneRow = editorRowsOf(editor) === "1 2 3 4 5 6 7" && area.scrollWidth > area.clientWidth && editor.activeLine.height === 30;
+    editor.setWrapLines(1);
+    const isBack = editorRowsOf(editor) === rowsBefore;
+
+    editor.scrollToLine(4);
+    await wait(30); // the scroll event
+    editor.width = 300;
+    await wait(40);
+    const staysAtTop = editor.getTopLine() === 4 && area.scrollTop % 30 === 0 && isSameRows() && editor.cursorLine === 7;
+    editor.width = 500;
+    await wait(40);
+
+    editor.visible = 0;
+    await wait(30);
+    editor.setValue("one\n" + LONG_LINE.repeat(4), 1);
+    editor.visible = 1;
+    await wait(40);
+    const isRightAfterHidden = isSameRows() && editorRowsOf(editor).startsWith("1 2..");
+    check("CodeEditor wrapLines: a long line goes on in the next row under one number, its rows are the rows of the textarea at every width; typing, goToLine, a new width, a hidden editor",
+        wrongWidths.length === 0 && isNeverSideways && isTyped && isWholeLineMarked && isUndone && isLineSeen && isOneRow && isBack && staysAtTop && isRightAfterHidden,
+        [wrongWidths.join(","), isNeverSideways, isTyped, isWholeLineMarked, isUndone, isLineSeen, isOneRow, isBack, staysAtTop, isRightAfterHidden, rowsBefore, editorRowsOf(editor)].join(" | "));
+    editor.remove();
+});
+
+test("CodeEditor wrapLines: a text of 1 MB opens and takes a letter fast; the completion list is under the word in its row", async function () {
+    const paragraph = "The first flowers opened on the south side of the garden, a week earlier than in the year before. ".repeat(5);
+    const startedAt = performance.now();
+    const editor = makeEditor({ language: "text", value: (paragraph + "\n\n").repeat(2100), wrapLines: 1 });
+    const createTime = performance.now() - startedAt;
+    await wait(30);
+    editor.goToLine(2001);
+    const typeStart = performance.now();
+    editor.insertText("x");
+    const typeTime = performance.now() - typeStart;
+    const isNumbered = editor.gutterLayer.elem.querySelector(".code-editor-active-number").textContent === "2001";
+    editor.remove();
+
+    const FIRST_WORDS = "SELECT name, city, country, birthday, telephone, address, note, email FROM ";
+    const sql = makeEditor({ language: "sql", value: FIRST_WORDS + "cus", wrapLines: 1, width: 300, completionItems: ["customers"] });
+    const area = sql.textareaElem;
+    area.focus();
+    area.setSelectionRange(FIRST_WORDS.length + 3, FIRST_WORDS.length + 3);
+    sql.openCompletion();
+    const { paddingX, paddingY, lineHeight } = sql.style.text;
+    // The word as the browser draws it in the code layer
+    const drawn = document.createRange();
+    const texts = document.createTreeWalker(sql.codeLayer.elem, NodeFilter.SHOW_TEXT);
+    let lastText = null;
+    while (texts.nextNode()) lastText = texts.currentNode;
+    drawn.setStart(lastText, lastText.length - 3);
+    drawn.setEnd(lastText, lastText.length);
+    const wordRect = drawn.getBoundingClientRect();
+    const itemRect = sql.completionRows.elem.querySelector(".code-editor-completion-text").getBoundingClientRect();
+    const row = Math.floor((wordRect.top - area.getBoundingClientRect().top - paddingY) / lineHeight);
+    const lineBottom = area.getBoundingClientRect().top + paddingY + (row + 1) * lineHeight;
+    const isUnderTheWord = row > 0 && Math.abs(itemRect.left - wordRect.left) < 1 && Math.abs(sql.completionList.elem.getBoundingClientRect().top - lineBottom - 2) < 1;
+    check("CodeEditor wrapLines: a text of 1 MB opens and takes a letter fast; the completion list is under the word in its row",
+        createTime < 2000 && typeTime < 400 && isNumbered && isUnderTheWord,
+        [Math.round(createTime), Math.round(typeTime), isNumbered, isUnderTheWord, row, wordRect.left, itemRect.left, paddingX].join(" "));
+    sql.remove();
+});
+
 test("CodeEditor: Tab, Shift + Tab, Enter, Backspace and Ctrl + / edit the lines, and undo takes them back", async function () {
     const changes = [];
     const editor = makeEditor({ value: "def f():\n    a\n    b\nc", onChange: function (self) { changes.push(self.value.length); } });
