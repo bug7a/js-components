@@ -509,6 +509,25 @@ test("Tabs: a click or Enter on the active tab calls onReselect after the focus,
         result === "again Orders focused, change Customers, again Customers focused", result);
 });
 
+test("Tabs: the x of the active tab takes close.activeColor (the others close.color), the hover color over both", async function () {
+    const tabs = Tabs({ left: 0, top: 0, width: 400, variant: "pill", value: "a",
+        tabs: [{ key: "a", text: "First", closable: 1 }, { key: "b", text: "Second", closable: 1 }],
+        style: { close: { color: "rgb(1, 2, 3)", activeColor: "rgb(250, 250, 250)", hoverColor: "rgb(200, 0, 0)" } } });
+    const colorOf = function (index) { return tabs.elem.querySelectorAll("[role=tab] [role=button]")[index].style.color; };
+    const first = colorOf(0) + " / " + colorOf(1);
+    tabs.setValue("b");
+    const changed = colorOf(0) + " / " + colorOf(1);
+    const closeOfB = basic.objectOf(tabs.elem.querySelectorAll("[role=tab] [role=button]")[1]);
+    closeOfB.elem.dispatchEvent(new MouseEvent("mouseenter"));
+    const hovered = colorOf(1);
+    closeOfB.elem.dispatchEvent(new MouseEvent("mouseleave"));
+    const left = colorOf(1);
+    tabs.remove();
+    const result = [first, changed, hovered, left].join(" | ");
+    check("Tabs: the x of the active tab takes close.activeColor", result ===
+        "rgb(250, 250, 250) / rgb(1, 2, 3) | rgb(1, 2, 3) / rgb(250, 250, 250) | rgb(200, 0, 0) | rgb(250, 250, 250)", result);
+});
+
 test("LeftMenu: a pinned menu stays open and reports a path only inside its box", async function () {
     let name = "";
     const menu = LeftMenu({ styleName: "minimal", pinned: 1, expandedWidth: 178, onDrop: (self, paths) => { name = paths[0]; } });

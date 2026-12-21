@@ -64,6 +64,8 @@ pages.setPanelContent("History", function () {
 });
 
 Tabs({ variant: "pill", tabs: ["Day", "Week", "Month"] });
+Tabs({ variant: "pill", tabs: [{ key: "a", text: "Report.md", closable: 1 }], style: {   // the active tab filled with ink
+    pillIndicator: { color: "#1F1F1F", shadow: "none" }, pillActive: { textColor: "white" }, close: { activeColor: White(0.7) } } });
 Tabs({ vertical: 1, width: 200, tabs: ["General", "Security", "Billing"] });
 
 Started Date: September 2026
@@ -173,6 +175,7 @@ const TabsDefaults = {
         close: {
             color: Black(0.4),
             hoverColor: "#D64545",
+            activeColor: "", // The x of the active tab. "": color. (Ex: on the pill of a dark color)
             size: 14,
             round: 3,
         },
@@ -335,7 +338,15 @@ const Tabs = function (params = {}) {
         item.countLabel.textColor = (isActive) ? _s.count.activeTextColor : _s.count.textColor;
 
         if (item.icon) paintIcon(item, isActive, isHovered);
+        paintCloseButton(item);
 
+    };
+
+    const paintCloseButton = function (item) {
+        if (!item.closeButton) return;
+        const isActive = (item.tab.key === box.value);
+        if (item.isCloseHovered) item.closeButton.textColor = _s.close.hoverColor;
+        else item.closeButton.textColor = (isActive && _s.close.activeColor) ? _s.close.activeColor : _s.close.color;
     };
 
     const paintTabs = function () {
@@ -766,7 +777,8 @@ const Tabs = function (params = {}) {
         });
 
         item.closeButton.onHoverChange(function (self, isOver) {
-            item.closeButton.textColor = (isOver) ? _s.close.hoverColor : _s.close.color;
+            item.isCloseHovered = isOver;
+            paintCloseButton(item);
         });
         item.closeButton.on("click", function (self, event) {
             event.stopPropagation();
