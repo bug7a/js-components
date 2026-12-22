@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <title>Ozden Files · Kuyruk taslağı</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="../basic/basic.css">
+    <script src="../basic/basic.js"></script>
+    <script>
+        /* Bismillah */
+        /*
+        DRAFT DESIGN of the queue of Ozden Files (minimalDark only).
+        One object in three sizes at the right bottom corner: small, summary, details. A click opens the next size,
+        the arrow goes one size back. The line at its lower edge is the whole queue: the long part is the job that
+        runs, every short dash after it is a job that waits.
+        Still frames for basic.js Designer, with no components.
+        http://127.0.0.1:5505/_basic-designer/index.htm?page=_designs/ozden-files-queue.htm
+
+        Started Date: December 2026
+        Webpage: https://bug7a.github.io/
+        Copyright 2026 Bugra Ozden <bugra.ozden@gmail.com> (https://bug7a.github.io/)
+        Licensed under the Apache License, Version 2.0
+        SPDX-License-Identifier: Apache-2.0
+        */
+
+        "use strict";
+
+        // *** COLORS: minimalDark of minimal-theme.htm, with the window colors of ozden-files.htm
+        const THEME = {
+            ground: "#1A1A19", side: "#232423", title: "#2B2B29", ink: "#EDEDEB", onInk: "#1A1A19",
+            text: White(.88), soft: White(.60), line: White(.18), lineHover: White(.42), grid: White(.08),
+            hover: White(.07), track: White(.14), waiting: White(.42), focus: "#7FB6DE",
+            amber: "#F0B56A", green: "#7FE3B5", folder: "#EFBA62",
+        };
+        const BOARD = { ground: "#0F0F0E", text: White(.88), soft: White(.55) };
+        const FONT = { normal: "opensans", bold: "opensans-bold" };
+
+        // *** SIZES
+        const CONTROL = 28;
+        const ROUND = 6;
+        const NUMBER = { left: 14, width: 58, fontSize: 20 }; // the column of the big number, the same in both large sizes
+        const TEXT_LEFT = NUMBER.left + NUMBER.width + 10;
+        const SMALL = { height: 28, line: 56, padding: 10, gap: 9 };
+        const SUMMARY = { width: 340, height: 68 };
+        const DETAILS = { width: 420, header: 40, running: 100, waiting: 46, maxWaiting: 5 };
+        const QUEUE_LINE = { height: 3, dash: 10, gap: 4, maxDashes: 5 };
+        const SHOT = { width: 560, height: 420, status: 28, row: 32, right: 14, bottom: 12 };
+        const COLUMNS = { title: 190, small: 200, summary: 380, details: 440 };
+
+        // *** THE JOBS OF THE FRAMES
+        // number: the big number (the time left; the time so far until that is known), mark: an icon in its place
+        // share: 0 to 1, null: not known yet
+        const COPY = { number: "1:12", unit: "kaldı", title: "Kopyalanıyor", to: "Yedek", names: "lavender.png, poppy.mp4, garden.wav, …",
+            share: .42, amount: "2,1 / 4,8 GB", items: "5 / 14 öğe" };
+        const ZIP = { number: "24 sn", unit: "kaldı", title: "Sıkıştırılıyor", names: "Herbarium", share: .68, amount: "612 / 900 MB", items: "0 / 1 öğe" };
+        const MOVE_NEXT = { title: "Taşı", to: "Arşiv", names: "poster.pdf, cover.png" };
+        const ZIP_NEXT = { title: "ZIP yap", names: "Illustrations" };
+        const COPY_NEXT = { title: "Kopyala", to: "Studio", names: "species.csv" };
+        const NEXT = [MOVE_NEXT, ZIP_NEXT, COPY_NEXT];
+        const STATES = [
+            { title: "Tek iş", note: "Çizgi tek parça", running: [COPY], waiting: [] },
+            { title: "Bir iş sürüyor, üçü bekliyor", note: "Her kısa çizgi bekleyen bir iş", running: [COPY], waiting: NEXT },
+            { title: "Yeni başladı", note: "Kalan süre bilinene kadar geçen süre", waiting: NEXT.slice(0, 1),
+                running: [{ ...COPY, number: "2 sn", unit: "geçti", share: null, amount: "Boyut hesaplanıyor", items: "0 / 14 öğe" }] },
+            { title: "İki iş birlikte", note: "“Şimdi başlat” ile öne alınan iş", running: [COPY, ZIP], waiting: NEXT.slice(0, 1) },
+            { title: "Cevap bekliyor", note: "Kopya durur, süre sayılmaz", waiting: NEXT.slice(0, 1),
+                running: [{ ...COPY, mark: "question", color: THEME.amber, shortText: "Cevap bekliyor", amount: "Bir cevap bekliyor" }] },
+            { title: "Durduruluyor", note: "O anki dosya bırakılana kadar", waiting: NEXT.slice(0, 1),
+                running: [{ ...COPY, number: "0:52", unit: "geçti", isStopping: true, shortText: "Duruyor", amount: "Durduruluyor" }] },
+            { title: "Bitti", note: "2,5 sn görünür, sonra kaybolur", waiting: [],
+                running: [{ ...COPY, mark: "check", color: THEME.green, isDone: true, shortText: "Bitti", title: "Kopyalandı", share: 1, amount: "4,8 GB, 2:04 sürdü", items: "14 öğe" }] },
+            { title: "Uzun adlar, uzun kuyruk", note: "En çok 5 kısa çizgi; liste kayar", total: 11,
+                running: [{ ...COPY, number: "64:20", to: "2026 yaz arazi çalışması fotoğrafları", names: "herbaryum-taramalari-yuksek-cozunurluk-2026-son.tiff, …", amount: "118,4 / 960 GB", share: .12, items: "1.204 / 9.860 öğe" }],
+                waiting: [{ title: "Taşı", to: "2026 yaz arazi çalışması fotoğrafları", names: "herbaryum-taramalari-yuksek-cozunurluk-2026.tiff" }, ...NEXT, MOVE_NEXT] },
+        ];
+        const KINDS = [
+            { ...COPY, title: "Taşınıyor", to: "Arşiv" },
+            ZIP,
+            { ...ZIP, title: "Çıkarılıyor", to: "catalog" },
+            { ...COPY, number: "3 sn", unit: "geçti", title: "Çöpe taşınıyor", to: "", share: .5, amount: "20 / 40 öğe" },
+            { ...COPY, number: "3 sn", unit: "geçti", title: "Siliniyor", to: "", share: .3, amount: "12 / 40 öğe" },
+            { ...COPY, number: "1 sn", unit: "geçti", title: "Geri alınıyor", to: "", share: .6, amount: "3 / 5 öğe" },
+        ];
+        const FILES = [
+            ["Illustrations", "—", "18 Ara"], ["Print", "—", "18 Ara"], ["catalog.json", "3 KB", "19 Ara"], ["export.log", "50 MB", "19 Ara"],
+            ["field-notes.txt", "2 KB", "19 Ara"], ["garden.wav", "8 MB", "16 Ara"], ["index.js", "6 KB", "18 Ara"], ["lavender.png", "124 KB", "18 Ara"],
+            ["poppy.mp4", "24 MB", "17 Ara"], ["README.md", "4 KB", "18 Ara"], ["seeds.bin", "96 KB", "15 Ara"], ["species.csv", "18 KB", "17 Ara"],
+        ];
+        const NOTE_LINES = ["Arazi notları, 19 Aralık", "", "Lavanta: kuzey yamacında 14 kök, çoğu çiçekte.", "Gelincik: tohum kapsülleri açılmış, örnek alındı.",
+            "Adaçayı: iki yeni öbek, yol kenarında.", "", "Yapılacaklar", "- Taramaları yedek diske kopyala", "- Tür listesini güncelle", "- Eski baskıları arşive taşı",
+            "", "Hava: açık, 11 derece. Toprak nemli."];
+
+        // *** ICONS (24 x 24 lines)
+        const PATHS = {
+            smaller: "M5 9l7 7 7-7", start: "M8 5v14l11-7z", remove: "M6 6l12 12M6 18L18 6", check: "M4 12l5 5L20 6",
+            question: "M8 9a4 4 0 1 1 6 3.4c-1.4 .8-2 1.5-2 3M12 19.5v.2",
+            folder: "M2 6q0-2 2-2h6l2 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2z", file: "M5 3h9l5 5v13H5zM14 3v6h5",
+        };
+
+        // *** SMALL PARTS
+        function write(left, top, width, value, props = {}) {
+            return Label(left, top, width, "auto", { plainText: value, textColor: THEME.soft, fontSize: 12, fontFamily: FONT.normal,
+                lineHeight: "18px", ellipsis: 1, ...props });
+        }
+
+        function drawIcon(left, top, name, color, size = 14) {
+            const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="' + color +
+                '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + PATHS[name] + '"/><\/svg>';
+            const icon = Icon(left, top, size, size);
+            icon.load("data:image/svg+xml;utf8," + encodeURIComponent(svg));
+            return icon;
+        }
+
+        function iconButton(left, top, name, isHovered = false) {
+            startBox(left, top, CONTROL, CONTROL, { round: 4, color: isHovered ? THEME.hover : "transparent",
+                border: 1, borderColor: isHovered ? THEME.lineHover : "transparent" });
+                drawIcon(6, 6, name, isHovered ? THEME.text : THEME.soft);
+            endBox();
+        }
+
+        function stopButton(left, top, job, isHovered) {
+            startBox(left, top, 64, CONTROL, { round: 4, color: "transparent", border: 1,
+                borderColor: isHovered ? THEME.lineHover : THEME.line, opacity: job.isStopping ? .4 : 1 });
+                write(0, 4, 62, "Durdur", { textColor: THEME.text, textAlign: "center" });
+            endBox();
+        }
+
+        function hint(left, top, width, value) {
+            startBox(left, top, width, 26, { color: THEME.ink, round: 4 });
+                write(0, 4, width, value, { textColor: THEME.onInk, textAlign: "center" });
+            endBox();
+        }
+
+        function panel(width, height, props = {}) {
+            return startBox({ width, height, position: "relative", color: THEME.side, border: 1, borderColor: THEME.line, round: ROUND,
+                shrink: 0, clipContent: 0, ...props });
+        }
+
+        // One part of the line: what is done of one job
+        function drawShare(left, top, width, job) {
+            Box(left, top, width, QUEUE_LINE.height, { color: THEME.track, round: 2 });
+            if (job.share) Box(left, top, Math.round(width * job.share), QUEUE_LINE.height, { color: job.color || THEME.ink, round: 2 });
+        }
+
+        // The whole queue: the jobs that run share the long part, every waiting job is a dash
+        function drawQueueLine(left, top, width, state) {
+            const { dash, gap, height, maxDashes } = QUEUE_LINE;
+            const dashes = Math.min(state.waiting.length, maxDashes);
+            const longPart = width - dashes * (dash + gap);
+            const runningWidth = (longPart - gap * (state.running.length - 1)) / state.running.length;
+            state.running.forEach((job, i) => drawShare(left + i * (runningWidth + gap), top, runningWidth, job));
+            for (let i = 0; i < dashes; i++) {
+                Box(left + longPart + gap + i * (dash + gap), top, dash, height, { color: THEME.waiting, round: 2 });
+            }
+        }
+
+        function percentOf(job) {
+            return job.share === null ? "" : "%" + Math.round(job.share * 100);
+        }
+        function titleOf(job) {
+            return job.title + (job.to ? "  →  " + job.to : "");
+        }
+
+        // The big number: the time, or the mark of a job that waits for an answer or is done
+        function drawNumber(top, job) {
+            if (job.mark) {
+                drawIcon(NUMBER.left + 17, top + 7, job.mark, job.color, 24);
+                return;
+            }
+            write(NUMBER.left, top, NUMBER.width, job.number, { fontSize: NUMBER.fontSize, lineHeight: "24px", textColor: THEME.text,
+                textAlign: "center", fontFamily: FONT.bold, ellipsis: 0 });
+            write(NUMBER.left, top + 22, NUMBER.width, job.unit, { fontSize: 11, textAlign: "center" });
+        }
+
+        // *** THE THREE SIZES
+        function drawSmall(state, props = {}) {
+            const job = state.running[0];
+            HGroup({ width: "auto", height: SMALL.height, align: "left center", gap: SMALL.gap, padding: [SMALL.padding, 0], color: THEME.side,
+                border: 1, borderColor: THEME.line, round: ROUND, ...props });
+                Label({ plainText: job.shortText || percentOf(job) || job.number, fontSize: 12, fontFamily: FONT.bold, textColor: job.color || THEME.text });
+                startBox({ width: SMALL.line + state.waiting.slice(0, QUEUE_LINE.maxDashes).length * (QUEUE_LINE.dash + QUEUE_LINE.gap),
+                    height: QUEUE_LINE.height, color: "transparent", shrink: 0 });
+                    drawQueueLine(0, 0, that.width, state);
+                endBox();
+            endGroup();
+        }
+
+        function drawSummary(state, props = {}, isArrowHovered = false) {
+            const job = state.running[0];
+            const others = (state.total || state.running.length + state.waiting.length) - 1;
+            const isNotice = !!state.isNotice;
+            const textWidth = SUMMARY.width - TEXT_LEFT - (isNotice ? 14 : 44);
+            const box = panel(SUMMARY.width, SUMMARY.height, props);
+                drawNumber(8, job);
+                write(TEXT_LEFT, 9, textWidth, titleOf(job), { fontSize: 13, fontFamily: FONT.bold, textColor: THEME.text });
+                const facts = job.color || job.isStopping ? job.amount : [percentOf(job), job.amount].filter(Boolean).join("  ·  ");
+                write(TEXT_LEFT, 29, textWidth - (others ? 44 : 0), facts, { textColor: job.color || THEME.soft });
+                if (others) write(TEXT_LEFT + textWidth - 40, 29, 40, "+" + others + " iş", { textAlign: "right" });
+                if (!isNotice) iconButton(SUMMARY.width - 38, 14, "smaller", isArrowHovered);
+                drawQueueLine(NUMBER.left, SUMMARY.height - 13, SUMMARY.width - 2 * NUMBER.left - 2, state);
+            endBox();
+            return box;
+        }
+
+        function drawRunning(top, job, isStopHovered) {
+            const right = DETAILS.width - NUMBER.left - 2;
+            drawNumber(top + 10, job);
+            const textWidth = right - TEXT_LEFT - (job.isDone ? 0 : 76);
+            write(TEXT_LEFT, top + 11, textWidth, titleOf(job), { fontSize: 13, fontFamily: FONT.bold, textColor: THEME.text });
+            write(TEXT_LEFT, top + 31, textWidth, job.names);
+            if (!job.isDone) stopButton(right - 64, top + 16, job, isStopHovered);
+            drawShare(NUMBER.left, top + 62, right - NUMBER.left, job);
+            const facts = job.color || job.isStopping ? job.amount : [percentOf(job), job.amount].filter(Boolean).join("  ·  ");
+            write(NUMBER.left, top + 71, 250, facts, { textColor: job.color || THEME.soft });
+            write(right - 140, top + 71, 140, job.items, { textAlign: "right" });
+        }
+
+        function drawWaiting(top, job, index, hovered) {
+            const right = DETAILS.width - NUMBER.left - 2;
+            if (hovered) Box(6, top + 1, DETAILS.width - 14, DETAILS.waiting - 2, { color: THEME.hover, round: 4 });
+            write(NUMBER.left, top + 14, NUMBER.width, String(index + 1), { fontSize: 13, textAlign: "center" });
+            write(TEXT_LEFT, top + 5, right - TEXT_LEFT - 68, job.names, { fontSize: 13, textColor: THEME.text });
+            write(TEXT_LEFT, top + 23, right - TEXT_LEFT - 68, titleOf(job));
+            iconButton(right - 58, top + 9, "start", hovered === "start");
+            iconButton(right - 28, top + 9, "remove", hovered === "remove");
+        }
+
+        function drawDetails(state, { hoveredRow = -1, hovered = "", isStopHovered = false } = {}) {
+            const { width, header, running, waiting } = DETAILS;
+            const waitingTop = header + state.running.length * running;
+            const waitingHeight = state.waiting.length ? state.waiting.length * waiting + 12 : 0;
+            const waitingCount = (state.total || state.running.length + state.waiting.length) - state.running.length;
+            const isDone = state.running.every(job => job.isDone);
+            const counts = isDone ? "Hepsi bitti" : state.running.length + " sürüyor" + (waitingCount ? "  ·  " + waitingCount + " bekliyor" : "");
+            const box = panel(width, waitingTop + waitingHeight);
+                write(NUMBER.left, 11, 60, "Kuyruk", { fontSize: 13, fontFamily: FONT.bold, textColor: THEME.text });
+                write(TEXT_LEFT, 11, 240, counts);
+                iconButton(width - 38, 6, "smaller");
+                state.running.forEach((job, i) => {
+                    Box(0, header + i * running, width - 2, 1, { color: THEME.grid });
+                    drawRunning(header + i * running, job, isStopHovered);
+                });
+                if (waitingCount) Box(0, waitingTop, width - 2, 1, { color: THEME.grid });
+                state.waiting.forEach((job, i) => drawWaiting(waitingTop + 6 + i * waiting, job, i, i === hoveredRow ? hovered : ""));
+                if (waitingCount > state.waiting.length) Box(width - 8, waitingTop + 8, 3, 110, { color: THEME.lineHover, round: 2 });
+                if (hovered) {
+                    const hintWidth = hovered === "start" ? 92 : 112;
+                    // WHY: left of the buttons, so it covers no button of another row
+                    hint(width - NUMBER.left - 66 - hintWidth, waitingTop + 16 + hoveredRow * waiting, hintWidth, hovered === "start" ? "Şimdi başlat" : "Kuyruktan çıkar");
+                }
+            endBox();
+            return box;
+        }
+
+        // *** THE WINDOW: its right bottom part, to see the object in its place
+        function drawFileRows() {
+            FILES.forEach(([name, size, date], i) => {
+                const top = 6 + i * SHOT.row;
+                const isFolder = i < 2;
+                drawIcon(16, top + 8, isFolder ? "folder" : "file", isFolder ? THEME.folder : THEME.soft, 16);
+                write(42, top + 7, 260, name, { fontSize: 13, textColor: THEME.text });
+                write(330, top + 7, 90, size, { textAlign: "right" });
+                write(450, top + 7, 90, date);
+                Box(0, top + SHOT.row, SHOT.width, 1, { color: THEME.grid });
+            });
+        }
+        function drawNote() {
+            NOTE_LINES.forEach((value, i) => write(24, 18 + i * 26, 500, value, { fontSize: 13, textColor: THEME.text }));
+        }
+        function drawShot(title, note, drawContent, drawObject) {
+            VGroup({ hug: 1, align: "left top", gap: 12, clipContent: 0 });
+                drawRowTitle(title, note, SHOT.width);
+                startBox({ width: SHOT.width, height: SHOT.height, color: THEME.ground, border: 1, borderColor: THEME.line, round: 8, clipContent: 1 });
+                    drawContent();
+                    Box(0, SHOT.height - SHOT.status, SHOT.width, SHOT.status, { color: THEME.title });
+                    write(16, SHOT.height - SHOT.status + 5, 300, "14 öğe   ·   1 seçili");
+                    HGroup({ left: 0, top: 0, width: SHOT.width - SHOT.right, height: SHOT.height - SHOT.status - SHOT.bottom, align: "right bottom" });
+                        drawObject();
+                    endGroup();
+                endBox();
+            endGroup();
+        }
+
+        // *** THE BOARD
+        function drawRowTitle(title, note, width) {
+            VGroup({ width, height: "auto", align: "left top", gap: 3, shrink: 0 });
+                Label({ plainText: title, width: "100%", fontSize: 14, fontFamily: FONT.bold, textColor: BOARD.text });
+                Label({ plainText: note, width: "100%", fontSize: 12, textColor: BOARD.soft });
+            endGroup();
+        }
+        function startCell(width) {
+            HGroup({ width, height: "auto", align: "left top", shrink: 0, clipContent: 0 });
+        }
+        function sectionTitle(value) {
+            Label({ plainText: value, fontSize: 18, fontFamily: FONT.bold, textColor: BOARD.text, css: { marginTop: "24px" } });
+        }
+        function drawState(state) {
+            HGroup({ hug: 1, align: "left top", gap: 24, clipContent: 0 });
+                drawRowTitle(state.title, state.note, COLUMNS.title);
+                startCell(COLUMNS.small); drawSmall(state); endGroup();
+                startCell(COLUMNS.summary); drawSummary(state); endGroup();
+                startCell(COLUMNS.details); drawDetails(state); endGroup();
+            endGroup();
+        }
+        function drawExample(title, note, width, draw) {
+            VGroup({ hug: 1, align: "left top", gap: 12, clipContent: 0 });
+                drawRowTitle(title, note, width);
+                draw();
+            endGroup();
+        }
+
+        function drawInteractions(queue) {
+            const ring = { css: { outline: "2px solid " + THEME.focus, outlineOffset: "2px" } };
+            HGroup({ hug: 1, align: "left top", gap: 32, clipContent: 0 });
+                drawExample("Fare üstünde", "Kenar açılır; tıklayınca ayrıntı", SUMMARY.width, () => drawSummary(queue, { borderColor: THEME.lineHover }));
+                drawExample("Basılı", "Zemin bir ton açılır", SUMMARY.width, () => drawSummary(queue, { borderColor: THEME.lineHover, color: THEME.title }));
+                drawExample("Klavye odağı", "Enter ayrıntıyı açar", SUMMARY.width, () => drawSummary(queue, ring));
+                drawExample("Ok, fare üstünde", "Bir boy küçültür", SUMMARY.width, () => drawSummary(queue, {}, true));
+            endGroup();
+            HGroup({ hug: 1, align: "left top", gap: 32, clipContent: 0 });
+                drawExample("Şimdi başlat", "Sırasını beklemeden başlar", DETAILS.width, () => drawDetails(queue, { hoveredRow: 1, hovered: "start" }));
+                drawExample("Kuyruktan çıkar", "Hiçbir şey kopyalanmadan", DETAILS.width, () => drawDetails(queue, { hoveredRow: 1, hovered: "remove" }));
+                drawExample("Durdur, fare üstünde", "O anki dosyadan sonra biter", DETAILS.width, () => drawDetails(queue, { isStopHovered: true }));
+            endGroup();
+        }
+
+        function drawKinds() {
+            const notice = { ...STATES[6].running[0], title: "Kopyalandı", to: "Studio", amount: "species.csv" };
+            HGroup({ width: 4 * SUMMARY.width + 3 * 32, height: "auto", align: "left top", gap: 32, wrap: 1, clipContent: 0 });
+                KINDS.forEach(job => drawSummary({ running: [job], waiting: [] }));
+                drawSummary({ running: [notice], waiting: [], isNotice: true });
+            endGroup();
+        }
+
+        function start() {
+            const queue = STATES[1];
+            page.color = BOARD.ground;
+            startBox(0, 0, "100%", "100%", { color: "transparent", scrollX: 1, scrollY: 1 });
+                VGroup({ width: "max-content", height: "auto", align: "left top", gap: 32, padding: 36, clipContent: 0 });
+                    Label({ plainText: "Ozden Files  ·  Kuyruk taslağı  ·  minimalDark", fontSize: 21, fontFamily: FONT.bold, textColor: BOARD.text });
+                    HGroup({ hug: 1, align: "left top", gap: 32, clipContent: 0 });
+                        drawShot("Küçük", "Okurken yer kaplamaz. Tıklayınca özet açılır.", drawNote, () => drawSmall(queue));
+                        drawShot("Özet", "Ne zaman biter, ne yapıyor, arkasında kaç iş var.", drawFileRows, () => drawSummary(queue));
+                        drawShot("Ayrıntı", "Aynı köşeden yukarı büyür. Her iş burada durur ya da başlar.", drawFileRows, () => drawDetails(queue));
+                    endGroup();
+                    sectionTitle("Durumlar");
+                    STATES.forEach(drawState);
+                    sectionTitle("Fare ve klavye");
+                    drawInteractions(queue);
+                    sectionTitle("Öbür iş türleri ve kısa işin bildirimi");
+                    drawKinds();
+                endGroup();
+            endBox();
+        }
+    </script>
+</head>
+<body></body>
+</html>
