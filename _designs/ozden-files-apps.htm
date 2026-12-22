@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <title>Ozden Files · Uygulamalar taslağı</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="../basic/basic.css">
+    <script src="../basic/basic.js"></script>
+    <script>
+        /* Bismillah */
+        /*
+        DRAFT DESIGN of Applications of Ozden Files (minimalDark only).
+        One page with two parts and no menu of its own. Shelves: thin lines the icons stand on, the order of the person;
+        under a line its name, or the name of the app under the mouse. Index: every app of the computer in close columns
+        from A to Z, as at the end of a book. A search takes the whole page: the first find stands alone on a bright shelf.
+        Still frames for basic.js Designer, with no components.
+        http://127.0.0.1:5505/_basic-designer/index.htm?page=_designs/ozden-files-apps.htm
+
+        Started Date: December 2026
+        Webpage: https://bug7a.github.io/
+        Copyright 2026 Bugra Ozden <bugra.ozden@gmail.com> (https://bug7a.github.io/)
+        Licensed under the Apache License, Version 2.0
+        SPDX-License-Identifier: Apache-2.0
+        */
+
+        "use strict";
+
+        // *** COLORS: minimalDark of minimal-theme.htm, with the window colors of ozden-files.htm
+        const THEME = {
+            ground: "#1A1A19", side: "#232423", ink: "#EDEDEB", onInk: "#1A1A19",
+            text: White(.88), soft: White(.60), faint: White(.42), line: White(.18), lineHover: White(.42), grid: White(.08),
+            hover: White(.07), pressed: White(.14), focus: "#7FB6DE", danger: "#FF9F93", folder: "#EFBA62",
+        };
+        const BOARD = { ground: "#0F0F0E", text: White(.88), soft: White(.55) };
+        const FONT = { normal: "opensans", bold: "opensans-bold" };
+
+        // *** SIZES
+        const HEAD = 44;            // the title bar of the app, the same on every screen
+        const SIDE = 182;           // the left menu of the app
+        const STATUS = 32;
+        const WINDOW_INSET = 104;   // the room of the window buttons while the left menu is hidden
+        const EDGE = 28;            // the shelves, the letters and the search begin on one line
+        const VIEW = { width: 958, height: 580 };   // what a window of 1140 x 612 leaves beside the left menu
+        const WIDE = { width: 1418, height: 868 };  // 1600 x 900
+        const NARROW = { width: 718, height: 478 }; // 900 x 510, the smallest window
+        const CARD = { width: 300, height: 128 };
+
+        // The icons of the three kinds of shelf, and of the strip the shelves become over a scrolled index
+        const SHELF_KINDS = { hand: { icon: 48, step: 62 }, recent: { icon: 32, step: 44 }, own: { icon: 40, step: 52 }, strip: { icon: 24, step: 30 } };
+        const SHELF = { top: 18, gap: 32, boardGap: 6, labelHeight: 26, rowGap: 14, minSlots: 3, minNew: 104 };
+        const STRIP_HEIGHT = 64;
+        const INDEX = { row: 26, letterGap: 9, gutter: 20, icon: 18, columnGap: 12, minColumn: 168, top: 18 };
+        const RESULT = { bestWidth: 300, bestIcon: 72, row: 28, icon: 20, nameWidth: 190, minColumn: 168 };
+
+        // *** THE APPS: a real computer has about a hundred
+        const APPS = ("1Password, ActivityWatch, Affinity Designer, Affinity Photo, Android Studio, Anımsatıcılar, App Store, Audacity, Automator, Blender, " +
+            "Borsa, Bul, Chess Tutor, ColorSync, DaVinci Resolve, Dijital Renk Ölçer, Discord, Disk İzlencesi, Docker, Ekran Paylaşma, Ekran Resmi, " +
+            "Etkinlik Monitörü, Ev, FaceTime, Figma, Final Cut Pro, Finder, Firefox, Font Kitabı, Fotoğraflar, Freeform, GarageBand, Geçiş Yardımcısı, " +
+            "GIMP, GitHub Desktop, Godot, Google Chrome, Görüntü Yakalama, Grapher, HandBrake, Haritalar, Hava Durumu, Hesap Makinesi, iMovie, Inkscape, " +
+            "iPhone Yansıtma, İpuçları, Kestirmeler, Keynote, Kişiler, Kitaplar, Konsol, Krita, LibreOffice, Logic Pro, Mail, Mesajlar, Metin Düzenleyici, " +
+            "Müzik, Notion, Notlar, Numbers, OBS Studio, Obsidian, Ozden DB, Ozden FTP, Önizleme, Pages, Parolalar, Photo Booth, Pixelmator Pro, " +
+            "Podcast'ler, Postman, QuickTime Player, Rectangle, Saat, Safari, Satranç, Script Düzenleyici, Ses MIDI Ayarları, Sesli Notlar, Siri, Sistem Ayarları, " +
+            "Sistem Bilgileri, Sketch, Slack, Sözlük, Spotify, Steam, Takvim, Telegram, Terminal, Time Machine, Transmission, TV, Unity Hub, UTM, " +
+            "Visual Studio Code, VLC, VoiceOver, WhatsApp, Xcode, Yapışkan Notlar, Zoom").split(", ")
+            .sort((a, b) => a.localeCompare(b, "tr"));
+
+        // *** THE SHELVES OF THE PERSON. An app is its name, or { name, state }: hover, pressed, focus, dragged, slot, loading
+        const HAND = { name: "Elimin altında", kind: "hand",
+            apps: ["Safari", "Mail", "Takvim", "Visual Studio Code", "Terminal", "Figma", "Notlar", "Müzik"] };
+        const RECENT = { name: "Son açılanlar", kind: "recent",
+            apps: ["Önizleme", "Hesap Makinesi", "Blender", "Ozden DB", "Mesajlar", "Haritalar", "Saat", "Steam", "Kitaplar", "Fotoğraflar", "Sesli Notlar", "Spotify"] };
+        const WORK = { name: "İş", apps: ["Visual Studio Code", "Terminal", "Ozden DB", "Ozden FTP", "Firefox"] };
+        const DESIGN = { name: "Tasarım", apps: ["Figma", "Blender", "Fotoğraflar", "Krita"] };
+        const GAMES = { name: "Oyun", apps: ["Steam", "Satranç", "Godot"] };
+        const NEW_SHELF = { name: "Yeni raf", isNew: true, apps: [] };
+        const SHELVES = [HAND, RECENT, WORK, DESIGN, GAMES, NEW_SHELF];
+
+        // The picture of an app: its ground, its mark and the color of the mark. The others show their first letter.
+        const APP_ICONS = {
+            "Safari": ["#3C8CE7", "compass"], "Mail": ["#3FA7F0", "mail"], "Takvim": ["#F1F1EF", "calendar", "#E2483D"],
+            "Visual Studio Code": ["#2A6FB8", "code"], "Terminal": ["#30302E", "terminal"], "Figma": ["#8B5CF0", "layers"],
+            "Notlar": ["#F2C94C", "lines", "#5B4708"], "Müzik": ["#F0506E", "music"], "Önizleme": ["#DCE6EE", "image", "#3B6EA5"],
+            "Hesap Makinesi": ["#3A3A38", "calculator", "#F5A33B"], "Blender": ["#E8832A", "cube"], "Ozden DB": ["#2F9C8A", "database"],
+            "Ozden FTP": ["#4A6CD4", "swap"], "Mesajlar": ["#43C463", "bubble"], "Haritalar": ["#E9F0E2", "pin", "#D9473B"],
+            "Saat": ["#30302E", "clock"], "Steam": ["#22364F", "gamepad"], "Kitaplar": ["#F08A2E", "book"], "Fotoğraflar": ["#F1F1EF", "flower", "#D9598C"],
+            "Sesli Notlar": ["#30302E", "microphone", "#F0605A"], "Firefox": ["#6A3FC8", "globe", "#FFB13D"], "Krita": ["#C04FA0", "pen"],
+            "Satranç": ["#8A6B4C", "grid"], "Godot": ["#478CBF", "gamepad"], "Yapışkan Notlar": ["#F6DE7B", "lines", "#6B5A12"],
+            "Notion": ["#F1F1EF", "lines", "#2B2B29"], "Sistem Ayarları": ["#6E7680", "gear"], "Parolalar": ["#F1F1EF", "lock", "#3A3A38"],
+            "Hava Durumu": ["#4AA3E6", "cloud"], "Kişiler": ["#B9A58C", "person"], "Borsa": ["#30302E", "chart", "#4CD07A"],
+            "FaceTime": ["#43C463", "video"], "Finder": ["#3C8CE7", "folder"], "Google Chrome": ["#F1F1EF", "globe", "#3C7DE0"],
+            "Ev": ["#F2A03D", "home"], "Kestirmeler": ["#5B5BD6", "layers"], "Podcast'ler": ["#A44FE0", "microphone"], "TV": ["#30302E", "play"],
+            "QuickTime Player": ["#5A6B7E", "play"], "Spotify": ["#1FA855", "music", "#10291A"], "Anımsatıcılar": ["#F1F1EF", "list", "#E08A2E"],
+            "Konsol": ["#30302E", "lines", "#E9C86A"], "Etkinlik Monitörü": ["#30302E", "chart"], "Xcode": ["#2F7DE1", "code"],
+            "Affinity Designer": ["#1F6FB5", "pen"], "Inkscape": ["#3A3A38", "pen"], "Font Kitabı": ["#9A9A94", "book"], "Docker": ["#2C86E0", "layers"],
+            "GitHub Desktop": ["#7A48C9", "code"], "App Store": ["#3C8CE7", "pen"], "Time Machine": ["#3E7F72", "clock"], "Disk İzlencesi": ["#8B949E", "database"],
+        };
+        const LETTER_TONES = ["#3D7BE0", "#E0663D", "#2FA36B", "#8A55D6", "#C8961C", "#D6456F", "#2D9CB8", "#5B6B7A"];
+
+        // *** ICONS (24 x 24 lines). The first group are the ones of ui/view.js of Ozden Files
+        const PATHS = {
+            close: "M6 6l12 12M6 18L18 6", lower: "M6 16h12", maximize: "M5 5h14v14H5z", plus: "M5 12h14M12 5v14",
+            search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6", folder: "M2 6q0-2 2-2h6l2 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2z",
+            note: "M4 4h16v11l-5 5H4zM20 15h-5v5M8 9h8M8 13h4", desk: "M2 15h20M4 15v6M20 15v6M7.5 15l-3-6 6-6M10.5 3 18 5.5l-5 5z",
+            apps: "M4 4h6v6H4zM20 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M7 14l3.5 6h-7zM17 14v6M14 17h6", computer: "M4 5h16v11H4zM2 19h20",
+            gear: "M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1",
+            star: "m12 2 3.1 6.4 7 1-5.1 5 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5.1-5 7-1Z", clock: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2",
+            home: "M3 10l9-7 9 7v11h-6v-7H9v7H3z", desktop: "M3 4h18v12H3zM12 16v4M7 20h10", file: "M5 3h9l5 5v13H5zM14 3v6h5M9 13h6M9 17h4",
+            download: "M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4", image: "M3 4h18v16H3zM3 17l5-5 4 4 4-5 5 6M8 8.5h.5",
+            trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6",
+            // The menus and the shelves
+            open: "M9 4H4v16h16v-5M13 4h7v7M20 4l-9 9", rename: "M4 20l1-5L16 4l4 4L9 19zM14 6l4 4", next: "M9 5l7 7-7 7", more: "M5 11.500h1v1h-1zM11.500 11.500h1v1h-1zM18 11.500h1v1h-1z",
+            shelf: "M3 19h18M5 7h5v9H5zM14 10h5v6h-5z", hand: "M3 19h18M8 6h8v10H8z", back: "M9 6 4 11l5 5M4 11h10a5 5 0 0 1 5 5v2",
+            // The marks of the apps
+            compass: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M15.8 8.2l-2.2 5.4-5.4 2.2 2.2-5.4z", mail: "M3 6h18v12H3zM3 7l9 7 9-7",
+            calendar: "M4 6h16v14H4zM4 10.5h16M8 3v5M16 3v5", code: "M8 7l-5 5 5 5M16 7l5 5-5 5", terminal: "M5 7l5 5-5 5M12.5 17.5H19",
+            layers: "M12 4l9 4.5-9 4.5-9-4.5zM3 13.5l9 4.5 9-4.5", lines: "M5 7h14M5 12h14M5 17h8",
+            music: "M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0",
+            calculator: "M7 7h10M7 12h.5M12 12h.5M17 12h.5M7 17h.5M12 17h.5M17 17h.5", cube: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9",
+            database: "M4 6c0-4 16-4 16 0v12c0 4-16 4-16 0zM4 6c0 4 16 4 16 0M4 12c0 4 16 4 16 0", swap: "M4 8.5h15l-4-4M20 15.5H5l4 4",
+            bubble: "M4 5h16v11h-9l-5 4v-4H4z", pin: "M12 21s7-6.5 7-12a7 7 0 1 0-14 0c0 5.5 7 12 7 12zM14.5 9a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0",
+            gamepad: "M7 7h10a5 5 0 0 1 4 9.500l-4-3.500H7l-4 3.500a5 5 0 0 1 4-9.500zM8 9v3M6.500 10.500h3M16 10.500h.5",
+            book: "M12 6c-2-2-5-2-8-2v14c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2zM12 6v14",
+            flower: "M12 12c-5-3-3-9 0-9s5 6 0 9c5-3 9 0 9 2s-5 5-9-2c4 7-1 9-3 8s-4-5 3-8c-7 3-9-1-8-3s4-4 8 3",
+            microphone: "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21",
+            globe: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3c4 4 4 14 0 18M12 3c-4 4-4 14 0 18", pen: "M4 20l1-5L16 4l4 4L9 19zM14 6l4 4",
+            grid: "M4 4h16v16H4zM12 4v16M4 12h16", lock: "M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3",
+            cloud: "M7 18a4 4 0 0 1 0-8 5.500 5.500 0 0 1 10.500 1A3.500 3.500 0 0 1 17 18z", person: "M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 20c0-8 16-8 16 0",
+            chart: "M3 16l5-6 4 4 9-9", video: "M3 7h12v10H3zM15 11l6-3v8l-6-3", play: "M8 5v14l11-7z", list: "M9 6h11M9 12h11M9 18h11M4 6h.5M4 12h.5M4 18h.5",
+        };
+
+        // *** SMALL PARTS
+        function write(left, top, width, value, props = {}) {
+            return Label(left, top, width, "auto", { plainText: value, textColor: THEME.soft, fontSize: 13, fontFamily: FONT.normal,
+                lineHeight: "18px", ellipsis: 1, ...props });
+        }
+
+        function loadSvg(left, top, size, viewSize, content) {
+            const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + viewSize + " " + viewSize + '">' + content + "<\/svg>";
+            const icon = Icon(left, top, size, size);
+            icon.load("data:image/svg+xml;utf8," + encodeURIComponent(svg));
+            return icon;
+        }
+
+        function linePath(name, color, strokeWidth, fill = "none") {
+            return '<path d="' + PATHS[name] + '" fill="' + fill + '" stroke="' + color + '" stroke-width="' + strokeWidth +
+                '" stroke-linecap="round" stroke-linejoin="round"/>';
+        }
+
+        function drawIcon(left, top, name, color, size = 16, isSolid = false) {
+            return loadSvg(left, top, size, 24, linePath(name, color, 1.8, isSolid ? color : "none"));
+        }
+
+        function drawAppIcon(left, top, size, name) {
+            const [ground, mark, markColor = "#FFFFFF"] = APP_ICONS[name] || [];
+            if (mark) {
+                return loadSvg(left, top, size, 64, '<rect width="64" height="64" rx="15" fill="' + ground + '"/><g transform="translate(14 14) scale(1.5)">' +
+                    linePath(mark, markColor, 2) + "</g>");
+            }
+            const tone = LETTER_TONES[[...name].reduce((sum, letter) => sum + letter.codePointAt(0), 0) % LETTER_TONES.length];
+            return loadSvg(left, top, size, 64, '<rect width="64" height="64" rx="15" fill="' + tone + '"/><text x="32" y="43" font-family="Helvetica, Arial, sans-serif" ' +
+                'font-size="30" font-weight="700" fill="#fff" text-anchor="middle">' + letterOf(name) + "</text>");
+        }
+
+        function letterOf(name) {
+            return [...name][0].toLocaleUpperCase("tr");
+        }
+
+        function drawPointer(left, top) {
+            loadSvg(left, top, 20, 24, '<path d="M5 2l14 11-6.500.8 3.600 6.700-3 1.500-3.500-6.800L5 19.500z" fill="#fff" stroke="#111" stroke-width="1.400" stroke-linejoin="round"/>');
+        }
+
+        function drawCaret(left, top, height) {
+            Box(left, top, 1, height, { color: THEME.ink });
+        }
+
+        function focusRing(offset) {
+            return { outline: "2px solid " + THEME.focus, outlineOffset: offset + "px" };
+        }
+
+        // *** A SHELF: the icons, the board they stand on, the label at its edge
+        function appOf(item) {
+            return typeof item === "string" ? { name: item, state: "" } : item;
+        }
+
+        function drawShelfIcon(left, top, size, { name, state, count }) {
+            if (state === "slot" || state === "more") {
+                startBox(left, top, size, size, { color: "transparent", round: size * .23, border: 1,
+                    borderColor: state === "slot" ? THEME.ink : THEME.line, css: { borderStyle: state === "slot" ? "dashed" : "solid" } });
+                    if (state === "more") write(0, size / 2 - 10, size - 2, "+" + count, { textAlign: "center", textColor: THEME.text });
+                endBox();
+                return;
+            }
+            if (state === "loading") {
+                Box(left, top, size, size, { color: THEME.hover, round: size * .23 });
+                return;
+            }
+            const lift = state === "hover" ? 3 : 0;
+            const shrink = state === "pressed" ? 2 : 0;
+            const icon = drawAppIcon(left + shrink, top - lift + shrink, size - 2 * shrink, name);
+            if (state === "dragged") icon.opacity = .3;
+            if (state === "focus") Box(left, top, size, size, { color: "transparent", round: size * .23, css: focusRing(2) });
+        }
+
+        function drawBoard(left, top, width, shelf) {
+            const isBright = shelf.isTarget || shelf.isNaming;
+            if (shelf.isNew && !isBright) {
+                Box(left, top, width, 1, { color: "transparent", css: { borderTop: "1px dashed " + THEME.lineHover } });
+                return;
+            }
+            Box(left, top, width, isBright ? 2 : 1, { color: isBright ? THEME.ink : THEME.lineHover });
+        }
+
+        // The name of the app under the mouse takes the place of the name of the shelf
+        function drawAppName(left, top, width, step, index, name) {
+            const center = left + step * (index + .5);
+            const isLast = index > 0 && center + 70 > left + width;
+            const props = { textColor: THEME.ink, fontSize: 12, fontFamily: FONT.bold, ellipsis: 0, css: { whiteSpace: "nowrap" } };
+            if (index === 0) write(left, top, "auto", name, props);
+            else if (isLast) write(left + width - 180, top, 180, name, { ...props, textAlign: "right" });
+            else write(center - 90, top, 180, name, { ...props, textAlign: "center" });
+        }
+
+        function drawShelfLabel(left, top, width, shelf) {
+            const { step } = SHELF_KINDS[shelf.kind || "own"];
+            const pointed = shelf.apps.findIndex(item => ["hover", "pressed", "focus"].includes(appOf(item).state));
+            if (pointed >= 0) return drawAppName(left, top, width, step, pointed, appOf(shelf.apps[pointed]).name);
+
+            HGroup(left, top, width, 18, { align: "left center", gap: 7, clipContent: 0 });
+                if (shelf.isAsking) drawDeleteQuestion();
+                else if (shelf.isNaming) drawNaming(shelf);
+                else drawShelfName(shelf);
+            endGroup();
+        }
+
+        function drawShelfName(shelf) {
+            const isBright = shelf.isTarget || shelf.isHovered;
+            if (shelf.isNew) drawIcon(0, 0, "plus", isBright ? THEME.ink : THEME.soft, 12);
+            if (shelf.kind === "recent") drawIcon(0, 0, "clock", THEME.faint, 12);
+            Label({ plainText: shelf.name, fontSize: 12, fontFamily: shelf.isNew ? FONT.normal : FONT.bold, textColor: isBright ? THEME.ink : THEME.soft,
+                ellipsis: 1, css: { minWidth: "0px" } });
+            const count = shelf.count ?? shelf.apps.filter(item => appOf(item).state !== "slot").length;
+            const small = shelf.note || (shelf.isNew || shelf.kind === "recent" ? "" : String(count));
+            if (small) Label({ plainText: small, fontSize: 11, textColor: THEME.faint, shrink: 0, css: { whiteSpace: "nowrap" } });
+            if (shelf.isHovered) {
+                Box({ width: 1, height: 1, grow: 1, color: "transparent" });
+                drawIcon(0, 0, "more", THEME.ink, 16);
+            }
+        }
+
+        function drawNaming(shelf) {
+            HGroup({ hug: 1, align: "left center", gap: 1 });
+                Label({ plainText: shelf.typedName, fontSize: 12, fontFamily: FONT.bold, textColor: THEME.ink });
+                Box({ width: 1, height: 14, color: THEME.ink });
+            endGroup();
+            Box({ width: 1, height: 1, grow: 1, color: "transparent" });
+            Label({ plainText: "Enter kaydeder", fontSize: 11, textColor: THEME.faint });
+        }
+
+        function drawDeleteQuestion() {
+            Label({ plainText: "Raf silinsin mi?", fontSize: 12, textColor: THEME.text });
+            Box({ width: 1, height: 1, grow: 1, color: "transparent" });
+            Label({ plainText: "Vazgeç", fontSize: 12, textColor: THEME.soft });
+            Label({ plainText: "Sil", fontSize: 12, fontFamily: FONT.bold, textColor: THEME.danger, css: { marginLeft: "8px" } });
+        }
+
+        // rowIcon: the largest icon of its row, so that all the boards of a row are one line
+        function drawShelf(left, top, width, shelf, rowIcon = 0) {
+            const { icon, step } = SHELF_KINDS[shelf.kind || "own"];
+            const highest = rowIcon || icon;
+            const boardTop = top + highest + SHELF.boardGap;
+            startBox(left, 0, width, boardTop + SHELF.labelHeight, { color: "transparent", clipContent: 0, opacity: shelf.isOff ? .35 : 1 });
+                shelf.apps.forEach((item, i) => drawShelfIcon(i * step + (step - icon) / 2, top + highest - icon, icon, appOf(item)));
+                if (shelf.emptyText) write(0, boardTop - 30, width, shelf.emptyText, { textColor: THEME.faint });
+                drawBoard(0, boardTop, width, shelf);
+                drawShelfLabel(0, boardTop + 6, width, shelf);
+            endBox();
+        }
+
+        // The shelves in rows as wide as the page. The new shelf takes what is left of the last row.
+        function shelfRows(shelves, width) {
+            const rows = [];
+            let left = width + 1;
+            for (const shelf of shelves) {
+                const { icon, step } = SHELF_KINDS[shelf.kind || "own"];
+                const isFilling = shelf.isNew || shelf.kind === "recent";
+                const own = isFilling ? SHELF.minNew : (shelf.width || Math.max(shelf.apps.length, SHELF.minSlots) * step);
+                if (left + own > width) {
+                    rows.push({ icon, shelves: [] });
+                    left = 0;
+                }
+                const shown = isFilling ? width - left : own;
+                const apps = shelf.kind === "recent" ? shelf.apps.slice(0, Math.floor(shown / step)) : shelf.apps;
+                rows.at(-1).shelves.push({ ...shelf, apps, left, width: shown });
+                // WHY after the last opened ones a new row: the first row is the same on every computer
+                left = shelf.kind === "recent" ? width + 1 : left + own + SHELF.gap;
+            }
+            return rows;
+        }
+
+        // Gives back where the index begins
+        function drawShelves(top, shelves, width) {
+            let rowTop = top + SHELF.top;
+            for (const row of shelfRows(shelves, width)) {
+                row.shelves.forEach(shelf => drawShelf(EDGE + shelf.left, rowTop, shelf.width, shelf, row.icon));
+                rowTop += row.icon + SHELF.boardGap + SHELF.labelHeight + SHELF.rowGap;
+            }
+            return rowTop - SHELF.rowGap + INDEX.top;
+        }
+
+        // Over a scrolled index the shelves stay at the top, small: still to open from and to drop on
+        function drawStrip(top, shelves, width) {
+            const { icon, step } = SHELF_KINDS.strip;
+            Box(0, top, "100%", STRIP_HEIGHT, { color: THEME.ground, css: { borderBottom: "1px solid " + THEME.grid } });
+            let left = EDGE;
+            for (const shelf of shelves.filter(({ kind }) => kind !== "recent")) {
+                const own = shelf.isNew ? EDGE + width - left : Math.max(shelf.apps.length, SHELF.minSlots) * step;
+                drawShelf(left, top + 9, own, { ...shelf, kind: "strip" }, icon);
+                left += own + 24;
+            }
+        }
+
+        // *** THE INDEX
+        // The rows in columns of nearly the same height. A letter stands beside its first app, and again, faint, over a new column.
+        function placeRows(names, limit) {
+            const rows = [];
+            let column = 0, top = 0, letter = "";
+            for (const name of names) {
+                const isFirst = letterOf(name) !== letter;
+                const gap = isFirst && top > 0 ? INDEX.letterGap : 0;
+                if (top > 0 && top + gap + INDEX.row > limit) {
+                    column++;
+                    top = 0;
+                } else {
+                    top += gap;
+                }
+                letter = letterOf(name);
+                rows.push({ name, column, top, letter: isFirst || top === 0 ? letter : "", isContinued: !isFirst });
+                top += INDEX.row;
+            }
+            return rows;
+        }
+
+        function indexRows(names, columns) {
+            let limit = Math.ceil(names.length / columns) * INDEX.row;
+            let rows = placeRows(names, limit);
+            while (rows.at(-1).column >= columns) {
+                limit += INDEX.letterGap;
+                rows = placeRows(names, limit);
+            }
+            return rows;
+        }
+
+        function drawIndexRow(left, top, width, name, state = "") {
+            const rowLeft = left + INDEX.gutter;
+            const rowWidth = width - INDEX.gutter;
+            if (state === "hover" || state === "menu") Box(rowLeft - 4, top, rowWidth + 4, INDEX.row, { round: 4, color: THEME.hover });
+            if (state === "pressed") Box(rowLeft - 4, top, rowWidth + 4, INDEX.row, { round: 4, color: THEME.pressed });
+            if (state === "focus") Box(rowLeft - 4, top, rowWidth + 4, INDEX.row, { round: 4, color: "transparent", css: focusRing(-2) });
+            const opacity = state === "dragged" ? .3 : 1;
+            drawAppIcon(rowLeft, top + 4, INDEX.icon, name).opacity = opacity;
+            write(rowLeft + INDEX.icon + 8, top + 4, rowWidth - INDEX.icon - 12, name, { textColor: state && state !== "dragged" ? THEME.ink : THEME.text, opacity });
+        }
+
+        // states: { name of an app: state }
+        function drawIndex(top, width, states = {}) {
+            const columns = Math.floor((width + INDEX.columnGap) / (INDEX.minColumn + INDEX.columnGap));
+            const columnWidth = (width - (columns - 1) * INDEX.columnGap) / columns;
+            for (const row of indexRows(APPS, columns)) {
+                const left = EDGE + row.column * (columnWidth + INDEX.columnGap);
+                if (row.letter) write(left, top + row.top + 4, INDEX.gutter, row.letter, { fontSize: 12, fontFamily: FONT.bold, ellipsis: 0,
+                    textColor: row.isContinued ? White(.25) : THEME.soft });
+                drawIndexRow(left, top + row.top, columnWidth, row.name, states[row.name]);
+            }
+        }
+
+        // *** THE SEARCH
+        function folded(text) {
+            return text.toLocaleLowerCase("tr").replaceAll("ı", "i").normalize("NFD").replace(/\p{M}/gu, "");
+        }
+
+        // The names that start with it, then the ones with a word that starts with it, then the others
+        function searchApps(query) {
+            const wanted = folded(query);
+            const rank = name => {
+                if (folded(name).startsWith(wanted)) return 0;
+                return folded(name).split(" ").some(part => part.startsWith(wanted)) ? 1 : 2;
+            };
+            return APPS.filter(name => folded(name).includes(wanted)).sort((a, b) => rank(a) - rank(b));
+        }
+
+        function shelvesOf(name) {
+            return [HAND, WORK, DESIGN, GAMES].filter(shelf => shelf.apps.includes(name)).map(shelf => shelf.name).join(", ");
+        }
+
+        // The found letters bright, the others soft
+        function drawFoundName(left, top, width, name, query, fontSize, height) {
+            const at = folded(name).indexOf(folded(query));
+            const parts = [name.slice(0, at), name.slice(at, at + query.length), name.slice(at + query.length)];
+            HGroup(left, top, width, height, { align: "left center", gap: 0 });
+                parts.forEach((part, i) => {
+                    if (!part) return;
+                    Label({ plainText: part, fontSize, fontFamily: i === 1 ? FONT.bold : FONT.normal, textColor: i === 1 ? THEME.ink : THEME.soft,
+                        shrink: 0, css: { whiteSpace: "pre" } });
+                });
+            endGroup();
+        }
+
+        function drawBestFind(top, name, query) {
+            const boardTop = top + RESULT.bestIcon + SHELF.boardGap;
+            drawAppIcon(EDGE, top, RESULT.bestIcon, name);
+            drawFoundName(EDGE + RESULT.bestIcon + 18, top + 20, RESULT.bestWidth - RESULT.bestIcon - 18, name, query, 22, 32);
+            Box(EDGE, boardTop, RESULT.bestWidth, 2, { color: THEME.ink });
+            write(EDGE, boardTop + 8, 90, "Enter açar", { fontSize: 12, fontFamily: FONT.bold, textColor: THEME.ink });
+            write(EDGE + 100, boardTop + 8, RESULT.bestWidth - 100, shelvesOf(name), { fontSize: 12, textAlign: "right" });
+        }
+
+        function drawOtherFinds(top, names, query, view) {
+            const left = EDGE + RESULT.bestWidth + 48;
+            const width = view.width - EDGE - left;
+            const seenRows = Math.floor((view.height - top - 16) / RESULT.row);
+            const isOneColumn = names.length <= seenRows;
+            const columns = isOneColumn ? 1 : Math.floor(width / RESULT.minColumn);
+            const rowsInColumn = Math.max(seenRows, Math.ceil(names.length / columns));
+            const columnWidth = Math.floor(width / columns);
+            names.forEach((name, i) => {
+                const rowLeft = left + Math.floor(i / rowsInColumn) * columnWidth;
+                const rowTop = top + (i % rowsInColumn) * RESULT.row;
+                drawAppIcon(rowLeft, rowTop + 4, RESULT.icon, name);
+                drawFoundName(rowLeft + RESULT.icon + 9, rowTop, isOneColumn ? RESULT.nameWidth : columnWidth - RESULT.icon - 17, name, query, 13, RESULT.row);
+                if (isOneColumn) write(rowLeft + RESULT.nameWidth + 40, rowTop + 5, 160, shelvesOf(name), { fontSize: 12, textColor: THEME.faint });
+            });
+        }
+
+        function drawFinds(query, view) {
+            const top = HEAD + 24;
+            const [best, ...others] = searchApps(query);
+            if (best) {
+                drawBestFind(top, best, query);
+                drawOtherFinds(top - 4, others, query, view);
+                return;
+            }
+            Box(EDGE, top + RESULT.bestIcon + SHELF.boardGap, RESULT.bestWidth, 1, { color: "transparent", css: { borderTop: "1px dashed " + THEME.lineHover } });
+            write(EDGE, top + 48, RESULT.bestWidth, "Bu adda bir uygulama yok", { fontSize: 16, lineHeight: "22px", textColor: THEME.text });
+            write(EDGE, top + RESULT.bestIcon + 14, RESULT.bestWidth, "Escape aramayı temizler", { fontSize: 12 });
+        }
+
+        // *** THE HEAD: the search is the title, always ready to type
+        function drawHead(view) {
+            const left = view.hasWindowButtons ? WINDOW_INSET : EDGE;
+            Box(0, 0, "100%", HEAD, { color: THEME.ground });
+            Box(0, HEAD - 1, "100%", 1, { color: view.query ? THEME.ink : THEME.line });
+            if (view.hasWindowButtons) drawWindowButtons();
+            drawIcon(left, 13, "search", view.query ? THEME.ink : THEME.soft, 18);
+            HGroup(left + 30, 0, view.width - left - 200, HEAD, { align: "left center", gap: view.query ? 2 : 5 });
+                if (view.query) Label({ plainText: view.query, fontSize: 17, textColor: THEME.ink });
+                Box({ width: 1, height: 20, color: THEME.ink });
+                if (!view.query) Label({ plainText: view.indexText ? "Uygulama ara" : APPS.length + " uygulamada ara", fontSize: 17, textColor: THEME.faint });
+            endGroup();
+            if (view.query) write(view.width - 180, 13, 130, searchApps(view.query).length + " uygulama", { fontSize: 12, textAlign: "right" });
+            drawIcon(view.width - 29, 15, "close", THEME.soft, 14);
+        }
+
+        // *** THE VIEW
+        // width, height, shelves, query, scroll (px of the page over the window), states (of the index), indexText, over (drawn last)
+        function drawView(left, view) {
+            const { width, height, shelves = SHELVES, scroll = 0 } = view;
+            const contentWidth = width - 2 * EDGE;
+            startBox(left, 0, width, height, { color: THEME.ground, clipContent: 1 });
+                if (view.query) {
+                    drawFinds(view.query, view);
+                } else {
+                    const indexTop = drawShelves(HEAD - scroll, shelves, contentWidth);
+                    if (view.indexText) write(EDGE, indexTop, contentWidth, view.indexText);
+                    else drawIndex(indexTop, contentWidth, view.states);
+                    if (scroll) drawStrip(HEAD, view.stripShelves || shelves, contentWidth);
+                }
+                drawHead(view);
+                if (view.bar) Box(width - 7, view.bar[0], 3, view.bar[1], { color: THEME.lineHover, round: 2 });
+                if (view.over) view.over();
+            endBox();
+        }
+
+        // What the mouse carries: the icon itself; a word under it only when letting go takes something away
+        function drawCarried(left, top, name, text = "") {
+            const icon = drawAppIcon(left, top, 44, name);
+            icon.css = { borderRadius: "10px", boxShadow: "0 10px 24px " + Black(.6) };
+            drawPointer(left + 26, top + 26);
+            if (!text) return;
+            HGroup(left + 50, top + 34, "auto", 24, { padding: [8, 0], align: "left center", color: THEME.ink, round: 4 });
+                Label({ plainText: text, fontSize: 12, textColor: THEME.onInk });
+            endGroup();
+        }
+
+        // *** THE WINDOW AROUND IT: the left menu and the status bar of the app, as they are
+        function drawWindowButtons() {
+            Box(8, 8, 84, 28, { color: THEME.hover, round: 7, border: 1, borderColor: THEME.line });
+            ["close", "lower", "maximize"].forEach((name, i) => drawIcon(16 + i * 27, 16, name, THEME.text, 12));
+        }
+
+        function drawMenuRow(top, icon, text, color, isOpen = false) {
+            if (isOpen) Box(0, top, SIDE - 1, 30, { color: THEME.pressed });
+            drawIcon(16, top + 7, icon, color, 16, icon === "folder");
+            write(42, top + 6, SIDE - 56, text, { textColor: isOpen ? THEME.ink : THEME.text });
+        }
+
+        function drawLeftMenu(height) {
+            const places = [["clock", "Son değiştirilenler"], ["home", "Ev"], ["desktop", "Masaüstü"], ["file", "Belgeler"], ["download", "İndirilenler"],
+                ["image", "Resimler"], ["trash", "Çöp Kutusu"]];
+            startBox(0, 0, SIDE, height, { color: THEME.side, clipContent: 1 });
+                drawWindowButtons();
+                Box(104, 8, 70, 28, { color: "transparent", round: 7, border: 1, borderColor: THEME.line });
+                Box(107, 11, 32, 22, { color: "transparent", round: 5, border: 1, borderColor: THEME.ink });
+                drawIcon(116, 15, "folder", THEME.ink, 14);
+                drawIcon(149, 15, "note", THEME.soft, 14);
+                write(16, 58, 120, "Favoriler", { fontSize: 12, fontFamily: FONT.bold });
+                ["Herbarium", "Studio", "Arşiv"].forEach((text, i) => drawMenuRow(80 + i * 30, "folder", text, THEME.folder));
+                write(16, 180, 120, "Yerler", { fontSize: 12, fontFamily: FONT.bold });
+                places.forEach(([icon, text], i) => drawMenuRow(202 + i * 30, icon, text, THEME.soft));
+                Box(0, height - 114, SIDE, 1, { color: THEME.line });
+                drawMenuRow(height - 110, "desk", "Çalışma Masam", THEME.soft);
+                drawMenuRow(height - 80, "apps", "Uygulamalar", THEME.ink, true);
+                Box(0, height - 48, SIDE, 1, { color: THEME.line });
+                ["computer", "search", "star", "gear"].forEach((name, i) => drawIcon(26 + i * 37, height - 33, name, THEME.text, 18));
+                Box(SIDE - 1, 0, 1, height, { color: THEME.line });
+            endBox();
+        }
+
+        function drawStatus(top, width) {
+            startBox(0, top, width, STATUS, { color: THEME.side });
+                Box(0, 0, width, 1, { color: THEME.line });
+                write(12, 7, 240, "8 öğe  ·  412 GB boş", { fontSize: 12 });
+                write(width - 72, 7, 60, "Ayarlar", { fontSize: 12, textColor: THEME.text, textAlign: "right" });
+            endBox();
+        }
+
+        // *** THE MENUS (ContextMenu, minimalDark). item: [icon, text, state], "-" a line. state: hover, disabled, danger
+        function drawMenu(left, top, width, items) {
+            VGroup(left, top, width, "auto", { align: "left top", gap: 0, padding: 4, color: THEME.ground, border: 1, borderColor: THEME.line, round: 4 });
+                items.forEach(item => {
+                    if (item === "-") {
+                        VGroup({ width: "100%", height: 9, align: "center center" });
+                            Box({ width: "100%", height: 1, color: THEME.line });
+                        endGroup();
+                        return;
+                    }
+                    const [icon, text, state = "", hasMore = false] = item;
+                    const color = state === "danger" ? THEME.danger : THEME.text;
+                    HGroup({ width: "100%", height: 28, align: "left center", gap: 8, padding: [8, 0], round: 3, border: 1, color: "transparent",
+                        borderColor: state === "hover" ? THEME.lineHover : "transparent", opacity: state === "disabled" ? .4 : 1 });
+                        drawIcon(0, 0, icon, color, 14);
+                        Label({ plainText: text, fontSize: 13, textColor: color, grow: 1 });
+                        if (hasMore) drawIcon(0, 0, "next", THEME.soft, 12);
+                    endGroup();
+                });
+            endGroup();
+        }
+
+        // *** THE BOARD
+        function sectionTitle(text, description = "") {
+            VGroup({ hug: 1, align: "left top", gap: 4, css: { marginTop: "20px" } });
+                Label({ plainText: text, fontSize: 17, fontFamily: FONT.bold, textColor: BOARD.text });
+                if (description) Label({ plainText: description, fontSize: 13, textColor: BOARD.soft });
+            endGroup();
+        }
+
+        function startExample(name, description, width) {
+            VGroup({ width, height: "auto", align: "left top", gap: 12, clipContent: 0 });
+                VGroup({ width: "100%", height: "auto", align: "left top", gap: 3 });
+                    Label({ width: "100%", plainText: name, fontSize: 14, fontFamily: FONT.bold, textColor: BOARD.text });
+                    Label({ width: "100%", plainText: description, fontSize: 12, lineHeight: "17px", textColor: BOARD.soft });
+                endGroup();
+        }
+
+        function startFrame(width, height) {
+            startBox({ width, height, position: "relative", shrink: 0, color: THEME.ground, clipContent: 1,
+                css: { borderRadius: "8px", boxShadow: "0 0 0 1px " + THEME.line } });
+        }
+
+        function viewExample(name, description, view) {
+            const full = { ...VIEW, ...view };
+            startExample(name, description, full.width);
+                startFrame(full.width, full.height);
+                    drawView(0, full);
+                endBox();
+            endGroup();
+        }
+
+        function windowExample(name, description, view) {
+            const full = { ...VIEW, ...view };
+            startExample(name, description, full.width + SIDE);
+                startFrame(full.width + SIDE, full.height + STATUS);
+                    drawLeftMenu(full.height);
+                    drawView(SIDE, full);
+                    drawStatus(full.height, full.width + SIDE);
+                endBox();
+            endGroup();
+        }
+
+        function cardExample(name, description, draw, { width = CARD.width, height = CARD.height } = {}) {
+            startExample(name, description, width);
+                startFrame(width, height);
+                    draw();
+                endBox();
+            endGroup();
+        }
+
+        function startRow(gap = 32) {
+            HGroup({ hug: 1, align: "left top", gap, clipContent: 0 });
+        }
+
+        // *** THE PARTS OF THE BOARD
+        // One app of a shelf in a state, the others as they are
+        function withState(shelf, name, state, more = {}) {
+            return { ...shelf, ...more, apps: shelf.apps.map(item => item === name ? { name, state } : item) };
+        }
+        function withSlot(shelf, index) {
+            const apps = [...shelf.apps];
+            apps.splice(index, 0, { name: "", state: "slot" });
+            return { ...shelf, apps, isTarget: true };
+        }
+
+        function drawMainFrames() {
+            startRow();
+                windowExample("Uygulamalar", "Üstte senin rafların, altta bilgisayardaki her uygulama A'dan Z'ye. İkinci bir menü yok: bir şey açmak için önce bir yere geçilmez.",
+                    { bar: [HEAD + 4, 360] });
+                viewExample("Yazınca", "Sayfa sonuçlara kalır. İlk uygulama parlak rafta tek başına durur, Enter onu açar. Ötekilerin yanında durdukları raf yazar.",
+                    { query: "fi" });
+            endGroup();
+            startRow();
+                const dropShelves = [HAND, { ...RECENT, isOff: true }, WORK, withSlot(DESIGN, 1), GAMES, NEW_SHELF];
+                viewExample("Dizinden rafa sürükleme", "Bırakılacağı yer açılır, rafın çizgisi parlar. Son açılanlar kendiliğinden dolduğu için soluk: oraya bırakılmaz.",
+                    { shelves: dropShelves, states: { "Affinity Designer": "dragged" }, bar: [HEAD + 4, 360],
+                        over: () => drawCarried(392, 118, "Affinity Designer") });
+                viewExample("Aşağı kaydırınca", "Raflar küçülüp üstte kalır: hem açılır, hem dizinin sonundaki bir uygulama buradan rafa bırakılır.",
+                    { scroll: 268, bar: [HEAD + 206, 360], stripShelves: SHELVES.map(shelf => shelf === GAMES ? withSlot(GAMES, 3) : shelf),
+                        states: { "Unity Hub": "dragged" }, over: () => drawCarried(704, 86, "Unity Hub") });
+            endGroup();
+        }
+
+        function drawShelfStates() {
+            startRow();
+                cardExample("Normal", "Ad ve sayı çizginin altında.", () => drawShelf(20, 26, 260, WORK));
+                cardExample("Fare üstünde", "Simge kalkar, adı hemen altında yazar.", () => {
+                    drawShelf(20, 26, 260, withState(WORK, "Ozden DB", "hover"));
+                    drawPointer(152, 50);
+                });
+                cardExample("Basılı", "Simge biraz küçülür.", () => {
+                    drawShelf(20, 26, 260, withState(WORK, "Ozden DB", "pressed"));
+                    drawPointer(152, 50);
+                });
+                cardExample("Klavye odağı", "Oklar gezer, Enter açar.", () => drawShelf(20, 26, 260, withState(WORK, "Terminal", "focus")));
+                cardExample("Boş raf", "En az üç uygulamalık yer.", () => drawShelf(20, 26, 260, { name: "Müzik yapımı", apps: [], emptyText: "Bir uygulama sürükle" }));
+            endGroup();
+            startRow();
+                cardExample("Adın üstünde fare", "Üç nokta menüyü açar; sağ tık da.", () => {
+                    drawShelf(20, 26, 208, { ...DESIGN, isHovered: true });
+                    drawPointer(48, 88);
+                });
+                cardExample("Rafın menüsü", "Klavyede menü tuşu da açar.", () => {
+                    drawShelf(20, 26, 208, { ...DESIGN, isHovered: true });
+                    drawMenu(112, 118, 170, [["rename", "Yeniden adlandır", "hover"], ["trash", "Rafı sil", "danger"]]);
+                }, { height: 190 });
+                cardExample("Ad yazılırken", "Pencere açılmaz, yerinde yazılır.", () => drawShelf(20, 26, 208, { ...DESIGN, isNaming: true, typedName: "Çizim" }));
+                cardExample("Silerken", "Yerinde sorar. Uygulamalar bilgisayarda kalır.", () => drawShelf(20, 26, 208, { ...DESIGN, isAsking: true }));
+                cardExample("Uzun ad", "Raf adına göre değil, uygulamalarına göre uzar.", () =>
+                    drawShelf(20, 26, 156, { ...GAMES, name: "Çocuklarla oynadıklarımız" }));
+            endGroup();
+        }
+
+        function drawIndexStates() {
+            const rows = (states) => ["Fotoğraflar", "Freeform", "GarageBand"].forEach((name, i) => {
+                const top = 18 + i * INDEX.row + (i === 2 ? INDEX.letterGap : 0);
+                if (i !== 1) write(20, top + 4, INDEX.gutter, i ? "G" : "F", { fontSize: 12, fontFamily: FONT.bold });
+                drawIndexRow(20, top, 200, name, states[i]);
+            });
+            startRow();
+                cardExample("Normal", "Harf, ilk uygulamasının yanında.", () => rows([]), { width: 240, height: 120 });
+                cardExample("Fare üstünde", "Tıklayınca açılır.", () => {
+                    rows(["", "hover"]);
+                    drawPointer(130, 56);
+                }, { width: 240, height: 120 });
+                cardExample("Basılı", "Bir ton daha açık.", () => rows(["", "pressed"]), { width: 240, height: 120 });
+                cardExample("Klavye odağı", "Yandaki sütuna sağ ve sol ok geçer.", () => rows(["", "focus"]), { width: 240, height: 120 });
+                cardExample("Sağ tık", "Zaten durduğu raf seçilemez.", () => {
+                    rows(["menu"]);
+                    drawMenu(120, 38, 200, [["open", "Aç"], ["folder", "Finder'da göster"], "-", ["hand", "Elimin altına koy"], ["shelf", "Rafa koy", "hover", true]]);
+                    drawMenu(322, 138, 160, [["shelf", "İş"], ["shelf", "Tasarım", "disabled"], ["shelf", "Oyun"], "-", ["plus", "Yeni raf…"]]);
+                }, { width: 504, height: 300 });
+                cardExample("Raftaki uygulamaya sağ tık", "Aynı menü; sonunda raftan çıkarma.", () => {
+                    drawShelf(20, 26, 208, withState(DESIGN, "Krita", "hover"));
+                    drawMenu(196, 66, 200, [["open", "Aç"], ["folder", "Finder'da göster"], "-", ["hand", "Elimin altına koy"], ["shelf", "Rafa koy", "", true], "-",
+                        ["close", "Bu raftan çıkar"]]);
+                }, { width: 420, height: 300 });
+            endGroup();
+        }
+
+        function drawDragging() {
+            const size = { width: 380, height: 150 };
+            const moved = { ...WORK, isTarget: true, count: 5, apps: ["Visual Studio Code", { name: "", state: "slot" }, "Terminal", "Ozden DB", "Ozden FTP"] };
+            startRow();
+                cardExample("Raf içinde sıra", "Ötekiler yer açar.", () => {
+                    drawShelf(20, 34, 260, moved);
+                    drawCarried(88, 6, "Firefox");
+                }, size);
+                cardExample("Raftan çıkarma", "Raftan uzakta bırakınca çıkar; yakınında bırakınca yerinde kalır.", () => {
+                    drawShelf(20, 26, 260, { ...WORK, apps: WORK.apps.slice(0, 4) });
+                    drawCarried(200, 88, "Firefox", "Raftan çıkar");
+                }, size);
+                cardExample("Zaten rafta", "Çizgi parlamaz, bir şey değişmez.", () => {
+                    drawShelf(20, 34, 260, { ...WORK, note: "zaten bu rafta" });
+                    drawCarried(270, 54, "Terminal");
+                }, size);
+                cardExample("Yeni rafa bırakma", "Boş raf uygulamayla birlikte açılır.", () => {
+                    drawShelf(20, 34, 260, { ...NEW_SHELF, isTarget: true, apps: [{ name: "", state: "slot" }] });
+                    drawCarried(62, 12, "Spotify");
+                }, size);
+                cardExample("Bırakınca", "Adı hemen yazılır.", () =>
+                    drawShelf(20, 34, 260, { name: "", isNaming: true, typedName: "Müzik", apps: ["Spotify"] }), size);
+            endGroup();
+        }
+
+        function drawSpecialCases() {
+            const many = { name: "Oyun", count: 26, width: 902, apps: [...["Steam", "Satranç", "Godot", "Chess Tutor", "Unity Hub", "Discord", "Slack", "Zoom", "VLC", "Sketch",
+                "GIMP", "UTM", "Siri", "Telegram", "Postman", "Rectangle"], { name: "", state: "more", count: 10 }] };
+            const loading = shelf => ({ ...shelf, apps: shelf.apps.map(name => ({ name, state: "loading" })) });
+            startRow();
+                viewExample("İlk açılış", "Raf yokken ne yapılacağını raflar söyler.", { height: 400, bar: [HEAD + 4, 180], shelves: [
+                    { ...HAND, apps: [], width: 496, emptyText: "En çok açtığın uygulamaları buraya sürükle", note: " " },
+                    { ...RECENT, apps: [], emptyText: "Açtıkların burada birikir" }, NEW_SHELF] });
+                viewExample("Uygulamalar okunurken", "Raflar yerlerini hemen alır, simgeler gelince dolar. Yarım saniye sürer.",
+                    { height: 400, shelves: [HAND, RECENT, WORK, DESIGN, GAMES].map(loading).concat(NEW_SHELF), indexText: "Uygulamalar okunuyor…" });
+            endGroup();
+            startRow();
+                viewExample("Tek harf", "Çok sonuç yan yana sütunlara dizilir; yine ilki parlak rafta.", { height: 400, query: "s", bar: [HEAD + 4, 250] });
+                viewExample("Bulunamadı", "Raf boş kalır; Escape bütün uygulamalara döner.", { height: 400, query: "photoshop" });
+            endGroup();
+            startRow();
+                viewExample("Kalabalık raf", "Bir raf en çok bir sıradır. +10'a basınca o raf alt alta açılır.", { height: 400, shelves: [HAND, RECENT, many, WORK, DESIGN, NEW_SHELF] });
+                viewExample("Sol menü gizliyken", "Arama, pencere düğmelerinden sonra başlar.", { height: 400, hasWindowButtons: true, bar: [HEAD + 4, 180] });
+            endGroup();
+            startRow();
+                viewExample("En dar pencere (900 × 510)", "Raflar alt sıraya geçer, dizin üç sütuna iner.", { ...NARROW, bar: [HEAD + 4, 190] });
+                viewExample("Geniş pencere (1600 × 900)", "Yüz uygulamanın hepsi kaydırmadan görünür.", WIDE);
+            endGroup();
+        }
+
+        function start() {
+            page.color = BOARD.ground;
+            startBox(0, 0, "100%", "100%", { color: "transparent", scrollX: 1, scrollY: 1 });
+                VGroup({ width: "max-content", height: "auto", align: "left top", gap: 28, padding: 36, clipContent: 0 });
+                    Label({ plainText: "Ozden Files  ·  Uygulamalar taslağı  ·  minimalDark", fontSize: 21, fontFamily: FONT.bold, textColor: BOARD.text });
+                    drawMainFrames();
+                    sectionTitle("Raf");
+                    drawShelfStates();
+                    sectionTitle("Dizin");
+                    drawIndexStates();
+                    sectionTitle("Sürükleme");
+                    drawDragging();
+                    sectionTitle("Özel durumlar");
+                    drawSpecialCases();
+                endGroup();
+            endBox();
+        }
+    </script>
+</head>
+<body></body>
+</html>
