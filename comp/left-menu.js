@@ -38,6 +38,10 @@ UI COMPONENT TEMPLATE
   Sample: 02-comp-examples/left-menu-5-sections.htm
 - onItemContext(self, item, event): the right click of an item or of a title (open a ContextMenu).
   onEmptyContext(self, event): the right click of the empty part of the menu.
+- Keyboard: the menu is one stop of the Tab key (the selected item, else the first one). ArrowUp / ArrowDown, Home and
+  End go from item to item (titles are passed over), Enter and Space select as a click does. A closed hover menu opens
+  while the keyboard is in it. The ring: focusColor. A click of the mouse gives no focus to an item, the keys stay with
+  the page as before.
 - An item: { key, type: "button", text, descriptionText, iconFile, dontSelect, muted, reorderable } (descriptionText: a
   small second line, the row is taller; dontSelect: 1: a click opens it, the selection stays; muted: 1: drawn faint,
   Ex: a favorite whose folder is gone) or a title { key, type: "header", text, reorderable }. addItemToTop(item) /
@@ -71,6 +75,7 @@ const LeftMenuDefaults = {
     backgroundColor: "#141414",   // Menu background color
     hoverColor: "rgba(255, 255, 255, 0.05)", // Hover color for buttons
     selectedColor: "#583432",     // Selected button color
+    focusColor: "#65A293",        // The ring of the item the keyboard is on
     titleColor: "#8E342F",
     textColor: "rgba(255, 255, 255, 0.6)",           // Text color
     selectedTextColor: "rgba(255, 255, 255, 0.95)",
@@ -187,7 +192,12 @@ const LeftMenu = function(params = {}) {
             color: "transparent",
             clickable: 1,
             position: "relative",
+            role: "button",
+            tabIndex: -1, // (updateTabStop gives 0 to one of them)
         });
+        buttonBox.setFocusRing(box.focusColor);
+        // WHY: the two lines of the row would be read as one word
+        if (hasDescription && box.allowHtml != 1) buttonBox.aria = { label: item.text + ", " + item.descriptionText };
         buttonBox.setMotion("background-color 0.2s");
         buttonBox.cursor = "pointer";
         buttonBox.data = item;
@@ -268,6 +278,18 @@ const LeftMenu = function(params = {}) {
         if (item.muted) buttonBox.opacity = MUTED_OPACITY;
 
         bindItemEvents(buttonBox, item);
+
+        buttonBox.on("focus", function (self) {
+            // WHY: a page listens for its keys on the body or on its own list; a click on the menu must not take them
+            if (!self.elem.matches(":focus-visible")) {
+                self.elem.blur();
+                return;
+            }
+            updateTabStop();
+            if (useTapMode || isExpanded) return;
+            expandMenu();
+            isOpenedByKeys = 1;
+        });
 
         // Click handler
         buttonBox.on("click", function(self, event) {
@@ -376,6 +398,51 @@ const LeftMenu = function(params = {}) {
 
     };
 
+    // KEYBOARD:
+    let isOpenedByKeys = 0;       // 1: the keyboard opened the closed hover menu, it closes when the focus leaves
+
+    // The items in the order they are seen: the scrolling ones, then the ones at the bottom
+    const listButtons = function () {
+        const rows = [...box.topBox.elem.children, ...box.bottomBox.elem.children];
+        return rows.map(function (elem) {
+            return itemElements.find(function (element) { return element.elem === elem; });
+        }).filter(function (element) { return element && element.data.type === "button"; });
+    };
+
+    // One item in the Tab order: the one with the focus, else the selected one, else the first one
+    const updateTabStop = function () {
+        if (!box.bottomBox) return; // (the first items, before the menu is ready)
+        const buttons = listButtons();
+        const stop = buttons.find(function (element) { return element.elem === document.activeElement; }) ||
+            buttons.find(function (element) { return element.data.key === selectedItemKey; }) || buttons[0];
+        buttons.forEach(function (element) { element.tabIndex = (element === stop) ? 0 : -1; });
+    };
+
+    const onMenuKey = function (self, event) {
+        if (event.ctrlKey || event.metaKey || event.altKey) return;
+        const buttons = listButtons();
+        const index = buttons.findIndex(function (element) { return element.elem === event.target; });
+        if (index < 0) return;
+        const targets = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: buttons.length - 1 };
+        const isPress = (event.key === "Enter" || event.key === " ");
+        if (!isPress && targets[event.key] === undefined) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (isPress) {
+            if (!event.repeat) buttons[index].elem.click();
+            return;
+        }
+        const next = buttons[targets[event.key]];
+        if (next) next.elem.focus();
+    };
+
+    const onFocusLeave = function (self, event) {
+        if (!isOpenedByKeys || box.elem.contains(event.relatedTarget)) return;
+        isOpenedByKeys = 0;
+        // WHY :hover: a mouse that is over the menu keeps it open, as its hover does
+        if (!box.elem.matches(":hover")) collapseMenu();
+    };
+
     box.clearSelection = function() {
 
         // The item selected before is not selected any more
@@ -384,9 +451,11 @@ const LeftMenu = function(params = {}) {
             if (prev && prev.data.type === "button") {
                 paintButtonItem(prev, "normal");
                 prev.cursor = "pointer";
+                prev.aria = { current: null };
             }
 
             selectedItemKey = null;
+            updateTabStop();
         }
 
     }
@@ -402,8 +471,10 @@ const LeftMenu = function(params = {}) {
         if (current && current.data.type === "button") {
             paintButtonItem(current, "selected");
             current.cursor = "default";
+            current.aria = { current: "true" };
 
             selectedItemKey = itemKey;
+            updateTabStop();
         }
 
     };
@@ -678,7 +749,7 @@ const LeftMenu = function(params = {}) {
     };
 
     // Add item to top of menu
-    box.addItemToTop = function(item) {
+    const addTopItem = function (item) {
 
         itemList.push(item);
         const element = item.type === "button" ? createButtonItem(item) : createHeaderItem(item);
@@ -687,6 +758,11 @@ const LeftMenu = function(params = {}) {
         // Add to UI at top using topBox
         box.topBox.add(element);
 
+        return element;
+    };
+    box.addItemToTop = function(item) {
+        const element = addTopItem(item);
+        updateTabStop();
         return element;
     };
 
@@ -700,6 +776,7 @@ const LeftMenu = function(params = {}) {
         // Added at the bottom of the menu
         box.bottomBox.add(element);
         resizeScrollableBox(); // (at once: the room of the scrolling items is right in the first frame)
+        updateTabStop();
 
         return element;
 
@@ -716,6 +793,7 @@ const LeftMenu = function(params = {}) {
             element.remove();
             itemList.splice(index, 1);
             itemElements.splice(index, 1);
+            updateTabStop();
         }
 
     };
@@ -725,6 +803,10 @@ const LeftMenu = function(params = {}) {
         const selectedKey = selectedItemKey;
         const scrollTop = box.scrollableBox.elem.scrollTop;
         const topItems = itemElements.filter(function (element) { return box.topBox.elem.contains(element.elem); });
+        const focused = topItems.find(function (element) { return element.elem === document.activeElement; });
+        const focusedKey = focused ? focused.data.key : null;
+        const wasOpenedByKeys = isOpenedByKeys;
+        isOpenedByKeys = 0; // WHY: the focus leaves a removed row; the menu must not close and open again for it
         // WHY by the row, not by its key: a bottom item may have the same key
         if (topItems.some(function (element) { return element.data.key === selectedKey; })) box.clearSelection();
         topItems.forEach(function (element) {
@@ -734,10 +816,19 @@ const LeftMenu = function(params = {}) {
             itemElements.splice(index, 1);
         });
         box.items = items;
-        items.forEach(function (item) { box.addItemToTop(item); });
+        const newElements = items.map(addTopItem);
         const isStillThere = items.some(function (item) { return item.key === selectedKey; });
         if (selectedKey !== null && isStillThere) selectItem(selectedKey);
+        updateTabStop();
         box.scrollableBox.elem.scrollTop = scrollTop;
+        // The keyboard stays on its item (the page often sets the items again after a press on one)
+        const nextFocused = focused && newElements.find(function (element) { return element.data.key === focusedKey; });
+        if (nextFocused && nextFocused.data.type === "button") {
+            isOpenedByKeys = wasOpenedByKeys;
+            nextFocused.elem.focus({ preventScroll: true });
+        } else if (wasOpenedByKeys) {
+            collapseMenu();
+        }
     };
     // USAGE: menu.setItems([{ key: "music", type: "button", text: "Music", iconFile: "music.svg" }])
 
@@ -807,9 +898,7 @@ const LeftMenu = function(params = {}) {
             that.position = "relative";
 
             // Add initial items
-            box.items.forEach(item => {
-                box.addItemToTop(item);
-            });
+            box.items.forEach(addTopItem);
 
             endGroup();
 
@@ -865,6 +954,7 @@ const LeftMenu = function(params = {}) {
         that.color = "transparent";
         box.bottomBox.onResize(queueResize);
         page.onResize(queueResize);
+        updateTabStop();
         resizeScrollableBox(); // (at once: the first view has its height, no frame without it)
 
     endGroup();
@@ -904,6 +994,9 @@ const LeftMenu = function(params = {}) {
         collapseMenu();
     });
 
+    box.on("keydown", onMenuKey);
+    box.on("focusout", onFocusLeave);
+
     if (box.onEmptyContext) {
         box.on("contextmenu", function (self, event) {
             if (event.defaultPrevented) return; // (the right click of an item)
@@ -942,6 +1035,7 @@ LeftMenu.styles = {
         backgroundColor: "#F7F7F5",
         hoverColor: Black(0.05),
         selectedColor: "#D1ECEE", // (#5BBAC1, 28 % on white)
+        focusColor: "#3D7A6B",
         titleColor: "#3D8F96", // (a darker #5BBAC1: it reads on the light menu)
         textColor: Black(0.6),
         selectedTextColor: Black(0.88),
@@ -964,6 +1058,7 @@ LeftMenu.createMinimalStyle = function (c) {
         backgroundColor: c.ground,
         hoverColor: c.hover,
         selectedColor: c.hover,
+        focusColor: c.ink,
         titleColor: c.soft,
         textColor: c.text,
         selectedTextColor: c.ink,

@@ -107,6 +107,54 @@ test("LeftMenu: the light package colors the menu, its line, its shadow while op
     dark.remove();
 });
 
+// 2026-12-22 (Ozden Files, the keyboard check): no item of the menu could be reached or pressed with the keyboard
+test("LeftMenu: one stop of the Tab key; the arrows, Home and End go over the items, Enter and Space press; new items keep the focus", async function () {
+    const pressed = [];
+    const items = ["a", "b", "c"].map(function (key) { return { key: key, type: "button", text: key.toUpperCase(), iconFile: "" }; });
+    items.splice(1, 0, { key: "title", type: "header", text: "Title" });
+    const menu = LeftMenu({ pinned: 1, items: items, onItemClick: function (self, item) { pressed.push(item.key); } });
+    menu.addItemToBottom({ key: "s", type: "button", text: "Settings", iconFile: "", dontSelect: 1 });
+    const buttons = function () { return [...menu.elem.querySelectorAll('[role="button"]')]; };
+    const stops = function () { return buttons().filter(function (elem) { return elem.tabIndex === 0; }).map(function (elem) { return elem.textContent; }).join(); };
+    const press = function (key) {
+        document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: key, bubbles: true, cancelable: true }));
+        return document.activeElement.textContent;
+    };
+    const firstStop = stops();
+    menu.setSelectedItem("b");
+    const selectedStop = stops() + (buttons()[1].getAttribute("aria-current") || "");
+    buttons()[0].focus({ focusVisible: true });
+    const way = [press("ArrowDown"), press("ArrowDown"), press("ArrowDown"), press("ArrowDown"), press("Home"), press("ArrowUp"), press("End")].join();
+    press("Enter");
+    press("Home");
+    press(" ");
+    const isKept = menu.getSelectedItem().key === "a" && stops() === "A";
+    press("ArrowDown");
+    menu.setItems(items.slice().reverse());
+    const afterItems = document.activeElement.textContent + stops();
+    const result = [firstStop, selectedStop, way, pressed.join(), isKept, afterItems].join(" | ");
+    menu.remove();
+    check("LeftMenu: one stop of the Tab key; the arrows, Home and End go over the items, Enter and Space press; new items keep the focus",
+        result === "A | Btrue | B,C,Settings,Settings,A,A,Settings | s,a | true | BB", result);
+});
+
+test("LeftMenu: a closed hover menu opens while the keyboard is in it; a click of the mouse gives no focus to an item", async function () {
+    const menu = LeftMenu({ openOnClick: 0, items: [{ key: "a", type: "button", text: "A", iconFile: "" }] });
+    const field = Input({ left: 300, top: 0 });
+    const item = menu.elem.querySelector('[role="button"]');
+    item.focus({ focusVisible: true });
+    const opened = menu.state;
+    field.inputElement.focus();
+    const closed = menu.state;
+    item.focus({ focusVisible: false }); // (as the press of a mouse does)
+    const isGiven = document.activeElement === item;
+    const result = [opened, closed, isGiven, menu.state].join(" | ");
+    menu.remove();
+    field.remove();
+    check("LeftMenu: a closed hover menu opens while the keyboard is in it; a click of the mouse gives no focus to an item",
+        result === "expanded | collapsed | false | collapsed", result);
+});
+
 // *** BOTTOM BAR (comp/bottom-bar.js) and BADGE (comp/badge.js)
 
 const BOTTOM_BAR_ITEMS = [
