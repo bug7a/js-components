@@ -13,6 +13,8 @@ textbox, searchbox, combobox and spinbutton): there a click shows where the typi
     node test/focus-rings.js                          every sample
     node test/focus-rings.js tabs.htm tree-view.htm   these pages (of 02-comp-examples, or a path from the root)
     node test/focus-rings.js --keyboard [pages]       the real Tab key goes through the pages (see below)
+    --run "js"     a state after the load (a dialog, a panel of an app); more than one: each a page load of its own
+    --init "js"    runs before the scripts of the page (a login, helpers for --run)
 
 First it checks itself on a page of its own: a box that draws a ring at every focus and a box with the ring of
 basic.js (setFocusRing). When it does not find the first one, or finds the second one, it stops (exit code 2).
@@ -199,18 +201,20 @@ const clickAndRead = async function (page, id) {
 };
 
 // Every object of a page that takes the focus, clicked; the page is opened again now and then
-const checkPage = async function (browser, port, pagePath) {
+const checkPage = async function (browser, port, pagePath, state = {}) {
     const page = await browser.newPage();
     await chrome.guardPage(page);
+    if (state.init) await page.evaluateOnNewDocument(state.init);
     page.on("dialog", function (dialog) { dialog.dismiss().catch(function () {}); });
     await page.setViewport({ width: 1280, height: 900 });
     const url = "http://127.0.0.1:" + port + "/" + pagePath;
     const open = async function () {
         await page.goto(url, { waitUntil: "networkidle0", timeout: LOAD_TIMEOUT }).catch(function () {});
         await sleep(LOAD_WAIT);
+        await keyboardRings.runState(page, state);
         return page.evaluate(markObjects, FOCUS_TAKERS, TEXT_FIELDS, PER_KIND, MAX_OBJECTS).catch(function () { return []; });
     };
-    const result = { pagePath: pagePath, clicked: 0, focused: 0, found: [] };
+    const result = { pagePath: pagePath, run: state.run, clicked: 0, focused: 0, found: [] };
     const ids = await open();
     for (let index = 0; index < ids.length; index++) {
         if (index > 0 && index % RELOAD_EVERY === 0) await open();
@@ -242,7 +246,7 @@ const getStatus = function (result) {
 };
 
 const printResult = function (result) {
-    console.log(result.pagePath + "  " + getStatus(result) + " (" + result.clicked + " clicked, " + result.focused + " focused)");
+    console.log(result.pagePath + keyboardRings.describeRun(result) + "  " + getStatus(result) + " (" + result.clicked + " clicked, " + result.focused + " focused)");
     result.found.forEach(function (mark) {
         console.log("    " + mark.kind + "  " + mark.role + " \"" + mark.name + "\": " + mark.text.slice(0, 150));
     });
@@ -264,11 +268,12 @@ const runSelfCheck = async function (browser, port) {
 
 // Its own pages for each tab: the 1st, 4th... page to the first tab, the 2nd, 5th... to the second one
 // check: what is done with a page (the clicks of this file, or the Tab key of _keyboard-rings.js)
+// pages: { pagePath, state: { init, run } }
 const checkPagesInTabs = async function (browser, port, pages, check) {
     const results = new Array(pages.length);
     const runTab = async function (tabIndex) {
         for (let index = tabIndex; index < pages.length; index += TABS) {
-            results[index] = await check.checkPage(browser, port, pages[index]);
+            results[index] = await check.checkPage(browser, port, pages[index].pagePath, pages[index].state);
             check.printResult(results[index]);
         }
     };
@@ -300,8 +305,18 @@ const main = async function () {
         return 0;
     }
     const check = args.includes("--keyboard") ? KEYBOARD_CHECK : CLICK_CHECK;
-    const pageArgs = args.filter(function (arg) { return arg !== "--keyboard"; });
-    const pages = (pageArgs.length > 0) ? pageArgs.map(toPagePath) : listSamples();
+    const pageArgs = [];
+    const runs = [];
+    let init = "";
+    for (let i = 0; i < args.length; i++) {
+        if (args[i] === "--run") runs.push(args[++i] || "");
+        else if (args[i] === "--init") init = args[++i] || "";
+        else if (args[i] !== "--keyboard") pageArgs.push(args[i]);
+    }
+    const pagePaths = (pageArgs.length > 0) ? pageArgs.map(toPagePath) : listSamples();
+    const pages = pagePaths.flatMap(function (pagePath) {
+        return (runs.length > 0 ? runs : [""]).map(function (run) { return { pagePath: pagePath, state: { init: init, run: run } }; });
+    });
 
     const server = await chrome.startServer({ pages: {
         [SELF_CHECK_PATH]: SELF_CHECK_PAGE,

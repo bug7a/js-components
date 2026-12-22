@@ -273,10 +273,28 @@ const toKind = function (focused) {
     return [focused.makers.join(">"), focused.styleName, focused.role, focused.state].join("|");
 };
 
-const openPage = async function (browser, port, pagePath) {
+// Runs in the page: run may hold await
+const runCode = function (code) {
+    const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+    return new AsyncFunction(code)();
+};
+
+// The state of a page to look at: { init, run } of the options of focus-rings.js. WHY a wrong run ends the tool: the
+// page it would measure is not the one asked for.
+const runState = async function (page, state) {
+    if (!state.run) return;
+    await page.evaluate(runCode, state.run).catch(function (error) { throw new Error("RUN ERROR " + error.message.split("\n")[0]); });
+    await sleep(LOAD_WAIT);
+};
+const describeRun = function (result) {
+    return result.run ? "  [" + result.run.replace(/\s+/g, " ").slice(0, 60) + "]" : "";
+};
+
+const openPage = async function (browser, port, pagePath, state) {
     const page = await browser.newPage();
     await chrome.guardPage(page);
     await page.evaluateOnNewDocument(prepareDocument);
+    if (state.init) await page.evaluateOnNewDocument(state.init);
     // WHY: more than one tab is open and only one of them is in front: each behaves as if it had the focus
     const session = await page.createCDPSession();
     await session.send("Emulation.setFocusEmulationEnabled", { enabled: true });
@@ -284,14 +302,15 @@ const openPage = async function (browser, port, pagePath) {
     await page.setViewport({ width: 1280, height: 900 });
     await page.goto("http://127.0.0.1:" + port + "/" + pagePath, { waitUntil: "networkidle0", timeout: LOAD_TIMEOUT }).catch(function () {});
     await sleep(LOAD_WAIT);
+    await runState(page, state);
     return page;
 };
 
 // Every kind of object of a page that Tab reaches: { pagePath, tabs, found: [{ status, contrast, makers... }] }
-const checkPage = async function (browser, port, pagePath) {
-    const result = { pagePath: pagePath, tabs: 0, found: [], error: "" };
+const checkPage = async function (browser, port, pagePath, state = {}) {
+    const result = { pagePath: pagePath, run: state.run, tabs: 0, found: [], error: "" };
     const toolPage = await browser.newPage();
-    const page = await openPage(browser, port, pagePath);
+    const page = await openPage(browser, port, pagePath, state);
     const measuredKinds = new Set();
     let emptyTabs = 0;
     try {
@@ -346,7 +365,7 @@ const countStatuses = function (marks) {
 };
 
 const printResult = function (result) {
-    console.log(result.pagePath + "  " + countStatuses(result.found) + " (" + result.tabs + " tabs)" + (result.error ? "  ERROR: " + result.error : ""));
+    console.log(result.pagePath + describeRun(result) + "  " + countStatuses(result.found) + " (" + result.tabs + " tabs)" + (result.error ? "  ERROR: " + result.error : ""));
     sortByStatus(result.found).forEach(function (mark) {
         if (mark.status === "SHOWN") return;
         console.log("    " + mark.status.padEnd(5) + " " + describeMaker(mark) + "  " + mark.role + " \"" + mark.name.replace(/\s+/g, " ") + "\": " + describeMark(mark));
@@ -399,4 +418,4 @@ const runSelfCheck = async function (browser, port) {
     return false;
 };
 
-module.exports = { SELF_CHECK_PATH, SELF_CHECK_PAGE, runSelfCheck, checkPage, printResult, printTotals, isAllShown };
+module.exports = { SELF_CHECK_PATH, SELF_CHECK_PAGE, runSelfCheck, checkPage, printResult, printTotals, isAllShown, runState, describeRun };
