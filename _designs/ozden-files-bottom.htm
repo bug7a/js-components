@@ -645,9 +645,9 @@
                 rightPiece("Yapıştır, fare üstünde", "Neyin yapıştırılacağı üstünde.",
                     () => textButton("paste", "Yapıştır", { count: "3", state: "hover", hintText: "garden.wav, lavender.png, 1 öğe daha" }));
                 pieceExample("Disk, fare üstünde", "Diskin bütünü.", () => {
-                    startBox(0, PIECE.above, PIECE.width, BAR, { color: "transparent", clipContent: 0 });
+                    HGroup({ left: 0, top: PIECE.above, width: PIECE.width, height: BAR, align: "left center", clipContent: 0 });
                         drawDisk(DISK, true);
-                    endBox();
+                    endGroup();
                 });
             endGroup();
         }
