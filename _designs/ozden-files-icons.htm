@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <title>Ozden Files · Dosya ve klasör simgeleri taslağı</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="../basic/basic.css">
+    <script src="../basic/basic.js"></script>
+    <script>
+        /* Bismillah */
+        /*
+        DRAFT DESIGN of the file and folder icons of Ozden Files, in minimalDark and minimal.
+        The shape says the family, the color says what it is for, the mark says which one. A folder is the only full
+        color, and its color belongs to the person. One drawing per icon on a grid of 32 (its edges stand on whole
+        pixels at 16 px); from 28 px on some of them show more.
+        Still frames for basic.js Designer, with no components.
+        http://127.0.0.1:5505/_basic-designer/index.htm?page=_designs/ozden-files-icons.htm
+
+        Started Date: December 2026
+        Webpage: https://bug7a.github.io/
+        Licensed under the Apache License, Version 2.0
+        SPDX-License-Identifier: Apache-2.0
+        */
+
+        "use strict";
+
+        // *** THE THEMES. tones: [body, mark] of a family; folders: the color of a folder, "" is the one with no color
+        const THEMES = {
+            minimalDark: {
+                ground: "#1A1A19", side: "#232423", ink: "#EDEDEB", onInk: "#1A1A19", text: White(.88), soft: White(.6),
+                faint: White(.42), line: White(.18), grid: White(.08), hover: White(.05), selected: White(.1),
+                star: "#EFBA62", danger: "#E8796D", missing: "#8B8D88",
+                tones: {
+                    gray: ["#696C66", "#F1F2EE"], blue: ["#426FA8", "#D3E5FF"], violet: ["#6F5DB3", "#E4DAFF"],
+                    teal: ["#2C7C7D", "#BDF3EE"], green: ["#397D52", "#C3F4D1"], red: ["#AE4A40", "#FFE0DB"],
+                    orange: ["#AA622A", "#FFE5C8"], pink: ["#A04C80", "#FFD9EE"], brown: ["#80664B", "#F6E3CB"],
+                },
+                folders: { "": "#EFBA62", blue: "#7DB2F2", green: "#73D3A2", amber: "#F2935C", purple: "#BD98EC", danger: "#F08B80" },
+            },
+            minimal: {
+                ground: "#FFFFFF", side: "#F6F7F8", ink: "#1F1F1F", onInk: "#FFFFFF", text: Black(.85), soft: Black(.58),
+                faint: Black(.42), line: Black(.2), grid: Black(.08), hover: Black(.04), selected: Black(.08),
+                star: "#C48726", danger: "#C24A36", missing: "#8F928C",
+                tones: {
+                    gray: ["#CBCFC8", "#4A4E48"], blue: ["#A5C6F3", "#1B4A8C"], violet: ["#C8B9F4", "#4A2F96"],
+                    teal: ["#90D5D1", "#0A5455"], green: ["#A0D9B1", "#125734"], red: ["#F2A89E", "#8A241A"],
+                    orange: ["#F7C08A", "#7C3E05"], pink: ["#F0ACD2", "#80205B"], brown: ["#D8BC9B", "#5E3C1A"],
+                },
+                folders: { "": "#EBB04A", blue: "#6FA4E6", green: "#5DBB8B", amber: "#EC8347", purple: "#AB83E0", danger: "#E5776A" },
+            },
+        };
+        const FOLDER_BACK = .28;    // how much darker the back of a folder is than its front
+        const FOLDER_MARK = .68;    // and the mark on its front
+        const FOLD_SHARE = .38;     // the third tone of a file, between its body and its mark
+        const DETAIL_FROM = 28;     // px: from this size on an icon shows its `large` drawing
+
+        const BOARD = { ground: "#0F0F0E", text: White(.88), soft: White(.58), line: White(.14) };
+        const FONT = { normal: "opensans", bold: "opensans-bold" };
+        const PANEL = { width: 752, padding: 20 };
+        const CELL = { width: 101, height: 104 };
+
+        // *** THE PENS. BODY, FOLD, MARK are places for the colors of the tone, INK and ONINK for the ones of a badge
+        const body = d => '<path fill="BODY" d="' + d + '"/>';
+        const fold = d => '<path fill="FOLD" d="' + d + '"/>';
+        const mark = d => '<path fill="MARK" d="' + d + '"/>';
+        // A filled mark whose corners are round
+        const softMark = d => '<path fill="MARK" stroke="MARK" stroke-width="1.6" stroke-linejoin="round" d="' + d + '"/>';
+        const line = (d, width = 3) => '<path fill="none" stroke="MARK" stroke-linecap="round" stroke-linejoin="round" stroke-width="' + width + '" d="' + d + '"/>';
+        const foldLine = (d, width = 2) => line(d, width).replace("MARK", "FOLD");
+        // A line from edge to edge of a body: its ends are flat, round ones would come out of the body
+        const innerLine = (d, width = 2) => '<path fill="none" stroke="FOLD" stroke-width="' + width + '" d="' + d + '"/>';
+        const dot = (x, y, r) => '<circle fill="MARK" cx="' + x + '" cy="' + y + '" r="' + r + '"/>';
+        const round = (x, y, width, height, r) => "M" + (x + r) + " " + y + "h" + (width - 2 * r) + "a" + r + " " + r + " 0 0 1 " + r + " " + r +
+            "v" + (height - 2 * r) + "a" + r + " " + r + " 0 0 1 -" + r + " " + r + "h-" + (width - 2 * r) + "a" + r + " " + r + " 0 0 1 -" + r + " -" + r +
+            "v-" + (height - 2 * r) + "a" + r + " " + r + " 0 0 1 " + r + " -" + r + "z";
+        const circle = (x, y, r) => "M" + (x - r) + " " + y + "a" + r + " " + r + " 0 1 0 " + 2 * r + " 0a" + r + " " + r + " 0 1 0 -" + 2 * r + " 0z";
+        // A shape with holes: the holes are really empty, the row under them is seen
+        const pierced = d => '<path fill="BODY" fill-rule="evenodd" d="' + d + '"/>';
+
+        // *** THE SHAPES OF THE FAMILIES
+        const SHEET = body("M10 2h8.3a3 3 0 0 1 2.1.9l4.7 4.7a3 3 0 0 1 .9 2.1V26a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4z");
+        const CORNER = fold("M18.3 2v5.4a2.3 2.3 0 0 0 2.3 2.3H26a3 3 0 0 0-.9-2.1l-4.7-4.7a3 3 0 0 0-2.1-.9z");
+        const FOLDED_SHEET = SHEET + CORNER;
+        const FRAME = body(round(2, 4, 28, 24, 5));         // what is looked at
+        const WINDOW = body(round(2, 4, 28, 24, 4)) + mark("M6 4h20a4 4 0 0 1 4 4v2H2V8a4 4 0 0 1 4-4z");
+        const DISC = body(circle(16, 16, 14));              // what is played
+        const FOLDER_BACK_SHAPE = fold("M2 8a4 4 0 0 1 4-4h6.2a4 4 0 0 1 2.8 1.2L17.8 8H26a4 4 0 0 1 4 4v10H2z");
+        const FOLDER = FOLDER_BACK_SHAPE + body(round(2, 10, 28, 18, 4));
+        const OPEN_FOLDER = fold("M2 8a4 4 0 0 1 4-4h6.2a4 4 0 0 1 2.8 1.2L17.8 8H24a4 4 0 0 1 4 4v8L4 27a4 4 0 0 1-2-3z") +
+            body("M8.3 14h20.4a2.6 2.6 0 0 1 2.5 3.3l-2.3 8A3.7 3.7 0 0 1 25.3 28H4.6a2.6 2.6 0 0 1-2.5-3.3l2.5-8A3.8 3.8 0 0 1 8.3 14z");
+        const DRIVE = body(round(2, 8, 28, 16, 4));
+
+        // *** THE MARKS THAT MORE THAN ONE ICON HAS: a folder and the files that go into it carry the same one
+        const LINES = mark("M10 13h12v2H10zM10 17h12v2H10zM10 21h7v2h-7z");
+        const HILLS = softMark("M8.8 25l4.4-6 3.3 4 2.4-2.8L23.2 25z") + dot(20.4, 15.4, 2.1);
+        const NOTE = dot(13.2, 23, 3.2) + line("M15.4 23V13.4c.7 2.7 4.3 2.4 5 5.6", 2.4);
+        const PLAY = softMark("M13 13.8v10.4l8.4-5.2z");
+        const ARROW_DOWN = line("M16 13v11M11.2 19.4 16 24.2l4.8-4.8", 3);
+        const CHEVRONS = line("m13.2 14-4.6 5 4.6 5M18.8 14l4.6 5-4.6 5", 2.8);
+        const GEAR = '<circle fill="none" stroke="MARK" stroke-width="2.6" cx="16" cy="19" r="3.5"/>' +
+            '<circle fill="none" stroke="MARK" stroke-width="2.4" stroke-dasharray="2.4 2.04" cx="16" cy="19" r="5.65"/>';
+        const PADLOCK = mark(round(11, 18, 10, 8, 1.8)) + line("M13 18v-2.4a3 3 0 0 1 6 0V18", 2.2);
+
+        // *** THE ICONS. name, about (the types or the place), tone, isNew (the app has no drawing for it today: it shows
+        // *** a plain folder, a plain page or the mark of a binary file), small and, when it shows more at a larger size, large
+        const ICONS = {
+            // FOLDERS
+            folder: { name: "Klasör", about: "her klasör", tone: "folder", small: FOLDER },
+            openFolder: { name: "Açık klasör", about: "bırakırken, açıkken", tone: "folder", isNew: 1, small: OPEN_FOLDER },
+            home: { name: "Ev", about: "~", tone: "folder", small: FOLDER + softMark("M16 13.4l6 4.9h-1.6V25h-2.9v-3.6h-3V25h-2.9v-6.7H10z") },
+            desktop: { name: "Masaüstü", about: "Desktop", tone: "folder", small: FOLDER + mark(round(9, 13, 14, 9, 1.6) + "M12 24h8v2h-8z") },
+            documents: { name: "Belgeler", about: "Documents", tone: "folder", isNew: 1, small: FOLDER + mark("M10 14h12v2H10zM10 18h12v2H10zM10 22h7v2h-7z") },
+            downloads: { name: "İndirilenler", about: "Downloads", tone: "folder", small: FOLDER + ARROW_DOWN },
+            pictures: { name: "Resimler", about: "Pictures", tone: "folder", isNew: 1, small: FOLDER + HILLS },
+            music: { name: "Müzik", about: "Music", tone: "folder", isNew: 1, small: FOLDER + NOTE },
+            videos: { name: "Videolar", about: "Movies, Videos", tone: "folder", isNew: 1, small: FOLDER + PLAY },
+            applications: { name: "Uygulamalar", about: "Applications", tone: "folder", isNew: 1,
+                small: FOLDER + mark(round(10, 13, 5, 5, 1.4) + round(17, 13, 5, 5, 1.4) + round(10, 20, 5, 5, 1.4) + round(17, 20, 5, 5, 1.4)) },
+            developer: { name: "Geliştirme", about: "~/Developer", tone: "folder", isNew: 1, small: FOLDER + CHEVRONS },
+            cloud: { name: "Bulut", about: "iCloud, OneDrive…", tone: "folder", isNew: 1,
+                small: FOLDER + mark("M12.2 25a4.2 4.2 0 0 1-.8-8.3 5.3 5.3 0 0 1 10-.6A4.5 4.5 0 0 1 20.6 25z") },
+            shared: { name: "Ortak", about: "Public, paylaşılan", tone: "folder", isNew: 1,
+                small: FOLDER + dot(12, 15.8, 2.6) + dot(20.4, 15.8, 2.6) +
+                    mark("M7 25c0-3.6 1.9-5.4 5-5.4s5 1.8 5 5.4zM18.6 25c0-2-.4-3.6-1.3-4.8a5 5 0 0 1 3.1-.6c3 0 4.6 1.8 4.6 5.4z") },
+            system: { name: "Sistem", about: "Library, Windows", tone: "folder", isNew: 1, small: FOLDER + GEAR },
+            locked: { name: "Kilitli", about: "izin yok", tone: "folder", isNew: 1, small: FOLDER + PADLOCK },
+            newFolder: { name: "Yeni klasör", about: "menüde", tone: "folder", small: FOLDER + line("M16 14v10M11 19h10", 3) },
+            missingFolder: { name: "Kayıp klasör", about: "favori yerinde yok", tone: "missing", isNew: 1,
+                small: '<path fill="none" stroke="BODY" stroke-width="2" stroke-linejoin="round" stroke-dasharray="4 2.6" d="M3 9a4 4 0 0 1 4-4h5.2a4 4 0 0 1 2.8 1.2L17.8 9H25a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/>' },
+
+            // PLACES
+            drive: { name: "Disk", about: "bu bilgisayarın diski", tone: "gray", small: DRIVE + fold("M2 18h28v2a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4z") + dot(25, 21, 1.6),
+                large: DRIVE + fold("M2 18h28v2a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4z") + dot(25.4, 21, 1.4) + line("M7 21h8", 1.6) },
+            externalDrive: { name: "Harici disk", about: "kablolu disk", tone: "gray", isNew: 1,
+                small: line("M16 23v7", 2.6) + body(round(5, 2, 22, 22, 4)) + fold("M5 16h22v4a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z") + dot(22, 20, 1.7) },
+            usb: { name: "USB bellek", about: "çıkarılabilir", tone: "gray", small: mark("M11 4a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v8H11z") + body(round(8, 11, 16, 19, 4)) + foldLine("M16 17v7", 2.4),
+                large: '<path fill="MARK" fill-rule="evenodd" d="M11 4a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v8H11zM13 5h2v3h-2zM17 5h2v3h-2z"/>' + body(round(8, 11, 16, 19, 4)) + foldLine("M16 17v7", 2.4) },
+            networkDrive: { name: "Ağ diski", about: "paylaşılan disk", tone: "gray", isNew: 1,
+                small: line("M16 18v8M4 27h24", 2.2) + body(round(2, 4, 28, 14, 4)) + fold("M2 12h28v2a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4z") + dot(25, 15, 1.6) + dot(16, 27, 3.4) },
+            recents: { name: "Son değişenler", about: "sol menüde", tone: "blue", small: DISC + line("M16 8.5V16l5 3.4", 3) },
+            trash: { name: "Çöp Kutusu", about: "boş", tone: "gray",
+                small: body("M6 11h20l-1.5 15.4A4 4 0 0 1 20.5 30h-9a4 4 0 0 1-4-3.6z") + mark(round(4, 6, 24, 3, 1.5) + "M12 6V4.5a2.5 2.5 0 0 1 2.5-2.5h3A2.5 2.5 0 0 1 20 4.5V6h-2.2V4.2h-3.6V6z") + foldLine("M13 16l.5 9M19 16l-.5 9", 2) },
+            fullTrash: { name: "Çöp Kutusu", about: "dolu", tone: "gray", isNew: 1,
+                small: mark("M8 10 6.7 5.6a1.6 1.6 0 0 1 1.2-2L14 2.2a1.6 1.6 0 0 1 1.9 1.2L17.4 10z") + fold("M16 10l2.2-5.3a1.6 1.6 0 0 1 2-.9l4.7 1.7a1.6 1.6 0 0 1 .9 2L24.8 10z") +
+                    body("M6 11h20l-1.5 15.4a4 4 0 0 1-4 3.6h-9a4 4 0 0 1-4-3.6z") + foldLine("M13 16l.5 9M19 16l-.5 9", 2) },
+
+            // WRITTEN
+            text: { name: "Düz metin", about: "txt", tone: "gray", small: SHEET + LINES,
+                large: FOLDED_SHEET + mark("M10 13h12v1.6H10zM10 17h12v1.6H10zM10 21h12v1.6H10zM10 25h7v1.6h-7z") },
+            markdown: { name: "Markdown", about: "md, markdown", tone: "blue", small: SHEET + line("M14.2 13.6l-1.6 11M19.8 13.6l-1.6 11M10.2 17h12M9.8 21.4h12", 2.2),
+                large: FOLDED_SHEET + line("M13.4 12.4l-1 6.6M17 12.4l-1 6.6M11.1 14.4h7M10.7 17h7", 1.5) + mark("M10 21.6h12v1.6H10zM10 25h8v1.6h-8z") },
+            log: { name: "Günlük", about: "log", tone: "gray", isNew: 1, small: SHEET + mark("M10 13h2v2h-2zM14 13h8v2h-8zM10 17h2v2h-2zM14 17h8v2h-8zM10 21h2v2h-2zM14 21h5v2h-5z"),
+                large: FOLDED_SHEET + dot(10.9, 13.8, 1.3) + dot(10.9, 17.8, 1.3) + dot(10.9, 21.8, 1.3) + dot(10.9, 25.8, 1.3) + mark("M14 13h8v1.6h-8zM14 17h6v1.6h-6zM14 21h8v1.6h-8zM14 25h4v1.6h-4z") },
+            document: { name: "Belge", about: "docx, odt, rtf, pages", tone: "blue", isNew: 1, small: SHEET + mark("M10 12h8v4h-8zM10 18h12v2H10zM10 22h12v2H10z"),
+                large: FOLDED_SHEET + mark("M10 9h6v2.6h-6zM10 14h12v1.6H10zM10 17.4h12V19H10z" + round(10, 21, 6, 5.6, 1) + "M17.6 21H22v1.6h-4.4zM17.6 24.4H22V26h-4.4z") },
+            pdf: { name: "PDF", about: "pdf", tone: "red", small: SHEET + mark(round(4, 14, 26, 14, 3)) + pixelLetters(6, 16),
+                large: FOLDED_SHEET + mark(round(2, 14, 28, 13, 3)) + line("M7 24.3v-7.6h2.3a2.3 2.3 0 0 1 0 4.6H7M14.2 16.7h1.5a3.8 3.8 0 0 1 0 7.6h-1.5zM25.6 16.7h-3.9v7.6M21.7 20.6h3.2", 1.9).replace("MARK", "BODY") },
+            book: { name: "E-kitap", about: "epub, mobi", tone: "blue", isNew: 1, small: body(round(5, 2, 22, 28, 4)) + fold("M9 2h2v28H9a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4z") + mark("M17 2h6v12l-3-2.8-3 2.8z") },
+
+            // CODE AND DATA
+            code: { name: "Kod", about: "js, ts, py, rs, go, c…", tone: "violet", small: SHEET + CHEVRONS,
+                large: FOLDED_SHEET + line("m12.4 15-3.6 4.3 3.6 4.3M19.6 15l3.6 4.3-3.6 4.3M17.2 13.8l-2.4 11", 2) },
+            json: { name: "JSON", about: "json", tone: "violet", isNew: 1, small: SHEET + line("M13.4 13c-2.6 0-2.6 1.4-2.6 3s0 3-2 3c2 0 2 1.4 2 3s0 3 2.6 3M18.6 13c2.6 0 2.6 1.4 2.6 3s0 3 2 3c-2 0-2 1.4-2 3s0 3-2.6 3", 2.2),
+                large: FOLDED_SHEET + line("M13.2 13.4c-2.6 0-2.6 1.4-2.6 3s0 2.8-2 2.8c2 0 2 1.2 2 2.8s0 3 2.6 3M18.8 13.4c2.6 0 2.6 1.4 2.6 3s0 2.8 2 2.8c-2 0-2 1.2-2 2.8s0 3-2.6 3", 1.8) + dot(16, 17.2, 1.2) + dot(16, 21.4, 1.2) },
+            webPage: { name: "Web sayfası", about: "html, htm", tone: "violet", isNew: 1, small: WINDOW + mark("M6 14h8v10H6zM17 14h9v2h-9zM17 18h9v2h-9zM17 22h6v2h-6z"),
+                large: body(round(2, 4, 28, 24, 4)) + '<path fill="MARK" fill-rule="evenodd" d="M6 4h20a4 4 0 0 1 4 4v2H2V8a4 4 0 0 1 4-4z' + circle(6.5, 7, 1.1) + circle(10, 7, 1.1) + circle(13.5, 7, 1.1) + '"/>' + mark(round(6, 13.5, 8, 11, 1) + "M17 13.5h9v1.6h-9zM17 17h9v1.6h-9zM17 20.5h6v1.6h-6z") },
+            style: { name: "Stil", about: "css, scss", tone: "violet", isNew: 1, small: SHEET + mark("M16 12.5c3.2 3.6 5 6 5 8.2a5 5 0 0 1-10 0c0-2.2 1.8-4.6 5-8.2z"),
+                large: FOLDED_SHEET + '<path fill="MARK" fill-rule="evenodd" d="M16 12.5c3.4 3.8 5.2 6.2 5.2 8.5a5.2 5.2 0 0 1-10.4 0c0-2.3 1.8-4.7 5.2-8.5zM12.8 21a3.3 3.3 0 0 0 3.2 3.3v-1.6a1.7 1.7 0 0 1-1.6-1.7z"/>' },
+            script: { name: "Betik", about: "sh, bat, ps1", tone: "violet", isNew: 1, small: FRAME + line("m8 11.5 4.5 4.5L8 20.5M16.5 21h7", 3) },
+            database: { name: "Veritabanı", about: "sql, sqlite, db", tone: "violet", isNew: 1,
+                small: body("M4 7v18c0 2.8 5.4 5 12 5s12-2.2 12-5V7z") + innerLine("M5 13.6c0 2.4 5 4.4 11 4.4s11-2 11-4.4M5 20.1c0 2.4 5 4.4 11 4.4s11-2 11-4.4", 2) + mark("M4 7c0-2.8 5.4-5 12-5s12 2.2 12 5-5.4 5-12 5S4 9.8 4 7z") },
+            settings: { name: "Ayar dosyası", about: "yaml, toml, ini, env", tone: "gray", isNew: 1, small: SHEET + line("M10.5 15h11M10.5 22h11", 2) + dot(18.5, 15, 2.8) + dot(13.5, 22, 2.8),
+                large: FOLDED_SHEET + line("M10.5 14h11M10.5 19h11M10.5 24h11", 1.6) + dot(18.5, 14, 2.2) + dot(13.2, 19, 2.2) + dot(17, 24, 2.2) },
+            patch: { name: "Fark", about: "diff, patch", tone: "violet", isNew: 1, small: SHEET + line("M16 11.5v7M12.5 15h7M12.5 23.5h7", 2.6),
+                large: FOLDED_SHEET + line("M16 12.5v7M12.5 16h7M12.5 24.5h7", 2.2) },
+
+            // LOOKED AT
+            image: { name: "Resim", about: "png, jpg, webp, heic, gif", tone: "teal", small: FRAME + mark("M2 22l7-8.2a2 2 0 0 1 3 0l5 5.7 2.2-2.3a2 2 0 0 1 2.9 0L30 23a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5z") + dot(22.5, 10.5, 2.6) },
+            vector: { name: "Çizim", about: "svg, ai, eps", tone: "teal", isNew: 1, small: FRAME + line("M8 22C8 13 24 19 24 10", 2.4) + mark("M5 19h6v6H5zM21 7h6v6h-6z"),
+                large: FRAME + line("M8 22C8 12 24 20 24 10", 1.8) + line("M8 22h9M24 10h-9", 1.2) + mark(round(5.5, 19.5, 5, 5, 1) + round(21.5, 7.5, 5, 5, 1)) + dot(17, 22, 1.7) + dot(15, 10, 1.7) },
+            design: { name: "Tasarım", about: "psd, fig, sketch, xd", tone: "teal", isNew: 1,
+                small: body("M16 14.5 29.2 21a1 1 0 0 1 0 1.9L17.7 28.6a3.8 3.8 0 0 1-3.4 0L2.8 22.9a1 1 0 0 1 0-1.9z") + fold("M16 9.5 29.2 15.8a1 1 0 0 1 0 1.9l-11.5 5.7a3.8 3.8 0 0 1-3.4 0L2.8 17.7a1 1 0 0 1 0-1.9z") + mark("M14.3 3.5a3.8 3.8 0 0 1 3.4 0l11.5 5.7a1 1 0 0 1 0 1.9l-11.5 5.7a3.8 3.8 0 0 1-3.4 0L2.8 11.1a1 1 0 0 1 0-1.9z") },
+            model: { name: "3B model", about: "stl, obj, glb, blend", tone: "teal", isNew: 1,
+                small: fold("M3 9.5l13 7V31a3 3 0 0 1-1.5-.4L4.5 25A3 3 0 0 1 3 22.4z") + body("M29 9.5l-13 7V31a3 3 0 0 0 1.5-.4l10-5.6a3 3 0 0 0 1.5-2.6z") + mark("M14.5 1.7a3 3 0 0 1 3 0L28 7.6a1 1 0 0 1 0 1.9l-12 6.6L4 9.5a1 1 0 0 1 0-1.9z") },
+
+            // PLAYED
+            video: { name: "Video", about: "mp4, mov, webm, mkv", tone: "pink", small: FRAME + softMark("M12.5 10.8v10.4l8.8-5.2z"),
+                large: pierced(round(2, 4, 28, 24, 5) + [8, 14, 20].map(y => round(4.5, y, 3, 4, 1) + round(24.5, y, 3, 4, 1)).join("")) + softMark("M12.8 11.2v9.6l8-4.8z") },
+            subtitle: { name: "Altyazı", about: "srt, vtt, ass", tone: "pink", isNew: 1, small: FRAME + mark(round(6, 15, 12, 3, 1.5) + round(20, 15, 6, 3, 1.5) + round(6, 20, 6, 3, 1.5) + round(14, 20, 12, 3, 1.5)) },
+            audio: { name: "Ses", about: "mp3, wav, flac, m4a", tone: "pink", small: DISC + dot(13, 21, 3.6) + line("M15.4 21V9.6c.8 3.2 5 2.8 5.6 6.6", 2.6) },
+
+            // CALCULATED AND SHOWN
+            table: { name: "Tablo", about: "xlsx, csv, ods, numbers", tone: "green", isNew: 1, small: body(round(2, 4, 28, 24, 4)) + innerLine("M12 11v17M2 16h28M2 22h28", 2) + mark("M6 4h20a4 4 0 0 1 4 4v3H2V8a4 4 0 0 1 4-4z"),
+                large: body(round(2, 4, 28, 24, 4)) + innerLine("M11 11v17M20.5 11v17M2 16.5h28M2 22h28", 1.4) + mark("M6 4h20a4 4 0 0 1 4 4v3H2V8a4 4 0 0 1 4-4z") },
+            slides: { name: "Sunum", about: "pptx, key, odp", tone: "orange", isNew: 1, small: line("M16 22v3M11 30l5-5 5 5", 2.6) + body(round(2, 3, 28, 20, 4)) + mark(round(8, 13, 4, 6, 1) + round(14, 10, 4, 9, 1) + round(20, 7, 4, 12, 1)) },
+            calendar: { name: "Takvim", about: "ics", tone: "orange", isNew: 1, small: body(round(3, 4, 26, 26, 4)) + mark("M7 4h18a4 4 0 0 1 4 4v4H3V8a4 4 0 0 1 4-4z" + round(8, 1, 3, 6, 1.5) + round(21, 1, 3, 6, 1.5) + "M8 16h4v4H8zM14 16h4v4h-4zM20 16h4v4h-4zM8 22h4v4H8zM14 22h4v4h-4z") },
+
+            // PACKED AND RUN
+            archive: { name: "Arşiv", about: "zip, 7z, rar, tar, gz", tone: "brown", small: body("M4 13h24v12a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z") + mark(round(2, 4, 28, 8, 2.5) + round(11, 16, 10, 3, 1.5)) },
+            package: { name: "Kurulum", about: "pkg, msi, deb", tone: "brown", isNew: 1, small: body("M4 13h24v12a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z") + fold("M8.2 4h15.6a3 3 0 0 1 2.6 1.5L30 12H2l3.6-6.5A3 3 0 0 1 8.2 4z") + line("M16 14.5v9M11.8 19.8l4.2 4.2 4.2-4.2", 2.8) },
+            diskImage: { name: "Disk görüntüsü", about: "dmg, iso, img", tone: "brown", isNew: 1,
+                small: pierced(circle(16, 16, 14) + circle(16, 16, 3)) + '<circle fill="none" stroke="MARK" stroke-width="2.6" cx="16" cy="16" r="5"/>' + foldLine("M7 16a9 9 0 0 1 9-9", 2.2) },
+            program: { name: "Program", about: "app, exe, AppImage", tone: "gray", isNew: 1, small: body(round(2, 2, 28, 28, 8)) + softMark("M17.8 6.8 9.5 17.6h5.3l-.8 7.6 8.5-11h-5.4z") },
+            systemFile: { name: "Sistem dosyası", about: "dll, dylib, so, sys", tone: "gray", isNew: 1, small: SHEET + GEAR, large: FOLDED_SHEET + GEAR },
+            binary: { name: "İkili dosya", about: "bin, dat", tone: "gray", small: SHEET + '<ellipse fill="none" stroke="MARK" stroke-width="2.4" cx="12.3" cy="19" rx="2.6" ry="4.6"/>' + line("M18.6 15.7l2.2-1.5v9.6", 2.4),
+                large: FOLDED_SHEET + '<ellipse fill="none" stroke="MARK" stroke-width="1.7" cx="12.2" cy="15.6" rx="1.9" ry="2.7"/><ellipse fill="none" stroke="MARK" stroke-width="1.7" cx="19.8" cy="23.4" rx="1.9" ry="2.7"/>' + line("M18.6 14l1.5-1v5.3M10.9 21.8l1.5-1v5.3", 1.7) },
+
+            // THE REST
+            font: { name: "Yazı tipi", about: "ttf, otf, woff2", tone: "gray", isNew: 1, small: SHEET + line("M11 25l5-12 5 12M12.8 21h6.4", 2.4), large: FOLDED_SHEET + line("M10 25l4.6-11.5L19.2 25M11.7 21.2h5.8", 2) + '<circle fill="none" stroke="MARK" stroke-width="1.6" cx="21" cy="23.4" r="1.7"/>' + line("M23 21.3v4", 1.6) },
+            mail: { name: "E-posta", about: "eml, msg", tone: "blue", isNew: 1, small: body(round(2, 5, 28, 22, 4)) + line("M5.5 10.5 14 17a3.3 3.3 0 0 0 4 0l8.5-6.5", 2.6) },
+            contact: { name: "Kişi kartı", about: "vcf", tone: "blue", isNew: 1, small: body(round(2, 5, 28, 22, 4)) + dot(11, 13, 3.2) + mark("M5.5 22.5c0-3.7 2-5.3 5.5-5.3s5.5 1.6 5.5 5.3zM20 12h6v2h-6zM20 16h6v2h-6zM20 20h4v2h-4z") },
+            webLink: { name: "İnternet bağı", about: "url, webloc", tone: "blue", isNew: 1, small: DISC + '<ellipse fill="none" stroke="MARK" stroke-width="2.2" cx="16" cy="16" rx="5.5" ry="12.5"/>' + line("M3.5 16h25", 2.2),
+                large: DISC + '<ellipse fill="none" stroke="MARK" stroke-width="1.6" cx="16" cy="16" rx="5.8" ry="13"/>' + line("M2.8 16h26.4M5 9.5h22M5 22.5h22", 1.6) },
+            key: { name: "Anahtar", about: "pem, key, crt, p12", tone: "gray", isNew: 1, small: SHEET + '<circle fill="none" stroke="MARK" stroke-width="2.6" cx="16" cy="14.5" r="3"/>' + line("M16 17.5V26M16 25.5h3.5M16 21.5h2.5", 2.4),
+                large: FOLDED_SHEET + '<circle fill="none" stroke="MARK" stroke-width="2.2" cx="16" cy="14.6" r="3"/>' + line("M16 17.6v8.4M16 25.4h3M16 22h2.2", 2) },
+            partial: { name: "Yarım indirme", about: "crdownload, part", tone: "gray", isNew: 1,
+                small: body("M10 2h8.3a3 3 0 0 1 2.1.9l4.7 4.7a3 3 0 0 1 .9 2.1V14H6V6a4 4 0 0 1 4-4z") + '<path fill="none" stroke="BODY" stroke-width="2" stroke-dasharray="3 2.6" d="M7 16v10a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3V16"/>' + line("M16 10v13M11.5 18.7l4.5 4.5 4.5-4.5", 2.8) },
+            backup: { name: "Yedek", about: "bak, old, orig", tone: "gray", isNew: 1, small: SHEET + line("M11 15.3A5.6 5.6 0 1 1 10.5 20M10.5 12.2v3.6h3.6", 2.2), large: FOLDED_SHEET + line("M11 15.8A5.6 5.6 0 1 1 10.5 20.5M10.5 12.7v3.6h3.6M16 17v3.2l2 1.4", 1.8) },
+            unknown: { name: "Bilinmeyen", about: "öbür uzantılar, uzantısız", tone: "gray", small: SHEET, large: FOLDED_SHEET },
+            newFile: { name: "Yeni dosya", about: "menüde", tone: "gray", small: SHEET + line("M16 14v10M11 19h10", 3), large: FOLDED_SHEET + line("M16 14.5v9M11.5 19h9", 2.6) },
+            special: { name: "Özel öğe", about: "soket, boru, aygıt", tone: "gray", isNew: 1, small: body(round(2, 2, 28, 28, 8)) + line("M8 12h15M19 8l4 4-4 4M24 21H9M13 17l-4 4 4 4", 2.6) },
+        };
+
+        // PDF in dots of 2 x 2 (whole pixels at 16 px), three dots wide and five high each letter
+        function pixelLetters(left, top) {
+            const letters = ["111 101 111 100 100", "110 101 101 101 110", "111 100 111 100 100"];
+            let dots = "";
+            letters.forEach((letter, index) => letter.split(" ").forEach((row, y) => [...row].forEach((on, x) => {
+                if (on === "1") dots += "M" + (left + index * 8 + x * 2) + " " + (top + y * 2) + "h2v2h-2z";
+            })));
+            return '<path fill="BODY" shape-rendering="crispEdges" d="' + dots + '"/>';
+        }
+
+        // *** THE BADGES: a round mark over the lower left corner; the icon under it is cut around it
+        const badgeLine = (d, width = 2) => '<path fill="none" stroke="ONINK" stroke-linecap="round" stroke-linejoin="round" stroke-width="' + width + '" d="' + d + '"/>';
+        const BADGES = {
+            shortcut: badgeLine("M4.8 27.5c0-3.4 1.7-5 5.4-5M8 19.6l2.9 2.9L8 25.4"),
+            link: badgeLine("M6.5 25.5l3-3", 1.8) + '<circle fill="none" stroke="ONINK" stroke-width="1.8" cx="5.2" cy="26.8" r="1.9"/><circle fill="none" stroke="ONINK" stroke-width="1.8" cx="10.8" cy="21.2" r="1.9"/>',
+            broken: badgeLine("M5.4 21.4l5.2 5.2M10.6 21.4l-5.2 5.2", 2.2),
+            locked: '<path fill="ONINK" d="' + round(4.5, 23, 7, 5, 1) + '"/>' + badgeLine("M6 23v-1.5a2 2 0 0 1 4 0V23", 1.6),
+            shared: '<circle fill="ONINK" cx="8" cy="21.5" r="2.2"/><path fill="ONINK" d="M3.9 28.3c0-2.7 1.5-4 4.1-4s4.1 1.3 4.1 4z"/>',
+        };
+
+        // *** FROM A KEY TO A PICTURE
+        function mixColors(color, other, share) {
+            const part = (hex, at) => parseInt(hex.slice(at, at + 2), 16);
+            const mixed = [1, 3, 5].map(at => Math.round(part(color, at) * (1 - share) + part(other, at) * share));
+            return "#" + mixed.map(value => value.toString(16).padStart(2, "0")).join("");
+        }
+        function folderColors(front) {
+            return { BODY: front, FOLD: mixColors(front, "#000000", FOLDER_BACK), MARK: mixColors(front, "#000000", FOLDER_MARK) };
+        }
+        function toneColors(theme, tone, tint) {
+            if (tone === "folder") return folderColors(theme.folders[tint]);
+            if (tone === "missing") return { BODY: theme.missing, FOLD: theme.missing, MARK: theme.missing };
+            const [bodyColor, markColor] = theme.tones[tone];
+            return { BODY: bodyColor, FOLD: mixColors(bodyColor, markColor, FOLD_SHARE), MARK: markColor };
+        }
+        function withBadge(drawing, badge) {
+            return '<mask id="cut"><path fill="#fff" d="M0 0h32v32H0z"/><circle cx="8" cy="24" r="9.8"/></mask>' +
+                '<g mask="url(#cut)">' + drawing + '</g><circle fill="INK" cx="8" cy="24" r="8"/>' + BADGES[badge];
+        }
+        // options: tint (the color of a folder), badge
+        function iconFile(theme, key, size, options = {}) {
+            const icon = ICONS[key];
+            let drawing = size >= DETAIL_FROM && icon.large ? icon.large : icon.small;
+            if (options.badge) drawing = withBadge(drawing, options.badge);
+            const badgeColors = { ONINK: theme.onInk, INK: options.badge === "broken" ? theme.danger : theme.ink };
+            const fills = { ...toneColors(theme, icon.tone, options.tint || ""), ...badgeColors };
+            for (const [place, color] of Object.entries(fills)) drawing = drawing.split('"' + place + '"').join('"' + color + '"');
+            return "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">' + drawing + '<\/svg>');
+        }
+
+        // *** SMALL PARTS
+        function drawIcon(theme, left, top, key, size, options = {}) {
+            const icon = Icon(left, top, size, size, { shrink: 0, opacity: options.opacity ?? 1 });
+            icon.load(iconFile(theme, key, size, options));
+            return icon;
+        }
+        function write(left, top, width, value, props = {}) {
+            return Label(left, top, width, "auto", { plainText: value, fontSize: 13, lineHeight: "18px", fontFamily: FONT.normal, ellipsis: 1, ...props });
+        }
+        function drawStar(color, size) {
+            const icon = Icon({ width: size, height: size, shrink: 0 });
+            icon.load("data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="' + color + '" stroke="' + color +
+                '" stroke-width="2.4" stroke-linejoin="round"><path d="M12 3.5l2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9L6.7 20l1.1-6L3.4 9.8l6-.8z"/><\/svg>'));
+        }
+        // A name of a list, 28 px high, with the star of a favorite by it (starColor "": none)
+        function drawName(theme, left, top, name, starColor, opacity = 1) {
+            HGroup(left, top, "auto", 28, { align: "left center", gap: 7, clipContent: 0 });
+                Label({ plainText: name, fontSize: 13, lineHeight: "18px", textColor: theme.text, opacity });
+                if (starColor) drawStar(starColor, 10);
+            endGroup();
+        }
+        function eachTheme(draw) {
+            HGroup({ width: "auto", height: "auto", align: "left top", gap: 20, clipContent: 0 });
+                for (const theme of Object.values(THEMES)) draw(theme);
+            endGroup();
+        }
+
+        // *** THE WINDOW: the left menu, a folder as a list, the open files under it
+        const WINDOW_SIZE = { height: 598, side: 188, head: 44, row: 28, tabs: 36 };
+        const MENU = [
+            ["title", "Yerler"], ["recents", "Son değiştirilenler"], ["home", "Ev"], ["desktop", "Masaüstü"], ["documents", "Belgeler"],
+            ["downloads", "İndirilenler"], ["pictures", "Resimler"], ["music", "Müzik"], ["videos", "Videolar"],
+            ["drive", "Macintosh HD"], ["usb", "USB Bellek"], ["fullTrash", "Çöp Kutusu"],
+            ["title", "Favoriler"], ["openFolder", "Herbarium", "green"], ["folder", "Website"], ["folder", "Fotoğraflar", "blue"], ["missingFolder", "Eski arşiv"],
+        ];
+        const LIST = [
+            ["folder", "Illustrations", "Klasör", "—", { tint: "green", star: 1 }], ["folder", "Pressed", "Klasör", "—"], ["shared", "Ortak", "Klasör", "—"],
+            ["text", "bakım notları.txt", "TXT", "4 KB"], ["archive", "bahar-2026.zip", "ZIP", "48,2 MB"], ["model", "vazo.stl", "STL", "12,1 MB"],
+            ["code", "herbarium.js", "JS", "18 KB", { isSelected: 1 }], ["webPage", "index.html", "HTML", "7 KB"], ["image", "lavanta.png", "PNG", "2,4 MB"],
+            ["pdf", "poster baskı.pdf", "PDF", "9,8 MB"], ["video", "poppy.mp4", "MP4", "96 MB"], ["style", "site.css", "CSS", "11 KB"],
+            ["table", "species.csv", "CSV", "64 KB"], ["document", "sözleşme.docx", "DOCX", "210 KB"], ["audio", "yağmur.mp3", "MP3", "5,1 MB"],
+            ["markdown", "yapılacaklar.md", "MD", "2 KB"], ["json", "ayarlar.json", "JSON", "1 KB"], ["folder", "Website kısayolu", "Kısayol", "1 KB", { badge: "shortcut" }],
+        ];
+
+        function drawMenuRow(theme, top, [key, name, tint]) {
+            if (key === "title") return write(14, top + 9, 150, name, { fontSize: 11, fontFamily: FONT.bold, textColor: theme.soft });
+            const isOpen = key === "openFolder";
+            const isMissing = key === "missingFolder";
+            if (isOpen) Box(6, top, WINDOW_SIZE.side - 13, WINDOW_SIZE.row, { round: 5, color: theme.selected });
+            drawIcon(theme, 14, top + 6, key, 16, { tint });
+            write(38, top + 5, isMissing ? 90 : 130, name, { textColor: isMissing ? theme.faint : theme.text, fontFamily: isOpen ? FONT.bold : FONT.normal });
+            if (isMissing) write(WINDOW_SIZE.side - 56, top + 5, 42, "kayıp", { fontSize: 11, textAlign: "right", textColor: theme.faint });
+        }
+        function drawMenu(theme) {
+            startBox(0, 0, WINDOW_SIZE.side, "100%", { color: theme.side });
+                let top = 8;
+                for (const item of MENU) {
+                    drawMenuRow(theme, top, item);
+                    top += item[0] === "title" ? 32 : WINDOW_SIZE.row;
+                }
+                Box(WINDOW_SIZE.side - 1, 0, 1, "100%", { color: theme.line });
+            endBox();
+        }
+        function drawListRow(theme, top, width, [key, name, kind, size, options = {}]) {
+            if (options.isSelected) Box(0, top, width, WINDOW_SIZE.row, { color: theme.selected });
+            Box(0, top + WINDOW_SIZE.row - 1, width, 1, { color: theme.grid });
+            drawIcon(theme, 14, top + 6, key, 16, options);
+            drawName(theme, 40, top, name, options.star ? theme.folders[options.tint || ""] : "");
+            write(width - 220, top + 5, 90, kind, { fontSize: 12, textColor: theme.soft });
+            write(width - 110, top + 5, 96, size, { fontSize: 12, textAlign: "right", textColor: theme.soft });
+        }
+        function drawFileTabs(theme, width) {
+            const top = WINDOW_SIZE.height - WINDOW_SIZE.tabs;
+            Box(0, top, width, 1, { color: theme.line });
+            Box(8, top + 5, 108, 26, { round: 5, color: theme.selected });
+            [["openFolder", "Klasörler", { tint: "green" }], ["code", "herbarium.js"], ["markdown", "yapılacaklar.md"], ["image", "lavanta.png"]].forEach(([key, name, options], i) => {
+                const left = 16 + i * 128;
+                drawIcon(theme, left, top + 10, key, 16, options);
+                write(left + 23, top + 9, 98, name, { fontSize: 12, textColor: i === 0 ? theme.ink : theme.soft, fontFamily: i === 0 ? FONT.bold : FONT.normal });
+            });
+        }
+        function drawWindow(theme) {
+            const paneWidth = PANEL.width - WINDOW_SIZE.side;
+            startBox({ width: PANEL.width, height: WINDOW_SIZE.height, position: "relative", shrink: 0, color: theme.ground, clipContent: 1, round: 10, border: 1, borderColor: theme.line });
+                drawMenu(theme);
+                startBox(WINDOW_SIZE.side, 0, paneWidth, WINDOW_SIZE.height, { color: "transparent" });
+                    drawIcon(theme, 14, 12, "openFolder", 20, { tint: "green" });
+                    write(42, 13, 200, "Herbarium", { fontSize: 14, fontFamily: FONT.bold, textColor: theme.ink });
+                    Box(0, WINDOW_SIZE.head - 1, paneWidth, 1, { color: theme.line });
+                    LIST.forEach((row, i) => drawListRow(theme, WINDOW_SIZE.head + i * WINDOW_SIZE.row, paneWidth, row));
+                    drawFileTabs(theme, paneWidth);
+                endBox();
+            endBox();
+        }
+
+        // *** THE CARDS OF THE GRID, 40 px
+        const CARD = { width: 134, height: 124, gap: 10 };
+        const CARDS = [["folder", "Illustrations", "Klasör", { tint: "green" }], ["pictures", "Resimler", "Klasör"], ["pdf", "poster baskı.pdf", "9,8 MB"], ["video", "poppy.mp4", "96 MB"], ["table", "species.csv", "64 KB"],
+            ["code", "herbarium.js", "18 KB"], ["archive", "bahar-2026.zip", "48,2 MB"], ["audio", "yağmur.mp3", "5,1 MB"], ["program", "Kurulum.exe", "31 MB"], ["font", "OpenSans.ttf", "212 KB"]];
+        function drawCard(theme, [key, name, size, options]) {
+            startBox({ width: CARD.width, height: CARD.height, position: "relative", color: "transparent", border: 1, borderColor: theme.line, round: 7 });
+                Box(5, 5, CARD.width - 12, CARD.height - 57, { round: 4, color: theme.side });
+                drawIcon(theme, (CARD.width - 42) / 2, 18, key, 40, options);
+                write(10, CARD.height - 47, CARD.width - 22, name, { fontFamily: FONT.bold, textColor: theme.text });
+                write(10, CARD.height - 26, CARD.width - 22, size, { fontSize: 12, textColor: theme.soft });
+            endBox();
+        }
+        function drawCards(theme) {
+            HGroup({ width: PANEL.width, height: "auto", align: "left top", wrap: 1, gap: CARD.gap, padding: 16, color: theme.ground, round: 10, border: 1, borderColor: theme.line });
+                CARDS.forEach(card => drawCard(theme, card));
+            endGroup();
+        }
+
+        // *** THE ICONS, FAMILY BY FAMILY: 40, 20 and 16 px
+        const FAMILIES = {
+            folders: [
+                ["Klasörler", "tek dolu renk; üstündeki işaret, içine giren dosyanınkiyle aynı",
+                    ["folder", "openFolder", "home", "desktop", "documents", "downloads", "pictures", "music", "videos", "applications", "developer", "cloud", "shared", "system", "locked", "newFolder", "missingFolder"]],
+                ["Yerler", "kendi biçimi olan nesneler", ["recents", "drive", "externalDrive", "usb", "networkDrive", "trash", "fullTrash"]],
+            ],
+            files: [
+                ["Yazı", "dik kâğıt", ["text", "log", "markdown", "document", "book", "pdf", "newFile"]],
+                ["Kod ve veri", "mor", ["code", "json", "style", "patch", "webPage", "script", "database"]],
+                ["Bakılan", "yatay çerçeve, camgöbeği", ["image", "vector", "design", "model"]],
+                ["Oynatılan", "pembe", ["video", "subtitle", "audio"]],
+                ["Tablo, sunum, takvim", "kendi biçimleri", ["table", "slides", "calendar"]],
+                ["Paket ve program", "kutu kahverengi, çalışan gri", ["archive", "package", "diskImage", "program", "systemFile", "binary"]],
+                ["İletişim", "mavi", ["mail", "contact", "webLink"]],
+                ["Öbürleri", "gri kâğıt", ["settings", "font", "key", "backup", "partial", "unknown", "special"]],
+            ],
+        };
+        function drawCell(theme, key) {
+            const icon = ICONS[key];
+            startBox({ width: CELL.width, height: CELL.height, position: "relative", color: "transparent", clipContent: 0 });
+                drawIcon(theme, 0, 4, key, 40);
+                drawIcon(theme, 50, 24, key, 20);
+                drawIcon(theme, 78, 28, key, 16);
+                write(0, 52, CELL.width - 8, icon.name, { fontSize: 12, fontFamily: FONT.bold, textColor: theme.text });
+                write(0, 69, CELL.width - 8, icon.about, { fontSize: 11, lineHeight: "14px", textColor: theme.soft, ellipsis: 0 });
+                if (icon.isNew) Box(0, -3, 5, 5, { round: 3, color: theme.star });
+            endBox();
+        }
+        function drawFamily(theme, [name, note, keys]) {
+            VGroup({ width: "100%", height: "auto", align: "left top", gap: 12, clipContent: 0 });
+                HGroup({ width: "100%", height: "auto", align: "left center", gap: 8 });
+                    Label({ plainText: name, fontSize: 13, fontFamily: FONT.bold, textColor: theme.ink });
+                    Label({ plainText: note, fontSize: 12, textColor: theme.soft });
+                endGroup();
+                HGroup({ width: "100%", height: "auto", align: "left top", wrap: 1, gap: 0, clipContent: 0 });
+                    keys.forEach(key => drawCell(theme, key));
+                endGroup();
+            endGroup();
+        }
+        function drawFamilies(theme, families) {
+            VGroup({ width: PANEL.width, height: "auto", align: "left top", gap: 14, padding: PANEL.padding, color: theme.ground, round: 10, border: 1, borderColor: theme.line });
+                families.forEach(family => drawFamily(theme, family));
+            endGroup();
+        }
+
+        // *** THE STATES, as rows of the list
+        const STATES = [
+            ["Normal", "folder", "Herbarium"], ["Normal", "image", "lavanta.png"],
+            ["Fare altında", "folder", "Herbarium", { row: "hover" }], ["Seçili", "image", "lavanta.png", { row: "selected" }],
+            ["Sürüklenen klasöre bırakılacak", "openFolder", "Herbarium", { row: "target" }], ["Taşınıyor, kesildi", "image", "lavanta.png", { opacity: .4 }],
+            ["Kısayol", "folder", "Herbarium kısayolu", { badge: "shortcut" }], ["Kısayol", "image", "lavanta kısayolu", { badge: "shortcut" }],
+            ["Bağ (sembolik)", "folder", "son-surum", { badge: "link" }], ["Bağ (sembolik)", "code", "ortak.js", { badge: "link" }],
+            ["Kopuk bağ", "folder", "eski-disk", { badge: "broken" }], ["Kopuk bağ, hedefi bilinmiyor", "unknown", "taslak", { badge: "broken" }],
+            ["Paylaşılan", "folder", "Ekip", { badge: "shared" }], ["Kilitli", "document", "sözleşme.docx", { badge: "locked" }],
+            ["Gizli", "folder", ".git", { opacity: .5 }], ["Gizli", "settings", ".env", { opacity: .5 }],
+            ["Favori", "folder", "Fotoğraflar", { tint: "blue", star: "blue" }], ["Favori", "markdown", "yapılacaklar.md", { star: "" }],
+        ];
+        const STATE_ROW = { width: 351, height: 32 };
+        function drawStateRow(theme, [state, key, name, options = {}]) {
+            const rowColors = { hover: theme.hover, selected: theme.selected, target: theme.selected };
+            startBox({ width: STATE_ROW.width, height: STATE_ROW.height, position: "relative", round: 5, color: rowColors[options.row] || "transparent",
+                css: { boxShadow: options.row === "target" ? "inset 0 0 0 1px " + theme.ink : "none" } });
+                drawIcon(theme, 8, 8, key, 16, options);
+                drawName(theme, 32, 2, name, options.star === undefined ? "" : theme.folders[options.star], options.opacity);
+                write(164, 7, 180, state, { fontSize: 12, textColor: theme.soft });
+            endBox();
+        }
+        function drawStates(theme) {
+            HGroup({ width: PANEL.width, height: "auto", align: "left top", wrap: 1, gap: 8, padding: PANEL.padding, color: theme.ground, round: 10, border: 1, borderColor: theme.line });
+                STATES.forEach(state => drawStateRow(theme, state));
+            endGroup();
+        }
+        const BADGE_ROW = [["folder", "shortcut"], ["image", "shortcut"], ["folder", "link"], ["code", "link"], ["folder", "broken"], ["unknown", "broken"], ["folder", "shared"], ["document", "locked"]];
+        function drawBadges(theme) {
+            HGroup({ width: PANEL.width, height: "auto", align: "left bottom", gap: 40, padding: PANEL.padding, color: theme.ground, round: 10, border: 1, borderColor: theme.line });
+                BADGE_ROW.forEach(([key, badge]) => drawIcon(theme, 0, 0, key, 48, { badge }));
+            endGroup();
+        }
+
+        // *** THE COLORS OF A FOLDER
+        const TINT_NAMES = { "": "Renksiz", blue: "Mavi", green: "Yeşil", amber: "Turuncu", purple: "Mor", danger: "Kırmızı" };
+        function drawTints(theme) {
+            HGroup({ width: PANEL.width, height: "auto", align: "left top", gap: 0, padding: PANEL.padding, color: theme.ground, round: 10, border: 1, borderColor: theme.line });
+                for (const [tint, name] of Object.entries(TINT_NAMES)) {
+                    startBox({ width: 118, height: 74, position: "relative", color: "transparent" });
+                        drawIcon(theme, 0, 0, "folder", 40, { tint });
+                        drawIcon(theme, 48, 4, "openFolder", 32, { tint });
+                        drawIcon(theme, 88, 16, "pictures", 16, { tint });
+                        write(0, 50, 100, name, { fontSize: 12, textColor: theme.soft });
+                    endBox();
+                }
+            endGroup();
+        }
+
+        // *** THE SIZES
+        const SIZES = [16, 20, 32, 40, 64, 96];
+        const SIZE_KEYS = ["folder", "downloads", "markdown", "code", "image", "pdf", "archive"];
+        function drawSizes(theme) {
+            VGroup({ width: PANEL.width, height: "auto", align: "left top", gap: 14, padding: PANEL.padding, color: theme.ground, round: 10, border: 1, borderColor: theme.line });
+                SIZES.forEach(size => {
+                    HGroup({ width: "100%", height: "auto", align: "left center", gap: 0 });
+                        Label({ width: 50, plainText: size + " px", fontSize: 12, textColor: theme.soft });
+                        SIZE_KEYS.forEach(key => {
+                            HGroup({ width: 94, height: size + 2, align: "center center", clipContent: 0 });
+                                drawIcon(theme, 0, 0, key, size);
+                            endGroup();
+                        });
+                    endGroup();
+                });
+            endGroup();
+        }
+
+        // *** THE BOARD
+        function sectionTitle(title, note) {
+            VGroup({ width: "auto", height: "auto", align: "left top", gap: 3, css: { marginTop: "22px" } });
+                Label({ plainText: title, fontSize: 17, fontFamily: FONT.bold, textColor: BOARD.text });
+                Label({ plainText: note, fontSize: 13, textColor: BOARD.soft });
+            endGroup();
+        }
+
+        function start() {
+            page.color = BOARD.ground;
+            startBox(0, 0, "100%", "100%", { color: "transparent", scrollX: 1, scrollY: 1 });
+                VGroup({ width: "max-content", height: "auto", align: "left top", gap: 14, padding: 40, clipContent: 0 });
+                    Label({ plainText: "Ozden Files · Dosya ve klasör simgeleri", fontSize: 22, fontFamily: FONT.bold, textColor: BOARD.text });
+                    Label({ plainText: "Biçim aileyi söyler, renk ne işe yaradığını, işaret hangisi olduğunu. Klasör tek dolu renktir ve rengi kişinindir.", fontSize: 13, textColor: BOARD.soft });
+
+                    sectionTitle("Pencerede", "Listede, sol menüde ve açık dosyalarda 16 px, klasörün adında 20 px");
+                    eachTheme(drawWindow);
+                    sectionTitle("Izgarada", "40 px: ayrıntılı çizim");
+                    eachTheme(drawCards);
+                    sectionTitle("Klasörler ve yerler", "40, 20 ve 16 px. Sarı nokta: bugün kendi çizimi yok (düz klasör, düz kâğıt ya da başka bir türün işareti görünüyor)");
+                    eachTheme(theme => drawFamilies(theme, FAMILIES.folders));
+                    sectionTitle("Dosyalar", "Adın altında bu simgeyi alan uzantılar");
+                    eachTheme(theme => drawFamilies(theme, FAMILIES.files));
+                    sectionTitle("Durumlar", "Yuvarlak işaret başka yeri gösterenlerde, paylaşılanda ve kilitlide; bir simgede en çok bir tane");
+                    eachTheme(drawStates);
+                    eachTheme(drawBadges);
+                    sectionTitle("Klasörün rengi", "Kişinin favoriye verdiği renk; arka yüz ve işaret aynı renkten koyulaşır");
+                    eachTheme(drawTints);
+                    sectionTitle("Boyutlar", "28 px altında sade, üstünde ayrıntılı çizim");
+                    eachTheme(drawSizes);
+                endGroup();
+            endBox();
+        }
+    </script>
+</head>
+<body></body>
+</html>
