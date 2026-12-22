@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <title>Ozden Files · Çalışma Masam taslağı</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="../basic/basic.css">
+    <script src="../basic/basic.js"></script>
+    <script>
+        /* Bismillah */
+        /*
+        DRAFT DESIGN of My Desk of Ozden Files (minimalDark only).
+        The desk is for the notes; everything about time is its drawer. The front of the drawer is always seen: the
+        clock, a ruler of days and one line to write in. Pulled up, it shows the log. A new note is a sheet pulled out
+        of the pad that stands behind the drawer.
+        Still frames for basic.js Designer, with no components.
+        http://127.0.0.1:5505/_basic-designer/index.htm?page=_designs/ozden-files-desk.htm
+
+        Started Date: December 2026
+        Webpage: https://bug7a.github.io/
+        Copyright 2026 Bugra Ozden <bugra.ozden@gmail.com> (https://bug7a.github.io/)
+        Licensed under the Apache License, Version 2.0
+        SPDX-License-Identifier: Apache-2.0
+        */
+
+        "use strict";
+
+        // *** COLORS: minimalDark of minimal-theme.htm, with the window colors of ozden-files.htm
+        const THEME = {
+            ground: "#1A1A19", side: "#232423", title: "#2B2B29", ink: "#EDEDEB", onInk: "#1A1A19",
+            text: White(.88), soft: White(.60), faint: White(.42), line: White(.18), lineHover: White(.42), grid: White(.08),
+            hover: White(.07), weekend: White(.035), focus: "#7FB6DE", danger: "#C9463F", dangerText: "#FF9F93",
+            amber: "#F0B56A", green: "#7FE3B5", folder: "#EFBA62",
+        };
+        // The sheets: a dark paper with a breath of its color; strong: its edge, its fold and its dot
+        const PAPERS = {
+            yellow: { name: "Sarı not", ground: "#3D3622", strong: "#F1C74A" },
+            pink: { name: "Pembe not", ground: "#40302D", strong: "#FF9F93" },
+            green: { name: "Yeşil not", ground: "#2A3B33", strong: "#7FE3B5" },
+            blue: { name: "Mavi not", ground: "#2A353D", strong: "#7FB6DE" },
+            purple: { name: "Mor not", ground: "#373140", strong: "#CCA5F0" },
+        };
+        // The kinds of a line of the log; ask: what the empty line asks
+        const KINDS = {
+            done: { name: "Bitti", color: "#7FE3B5", ask: "Neyi bitirdiniz?" },
+            started: { name: "Yeni iş", color: "#7FB6DE", ask: "Neye başladınız?" },
+            deadline: { name: "Son tarih", color: "#FF9F93", ask: "Ne yetişecek?" },
+            note: { name: "Not", color: "#CCA5F0", ask: "Ne not edilsin?" },
+        };
+        const BOARD = { ground: "#0F0F0E", text: White(.88), soft: White(.55) };
+        const FONT = { normal: "opensans", bold: "opensans-bold", light: "opensans-light, opensans", code: "Menlo, Consolas, monospace" };
+
+        // *** SIZES
+        const WINDOW = { width: 1140, height: 700, head: 44, side: 182, status: 32 };
+        const PAPER = { width: 210, height: 180, space: 14, foot: 30, fold: 18 };
+        const PAD = { sheet: 34, gap: 6, peek: 20, raised: 34 };     // the sheets that stand behind the drawer
+        const DRAWER = { front: 132, space: 20, clock: 176, content: 220, label: 27, log: 300 };
+        const RULER = { top: 10, line: 26, numbers: 32, months: 49, day: 22, today: 5, end: 36, flag: 60, flagDays: 110 };
+        const WRITER = { top: 86, height: 34, kind: 112, date: 104, enter: 34 };
+        const LOG = { head: 42, row: 32, title: 36, date: 92, kind: 88, right: 96, foot: 46 };
+        const FIRST_DAY = [2026, 11, 17];       // the first day of the ruler; today is the day RULER.today after it
+
+        // *** WHAT THE FRAMES SHOW
+        const NOTES = [
+            { left: 28, top: 28, color: "yellow", text: "Süt\nEkmek\nLavanta tohumu" },
+            { left: 262, top: 52, color: "pink", text: "Matbaayı ara: A3 posterlerin provası cuma hazır mı?" },
+            { left: 496, top: 28, color: "blue", height: 212, text: "Stüdyo sitesi\n– ana sayfa metni\n– 12 fotoğraf seç\n– iletişim formu\n– eski adresten yönlendirme" },
+            { left: 72, top: 236, color: "green", height: 132, text: "Fatura 2026-114\n→ cuma" },
+            { left: 730, top: 74, color: "purple", width: 196, height: 150, text: "Kitapçık: 148 × 210 mm, 32 sayfa, tel dikiş" },
+        ];
+        // The lines that are ahead, as flags on the ruler. day: its place on the ruler
+        const FLAGS = [
+            { day: 11, kind: "deadline", text: "Poster teslimi", left: "6 gün", isNear: true },
+            { day: 19, kind: "note", text: "Muhasebeci", left: "14 gün" },
+            { day: 25, kind: "deadline", text: "Stüdyo sitesi", left: "20 gün" },
+        ];
+        const MARKS = [{ day: 2, kinds: ["done", "note"] }, { day: 5, kinds: ["done"] }];
+        const line = (date, weekday, kind, text, more = {}) => ({ date, weekday, kind, text, ...more });
+        const AHEAD = { title: "Yaklaşan", counts: { deadline: 3, note: 1 }, lines: [
+            line("28 Ara", "Pzt", "deadline", "Poster baskısının teslimi", { left: "6 gün kaldı", isNear: true }),
+            line("5 Oca", "Sal", "note", "Muhasebeci randevusu, saat 10.30", { left: "14 gün kaldı" }),
+            line("11 Oca", "Pzt", "deadline", "Stüdyo sitesinin teslimi", { left: "20 gün kaldı" }),
+            line("12 Mar", "Cum", "deadline", "Sergi açılışı", { left: "80 gün kaldı" })] };
+        const DECEMBER = { title: "Aralık 2026", counts: { done: 2, started: 1, note: 2 }, lines: [
+            line("Bugün", "Sal", "done", "Fidanlık kataloğunun son provası gönderildi"),
+            line("19 Ara", "Cmt", "done", "Herbaryum baskıları bitti"),
+            line("", "", "note", "Baskıların faturası kesildi, 2026-114"),
+            line("12 Ara", "Cmt", "started", "Stüdyo sitesine başlandı"),
+            line("3 Ara", "Per", "note", "Stüdyoya fatura gönderildi")] };
+        const NOVEMBER = { title: "Kasım 2026", counts: { done: 1, started: 1 }, lines: [
+            line("27 Kas", "Cum", "done", "Katalog düzeni bitti"), line("14 Kas", "Cmt", "started", "Poster işi alındı")] };
+        const PERIODS = [["Yaklaşan", 4], ["Aralık 2026", 5], ["Kasım 2026", 2], ["Ekim 2026", 7], ["Eylül 2026", 6], ["Ağustos 2026", 4], ["Temmuz 2026", 9]];
+        const WHOLE_LOG = ["Bütün günlük", 128];
+        const REPORT = ["# Günlük · Aralık 2026", "", "Bitti: 2 · Yeni iş: 1 · Not: 2", "", "## Bitti", "", "- 19 Aralık · Herbaryum baskıları bitti",
+            "- 22 Aralık · Fidanlık kataloğunun son provası gönderildi", "", "## Yeni iş", "", "- 12 Aralık · Stüdyo sitesine başlandı"];
+        const DATE_FORMS = ["22.12.2026", "2026-12-22", "22 Aralık 2026", "22 Aralık 2026 Salı"];
+
+        // The icons of ui/view.js of Ozden Files; enter is new
+        const PATHS = {
+            close: "M6 6l12 12M6 18L18 6", lower: "M6 16h12", maximize: "M5 5h14v14H5z",
+            desk: "M2 15h20M4 15v6M20 15v6M7.5 15l-3-6 6-6M10.5 3 18 5.5l-5 5z",
+            apps: "M4 4h6v6H4zM20 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M7 14l3.5 6h-7zM17 14v6M14 17h6",
+            agenda: "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M8 14h2M14 14h2M8 17h2",
+            calculator: "M5 3h14v18H5zM8 6h8v3H8zM8 13h.5M12 13h.5M16 13h.5M8 17h.5M12 17h.5M16 17h.5",
+            copy: "M8 8h12v12H8zM16 8V4H4v12h4", trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6",
+            search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6", plus: "M5 12h14M12 5v14", check: "M4 12l5 5L20 6",
+            up: "M5 15l7-7 7 7", down: "M5 9l7 7 7-7", next: "M9 5l7 7-7 7", enter: "M20 5v7H5m5-5-5 5 5 5",
+            folder: "M2 6q0-2 2-2h6l2 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2z", home: "M3 10l9-7 9 7v11h-6v-7H9v7H3z",
+            clock: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2", file: "M5 3h9l5 5v13H5zM14 3v6h5M9 13h6M9 17h4",
+            download: "M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4",
+        };
+
+        // *** SMALL PARTS
+        function write(left, top, width, value, props = {}) {
+            return Label(left, top, width, "auto", { plainText: value, textColor: THEME.soft, fontSize: 13, fontFamily: FONT.normal,
+                lineHeight: "18px", ellipsis: 1, ...props });
+        }
+
+        function drawIcon(left, top, name, color, size = 16, isSolid = false) {
+            const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="' + (isSolid ? color : "none") + '" stroke="' + color +
+                '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + PATHS[name] + '"/><\/svg>';
+            const icon = Icon(left, top, size, size);
+            icon.load("data:image/svg+xml;utf8," + encodeURIComponent(svg));
+            return icon;
+        }
+
+        function iconButton(left, top, name, isHovered = false) {
+            Box(left, top, 26, 26, { round: 4, color: isHovered ? THEME.hover : "transparent" });
+            drawIcon(left + 5, top + 5, name, isHovered ? THEME.text : THEME.soft);
+        }
+
+        // tone: "" (a line), ink (the main action), danger
+        function textButton(left, top, width, value, tone = "") {
+            const grounds = { ink: THEME.ink, danger: THEME.danger };
+            startBox(left, top, width, 28, { round: 4, color: grounds[tone] || "transparent", border: 1,
+                borderColor: grounds[tone] || THEME.line });
+                write(0, 4, width - 2, value, { textAlign: "center", textColor: tone === "ink" ? THEME.onInk : THEME.text });
+            endBox();
+        }
+
+        function hint(left, top, value) {
+            HGroup(left, top, "auto", 26, { align: "left center", padding: [9, 0], color: THEME.ink, round: 4 });
+                Label({ plainText: value, fontSize: 12, textColor: THEME.onInk });
+            endGroup();
+        }
+
+        function startCard(left, top, width, height) {
+            return startBox(left, top, width, height, { color: THEME.title, round: 6, border: 1, borderColor: THEME.line,
+                boxShadow: "0 8px 24px " + Black(.45) });
+        }
+
+        function focusRing(offset = "2px") {
+            return { outline: "2px solid " + THEME.focus, outlineOffset: offset };
+        }
+
+        // *** A NOTE. state: "", hover, writing, focus, moving, sizing, sure
+        function paperEdge(state, strong) {
+            if (state === "writing") return THEME.ink;
+            return Alpha(strong, state ? .75 : .32);
+        }
+
+        function drawFold(left, top, color) {
+            const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18"><path fill="' + color + '" d="M18 0H5Q0 0 0 5V18A18 18 0 0 0 18 0Z"/><\/svg>';
+            Icon(left, top, PAPER.fold, PAPER.fold).load("data:image/svg+xml;utf8," + encodeURIComponent(svg));
+        }
+
+        function drawPaperTools(width, top, note) {
+            const right = width - PAPER.fold - 4;
+            if (note.state === "sure") {
+                startBox(right - 86, top, 86, 24, { color: THEME.danger, round: 4 });
+                    write(0, 3, 86, "Silinsin mi?", { fontSize: 12, textAlign: "center", textColor: THEME.ink });
+                endBox();
+                return;
+            }
+            Object.entries(PAPERS).forEach(([key, { strong }], i) => {
+                const ring = key === note.color ? { outline: "1px solid " + strong, outlineOffset: "2px" } : {};
+                Box(PAPER.space + i * 19, top + 6, 11, 11, { color: strong, round: 6, css: ring });
+            });
+            drawIcon(right - 20, top + 4, "trash", THEME.text, 15);
+        }
+
+        function drawPaper(note) {
+            const { left, top, state = "", width = PAPER.width, height = PAPER.height } = note;
+            const { ground, strong } = PAPERS[note.color];
+            const inside = { width: width - 2, height: height - 2 };    // without its edge
+            const isLifted = state === "moving";
+            let outline = {};
+            if (state === "writing") outline = { outline: "1px solid " + THEME.ink };
+            if (state === "focus") outline = focusRing();
+            startBox(left, top, width, height, { color: ground, border: 1, borderColor: paperEdge(state, strong), clipContent: 1,
+                boxShadow: isLifted ? "0 16px 32px " + Black(.55) : "0 2px 6px " + Black(.25),
+                css: { borderRadius: "5px 5px " + PAPER.fold + "px 5px", ...outline } });
+                write(PAPER.space, 11, inside.width - PAPER.space * 2, note.text || "Buraya yazın…", { height: inside.height - 11 - PAPER.foot,
+                    fontSize: 15, lineHeight: "21px", ellipsis: 0, textColor: note.text ? THEME.text : THEME.faint, clipContent: 1,
+                    css: { whiteSpace: "pre-wrap", overflowWrap: "anywhere" } });
+                if (note.caret) Box(note.caret[0], note.caret[1], 1, 17, { color: THEME.ink });
+                if (note.scrollBar) Box(inside.width - 6, 10, 3, note.scrollBar, { color: THEME.faint, round: 2 });
+                if (["hover", "writing", "sure"].includes(state)) drawPaperTools(inside.width, inside.height - 27, note);
+                drawFold(inside.width - PAPER.fold, inside.height - PAPER.fold, Alpha(strong, state === "sizing" ? 1 : .5));
+            endBox();
+        }
+
+        // *** THE PAD: five sheets behind the drawer; one is pulled out, or pressed
+        // pad: hovered (a color), pulled (a color: its place is empty), isFull
+        function drawPad(right, bottom, pad = {}) {
+            const sheets = Object.entries(PAPERS);
+            const width = sheets.length * (PAD.sheet + PAD.gap) - PAD.gap;
+            const left = right - width;
+            // (on a ground of its own: a note may lie under it)
+            startBox(left - 72, bottom - 22, 64, 20, { color: THEME.ground, round: 4 });
+                write(0, 1, 64, "Yeni not", { fontSize: 12, textAlign: "center", opacity: pad.isFull ? .4 : 1 });
+            endBox();
+            sheets.forEach(([key, { name, ground, strong }], i) => {
+                const isHovered = key === pad.hovered;
+                const peek = isHovered ? PAD.raised : PAD.peek;
+                const sheetLeft = left + i * (PAD.sheet + PAD.gap);
+                if (key === pad.pulled) return;
+                startBox(sheetLeft, bottom - peek, PAD.sheet, peek + 8, { color: ground, border: 1, borderColor: Alpha(strong, isHovered ? .9 : .5),
+                    opacity: pad.isFull ? .4 : 1, css: { borderRadius: "4px 4px 0 0" } });
+                    if (isHovered) drawIcon(8, 8, "plus", strong, 16);
+                    else Box(8, 8, 16, 2, { color: Alpha(strong, .75), round: 1 });
+                endBox();
+                if (isHovered) hint(sheetLeft - 12, bottom - peek - 32, name);
+            });
+            if (pad.isFull) hint(left - 150, bottom - PAD.peek - 34, "Masada 200 not var. Yenisi için birini silin.");
+        }
+
+        // *** THE CLOCK
+        function drawClock(clock = {}) {
+            write(DRAWER.space - 2, 10, DRAWER.clock, "14:32", { fontSize: 40, lineHeight: "48px", height: 48, fontFamily: FONT.light, textColor: THEME.text });
+            write(DRAWER.space, 64, 146, "22 Aralık 2026 Salı", { fontFamily: FONT.bold, textColor: THEME.text });
+            iconButton(DRAWER.space + 146, 60, clock.isCopied ? "check" : "copy", clock.isMenuOpen);
+            write(DRAWER.space, 87, DRAWER.clock, clock.isCopied ? "Kopyalandı" : "52. hafta · Yılın 356. günü", { fontSize: 12,
+                textColor: clock.isCopied ? THEME.green : THEME.soft });
+        }
+
+        function drawDateMenu(bottom) {
+            const row = 30;
+            startCard(DRAWER.space, bottom - DATE_FORMS.length * row - 10, 190, DATE_FORMS.length * row + 10);
+                DATE_FORMS.forEach((form, i) => {
+                    if (i === 2) Box(4, 4 + i * row, 180, row, { color: THEME.hover, round: 4 });
+                    drawIcon(12, 11 + i * row, "copy", THEME.soft, 14);
+                    write(36, 10 + i * row, 140, form, { textColor: THEME.text });
+                });
+            endBox();
+        }
+
+        // *** THE RULER: a day is a column. ruler: flags, marks, hovered, chosen, focused (a day), more (how many are farther)
+        function dayAt(index) {
+            return new Date(FIRST_DAY[0], FIRST_DAY[1], FIRST_DAY[2] + index);
+        }
+        function dayLeft(index) {
+            return index * RULER.day;
+        }
+
+        function drawDay(index, ruler) {
+            const date = dayAt(index);
+            const left = dayLeft(index);
+            const isToday = index === RULER.today;
+            const isWeekend = date.getDay() === 0 || date.getDay() === 6;
+            if (isWeekend) Box(left, RULER.line, RULER.day, 24, { color: THEME.weekend });
+            if (index === ruler.hovered) Box(left, 0, RULER.day, 50, { color: THEME.hover, round: 4 });
+            Box(left + RULER.day / 2, RULER.line, 1, date.getDay() === 1 ? 6 : 3, { color: THEME.lineHover });
+            if (isToday) Box(left + 1, RULER.numbers, 20, 17, { color: THEME.ink, round: 4 });
+            if (index === ruler.chosen) Box(left + 1, RULER.numbers, 20, 17, { color: "transparent", round: 4, border: 1, borderColor: THEME.ink });
+            if (index === ruler.focused) Box(left + 1, RULER.numbers, 20, 17, { color: "transparent", round: 4, css: focusRing("0px") });
+
+            let color = index < RULER.today ? THEME.faint : THEME.soft;
+            if ([ruler.hovered, ruler.chosen, ruler.focused].includes(index)) color = THEME.ink;
+            if (isToday) color = THEME.onInk;
+            write(left, RULER.numbers, RULER.day, String(date.getDate()), { fontSize: 11, lineHeight: "17px", textAlign: "center", textColor: color,
+                fontFamily: isToday ? FONT.bold : FONT.normal });
+            if (index === 0 || date.getDate() === 1) {
+                write(left + 5, RULER.months, 90, new Intl.DateTimeFormat("tr-TR", { month: "long" }).format(date), { fontSize: 11, lineHeight: "15px" });
+            }
+        }
+
+        // A flag is as wide as the room to the next one. With less room the days left go first (its place tells them),
+        // then the end of the name, then all of its text: the pole always stays
+        function drawFlag(flag, end) {
+            const { color } = KINDS[flag.kind];
+            const left = dayLeft(flag.day) + RULER.day / 2;
+            const width = end - left - 12;
+            Box(left, 1, 1, RULER.line, { color });
+            if (width < RULER.flag) return;
+            HGroup(left + 6, 0, width, 18, { align: "left center", gap: 6 });
+                Label({ plainText: flag.text, fontSize: 12, lineHeight: "18px", ellipsis: 1, textColor: flag.isNear ? THEME.dangerText : THEME.text, css: { minWidth: "0px" } });
+                if (width >= RULER.flagDays) Label({ plainText: flag.left, fontSize: 12, lineHeight: "18px", textColor: THEME.soft, shrink: 0 });
+            endGroup();
+        }
+
+        function drawToday(hasRoom) {
+            const left = dayLeft(RULER.today) + RULER.day / 2;
+            Box(left, 1, 1, RULER.numbers, { color: THEME.ink });
+            if (hasRoom) write(left + 6, 0, 60, "Bugün", { fontSize: 12, fontFamily: FONT.bold, textColor: THEME.ink });
+        }
+
+        function drawMarks({ day, kinds }) {
+            kinds.forEach((kind, i) => Box(dayLeft(day) + RULER.day / 2 - 3, RULER.line - 3 - i * 9, 7, 7, { color: KINDS[kind].color, round: 4 }));
+        }
+
+        function drawRuler(width, ruler = {}) {
+            const { flags = FLAGS, marks = MARKS, more = 1 } = ruler;
+            const dayCount = Math.floor((width - RULER.end) / RULER.day);
+            const shownFlags = flags.filter(flag => flag.day < dayCount);
+            startBox(DRAWER.content, RULER.top, width + DRAWER.space, 66, { color: "transparent", clipContent: 1 });
+                Box(0, RULER.line, dayCount * RULER.day, 1, { color: THEME.line });
+                for (let i = 0; i < dayCount; i++) drawDay(i, ruler);
+                drawToday(!shownFlags.some(flag => flag.day < RULER.today + 4));
+                const endOf = next => next ? dayLeft(next.day) + RULER.day / 2 : width + DRAWER.space;
+                shownFlags.forEach((flag, i) => drawFlag(flag, endOf(shownFlags[i + 1])));
+                marks.forEach(drawMarks);
+                const farther = more + flags.length - shownFlags.length;
+                if (farther) {
+                    write(width - 32, RULER.numbers, 18, String(farther), { fontSize: 12, lineHeight: "17px", textAlign: "right" });
+                    drawIcon(width - 12, RULER.numbers + 2, "next", THEME.soft, 13);
+                }
+            endBox();
+        }
+
+        // The day under the mouse: its date and its lines, over the edge of the drawer
+        function drawDayCard(day, bottom, title, lines) {
+            const width = 236;
+            const height = 34 + lines.length * 22 + (lines.length ? 6 : 0);
+            startCard(DRAWER.content + dayLeft(day) + RULER.day / 2 - width / 2, bottom - height - 6, width, height);
+                write(12, 7, width - 24, title, { textColor: THEME.text, fontFamily: FONT.bold });
+                lines.forEach(([kind, text], i) => {
+                    Box(13, 40 + i * 22, 7, 7, { color: KINDS[kind].color, round: 4 });
+                    write(28, 34 + i * 22, width - 42, text, { textColor: THEME.text });
+                });
+            endBox();
+        }
+
+        // *** THE LINE TO WRITE IN: what, which kind, which day
+        // writer: kind, text, date, state ("" or writing: the keyboard is in it)
+        function drawWriter(left, top, width, writer = {}) {
+            const { kind = "done", text = "", date = "Bugün", state = "" } = writer;
+            const isWriting = state === "writing";
+            const dateLeft = width - WRITER.enter - WRITER.date;
+            startBox(left, top, width, WRITER.height, { color: THEME.ground, round: 6, border: 1, borderColor: isWriting ? THEME.ink : THEME.line,
+                clipContent: 1 });
+                Box(12, 12, 8, 8, { color: KINDS[kind].color, round: 4 });
+                write(28, 7, 60, KINDS[kind].name, { textColor: THEME.text });
+                drawIcon(WRITER.kind - 24, 9, "down", THEME.soft, 13);
+                Box(WRITER.kind, 7, 1, 18, { color: THEME.line });
+                HGroup(WRITER.kind + 12, 0, dateLeft - WRITER.kind - 24, WRITER.height - 2, { align: "left center", gap: 1 });
+                    if (isWriting && !text) Box({ width: 1, height: 17, color: THEME.ink, shrink: 0 });
+                    Label({ plainText: text || KINDS[kind].ask, fontSize: 13, ellipsis: 1, textColor: text ? THEME.text : THEME.faint, css: { minWidth: "0px" } });
+                    if (isWriting && text) Box({ width: 1, height: 17, color: THEME.ink, shrink: 0 });
+                endGroup();
+                Box(dateLeft, 7, 1, 18, { color: THEME.line });
+                drawIcon(dateLeft + 12, 9, "agenda", THEME.soft, 14);
+                write(dateLeft + 34, 7, WRITER.date - 40, date, { textColor: THEME.text });
+                Box(width - WRITER.enter - 2, 0, WRITER.enter, WRITER.height - 2, { color: text ? THEME.ink : "transparent" });
+                if (!text) Box(width - WRITER.enter - 2, 7, 1, 18, { color: THEME.line });
+                drawIcon(width - WRITER.enter + 7, 8, "enter", text ? THEME.onInk : THEME.faint, 16);
+            endBox();
+        }
+
+        function drawKindList(bottom, chosen, hovered) {
+            const row = 30;
+            const kinds = Object.entries(KINDS);
+            startCard(DRAWER.content, bottom - kinds.length * row - 14, 150, kinds.length * row + 10);
+                kinds.forEach(([key, { name, color }], i) => {
+                    if (key === hovered) Box(4, 4 + i * row, 140, row, { color: THEME.hover, round: 4 });
+                    Box(13, 15 + i * row, 8, 8, { color, round: 4 });
+                    write(30, 10 + i * row, 80, name, { textColor: THEME.text });
+                    if (key === chosen) drawIcon(122, 12 + i * row, "check", THEME.ink, 14);
+                });
+            endBox();
+        }
+
+        // *** THE LOG
+        function drawPeriods(height, log) {
+            const { periods = PERIODS, whole = WHOLE_LOG } = log;
+            const drawPeriod = (top, [name, count]) => {
+                const isShown = name === log.period;
+                if (isShown) Box(10, top, DRAWER.clock + 10, 28, { color: THEME.hover, round: 5 });
+                const opacity = count ? 1 : .45;
+                write(DRAWER.space, top + 5, 130, name, { textColor: isShown ? THEME.ink : THEME.text, fontFamily: isShown ? FONT.bold : FONT.normal, opacity });
+                write(DRAWER.space + 130, top + 5, 36, count ? String(count) : "", { fontSize: 12, textAlign: "right", textColor: THEME.faint });
+            };
+            const shownCount = Math.floor((height - 62) / 29);
+            periods.slice(0, shownCount).forEach((period, i) => drawPeriod(8 + i * 29, period));
+            if (whole) {
+                Box(DRAWER.space, height - 45, DRAWER.clock - 10, 1, { color: THEME.grid });
+                drawPeriod(height - 38, whole);
+            }
+            Box(DRAWER.content - 14, 0, 1, height, { color: THEME.grid });
+        }
+
+        // The name of a month (or of what is ahead) and how many of each kind it has, in words
+        function drawLogTitle(left, top, width, group) {
+            HGroup(left, top, width, LOG.title, { align: "left center", gap: 14 });
+                Label({ plainText: group.title, fontSize: 13, fontFamily: FONT.bold, textColor: THEME.ink, shrink: 0 });
+                for (const [kind, count] of Object.entries(group.counts || {})) {
+                    HGroup({ hug: 1, align: "left center", gap: 5, shrink: 0 });
+                        Box({ width: 7, height: 7, round: 4, color: KINDS[kind].color });
+                        Label({ plainText: count + " " + KINDS[kind].name.toLocaleLowerCase("tr"), fontSize: 12, textColor: THEME.soft });
+                    endGroup();
+                }
+            endGroup();
+        }
+
+        // state: "", hover, focus, sure
+        function drawLine(left, top, width, item) {
+            const { state = "" } = item;
+            if (state) Box(left - 8, top, width + 8, LOG.row, { round: 5, color: state === "focus" ? "transparent" : THEME.hover,
+                css: state === "focus" ? focusRing("-2px") : {} });
+            const isToday = item.date === "Bugün";
+            write(left, top + 7, 50, item.date, { textColor: isToday ? THEME.ink : THEME.text, fontFamily: isToday ? FONT.bold : FONT.normal });
+            write(left + 52, top + 7, 32, item.weekday, { fontSize: 12, textColor: THEME.faint });
+            Box(left + LOG.date, top + 13, 7, 7, { color: KINDS[item.kind].color, round: 4 });
+            write(left + LOG.date + 14, top + 7, LOG.kind - 18, KINDS[item.kind].name, { fontSize: 12 });
+            const textLeft = left + LOG.date + LOG.kind;
+            write(textLeft, top + 7, width - LOG.date - LOG.kind - LOG.right - 8, item.text, { textColor: THEME.text });
+            const right = left + width - 8;
+            if (state === "hover") {
+                iconButton(right - 54, top + 3, "copy");
+                iconButton(right - 26, top + 3, "trash");
+            } else if (state === "sure") {
+                startBox(right - 86, top + 4, 86, 24, { color: THEME.danger, round: 4 });
+                    write(0, 3, 86, "Silinsin mi?", { fontSize: 12, textAlign: "center", textColor: THEME.ink });
+                endBox();
+            } else if (item.left) {
+                write(right - LOG.right, top + 7, LOG.right, item.left, { fontSize: 12, textAlign: "right", textColor: item.isNear ? THEME.dangerText : THEME.soft });
+            }
+        }
+
+        // A line that is edited: the same line to write in, at its place (its key saves), and the two other answers under it
+        function drawEditedLine(left, top, width, writer) {
+            drawWriter(left - 8, top + 3, width + 8, { ...writer, state: "writing" });
+            textButton(left - 8, top + 43, 58, "Sil");
+            textButton(left + width - 80, top + 43, 80, "Vazgeç");
+        }
+
+        function drawLogTools(right, log) {
+            const isReport = log.view === "report";
+            startBox(right - 128, 7, 128, 28, { color: "transparent", round: 5, border: 1, borderColor: THEME.line });
+                Box(isReport ? 63 : 0, 0, 63, 26, { color: THEME.ink, round: 4 });
+                write(0, 4, 63, "Liste", { fontSize: 12, textAlign: "center", textColor: isReport ? THEME.soft : THEME.onInk });
+                write(63, 4, 63, "Rapor", { fontSize: 12, textAlign: "center", textColor: isReport ? THEME.onInk : THEME.soft });
+            endBox();
+            if (isReport) return;
+            const text = log.searchText || "";
+            startBox(right - 304, 7, 166, 28, { color: "transparent", round: 14, border: 1, borderColor: text ? THEME.ink : THEME.line });
+                drawIcon(10, 6, "search", THEME.soft, 14);
+                write(32, 4, 104, text || "Günlükte ara", { textColor: text ? THEME.text : THEME.faint });
+                if (text) drawIcon(142, 7, "close", THEME.soft, 12);
+            endBox();
+        }
+
+        function drawLines(left, width, height, log) {
+            const [first, ...others] = log.groups;
+            drawLogTitle(left, 3, width - 314, first);
+            startBox(left - 8, LOG.head, width + 8 + DRAWER.space, height - LOG.head, { color: "transparent", clipContent: 1 });
+                let top = 0;
+                const drawAll = lines => lines.forEach(item => {
+                    drawLine(8, top, width, item);
+                    top += LOG.row;
+                });
+                drawAll(first.lines);
+                for (const group of others) {
+                    drawLogTitle(8, top + 6, width, group);
+                    top += LOG.title + 8;
+                    drawAll(group.lines);
+                }
+                if (log.scrollBar) Box(width + 18, 4, 3, log.scrollBar, { color: THEME.faint, round: 2 });
+            endBox();
+        }
+
+        function drawReport(left, width, height, log) {
+            const footTop = height - LOG.foot;
+            drawLogTitle(left, 3, width - 140, { title: log.period });
+            startBox(left, LOG.head, width, footTop - LOG.head, { color: "transparent", clipContent: 1 });
+                REPORT.forEach((text, i) => write(0, i * 19, width - 20, text, { fontSize: 12, lineHeight: "19px", fontFamily: FONT.code,
+                    textColor: text.startsWith("#") ? THEME.ink : THEME.text }));
+                Box(width - 5, 4, 3, 120, { color: THEME.faint, round: 2 });
+            endBox();
+            Box(left, footTop, width, 1, { color: THEME.grid });
+            if (log.savedName) {
+                drawIcon(left, footTop + 16, "check", THEME.green, 15);
+                write(left + 24, footTop + 14, width - 100, "Herbarium klasörüne kaydedildi: " + log.savedName, { textColor: THEME.text });
+                textButton(left + width - 58, footTop + 9, 58, "Aç");
+                return;
+            }
+            startBox(left, footTop + 9, 230, 28, { color: "transparent", round: 4, border: 1, borderColor: THEME.line });
+                write(10, 4, 208, "Günlük - Aralık 2026.md", { textColor: THEME.text });
+            endBox();
+            drawIcon(left + 244, footTop + 16, "folder", THEME.folder, 15, true);
+            write(left + 266, footTop + 14, width - 266 - 246, "Herbarium", { textColor: THEME.text });
+            textButton(left + width - 236, footTop + 9, 80, "Kopyala");
+            textButton(left + width - 148, footTop + 9, 148, "Dosya olarak kaydet", "ink");
+        }
+
+        function drawLog(width, height, log) {
+            startBox(0, DRAWER.front, "100%", height, { color: "transparent", clipContent: 1 });
+                Box(0, 0, "100%", 1, { color: THEME.grid });
+                drawPeriods(height, log);
+                if (log.view === "report") drawReport(DRAWER.content, width, height, log);
+                else if (log.emptyText) write(DRAWER.content, 52, width, log.emptyText);
+                else drawLines(DRAWER.content, width, height, log);
+                if (!log.isEmpty) drawLogTools(DRAWER.content + width, log);
+            endBox();
+        }
+
+        // *** THE DRAWER. Its label is its handle: a press opens it, a drag sets how far
+        function drawDrawerLabel(top, isOpen, count, isHovered) {
+            startBox(DRAWER.space, top - DRAWER.label + 1, count ? 118 : 90, DRAWER.label, { color: THEME.side, border: 1,
+                borderColor: isHovered ? THEME.lineHover : THEME.line, css: { borderBottom: "none", borderRadius: "6px 6px 0 0" } });
+                drawIcon(9, 7, isOpen ? "down" : "up", isHovered ? THEME.ink : THEME.soft, 13);
+                write(29, 4, 56, "Günlük", { fontFamily: FONT.bold, textColor: isHovered ? THEME.ink : THEME.text });
+                if (count) write(80, 4, 30, String(count), { fontSize: 12, textColor: THEME.faint });
+            endBox();
+        }
+
+        function drawDrawer(top, room) {
+            const contentWidth = room.width - DRAWER.content - DRAWER.space;
+            startBox(0, top, room.width, room.height - top, { color: THEME.side, css: { borderTop: "1px solid " + THEME.line } });
+                drawClock(room.clock);
+                drawRuler(contentWidth, room.ruler);
+                drawWriter(DRAWER.content, WRITER.top, contentWidth, room.writer);
+                if (room.log) drawLog(contentWidth, room.height - top - DRAWER.front - 1, room.log);
+            endBox();
+            drawDrawerLabel(top, !!room.log, room.count ?? 128, room.isLabelHovered);
+        }
+
+        // *** THE ROOM OF THE SCREEN: the head, the desk and its drawer
+        function drawHead(width, room) {
+            const isNarrow = width < 760;
+            drawIcon(16, 13, "desk", THEME.text, 18);
+            write(44, 11, 140, "Çalışma Masam", { fontSize: 15, lineHeight: "22px", fontFamily: FONT.bold, textColor: THEME.ink });
+            if (room.warning) write(184, 13, width - 440, room.warning, { textColor: THEME.amber });
+            const right = width - 46;
+            if (isNarrow) {
+                iconButton(right - 62, 9, "agenda");
+                iconButton(right - 32, 9, "calculator");
+            } else {
+                drawIcon(right - 212, 15, "agenda", THEME.soft, 15);
+                write(right - 191, 13, 50, "Takvim", { textColor: THEME.text });
+                drawIcon(right - 128, 15, "calculator", THEME.soft, 15);
+                write(right - 107, 13, 100, "Hesap makinesi", { textColor: THEME.text });
+            }
+            iconButton(width - 38, 9, "close");
+            Box(0, WINDOW.head - 1, width, 1, { color: THEME.line });
+        }
+
+        // room: width, height, hasHead, notes, pad, clock, ruler, writer, log (the drawer is open), logHeight, count, deskText,
+        // drawOver(top): what stands over all of it; top: the edge of the drawer
+        function drawRoom(left, top, options) {
+            const headHeight = options.hasHead === false ? 0 : WINDOW.head;
+            const room = { ...options, height: options.height - headHeight };
+            const drawerTop = room.height - DRAWER.front - (room.log ? room.logHeight || DRAWER.log : 0);
+            if (headHeight) {
+                startBox(left, top, room.width, headHeight, { color: THEME.ground });
+                    drawHead(room.width, room);
+                endBox();
+            }
+            startBox(left, top + headHeight, room.width, room.height, { color: THEME.ground, clipContent: 1 });
+                (room.notes || []).forEach(drawPaper);
+                if (room.deskText) write(0, drawerTop / 2 - 14, room.width, room.deskText, { textAlign: "center" });
+                if (room.pad !== null) drawPad(room.width - DRAWER.space, drawerTop, room.pad);
+                drawDrawer(drawerTop, room);
+                if (room.drawOver) room.drawOver(drawerTop);
+            endBox();
+        }
+
+        // *** THE WINDOW AROUND IT, only to see the screen in its place
+        function drawLeftMenu(height) {
+            const row = (top, icon, text, isShown = false, color = THEME.soft, isSolid = false) => {
+                if (isShown) Box(0, top, WINDOW.side - 1, 30, { color: THEME.hover });
+                drawIcon(16, top + 7, icon, isShown ? THEME.ink : color, 16, isSolid);
+                write(42, top + 6, 130, text, { textColor: isShown ? THEME.ink : THEME.text });
+            };
+            startBox(0, 0, WINDOW.side, height, { color: THEME.side, css: { borderRight: "1px solid " + THEME.line } });
+                ["close", "lower", "maximize"].forEach((name, i) => drawIcon(15 + i * 28, 15, name, THEME.soft, 14));
+                write(16, 58, 120, "Favoriler", { fontSize: 12, fontFamily: FONT.bold });
+                ["Herbarium", "Stüdyo", "Arşiv"].forEach((name, i) => row(80 + i * 30, "folder", name, false, THEME.folder, true));
+                write(16, 180, 120, "Yerler", { fontSize: 12, fontFamily: FONT.bold });
+                [["clock", "Son değiştirilenler"], ["home", "Ev"], ["file", "Belgeler"], ["download", "İndirilenler"]]
+                    .forEach(([icon, name], i) => row(202 + i * 30, icon, name));
+                Box(0, height - 73, WINDOW.side, 1, { color: THEME.line });
+                row(height - 66, "desk", "Çalışma Masam", true);
+                row(height - 36, "apps", "Uygulamalar");
+            endBox();
+        }
+
+        function drawWindow(options) {
+            const { width = WINDOW.width, height = WINDOW.height } = options;
+            const bodyHeight = height - WINDOW.status;
+            startFrame(width, height);
+                drawRoom(WINDOW.side, 0, { ...options, width: width - WINDOW.side, height: bodyHeight });
+                drawLeftMenu(bodyHeight);
+                Box(0, bodyHeight, width, 1, { color: THEME.line });
+                write(12, bodyHeight + 7, 240, "8 öğe · 412 GB boş", { fontSize: 12 });
+                write(width - 84, bodyHeight + 7, 70, "Ayarlar", { fontSize: 12, textAlign: "right", textColor: THEME.text });
+            endBox();
+        }
+
+        // *** THE BOARD
+        function startFrame(width, height) {
+            return startBox({ width, height, position: "relative", shrink: 0, color: THEME.ground, clipContent: 1,
+                css: { borderRadius: "10px", boxShadow: "0 0 0 1px " + THEME.line } });
+        }
+        function sectionTitle(text) {
+            Label({ plainText: text, fontSize: 16, fontFamily: FONT.bold, textColor: BOARD.text, css: { marginTop: "18px" } });
+        }
+        function startExamples(gap = 32) {
+            HGroup({ hug: 1, align: "left top", gap, clipContent: 0 });
+        }
+        function example(width, name, description, draw, textHeight = 18) {
+            VGroup({ width, height: "auto", align: "left top", gap: 12, clipContent: 0 });
+                VGroup({ width: "100%", height: "auto", align: "left top", gap: 2 });
+                    Label({ width: "100%", plainText: name, fontSize: 13, fontFamily: FONT.bold, textColor: BOARD.text });
+                    Label({ width: "100%", height: textHeight, plainText: description, fontSize: 12, lineHeight: "17px", textColor: BOARD.soft });
+                endGroup();
+                draw();
+            endGroup();
+        }
+        function windowExample(name, description, options) {
+            example(options.width || WINDOW.width, name, description, () => drawWindow(options));
+        }
+        // The drawer and the part of the desk over it
+        const ROOM = { width: 958, height: 292, hasHead: false };
+        function roomExample(name, description, options) {
+            const room = { ...ROOM, ...options };
+            example(room.width, name, description, () => {
+                startFrame(room.width, room.height);
+                    drawRoom(0, 0, room);
+                endBox();
+            });
+        }
+        function paperExample(name, description, note, drawMore) {
+            const { width = PAPER.width, height = PAPER.height } = note;
+            example(PAPER.width, name, description, () => {
+                startBox({ width: PAPER.width, height: 232, position: "relative", color: "transparent", clipContent: 0 });
+                    drawPaper({ left: 0, top: 0, ...note });
+                    if (drawMore) drawMore(width, height);
+                endBox();
+            }, 34);
+        }
+
+        function drawWindows() {
+            startExamples();
+                windowExample("Masa", "Bütün genişlik notların. Altta çekmecenin önü: saat, günlerin cetveli ve yazma satırı.", { notes: NOTES });
+                windowExample("Çekmece açık", "Etiketine basınca ya da onu yukarı çekince günlük çıkar. Solda aylar, sağda satırlar.",
+                    { notes: NOTES, log: { period: "Yaklaşan", groups: [AHEAD, DECEMBER], scrollBar: 90 } });
+            endGroup();
+            startExamples();
+                windowExample("Rapor", "Seçili ayın Markdown hâli aynı yerde görünür; kopyalanır ya da dosya olarak kaydedilir. Ayrı pencere açılmaz.",
+                    { notes: NOTES, log: { period: "Aralık 2026", view: "report" } });
+                windowExample("Dar pencere (900 px)", "Cetvel daha az gün gösterir, kalanlar sağdaki sayıda. Notlar yine bütün genişliği kullanır.",
+                    { width: 900, notes: [NOTES[0], NOTES[1], { ...NOTES[2], left: 488 }, NOTES[3]] });
+            endGroup();
+        }
+
+        function drawPapers() {
+            const text = "Süt\nEkmek\nLavanta tohumu";
+            startExamples(26);
+                paperExample("Sarı", "Durgun not: başlığı, düğmesi yok.", { color: "yellow", text });
+                paperExample("Pembe", "Renk kâğıdın kendisinde ve köşesinde.", { color: "pink", text: "Matbaayı ara" });
+                paperExample("Yeşil", "", { color: "green", text: "Fatura 2026-114\n→ cuma" });
+                paperExample("Mavi", "", { color: "blue", text: "12 fotoğraf seç" });
+                paperExample("Mor", "", { color: "purple", text: "Kitapçık: 148 × 210 mm" });
+                paperExample("En küçük", "150 × 110 px. Araçlar yine sığar.", { color: "blue", width: 150, height: 110, state: "hover", text: "Anahtar komşuda" });
+            endGroup();
+            startExamples(26);
+                paperExample("Fare üstünde", "Renkler ve sil çıkar. Her yerinden tutulup taşınır.", { color: "yellow", text, state: "hover" });
+                paperExample("Yazarken", "Bir kez tıklamak yeter.", { color: "yellow", text, state: "writing", caret: [129, 55] });
+                paperExample("Yeni ve boş", "Kâğıt çekilince imleç hazırdır.", { color: "green", state: "writing", caret: [13, 13] });
+                paperExample("Klavye odağı", "Enter yazar, oklar taşır.", { color: "yellow", text, state: "focus" });
+                paperExample("Taşınırken", "Kalkar, gölgesi büyür.", { color: "yellow", text, state: "moving", top: -6 });
+                paperExample("Boyutlanırken", "Kıvrık köşesinden çekilir.", { color: "yellow", text, state: "sizing", height: 214 },
+                    (width, height) => hint(width - 84, height - 60, "210 × 214"));
+                paperExample("Silinsin mi?", "İkinci basış siler; 5 sn sonra vazgeçer. Boş not sormaz.", { color: "yellow", text, state: "sure" });
+                paperExample("Uzun not", "Yazı içinde kayar.", { color: "purple", scrollBar: 54,
+                    text: "Kitapçık için sorulacaklar: kâğıt 120 gram mı, kapak mat mı parlak mı, tel dikiş kaç sayfaya kadar olur, prova ne kadar sürer, kargo dahil mi" });
+            endGroup();
+        }
+
+        function drawFronts() {
+            const note = NOTES[1];
+            const bottomNote = { ...note, left: 28, top: 10, height: 116 };
+            startExamples();
+                roomExample("Yeni not", "Fare altındaki kâğıt yükselir. Basınca masaya gelir, çekince bırakıldığı yere.",
+                    { notes: [bottomNote], pad: { hovered: "green" } });
+                roomExample("Kâğıt çekiliyor", "Yeri boş kalır; masaya çift tıklamak da son renkte bir not açar.",
+                    { notes: [bottomNote], pad: { pulled: "green" }, drawOver: () => drawPaper({ left: 480, top: 10, height: 130, color: "green", state: "moving" }) });
+            endGroup();
+            startExamples();
+                roomExample("Yazarken", "Tür, metin ve gün tek satırda. Enter ekler, imleç yerinde kalır.",
+                    { height: 210, writer: { state: "writing", text: "Katalog kapağı onaylandı" } });
+                roomExample("Tür seçimi", "Türün adı her yerde rengiyle birlikte yazar.",
+                    { height: 210, writer: { kind: "done", state: "writing" }, drawOver: top => drawKindList(top + WRITER.top, "done", "deadline") });
+            endGroup();
+            startExamples();
+                roomExample("Fare bir günün üstünde", "Gün ve o günün satırları görünür.",
+                    { height: 230, ruler: { hovered: 11 }, drawOver: top => drawDayCard(11, top, "28 Aralık Pazartesi, 6 gün sonra", [["deadline", "Poster baskısının teslimi"]]) });
+                roomExample("Gün seçildi", "Cetvelde bir güne basmak tarihi yazar; ileri bir günde tür Son tarih olur.",
+                    { height: 230, ruler: { chosen: 15 }, writer: { kind: "deadline", date: "1 Oca", state: "writing", text: "Yılbaşı kartlarının dosyası" } });
+            endGroup();
+            startExamples();
+                roomExample("Tarihi kopyalama", "Dört biçim. Seçilen hemen kopyalanır.",
+                    { height: 230, clock: { isMenuOpen: true }, drawOver: top => drawDateMenu(top + 56) });
+                roomExample("Kopyalandı", "Cevap aynı yerde, 2 sn görünür.", { height: 230, clock: { isCopied: true } });
+            endGroup();
+            startExamples();
+                roomExample("Sık günler", "Yer azalınca önce kalan gün gider, sonra adın sonu. Fare gününe gelince hepsi görünür.", { height: 230, isLabelHovered: true, ruler: { more: 3, flags: [
+                    { day: 6, kind: "deadline", text: "Prova", left: "Yarın", isNear: true }, { day: 11, kind: "deadline", text: "Poster teslimi", left: "6 gün", isNear: true },
+                    { day: 16, kind: "started", text: "Yeni müşteri", left: "11 gün" }, { day: 21, kind: "note", text: "Muhasebeci", left: "16 gün" },
+                    { day: 26, kind: "deadline", text: "Stüdyo", left: "21 gün" }] } });
+                roomExample("Klavye odağı", "Oklar günü değiştirir, Enter seçer.", { height: 230, ruler: { focused: 8 },
+                    drawOver: top => drawDayCard(8, top, "25 Aralık Cuma, 3 gün sonra", []) });
+            endGroup();
+        }
+
+        function drawLineStates() {
+            const width = 718;
+            const item = DECEMBER.lines[1];
+            const rows = [
+                ["Durgun", item], ["Fare üstünde: kopyala, sil. Tıklayınca düzenlenir", { ...item, state: "hover" }], ["Klavye odağı", { ...item, state: "focus" }],
+                ["Silinsin mi? İkinci basış siler", { ...item, state: "sure" }], ["Bugün", DECEMBER.lines[0]], ["Yarın", line("23 Ara", "Çar", "deadline", "Katalog provası", { left: "Yarın", isNear: true })],
+                ["7 günden az kaldı", AHEAD.lines[0]], ["Uzun metin kısalır; tıklayınca tamamı", line("12 Ara", "Cmt", "started", "Stüdyo sitesine başlandı: ana sayfa, işler, iletişim ve yazılar bölümü, eski adresten yönlendirme")],
+            ];
+            startBox({ width: 1100, height: rows.length * 44 + 96, position: "relative", color: THEME.side, round: 10, shrink: 0,
+                css: { boxShadow: "0 0 0 1px " + THEME.line } });
+                rows.forEach(([name, row], i) => {
+                    write(24, 21 + i * 44, 310, name, { fontSize: 12, textColor: BOARD.soft });
+                    drawLine(356, 14 + i * 44, width, row);
+                });
+                write(24, 23 + rows.length * 44, 310, "Düzenlerken: yazma satırı onun yerine gelir, Enter kaydeder", { fontSize: 12, textColor: BOARD.soft });
+                drawEditedLine(356, 12 + rows.length * 44, width, { text: item.text, date: "19 Ara" });
+            endBox();
+        }
+
+        function drawSpecialCases() {
+            const open = { height: 472, logHeight: 240 };
+            const oneNote = [{ ...NOTES[0], top: 14, height: 80 }];
+            startExamples();
+                roomExample("Aramada", "Ayların yanında bulunanların sayısı. Boş ay soluk kalır.", { ...open, notes: oneNote, log: { period: "Yaklaşan", searchText: "stüdyo",
+                    periods: [["Yaklaşan", 1], ["Aralık 2026", 2], ["Kasım 2026", 0], ["Ekim 2026", 3], ["Eylül 2026", 0], ["Ağustos 2026", 1]], whole: ["Bulunan", 7],
+                    groups: [{ title: "Yaklaşan", lines: [AHEAD.lines[2]] }, { title: "Aralık 2026", lines: [DECEMBER.lines[3], DECEMBER.lines[4]] }] } });
+                roomExample("Eşleşme yok", "Aramanın x'i bütün satırları geri getirir.", { ...open, notes: oneNote, log: { period: "", searchText: "orkide",
+                    periods: PERIODS.map(([name]) => [name, 0]), whole: ["Bulunan", 0], emptyText: "Eşleşen satır yok" } });
+            endGroup();
+            startExamples();
+                roomExample("İlk açılış", "Boş masa ne yapılacağını söyler. Cetvelde yalnız bugün var.", { height: 420, hasHead: true, count: 0, ruler: { flags: [], marks: [], more: 0 },
+                    deskText: "Aşağıdan bir kâğıt çekin ya da masaya çift tıklayın" });
+                roomExample("Kaydedilemedi", "Uyarı başlıkta kalır; sonraki değişiklik yeniden yazar.", { height: 420, hasHead: true,
+                    notes: [NOTES[0], { ...NOTES[1], top: 28 }], warning: "Son değişiklik kaydedilemedi. Yeniden denenecek." });
+            endGroup();
+            startExamples();
+                roomExample("Boş günlük", "Yazma satırı hemen üstünde.", { ...open, height: 400, logHeight: 168, count: 0, ruler: { flags: [], marks: [], more: 0 },
+                    log: { periods: [], whole: null, isEmpty: true, emptyText: "Burada henüz bir şey yok. Neyi bitirdiğinizi ya da neye başladığınızı üstteki satıra yazın." } });
+                roomExample("Rapor kaydedildi", "Cevap düğmelerin yerinde; dosya oradan açılır.", { ...open, height: 400, logHeight: 220,
+                    log: { period: "Aralık 2026", view: "report", savedName: "Günlük - Aralık 2026.md" } });
+            endGroup();
+            startExamples();
+                roomExample("Masa dolu", "200 notta kâğıtlar soluklaşır, nedeni üstünde yazar.", { height: 270, notes: [{ ...NOTES[0], top: 10, height: 110 }], pad: { isFull: true } });
+                roomExample("Okunurken", "Saat ve günler hemen gelir, notlar ve satırlar okununca.", { height: 270, deskText: "Yükleniyor…", count: 0, pad: null, ruler: { flags: [], marks: [], more: 0 } });
+            endGroup();
+        }
+
+        function start() {
+            page.color = BOARD.ground;
+            startBox(0, 0, "100%", "100%", { color: "transparent", scrollX: 1, scrollY: 1 });
+                VGroup({ width: "max-content", height: "auto", align: "left top", gap: 28, padding: 36, clipContent: 0 });
+                    Label({ plainText: "Ozden Files  ·  Çalışma Masam taslağı  ·  minimalDark", fontSize: 21, fontFamily: FONT.bold, textColor: BOARD.text });
+                    drawWindows();
+                    sectionTitle("Not");
+                    drawPapers();
+                    sectionTitle("Çekmecenin önü");
+                    drawFronts();
+                    sectionTitle("Günlüğün satırı");
+                    drawLineStates();
+                    sectionTitle("Özel durumlar");
+                    drawSpecialCases();
+                endGroup();
+            endBox();
+        }
+    </script>
+</head>
+<body></body>
+</html>
