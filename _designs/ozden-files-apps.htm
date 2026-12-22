@@ -46,9 +46,11 @@
         const CARD = { width: 300, height: 128 };
 
         // The icons of the three kinds of shelf, and of the strip the shelves become over a scrolled index
-        const SHELF_KINDS = { hand: { icon: 48, step: 62 }, recent: { icon: 32, step: 44 }, own: { icon: 40, step: 52 }, strip: { icon: 24, step: 30 } };
-        const SHELF = { top: 18, gap: 32, boardGap: 6, labelHeight: 26, rowGap: 14, minSlots: 3, minNew: 104 };
-        const STRIP_HEIGHT = 64;
+        const SHELF_KINDS = { hand: { icon: 48, step: 62 }, recent: { icon: 32, step: 44 }, own: { icon: 40, step: 52 },
+            small: { icon: 28, step: 36 }, strip: { icon: 24, step: 30 } };
+        const SHELF = { top: 18, gap: 32, boardGap: 6, labelHeight: 26, rowGap: 14, minSlots: 3, minNew: 104, mostRows: 2 };
+        // closeWidth, closeApps: a shelf with no room, its icons one behind the other. plusWidth: "Yeni raf" with no name
+        const STRIP = { height: 64, top: 9, gap: 24, closeGap: 16, closeWidth: 64, closeApps: 4, plusWidth: 24 };
         const INDEX = { row: 26, letterGap: 9, gutter: 20, icon: 18, columnGap: 12, minColumn: 168, top: 18 };
         const RESULT = { bestWidth: 300, bestIcon: 72, row: 28, icon: 20, nameWidth: 190, minColumn: 168 };
 
@@ -74,6 +76,18 @@
         const GAMES = { name: "Oyun", apps: ["Steam", "Satranç", "Godot"] };
         const NEW_SHELF = { name: "Yeni raf", isNew: true, apps: [] };
         const SHELVES = [HAND, RECENT, WORK, DESIGN, GAMES, NEW_SHELF];
+        const MORE_SHELVES = [
+            { name: "Müzik", apps: ["Logic Pro", "GarageBand", "Audacity", "Spotify"] },
+            { name: "Video", apps: ["Final Cut Pro", "DaVinci Resolve", "OBS Studio", "HandBrake", "VLC"] },
+            { name: "Yazı", apps: ["Obsidian", "Notion", "Pages"] },
+            { name: "Yazışma", apps: ["Slack", "Discord", "WhatsApp", "Telegram", "Zoom"] },
+            { name: "Oyun yapımı", apps: ["Godot", "Unity Hub", "Blender", "Krita"] },
+            { name: "Sunucu", apps: ["Terminal", "Docker", "Postman", "UTM"] },
+            { name: "Hesap işleri", apps: ["Numbers", "Borsa", "Hesap Makinesi"] },
+            { name: "Okuma", apps: ["Kitaplar", "Podcast'ler", "Sözlük"] },
+            { name: "Sistem", apps: ["Sistem Ayarları", "Etkinlik Monitörü", "Disk İzlencesi", "Konsol", "Time Machine"] },
+        ];
+        const MANY_SHELVES = [HAND, RECENT, WORK, DESIGN, GAMES, ...MORE_SHELVES, NEW_SHELF];
 
         // The picture of an app: its ground, its mark and the color of the mark. The others show their first letter.
         const APP_ICONS = {
@@ -238,6 +252,7 @@
             if (shelf.kind === "recent") drawIcon(0, 0, "clock", THEME.faint, 12);
             Label({ plainText: shelf.name, fontSize: 12, fontFamily: shelf.isNew ? FONT.normal : FONT.bold, textColor: isBright ? THEME.ink : THEME.soft,
                 ellipsis: 1, css: { minWidth: "0px" } });
+            if (shelf.isClose) return;
             const count = shelf.count ?? shelf.apps.filter(item => appOf(item).state !== "slot").length;
             const small = shelf.note || (shelf.isNew || shelf.kind === "recent" ? "" : String(count));
             if (small) Label({ plainText: small, fontSize: 11, textColor: THEME.faint, shrink: 0, css: { whiteSpace: "nowrap" } });
@@ -263,13 +278,23 @@
             Label({ plainText: "Sil", fontSize: 12, fontFamily: FONT.bold, textColor: THEME.danger, css: { marginLeft: "8px" } });
         }
 
+        // The icons go one behind the other, the first one in front
+        function drawCloseIcons(top, width, size, apps) {
+            const seen = apps.map(appOf).filter(({ state }) => state !== "slot").slice(0, STRIP.closeApps);
+            const step = (width - size) / Math.max(seen.length - 1, 1);
+            for (let i = seen.length - 1; i >= 0; i--) {
+                drawAppIcon(i * step, top, size, seen[i].name).css = { borderRadius: size * .23 + "px", boxShadow: "0 0 0 2px " + THEME.ground };
+            }
+        }
+
         // rowIcon: the largest icon of its row, so that all the boards of a row are one line
         function drawShelf(left, top, width, shelf, rowIcon = 0) {
             const { icon, step } = SHELF_KINDS[shelf.kind || "own"];
             const highest = rowIcon || icon;
             const boardTop = top + highest + SHELF.boardGap;
             startBox(left, 0, width, boardTop + SHELF.labelHeight, { color: "transparent", clipContent: 0, opacity: shelf.isOff ? .35 : 1 });
-                shelf.apps.forEach((item, i) => drawShelfIcon(i * step + (step - icon) / 2, top + highest - icon, icon, appOf(item)));
+                if (shelf.isClose) drawCloseIcons(top + highest - icon, width, icon, shelf.apps);
+                else shelf.apps.forEach((item, i) => drawShelfIcon(i * step + (step - icon) / 2, top + highest - icon, icon, appOf(item)));
                 if (shelf.emptyText) write(0, boardTop - 30, width, shelf.emptyText, { textColor: THEME.faint });
                 drawBoard(0, boardTop, width, shelf);
                 drawShelfLabel(0, boardTop + 6, width, shelf);
@@ -297,10 +322,22 @@
             return rows;
         }
 
+        // With many shelves the ones of the person get smaller icons: the index stays in the first look
+        function fittingRows(shelves, width) {
+            const rows = shelfRows(shelves, width);
+            const ownRows = rows.filter(row => row.shelves.some(({ kind }) => !kind));
+            if (ownRows.length <= SHELF.mostRows) return rows;
+            return shelfRows(shelves.map(withSmallIcons), width);
+        }
+
+        function withSmallIcons(shelf) {
+            return shelf.kind ? shelf : { ...shelf, kind: "small" };
+        }
+
         // Gives back where the index begins
         function drawShelves(top, shelves, width) {
             let rowTop = top + SHELF.top;
-            for (const row of shelfRows(shelves, width)) {
+            for (const row of fittingRows(shelves, width)) {
                 row.shelves.forEach(shelf => drawShelf(EDGE + shelf.left, rowTop, shelf.width, shelf, row.icon));
                 rowTop += row.icon + SHELF.boardGap + SHELF.labelHeight + SHELF.rowGap;
             }
@@ -308,15 +345,73 @@
         }
 
         // Over a scrolled index the shelves stay at the top, small: still to open from and to drop on
-        function drawStrip(top, shelves, width) {
-            const { icon, step } = SHELF_KINDS.strip;
-            Box(0, top, "100%", STRIP_HEIGHT, { color: THEME.ground, css: { borderBottom: "1px solid " + THEME.grid } });
+        function drawStrip(top, shelves, width, isListOpen) {
+            const { items, gap, hidden } = fitStrip(shelves, width);
+            Box(0, top, "100%", STRIP.height, { color: THEME.ground, css: { borderBottom: "1px solid " + THEME.grid } });
             let left = EDGE;
-            for (const shelf of shelves.filter(({ kind }) => kind !== "recent")) {
-                const own = shelf.isNew ? EDGE + width - left : Math.max(shelf.apps.length, SHELF.minSlots) * step;
-                drawShelf(left, top + 9, own, { ...shelf, kind: "strip" }, icon);
-                left += own + 24;
+            for (const item of items) {
+                item.left = left;
+                drawStripShelf(left, top, item.width, item);
+                left += item.width + gap;
             }
+            const newWidth = EDGE + width - left;
+            const newShelf = shelves.find(({ isNew }) => isNew);
+            drawStripShelf(left, top, newWidth, { ...newShelf, name: newWidth < SHELF.minNew ? "" : newShelf.name });
+
+            const spread = items.find(({ isSpread }) => isSpread);
+            if (spread) drawSpreadShelf(top, spread, EDGE + width);
+            if (isListOpen) drawHiddenShelves(top + STRIP.height - 1, hidden, EDGE + width);
+        }
+
+        function drawStripShelf(left, top, width, shelf) {
+            drawShelf(left, top + STRIP.top, width, { ...shelf, kind: "strip" }, SHELF_KINDS.strip.icon);
+        }
+
+        function stripWidth(shelf) {
+            return Math.max(shelf.apps.length, SHELF.minSlots) * SHELF_KINDS.strip.step;
+        }
+
+        // Short of room the shelves go close, the last one first; when that is not enough, the last ones go into a number
+        function fitStrip(shelves, width) {
+            const items = shelves.filter(({ kind, isNew }) => kind !== "recent" && !isNew).map(shelf => ({ ...shelf, width: stripWidth(shelf) }));
+            const hidden = [];
+            const room = width - STRIP.plusWidth;
+            const needed = gap => items.reduce((sum, item) => sum + item.width + gap, 0);
+            if (needed(STRIP.gap) <= room) return { items, hidden, gap: STRIP.gap };
+
+            const gap = STRIP.closeGap;
+            for (let i = items.length - 1; i > 0 && needed(gap) > room; i--) {
+                items[i].isClose = true;
+                items[i].width = STRIP.closeWidth;
+            }
+            const numberWidth = SHELF_KINDS.strip.step;
+            if (needed(gap) > room) {
+                while (needed(gap) + numberWidth + gap > room) hidden.unshift({ ...items.pop(), isClose: false, width: 0 });
+                items.push({ name: "raf", note: " ", width: numberWidth, apps: [{ name: "", state: "more", count: hidden.length }] });
+            }
+            return { items, hidden, gap };
+        }
+
+        function drawPanel(left, top, width, height) {
+            Box(left, top, width, height, { color: THEME.ground, border: 1, borderColor: THEME.lineHover, round: 4, css: { boxShadow: "0 10px 24px " + Black(.5) } });
+        }
+
+        // Under the mouse, the keyboard or a drag a close shelf opens over the ones beside it: nothing else moves
+        function drawSpreadShelf(top, shelf, rightEdge) {
+            const width = stripWidth(shelf);
+            const left = Math.min(shelf.left, rightEdge - width);
+            drawPanel(left - 12, top, width + 24, STRIP.height + 4);
+            drawStripShelf(left, top, width, { ...shelf, isClose: false });
+        }
+
+        // The shelves behind the number, as they are on the page
+        function drawHiddenShelves(top, shelves, rightEdge) {
+            const width = 460, padding = 16;
+            const rows = shelfRows(shelves.map(withSmallIcons), width);
+            const rowHeight = SHELF_KINDS.small.icon + SHELF.boardGap + SHELF.labelHeight + SHELF.rowGap;
+            const left = rightEdge - width - padding;
+            drawPanel(left - padding, top, width + 2 * padding, rows.length * rowHeight + padding);
+            rows.forEach((row, i) => row.shelves.forEach(shelf => drawShelf(left + shelf.left, top + padding + i * rowHeight, shelf.width, shelf, row.icon)));
         }
 
         // *** THE INDEX
@@ -461,7 +556,7 @@
         }
 
         // *** THE VIEW
-        // width, height, shelves, query, scroll (px of the page over the window), states (of the index), indexText, over (drawn last)
+        // width, height, shelves, query, scroll (px of the page over the window), states (of the index), indexText, isStripListOpen, over (drawn last)
         function drawView(left, view) {
             const { width, height, shelves = SHELVES, scroll = 0 } = view;
             const contentWidth = width - 2 * EDGE;
@@ -472,7 +567,7 @@
                     const indexTop = drawShelves(HEAD - scroll, shelves, contentWidth);
                     if (view.indexText) write(EDGE, indexTop, contentWidth, view.indexText);
                     else drawIndex(indexTop, contentWidth, view.states);
-                    if (scroll) drawStrip(HEAD, view.stripShelves || shelves, contentWidth);
+                    if (scroll) drawStrip(HEAD, view.stripShelves || shelves, contentWidth, view.isStripListOpen);
                 }
                 drawHead(view);
                 if (view.bar) Box(width - 7, view.bar[0], 3, view.bar[1], { color: THEME.lineHover, round: 2 });
@@ -650,6 +745,7 @@
                 });
                 cardExample("Klavye odağı", "Oklar gezer, Enter açar.", () => drawShelf(20, 26, 260, withState(WORK, "Terminal", "focus")));
                 cardExample("Boş raf", "En az üç uygulamalık yer.", () => drawShelf(20, 26, 260, { name: "Müzik yapımı", apps: [], emptyText: "Bir uygulama sürükle" }));
+                cardExample("Sıkışık raf", "Yer kalmayınca simgeler arkaya kayar.", () => drawCloseShelves(40));
             endGroup();
             startRow();
                 cardExample("Adın üstünde fare", "Üç nokta menüyü açar; sağ tık da.", () => {
@@ -664,7 +760,17 @@
                 cardExample("Silerken", "Yerinde sorar. Uygulamalar bilgisayarda kalır.", () => drawShelf(20, 26, 208, { ...DESIGN, isAsking: true }));
                 cardExample("Uzun ad", "Raf adına göre değil, uygulamalarına göre uzar.", () =>
                     drawShelf(20, 26, 156, { ...GAMES, name: "Çocuklarla oynadıklarımız" }));
+                cardExample("Sıkışık rafın üstünde fare", "Yerinde yayılır, ötekiler kıpırdamaz.", () => {
+                    drawCloseShelves(31);
+                    drawSpreadShelf(31, { ...withState(DESIGN, "Blender", "hover"), left: 44 }, 280);
+                    drawPointer(90, 52);
+                });
             endGroup();
+        }
+
+        function drawCloseShelves(top) {
+            [DESIGN, GAMES, ...MORE_SHELVES.slice(0, 1)].forEach((shelf, i) =>
+                drawStripShelf(44 + i * (STRIP.closeWidth + STRIP.closeGap), top, STRIP.closeWidth, { ...shelf, isClose: true }));
         }
 
         function drawIndexStates() {
@@ -739,7 +845,20 @@
                 viewExample("Sol menü gizliyken", "Arama, pencere düğmelerinden sonra başlar.", { height: 400, hasWindowButtons: true, bar: [HEAD + 4, 180] });
             endGroup();
             startRow();
-                viewExample("En dar pencere (900 × 510)", "Raflar alt sıraya geçer, dizin üç sütuna iner.", { ...NARROW, bar: [HEAD + 4, 190] });
+                viewExample("Çok raf (12)", "İki sırayı geçince rafların simgeleri küçülür. Hepsi görünür, dizin de ilk bakışta kalır.",
+                    { shelves: MANY_SHELVES, bar: [HEAD + 4, 300] });
+                viewExample("Çok rafla aşağı kaydırınca", "Sığmayan raflar önce sıkışır, sonra bir sayıya iner. Sayıya basınca ya da üstüne sürükleyince kalanlar altında açılır.",
+                    { shelves: MANY_SHELVES, scroll: 400, bar: [HEAD + 228, 300], isStripListOpen: true, over: () => drawPointer(864, 66) });
+            endGroup();
+            startRow();
+                viewExample("En dar pencere (900 × 510)", "Raflar alt sıraya geçer, dizin üç sütuna iner.", { ...NARROW, bar: [HEAD + 4, 150] });
+                viewExample("En dar pencerede kaydırınca", "Yalnız sığmayan raf sıkışır, sondan başlayarak. Yeni raf bir artıya iner.", { ...NARROW, scroll: 500, bar: [HEAD + 169, 150] });
+                viewExample("Sıkışık rafa sürükleme", "Üstüne gelince yayılır, bırakılacağı yer açılır.",
+                    { ...NARROW, scroll: 800, bar: [HEAD + 269, 150], states: { "Unity Hub": "dragged" },
+                        stripShelves: SHELVES.map(shelf => shelf === GAMES ? { ...withSlot(GAMES, 3), isSpread: true } : shelf),
+                        over: () => drawCarried(668, 72, "Unity Hub") });
+            endGroup();
+            startRow();
                 viewExample("Geniş pencere (1600 × 900)", "Yüz uygulamanın hepsi kaydırmadan görünür.", WIDE);
             endGroup();
         }
