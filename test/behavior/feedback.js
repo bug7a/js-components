@@ -218,6 +218,18 @@ test("Tooltip: the color of look stays while the mouse moves", async function ()
     target.remove();
 });
 
+// A target that comes under a mouse that stands still gets a mouseover and no mousemove
+test("Tooltip: the hint is at the mouse before the mouse moves", async function () {
+    const target = Box({ left: 300, top: 200, width: 60, height: 30 });
+    const tip = Tooltip({ target: target, hintText: "Close the window", hintPosition: "bottom" });
+    target.elem.dispatchEvent(new MouseEvent("mouseover", { bubbles: true, clientX: 330, clientY: 215 }));
+    const rect = window.lblHint.elem.getBoundingClientRect();
+    const isAtMouse = Math.abs(rect.left + rect.width / 2 - 330) < 2 && rect.top > 215 && rect.top < 250;
+    check("Tooltip: the hint is at the mouse before the mouse moves", isAtMouse, "left: " + rect.left + ", top: " + rect.top);
+    tip.remove();
+    target.remove();
+});
+
 test("Tooltip.show: the bubble goes with its target when a box scrolls, and hides out of sight", async function () {
     const scrollBox = startBox(0, 0, 200, 200, { scrollY: 1 });
         const target = Button(20, 150, 80, 30, { text: "Ask" });
