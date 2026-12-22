@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <title>Ozden Files · Sol menü taslağı</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="../basic/basic.css">
+    <script src="../basic/basic.js"></script>
+    <script>
+        /* Bismillah */
+        /*
+        DRAFT DESIGN of the left side of Ozden Files (minimalDark only), from the close button to System Settings.
+        A strip with every place of the app, and beside it a sheet with the content of one list. What is open is joined
+        to what it opens: the icon of the list to the sheet, the row of the folder to the pane.
+        Still frames for basic.js Designer, with no components.
+        http://127.0.0.1:5505/_basic-designer/index.htm?page=_designs/ozden-files-side.htm
+
+        Started Date: December 2026
+        Webpage: https://bug7a.github.io/
+        Copyright 2026 Bugra Ozden <bugra.ozden@gmail.com> (https://bug7a.github.io/)
+        Licensed under the Apache License, Version 2.0
+        SPDX-License-Identifier: Apache-2.0
+        */
+
+        "use strict";
+
+        // *** COLORS: minimalDark of minimal-theme.htm, with the window colors of ozden-files.htm
+        const THEME = {
+            ground: "#1A1A19", sheet: "#232423", ink: "#EDEDEB", onInk: "#1A1A19",
+            text: White(.88), soft: White(.60), faint: White(.42), line: White(.18), grid: White(.08),
+            hover: White(.07), pressed: White(.14), focus: "#7FB6DE", danger: "#C9463F", folder: "#EFBA62",
+        };
+        const TAGS = { green: "#7FE3B5", blue: "#7FB6DE", red: "#E8796D" }; // the colors a person gives a favorite
+        const BOARD = { ground: "#0F0F0E", text: White(.88), soft: White(.55) };
+        const FONT = { normal: "opensans", bold: "opensans-bold" };
+
+        // *** SIZES
+        const HEAD = 44;            // the title bar of the app, the same on every screen
+        const STRIP = 44;           // as wide as the head is high: the close button is in line with the icons
+        const SHEET = 172;
+        const INNER = SHEET - 1;    // without the edge at its left
+        const SHEET_HEAD = 38;
+        const LIST_SPACE = 6;       // over the first row: room for the end of a drop line
+        const TILE = 34;
+        const TILE_STEP = 38;
+        const ROW = 28;
+        const TITLE = 32;
+        const STATUS = 32;
+        const SMALL_TEXT = { type: 26, missing: 32 }; // the room at the right end of a row
+        const LARGE = { pane: 300, height: 640 };
+        const SMALL = { pane: 56, height: 430 };
+
+        // *** THE ICONS OF THE STRIP: key, icon, name, its keys. "" is the short line between two groups
+        const STRIP_ITEMS = [
+            ["folders", "folder", "Klasörler", ""],
+            ["notes", "note", "Notlar", ""],
+            "",
+            ["desk", "desk", "Çalışma Masam", ""],
+            ["apps", "apps", "Uygulamalar", "⇧⌘A"],
+            ["computer", "computer", "Bilgisayarım", "⇧⌘C"],
+            ["search", "search", "Bilgisayarda ara", "⇧⌘F"],
+        ];
+        const SYSTEM_ITEM = ["system", "gear", "Sistem Ayarları", ""]; // alone at the bottom: it leaves the app
+
+        // *** THE ROWS OF THE FRAMES. state: open, hover, pressed, focus, missing, dragged
+        const title = (text, state = "") => ({ kind: "title", text, state });
+        const folder = (text, state = "", color = THEME.folder) => ({ icon: "folder", solid: true, text, state, color });
+        const place = (icon, text, state = "") => ({ icon, text, state, color: THEME.soft });
+        const note = (text, type, state = "", color = THEME.soft) => ({ icon: "file", text, type, state, color });
+        const DROP_LINE = { kind: "drop" };
+
+        const PLACES = [
+            title("Yerler"), place("clock", "Son değiştirilenler"), place("home", "Ev"), place("desktop", "Masaüstü"),
+            place("file", "Belgeler"), place("download", "İndirilenler"), place("image", "Resimler"),
+            place("usb", "USB Bellek"), place("trash", "Çöp Kutusu"),
+        ];
+        const CLIENTS = [title("Müşteriler"), folder("Studio Poppy", "", TAGS.red), folder("Fidanlık")];
+        const FAVORITES = [title("Favoriler"), folder("Herbarium", "open", TAGS.green), folder("Website"),
+            folder("Fotoğraflar", "", TAGS.blue), folder("Arşiv")];
+        const CLOSED_FAVORITES = FAVORITES.map(item => ({ ...item, state: "" }));
+        const NOTES = [title("Notlar"), note("Yapılacaklar", "md", "open", TAGS.green), note("Tohum listesi", "txt"),
+            note("Toplantı", "md", "", TAGS.blue), note("Ayarlar", "json"),
+            title("Yazılar"), note("Lavanta bakımı", "md"), note("Bahar planı", "md"), note("Kaynaklar", "txt")];
+
+        // The icons of ui/view.js of Ozden Files
+        const PATHS = {
+            close: "M6 6l12 12M6 18L18 6", lower: "M6 16h12", maximize: "M5 5h14v14H5z", restore: "M8 8V4h12v12h-4M4 8h12v12H4z",
+            folder: "M2 6q0-2 2-2h6l2 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2z",
+            note: "M4 4h16v11l-5 5H4zM20 15h-5v5M8 9h8M8 13h4",
+            desk: "M2 15h20M4 15v6M20 15v6M7.5 15l-3-6 6-6M10.5 3 18 5.5l-5 5z",
+            apps: "M4 4h6v6H4zM20 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M7 14l3.5 6h-7zM17 14v6M14 17h6",
+            computer: "M4 5h16v11H4zM2 19h20",
+            search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6",
+            gear: "M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1",
+            star: "m12 2 3.1 6.4 7 1-5.1 5 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5.1-5 7-1Z", plus: "M5 12h14M12 5v14",
+            clock: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2", home: "M3 10l9-7 9 7v11h-6v-7H9v7H3z",
+            desktop: "M3 4h18v12H3zM12 16v4M7 20h10", file: "M5 3h9l5 5v13H5zM14 3v6h5M9 13h6M9 17h4",
+            download: "M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4", image: "M3 3h18v18H3zM3 17l5-5 4 4 4-5 5 6M8 8h.5",
+            usb: "M9 3h6v6H9zM7 9h10v8a5 5 0 0 1-10 0zM11 5h.5M13 5h.5",
+            trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6",
+        };
+
+        // *** SMALL PARTS
+        function write(left, top, width, value, props = {}) {
+            return Label(left, top, width, "auto", { plainText: value, textColor: THEME.soft, fontSize: 13, fontFamily: FONT.normal,
+                lineHeight: "18px", ellipsis: 1, ...props });
+        }
+
+        function drawIcon(left, top, name, color, size = 16, isSolid = false) {
+            const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="' + (isSolid ? color : "none") + '" stroke="' + color +
+                '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + PATHS[name] + '"/><\/svg>';
+            const icon = Icon(left, top, size, size);
+            icon.load("data:image/svg+xml;utf8," + encodeURIComponent(svg));
+            return icon;
+        }
+
+        function iconButton(left, top, name, isHovered = false) {
+            Box(left, top, 26, 26, { round: 4, color: isHovered ? THEME.hover : "transparent" });
+            drawIcon(left + 5, top + 5, name, isHovered ? THEME.text : THEME.soft);
+        }
+
+        function focusRing() {
+            return { outline: "2px solid " + THEME.focus, outlineOffset: "-2px" };
+        }
+
+        // An open thing: a line around it but not at its right, where it goes on into what it opens
+        function joinedShape(left, top, width, height, color) {
+            const edge = "1px solid " + THEME.line;
+            Box(left, top, width, height, { color,
+                css: { borderTop: edge, borderLeft: edge, borderBottom: edge, borderRadius: "6px 0 0 6px" } });
+        }
+
+        function hint(left, top, name, keys = "") {
+            HGroup(left, top, "auto", 26, { align: "left center", gap: 10, padding: [9, 0], color: THEME.ink, round: 4 });
+                Label({ plainText: name, fontSize: 12, textColor: THEME.onInk });
+                if (keys) Label({ plainText: keys, fontSize: 12, textColor: Black(.55) });
+            endGroup();
+        }
+
+        // *** THE WINDOW BUTTONS: the close button stands over the icons of the strip
+        function drawWindowButtons(hovered = "", isMaximized = false) {
+            ["close", "lower", isMaximized ? "restore" : "maximize"].forEach((name, i) => {
+                const left = 8 + i * 28;
+                const isHovered = hovered === name;
+                const hoverColor = name === "close" ? THEME.danger : THEME.hover;
+                Box(left, 8, 28, 28, { round: 14, color: isHovered ? hoverColor : "transparent" });
+                drawIcon(left + 7, 15, name, isHovered ? THEME.ink : THEME.soft, 14);
+            });
+        }
+
+        // *** THE STRIP
+        function drawTile(top, [key, icon], frame) {
+            const isList = key === frame.list;
+            const isScreen = key === frame.screen;
+            if (isList) joinedShape(5, top, STRIP - 4, TILE, THEME.sheet);
+            else if (isScreen) Box(5, top, TILE, TILE, { round: 6, color: THEME.ink });
+            else if (key === frame.hoveredTile) Box(5, top, TILE, TILE, { round: 6, color: THEME.hover });
+            else if (key === frame.pressedTile) Box(5, top, TILE, TILE, { round: 6, color: THEME.pressed });
+            if (key === frame.focusedTile) Box(5, top, TILE, TILE, { round: 6, color: "transparent", css: focusRing() });
+
+            let color = THEME.soft;
+            if (isList || key === frame.hoveredTile || key === frame.pressedTile) color = THEME.ink;
+            if (isScreen) color = THEME.onInk;
+            drawIcon(13, top + 8, icon, color, 18);
+        }
+
+        // Gives back the hint of the tile under the mouse, to be drawn over the sheet
+        function drawStrip(height, frame) {
+            let top = HEAD + 10;
+            let shownHint = null;
+            for (const item of STRIP_ITEMS) {
+                if (!item) {
+                    Box(14, top + 5, 16, 1, { color: THEME.line });
+                    top += 12;
+                    continue;
+                }
+                drawTile(top, item, frame);
+                if (item[0] === frame.hoveredTile) shownHint = { top: top + 4, name: item[2], keys: item[3] };
+                top += TILE_STEP;
+            }
+            const bottomTop = height - TILE - 8;
+            drawTile(bottomTop, SYSTEM_ITEM, frame);
+            if (frame.hoveredTile === "system") shownHint = { top: bottomTop + 4, name: SYSTEM_ITEM[2], keys: "" };
+            return shownHint;
+        }
+
+        // *** THE SHEET
+        function drawRow(top, item) {
+            const { state } = item;
+            const isOpen = state === "open";
+            if (isOpen) joinedShape(6, top, INNER - 6, ROW, THEME.ground);
+            if (state === "hover") Box(6, top, INNER - 12, ROW, { round: 5, color: THEME.hover });
+            if (state === "pressed") Box(6, top, INNER - 12, ROW, { round: 5, color: THEME.pressed });
+            if (state === "focus") Box(6, top, INNER - 12, ROW, { round: 5, color: "transparent", css: focusRing() });
+
+            const opacity = state === "missing" || state === "dragged" ? .4 : 1;
+            const smallText = state === "missing" ? "kayıp" : item.type;
+            const typeWidth = smallText ? SMALL_TEXT[state === "missing" ? "missing" : "type"] : 0;
+            drawIcon(14, top + 6, item.icon, item.color, 16, item.solid).opacity = opacity;
+            write(38, top + 5, INNER - 38 - 10 - typeWidth, item.text,
+                { textColor: isOpen ? THEME.ink : THEME.text, fontFamily: isOpen ? FONT.bold : FONT.normal, opacity });
+            if (smallText) write(INNER - 10 - typeWidth, top + 5, typeWidth, smallText, { fontSize: 11, textColor: THEME.faint, textAlign: "right" });
+        }
+
+        function drawTitle(top, item) {
+            write(14, top + 9, INNER - 28, item.text, { fontSize: 11, fontFamily: FONT.bold,
+                textColor: item.state === "hover" ? THEME.text : THEME.soft, opacity: item.state === "dragged" ? .4 : 1 });
+        }
+
+        function drawDropLine(top) {
+            Box(10, top - 1, INNER - 20, 2, { color: THEME.ink, round: 1 });
+            Box(7, top - 4, 8, 8, { color: THEME.sheet, round: 4, border: 2, borderColor: THEME.ink });
+        }
+
+        // An empty part of the list: what can be done there
+        function drawEmpty(top, item) {
+            startBox(10, top, INNER - 20, 58, { color: "transparent", round: 6, border: 1, borderColor: THEME.line,
+                css: { borderStyle: "dashed" } });
+                write(8, 9, INNER - 38, item.text, { fontSize: 12, textAlign: "center", ellipsis: 0, css: { textWrap: "balance" } });
+            endBox();
+        }
+
+        function drawItems(items) {
+            let top = LIST_SPACE;
+            for (const item of items) {
+                if (item.kind === "title") { drawTitle(top, item); top += TITLE; continue; }
+                if (item.kind === "drop") { drawDropLine(top); continue; }
+                if (item.kind === "empty") { drawEmpty(top, item); top += 64; continue; }
+                drawRow(top, item);
+                top += ROW;
+            }
+            return top;
+        }
+
+        function drawSearch(text, isFocused) {
+            Box(10, SHEET_HEAD + 2, INNER - 20, 28, { color: "transparent", round: 14, border: 1, borderColor: isFocused ? THEME.ink : THEME.line });
+            drawIcon(19, SHEET_HEAD + 9, "search", THEME.soft, 14);
+            write(39, SHEET_HEAD + 7, INNER - 76, text || "Notlarda ara", { textColor: text ? THEME.text : THEME.faint });
+            if (text) drawIcon(INNER - 31, SHEET_HEAD + 10, "close", THEME.soft, 12);
+        }
+
+        function drawSheet(height, frame) {
+            const isNotes = frame.list === "notes";
+            const edge = "1px solid " + THEME.line;
+            const listTop = SHEET_HEAD + (isNotes ? 32 : 0);
+            startBox(STRIP, HEAD, SHEET, height - HEAD, { color: THEME.sheet, clipContent: 0,
+                css: { borderLeft: edge, borderTop: edge, borderTopLeftRadius: "10px" } });
+                Box(INNER - 1, 0, 1, height - HEAD - 1, { color: THEME.line });
+                write(14, 11, 90, isNotes ? "Notlar" : "Klasörler", { fontSize: 15, lineHeight: "20px", fontFamily: FONT.bold, textColor: THEME.ink });
+                if (isNotes) iconButton(INNER - 62, 8, "plus", frame.hoveredButton === "plus");
+                iconButton(INNER - 35, 8, "star", frame.hoveredButton === "star");
+                if (isNotes) drawSearch(frame.searchText, frame.isSearching);
+                startBox(0, listTop, INNER, height - HEAD - listTop - 1, { color: "transparent", clipContent: 1 });
+                    drawItems(frame.items);
+                    if (frame.scrollBar) Box(INNER - 7, 4, 3, frame.scrollBar, { color: THEME.faint, round: 2 });
+                endBox();
+            endBox();
+
+        }
+
+        // *** WHAT IS AT THE RIGHT OF IT: a simple picture of the pane
+        function drawFolderPane(left, width) {
+            drawIcon(left + 12, 14, "folder", TAGS.green, 16, true);
+            write(left + 36, 13, 90, "Herbarium", { textColor: THEME.text });
+            Box(left, HEAD - 2, 122, 2, { color: THEME.ink });
+            ["Illustrations", "Pressed", "lavender.png", "poppy.mp4", "species.csv"].forEach((name, i) => {
+                const top = HEAD + 14 + i * 32;
+                const isFolder = i < 2;
+                drawIcon(left + 12, top + 8, isFolder ? "folder" : "file", isFolder ? THEME.folder : THEME.soft, 16, isFolder);
+                write(left + 38, top + 7, 160, name, { textColor: THEME.text });
+                Box(left, top + 32, width, 1, { color: THEME.grid });
+            });
+        }
+        function drawNotePane(left, width) {
+            write(left + 16, 13, 180, "Yapılacaklar", { textColor: THEME.ink, fontFamily: FONT.bold });
+            ["Tohumları kuru yerde sakla", "Lavantaları buda", "Fotoğrafları arşive taşı"].forEach((text, i) => {
+                Box(left + 16, HEAD + 24 + i * 30, 14, 14, { color: "transparent", border: 1, borderColor: THEME.faint, round: 3 });
+                write(left + 40, HEAD + 22 + i * 30, width - 56, text, { textColor: THEME.text });
+            });
+        }
+        function drawDeskPane(left, width) {
+            write(left + 16, 13, 180, "Çalışma Masam", { textColor: THEME.ink, fontFamily: FONT.bold });
+            [["Fidanlığı ara", "#4A4430"], ["Poster baskısı", "#2F4439"]].forEach(([text, color], i) => {
+                startBox(left + 16 + i * 134, HEAD + 20, 122, 104, { color, round: 6 });
+                    write(12, 10, 98, text, { textColor: THEME.text });
+                endBox();
+            });
+            Box(left, HEAD - 1, width, 1, { color: THEME.grid });
+        }
+
+        // *** ONE FRAME: the left side as in the window
+        // paneWidth, height, list (folders, notes), items; screen: the open screen; hasStatus: with the bar under it
+        function drawFrame(frame) {
+            const { paneWidth, height } = frame;
+            const bodyHeight = height - (frame.hasStatus ? STATUS : 0);
+            const paneLeft = STRIP + SHEET;
+            startBox({ width: paneLeft + paneWidth, height, position: "relative", shrink: 0, color: THEME.ground, clipContent: 1,
+                css: { borderRadius: "10px", boxShadow: "0 0 0 1px " + THEME.line } });
+                drawSheet(bodyHeight, frame);
+                const shownHint = drawStrip(bodyHeight, frame);
+                drawWindowButtons(frame.hoveredWindowButton, frame.isMaximized);
+                if (frame.drawPane) frame.drawPane(paneLeft, paneWidth);
+                if (frame.hasStatus) {
+                    Box(0, bodyHeight, "100%", 1, { color: THEME.line });
+                    write(12, bodyHeight + 7, 200, "5 öğe · 251,4 GB boş", { fontSize: 12 });
+                }
+                if (shownHint) hint(STRIP + 4, shownHint.top, shownHint.name, shownHint.keys);
+                if (frame.drawOver) frame.drawOver();
+            endBox();
+        }
+
+        // What the mouse carries
+        function drawCarried(left, top, icon, text, color) {
+            HGroup(left, top, "auto", 28, { align: "left center", gap: 8, padding: [10, 0], color: THEME.ground, border: 1, borderColor: THEME.ink,
+                round: 6, boxShadow: "0 6px 18px " + Black(.5) });
+                drawIcon(0, 0, icon, color, 14, icon === "folder");
+                Label({ plainText: text, fontSize: 12, textColor: THEME.text });
+            endGroup();
+        }
+
+        // *** THE BOARD
+        function sectionTitle(text) {
+            Label({ plainText: text, fontSize: 16, fontFamily: FONT.bold, textColor: BOARD.text, css: { marginTop: "14px" } });
+        }
+        function example(name, description, frame) {
+            const full = { paneWidth: SMALL.pane, height: SMALL.height, list: "folders", items: [], ...frame };
+            VGroup({ width: STRIP + SHEET + full.paneWidth, height: "auto", align: "left top", gap: 12, clipContent: 0 });
+                VGroup({ width: "100%", height: "auto", align: "left top", gap: 2 });
+                    Label({ width: "100%", plainText: name, fontSize: 13, fontFamily: FONT.bold, textColor: BOARD.text });
+                    Label({ width: "100%", height: 34, plainText: description, fontSize: 12, lineHeight: "17px", textColor: BOARD.soft });
+                endGroup();
+                drawFrame(full);
+            endGroup();
+        }
+        function startExamples() {
+            HGroup({ hug: 1, align: "left top", gap: 32, clipContent: 0 });
+        }
+
+        function drawMainFrames() {
+            const large = { paneWidth: LARGE.pane, height: LARGE.height, hasStatus: true };
+            startExamples();
+                example("Klasörler", "Açık klasörün satırı panele, listenin simgesi yaprağa bağlanır: nerede olduğun tek bir yol gibi okunur.",
+                    { ...large, items: [...FAVORITES, ...CLIENTS, ...PLACES], drawPane: drawFolderPane });
+                example("Notlar", "Şeritten geçilir. Yeni not ve arama bu yaprağın içinde; dosyanın türü sağda.",
+                    { ...large, list: "notes", items: NOTES, drawPane: drawNotePane });
+                example("Bir ekran açık", "Dolu simge ekranı söyler. Yaprak yerinde kalır, hiçbir klasör açık görünmez.",
+                    { ...large, screen: "desk", items: [...CLOSED_FAVORITES, ...CLIENTS, ...PLACES], drawPane: drawDeskPane });
+            endGroup();
+        }
+
+        function drawMouseAndKeys() {
+            const items = [...FAVORITES, ...CLIENTS];
+            const withStates = [title("Favoriler"), folder("Herbarium", "open", TAGS.green), folder("Fare üstünde", "hover"),
+                folder("Basılı", "pressed"), folder("Klavye odağı", "focus"), title("Fare üstünde başlık", "hover"), folder("Normal")];
+            startExamples();
+                example("Şeritte fare", "Ad ve kısayol hemen yanda çıkar.", { items, hoveredTile: "computer" });
+                example("Satırlar", "Açık, fare üstünde, basılı, klavye odağı.", { items: withStates, focusedTile: "apps", pressedTile: "search" });
+                example("Kapat, fare üstünde", "Yalnız kapat kırmızı olur.", { items, hoveredWindowButton: "close" });
+                example("Pencere büyütülmüş", "Üçüncü düğme geri küçültür.", { items, isMaximized: true, hoveredWindowButton: "restore" });
+                example("Favorileri yönet", "Listenin kendi düğmesi, başlığının yanında.", { items, hoveredButton: "star" });
+                example("Sistem Ayarları", "Uygulamadan çıkaran tek düğme, en altta.", { items, hoveredTile: "system" });
+            endGroup();
+        }
+
+        function drawDragging() {
+            const added = [...FAVORITES.slice(0, 3), DROP_LINE, ...FAVORITES.slice(3), ...CLIENTS];
+            const moved = [title("Favoriler"), folder("Herbarium", "open", TAGS.green), folder("Website"), folder("Arşiv", "dragged"),
+                title("Müşteriler"), folder("Studio Poppy", "", TAGS.red), DROP_LINE, folder("Fidanlık")];
+            const movedTitle = [DROP_LINE, ...FAVORITES, title("Müşteriler", "dragged"), ...CLIENTS.slice(1).map(item => ({ ...item, state: "dragged" }))];
+            const addedNote = [...NOTES.slice(0, 3), DROP_LINE, ...NOTES.slice(3, 8)];
+            startExamples();
+                example("Klasör bırakma", "Listeden gelen klasör çizginin yerine girer.",
+                    { items: added, drawOver: () => drawCarried(96, 190, "folder", "Illustrations", THEME.folder) });
+                example("Sıra değiştirme", "Başka bir başlığın altına da gider.",
+                    { items: moved, drawOver: () => drawCarried(96, 294, "folder", "Arşiv", THEME.folder) });
+                example("Başlık taşıma", "Klasörleri onunla birlikte gider.",
+                    { items: movedTitle, drawOver: () => drawCarried(96, 104, "folder", "Müşteriler · 2", THEME.folder) });
+                example("Not bırakma", "Notlar açıkken dosyalar buraya bırakılır.",
+                    { list: "notes", items: addedNote, drawOver: () => drawCarried(96, 222, "file", "garden.md", THEME.soft) });
+            endGroup();
+        }
+
+        function drawSpecialCases() {
+            const longNames = [title("Favoriler"), folder("Kayıp klasör", "missing"), folder("2026 bitki fotoğrafları ve notları", "open", TAGS.blue),
+                folder("Yedeklenecek çok uzun adlı klasör"), title("Çok uzun adı olan bir müşteri başlığı"), folder("Fidanlık")];
+            const noFavorites = [title("Favoriler"), { kind: "empty", text: "Klasörleri buraya sürükle" }, ...PLACES];
+            startExamples();
+                example("İlk açılış", "Favori yokken ne yapılacağını söyler.", { height: 470, items: noFavorites });
+                example("Uzun ve kayıp", "Uzun ad kısalır, bulunamayan klasör soluk kalır.", { items: longNames });
+                example("Alçak pencere", "Yalnız yaprak kayar; şerit hep görünür.",
+                    { height: 390, items: [...FAVORITES, ...CLIENTS, ...PLACES], scrollBar: 150 });
+                example("Notlarda arama", "Boş kalan başlıklar gizlenir.", { list: "notes", searchText: "ba", isSearching: true,
+                    items: [title("Yazılar"), note("Lavanta bakımı", "md"), note("Bahar planı", "md")] });
+                example("Eşleşme yok", "Tıklayınca arama temizlenir.", { list: "notes", searchText: "orkide", isSearching: true,
+                    items: [{ kind: "empty", text: "Eşleşen not yok. Aramayı temizle" }] });
+                example("Hiç not yok", "Yeni not aynı yerde de açılır.", { list: "notes", hoveredButton: "plus",
+                    items: [{ kind: "empty", text: "Yeni not aç ya da bir dosya sürükle" }] });
+            endGroup();
+        }
+
+        function start() {
+            page.color = BOARD.ground;
+            startBox(0, 0, "100%", "100%", { color: "transparent", scrollX: 1, scrollY: 1 });
+                VGroup({ width: "max-content", height: "auto", align: "left top", gap: 28, padding: 36, clipContent: 0 });
+                    Label({ plainText: "Ozden Files  ·  Sol menü taslağı  ·  minimalDark", fontSize: 21, fontFamily: FONT.bold, textColor: BOARD.text });
+                    drawMainFrames();
+                    sectionTitle("Fare ve klavye");
+                    drawMouseAndKeys();
+                    sectionTitle("Sürükleme");
+                    drawDragging();
+                    sectionTitle("Özel durumlar");
+                    drawSpecialCases();
+                endGroup();
+            endBox();
+        }
+    </script>
+</head>
+<body></body>
+</html>
