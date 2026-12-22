@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <title>Ozden Files · Alt çubuk taslağı</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="../basic/basic.css">
+    <script src="../basic/basic.js"></script>
+    <script>
+        /* Bismillah */
+        /*
+        DRAFT DESIGN of the bottom of Ozden Files (minimalDark only): the tabs of the open files and the status bar.
+        One line of one height for both. From left to right: the disk, what is open, a word about what is seen, and
+        what can be done with it. The tab that is shown hangs from the view it opens; the layout of the window is
+        chosen from its pictures.
+        Still frames for basic.js Designer, with no components.
+        http://127.0.0.1:5505/_basic-designer/index.htm?page=_designs/ozden-files-bottom.htm
+
+        Started Date: December 2026
+        Webpage: https://bug7a.github.io/
+        Copyright 2026 Bugra Ozden <bugra.ozden@gmail.com> (https://bug7a.github.io/)
+        Licensed under the Apache License, Version 2.0
+        SPDX-License-Identifier: Apache-2.0
+        */
+
+        "use strict";
+
+        // *** COLORS: minimalDark of minimal-theme.htm, with the window colors of ozden-files.htm
+        const THEME = {
+            ground: "#1A1A19", side: "#232423", ink: "#EDEDEB", onInk: "#1A1A19",
+            text: White(.88), soft: White(.60), faint: White(.42), line: White(.18), grid: White(.08),
+            hover: White(.07), pressed: White(.14), track: White(.14), selected: White(.08), focus: "#7FB6DE",
+            danger: "#C9463F", amber: "#F0B56A", green: "#7FE3B5", changed: "#F1C74A", folder: "#EFBA62",
+            dragBar: "#2E3639", // the side color with a little of the focus color
+        };
+        const BOARD = { ground: "#0F0F0E", text: White(.88), soft: White(.55) };
+        const FONT = { normal: "opensans", bold: "opensans-bold" };
+
+        // *** SIZES
+        const WINDOW = { width: 1140, height: 410, head: 44, strip: 44, sheet: 172, row: 32 };
+        const SIDE = WINDOW.strip + WINDOW.sheet;
+        const BAR = 36;             // today 32, and 68 as soon as one tab is open
+        const TAB = { shown: 32, height: 28, maxText: 150 };
+        const CONTROL = 28;
+        const NARROW = 900;         // the smallest window
+        const PIECE = { width: 267, above: 44 };
+        const MINI = { width: 173, height: 104 };
+
+        // *** WHAT CAN BE OPEN. state: hover, closeHover, pressed, focus
+        const FOLDERS = { icon: "folder", name: "Klasörler", isHome: true };
+        const NOTES = { icon: "file", name: "field-notes.txt" };
+        const UNSAVED = { ...NOTES, isUnsaved: true };
+        const README = { icon: "markdown", name: "README.md" };
+        const SEARCH = { icon: "search", name: "“lavender”", count: "4" };
+        const TRASH = { icon: "trash", name: "Çöp Kutusu", count: "12" };
+        const LONG_FILE = { icon: "image", name: "herbaryum-taramalari-yuksek-cozunurluk-2026.tiff" };
+        const MORE_TABS = [["image", "poster.png", "~/Studio"], ["pdf", "catalog.pdf", "~/Studio/Print"],
+            ["file", "species.csv", "~/Herbarium"], ["clock", "Son değiştirilenler", "7 gün"]];
+
+        const DISK = { text: "251,4 GB boş", used: .49 };
+        const LOW_DISK = { text: "6,2 GB boş", used: .98, isLow: true };
+        const ONE_PANE = { panes: "one", hasPreview: true };
+
+        // The words of the bar: a text alone is soft, strong is what is read first
+        const strong = text => ({ text, isStrong: true });
+        const warning = text => ({ text, color: THEME.amber });
+        const path = (folder, name) => ({ folder, name });
+        const DOT = { text: "·", color: THEME.faint };
+
+        const FILES = [
+            ["folder", "Illustrations", "—", "18 Ara"], ["folder", "Print", "—", "18 Ara"], ["code", "catalog.json", "3 KB", "19 Ara"],
+            ["file", "field-notes.txt", "2 KB", "19 Ara"], ["audio", "garden.wav", "8 MB", "16 Ara"], ["image", "lavender.png", "124 KB", "18 Ara"],
+            ["video", "poppy.mp4", "24 MB", "17 Ara"], ["markdown", "README.md", "4 KB", "18 Ara"],
+        ];
+        const FOUND = [["~/Studio", "17 Ara"], ["~/Herbarium", "15 Ara"], ["~/Archive/Studio", "17 Ara"], ["~/Archive/Website", "10 Ara"]];
+        const NOTE_LINES = ["Arazi notları, 19 Aralık", "", "Lavanta: kuzey yamacında 14 kök, çoğu çiçekte.", "Gelincik: tohum kapsülleri açılmış, örnek alındı.",
+            "Adaçayı: iki yeni öbek, yol kenarında.", "", "Hava: açık, 11 derece. Toprak nemli."];
+
+        // The icons of ui/view.js of Ozden Files
+        const PATHS = {
+            close: "M6 6l12 12M6 18L18 6", lower: "M6 16h12", maximize: "M5 5h14v14H5z", minimize: "M9 3v6H3m18 0h-6V3m0 18v-6h6M3 15h6v6",
+            folder: "M2 6q0-2 2-2h6l2 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2z", note: "M4 4h16v11l-5 5H4zM20 15h-5v5M8 9h8M8 13h4",
+            desk: "M2 15h20M4 15v6M20 15v6M7.5 15l-3-6 6-6M10.5 3 18 5.5l-5 5z",
+            apps: "M4 4h6v6H4zM20 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M7 14l3.5 6h-7zM17 14v6M14 17h6", computer: "M4 5h16v11H4zM2 19h20",
+            search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6",
+            gear: "M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1",
+            star: "m12 2 3.1 6.4 7 1-5.1 5 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5.1-5 7-1Z", clock: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2",
+            home: "M3 10l9-7 9 7v11h-6v-7H9v7H3z", desktop: "M3 4h18v12H3zM12 16v4M7 20h10", file: "M5 3h9l5 5v13H5zM14 3v6h5M9 13h6M9 17h4",
+            markdown: "M2 5h20v14H2zM5 15V9l3 4 3-4v6M17 9v6m-2-2 2 2 2-2", image: "M3 3h18v18H3zM3 17l5-5 4 4 4-5 5 6M8 8h.5",
+            pdf: "M5 3h9l5 5v13H5zM14 3v6h5M9 18v-6h2.5a1.9 1.9 0 0 1 0 3.8H9", code: "M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16",
+            video: "M3 6h12v12H3zM15 10l6-3v10l-6-3", audio: "M9 17V6l11-3v11M9 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0M20 14a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+            trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6", drive: "M3 14l3-9h12l3 9v5H3zM3 14h18M16 16.5h1",
+            eye: "M2 12q10-14 20 0q-10 14-20 0zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0", settings: "M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z",
+            paste: "M8 5H5v16h14V5h-3M9 3h6v4H9z", open: "M14 4h6v6M20 4L10 14M10 5H4v15h15v-6", putBack: "M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11",
+            check: "M4 12l5 5L20 6", unfold: "M5 15l7-7 7 7",
+        };
+
+        // The pictures of the layouts, 22 x 16. lines: the panes, fill: the room of the preview
+        const LAYOUTS = {
+            one: { name: "Tek panel", lines: "M3 1h16q2 0 2 2v10q0 2-2 2H3q-2 0-2-2V3q0-2 2-2z", fill: "" },
+            onePreview: { name: "Tek panel, önizleme sağda", lines: "M3 1h16q2 0 2 2v10q0 2-2 2H3q-2 0-2-2V3q0-2 2-2zM13 1v14", fill: "M13 1h6q2 0 2 2v10q0 2-2 2h-6z" },
+            two: { name: "İki panel", lines: "M3 1h16q2 0 2 2v10q0 2-2 2H3q-2 0-2-2V3q0-2 2-2zM11 1v14", fill: "" },
+            twoPreview: { name: "İki panel, önizleme altta", lines: "M3 1h16q2 0 2 2v10q0 2-2 2H3q-2 0-2-2V3q0-2 2-2zM11 1v9M1 10h20", fill: "M1 10h20v3q0 2-2 2H3q-2 0-2-2z" },
+            compare: { name: "Karşılaştırma", lines: "M3 1h4.5v14H3q-2 0-2-2V3q0-2 2-2zM14.5 1H19q2 0 2 2v10q0 2-2 2h-4.5zM10.2 6.2h1.6M10.2 9.8h1.6", fill: "" },
+            comparePreview: { name: "Karşılaştırma, önizleme altta",
+                lines: "M3 1h4.5v7H1V3q0-2 2-2zM14.5 1H19q2 0 2 2v5h-6.5zM10.2 3.2h1.6M10.2 6h1.6M1 11h20v2q0 2-2 2H3q-2 0-2-2z", fill: "M1 11h20v2q0 2-2 2H3q-2 0-2-2z" },
+        };
+        const layoutKey = (panes, hasPreview) => panes + (hasPreview ? "Preview" : "");
+
+        // *** SMALL PARTS
+        function write(value, props = {}) {
+            return Label({ width: "auto", height: "auto", plainText: value, textColor: THEME.soft, fontSize: 12, fontFamily: FONT.normal,
+                lineHeight: "18px", ellipsis: 1, shrink: 0, ...props });
+        }
+
+        function loadSvg(icon, viewBox, content) {
+            const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + viewBox + '" fill="none" stroke-linecap="round" stroke-linejoin="round">' + content + '<\/svg>';
+            icon.load("data:image/svg+xml;utf8," + encodeURIComponent(svg));
+            return icon;
+        }
+
+        function drawIcon(name, color, props = {}, isSolid = name === "folder") {
+            const path = '<path d="' + PATHS[name] + '" stroke="' + color + '" fill="' + (isSolid ? color : "none") + '" stroke-width="1.8"/>';
+            return loadSvg(Icon({ left: 0, top: 0, width: 16, height: 16, shrink: 0, ...props }), "0 0 24 24", path);
+        }
+
+        function focusRing() {
+            return { outline: "2px solid " + THEME.focus, outlineOffset: "-2px" };
+        }
+
+        function groundOf(state) {
+            if (state === "hover") return THEME.hover;
+            if (state === "pressed") return THEME.pressed;
+            return "transparent";
+        }
+
+        // Over a control of the bar. side: the edge of the control it starts from
+        function hint(name, keys = "", side = "left") {
+            HGroup({ [side]: 0, bottom: CONTROL + 8, width: "auto", height: 26, align: "left center", gap: 10, padding: [9, 0], color: THEME.ink, round: 4,
+                css: { width: "max-content" } });
+                write(name, { textColor: THEME.onInk });
+                if (keys) write(keys, { textColor: Black(.55) });
+            endGroup();
+        }
+
+        function iconButton(name, { state = "", isOn = false, hintText = "", hintKeys = "" } = {}) {
+            startBox({ width: CONTROL, height: CONTROL, round: 5, shrink: 0, clipContent: 0, color: isOn ? THEME.pressed : groundOf(state),
+                css: state === "focus" ? focusRing() : {} });
+                drawIcon(name, isOn || state ? THEME.ink : THEME.soft, { left: 6, top: 6 });
+                if (hintText) hint(hintText, hintKeys, "right");
+            endBox();
+        }
+
+        function textButton(icon, name, { isPrimary = false, isEnabled = true, count = "", state = "", hintText = "" } = {}) {
+            const color = isPrimary ? THEME.onInk : THEME.text;
+            startBox({ width: "auto", height: CONTROL, shrink: 0, clipContent: 0, color: "transparent", opacity: isEnabled ? 1 : .4, css: { width: "max-content" } });
+                HGroup({ width: "auto", height: CONTROL, position: "relative", align: "left center", gap: 7, padding: [10, 0], round: 4, border: 1,
+                    borderColor: state === "hover" ? THEME.faint : THEME.line, color: isPrimary ? THEME.ink : groundOf(state) });
+                    if (icon) drawIcon(icon, color, { width: 14, height: 14 }, false);
+                    write(name, { textColor: color });
+                    if (count) write(count, { fontFamily: FONT.bold, textColor: THEME.text });
+                endGroup();
+                if (hintText) hint(hintText, "", "right");
+            endBox();
+        }
+
+        function separator() {
+            Box({ width: 1, height: 16, color: THEME.line, shrink: 0 });
+        }
+
+        // *** THE CORNER: under the left menu the disk of the folder, or the places while the menu is hidden
+        function drawDisk(disk, isHovered = false) {
+            const color = disk.isLow ? THEME.amber : THEME.soft;
+            startBox({ width: SIDE, height: BAR, shrink: 0, color: "transparent", clipContent: 0 });
+                drawIcon("drive", color, { left: 14, top: 10 });
+                write(disk.text, { left: WINDOW.strip + 14, top: 9, textColor: color });
+                Box(SIDE - 66, 17, 52, 3, { color: THEME.track, round: 2 });
+                Box(SIDE - 66, 17, Math.round(52 * disk.used), 3, { color: disk.isLow ? THEME.amber : THEME.soft, round: 2 });
+                if (isHovered) {
+                    startBox(WINDOW.strip + 14, 4, 10, CONTROL, { color: "transparent", clipContent: 0 });
+                        hint("494 GB'ın 251,4 GB'ı boş");
+                    endBox();
+                }
+            endBox();
+        }
+        function drawPlaces() {
+            HGroup({ width: "auto", height: BAR, align: "left center", gap: 2, padding: [8, 0], shrink: 0 });
+                ["desk", "apps", "computer", "search", "star", "gear"].forEach(name => iconButton(name));
+                Box({ width: 4, height: 1, color: "transparent" });
+                separator();
+            endGroup();
+        }
+
+        // *** THE SHELF: what is open
+        function closeButton(state) {
+            const isHovered = state === "closeHover";
+            startBox({ width: 18, height: 18, round: 4, shrink: 0, color: isHovered ? THEME.danger : "transparent" });
+                drawIcon("close", isHovered || state ? THEME.ink : THEME.soft, { left: 3, top: 3, width: 12, height: 12 });
+            endBox();
+        }
+
+        // The right end of a tab: the x of the one shown, a dot for an unsaved file. Under the mouse the x stands over the
+        // end of the name, so the tab keeps its width and the others their place
+        function drawTabEnd(tab, isShown) {
+            if (tab.count) write(tab.count, { fontSize: 11, textColor: isShown ? THEME.text : THEME.soft });
+            if (tab.isUnsaved) Box({ width: 7, height: 7, color: THEME.changed, round: 4, shrink: 0 });
+            else if (isShown || isUnderMouse(tab)) closeButton(tab.state);
+        }
+        function isUnderMouse(tab) {
+            return tab.state === "hover" || tab.state === "closeHover";
+        }
+
+        // The tab shown has no line over it: it goes on into the view it opens
+        function drawTab(tab, isShown, isDimmed) {
+            const edge = "1px solid " + THEME.line;
+            const hanging = { borderLeft: edge, borderRight: edge, borderBottom: edge, borderRadius: "0 0 7px 7px" };
+            const iconColor = isShown ? THEME.ink : THEME.soft;
+            const ground = isShown ? THEME.ground : groundOf(isUnderMouse(tab) ? "hover" : tab.state);
+            const textLook = isShown ? { textColor: THEME.ink, fontFamily: FONT.bold } : { textColor: THEME.soft };
+            const textWidth = isUnderMouse(tab) ? tab.hoveredWidth : "auto";
+            startBox({ width: "auto", height: BAR, color: "transparent", shrink: 0, clipContent: 0, css: { width: "max-content" } });
+                HGroup({ width: "auto", height: isShown ? TAB.shown : TAB.height, position: "relative", top: isShown ? 0 : (BAR - TAB.height) / 2,
+                    align: "left center", gap: 7, padding: [10, 0], round: 5, color: ground,
+                    // WHY the padding: the text of the tab that hangs stays in one line with the others
+                    css: { ...(isShown ? { ...hanging, paddingTop: (BAR - TAB.shown) + "px" } : {}), ...(tab.state === "focus" ? focusRing() : {}) } });
+                    drawIcon(tab.icon, tab.isHome ? THEME.folder : iconColor, { width: 15, height: 15, opacity: isDimmed ? .4 : 1 });
+                    write(tab.name, { width: textWidth, fontSize: 13, ...textLook, opacity: isDimmed ? .4 : 1, css: { maxWidth: TAB.maxText + "px" } });
+                    if (!tab.isHome && !isDimmed) drawTabEnd(tab, isShown);
+                endGroup();
+                if (tab.hintText) hint(tab.hintText);
+            endBox();
+        }
+
+        // The tabs with no room: their number, and their list over it
+        function drawMoreTabs(tabs, isOpen) {
+            startBox({ width: 46, height: CONTROL, round: 5, shrink: 0, clipContent: 0, color: isOpen ? THEME.pressed : "transparent" });
+                write("+" + tabs.length, { left: 9, top: 5, fontSize: 13, textColor: isOpen ? THEME.ink : THEME.soft });
+                drawIcon("unfold", isOpen ? THEME.ink : THEME.soft, { left: 28, top: 9, width: 11, height: 11 });
+                if (isOpen) drawTabList(tabs);
+            endBox();
+        }
+        function drawTabList(tabs) {
+            startBox({ left: 0, bottom: CONTROL + 8, width: 280, height: tabs.length * 30 + 12, color: THEME.side, border: 1, borderColor: THEME.line, round: 6,
+                boxShadow: "0 8px 24px " + Black(.5) });
+                tabs.forEach(([icon, name, place], i) => {
+                    const top = 5 + i * 30;
+                    const isHovered = i === 0;
+                    if (isHovered) Box(5, top, 268, 30, { color: THEME.hover, round: 4 });
+                    drawIcon(icon, THEME.soft, { left: 14, top: top + 7 });
+                    write(name, { left: 40, top: top + 6, fontSize: 13, textColor: THEME.text });
+                    write(place, { left: 150, top: top + 6, width: 92, textAlign: "right", textColor: THEME.faint });
+                    if (isHovered) drawIcon("close", THEME.soft, { left: 252, top: top + 9, width: 12, height: 12 });
+                });
+            endBox();
+        }
+
+        function drawShelf(state) {
+            HGroup({ width: "auto", height: BAR, align: "left center", gap: 2, padding: [8, 0], shrink: 0, clipContent: 0 });
+                (state.tabs || []).forEach(tab => drawTab(tab, tab === state.shown, !!state.drag));
+                if (state.moreTabs) drawMoreTabs(state.moreTabs, state.isMoreOpen);
+            endGroup();
+        }
+
+        // *** THE WORD: always at the same place, at the right of the free room
+        function drawWords(words) {
+            words.forEach(word => {
+                if (word.folder) {
+                    drawPath(word);
+                    return;
+                }
+                const { text, isStrong, color } = typeof word === "string" ? { text: word } : word;
+                write(text, { textColor: color || (isStrong ? THEME.ink : THEME.soft), fontFamily: isStrong ? FONT.bold : FONT.normal });
+            });
+        }
+        function drawPath({ folder, name }) {
+            HGroup({ hug: 1, align: "left center", gap: 0, shrink: 0 });
+                write(folder);
+                write(name, { textColor: THEME.ink, fontFamily: FONT.bold });
+            endGroup();
+        }
+        function drawKey(name) {
+            startBox({ width: 22, height: 20, round: 4, shrink: 0, color: "transparent", border: 1, borderColor: THEME.faint });
+                write(name, { left: 0, top: 0, width: 20, textAlign: "center", textColor: THEME.ink });
+            endBox();
+        }
+        function drawProgress({ percent, share }) {
+            write(percent, { fontFamily: FONT.bold, textColor: THEME.ink });
+            startBox({ width: 90, height: 3, shrink: 0, color: THEME.track, round: 2 });
+                Box(0, 0, Math.round(90 * share), 3, { color: THEME.ink, round: 2 });
+            endBox();
+            Box({ width: 2, height: 1, color: "transparent" });
+        }
+        function drawWord(state) {
+            const { progress, drag } = state;
+            HGroup({ width: 1, grow: 1, height: BAR, align: "right center", gap: 6, padding: [10, 0], css: { paddingLeft: "0px" } });
+                if (progress) drawProgress(progress);
+                if (state.isDone) drawIcon("check", THEME.green, { width: 14, height: 14 });
+                drawWords(state.words || []);
+                if (drag) {
+                    Box({ width: 8, height: 1, color: "transparent" });
+                    drawKey(drag.key);
+                    write(drag.keyText);
+                }
+            endGroup();
+        }
+
+        // *** THE RIGHT END: what can be done with what is seen
+        function drawLayouts({ panes, hasPreview, pointed = "", state = "" }, isGroupOnly = false) {
+            HGroup({ width: "auto", height: CONTROL, align: "left center", gap: 0, border: 1, borderColor: THEME.line, round: 6, shrink: 0, clipContent: 0 });
+                ["one", "two", "compare"].forEach(key => {
+                    const isOn = key === panes;
+                    const isPointed = key === pointed;
+                    const picture = LAYOUTS[layoutKey(key, hasPreview)];
+                    const color = isOn || isPointed ? THEME.ink : THEME.soft;
+                    startBox({ width: 34, height: CONTROL - 2, round: 5, shrink: 0, clipContent: 0, color: isOn ? THEME.pressed : groundOf(isPointed ? state : ""),
+                        css: isPointed && state === "focus" ? focusRing() : {} });
+                        loadSvg(Icon({ left: 6, top: 5, width: 22, height: 16 }), "0 0 22 16",
+                            '<path d="' + picture.fill + '" fill="' + color + '" fill-opacity=".5"/><path d="' + picture.lines + '" stroke="' + color + '" stroke-width="1.5"/>');
+                        if (isPointed && state === "hover") hint(picture.name, "", "right");
+                    endBox();
+                });
+            endGroup();
+            if (!isGroupOnly) iconButton("eye", { isOn: hasPreview });
+        }
+        function drawActions(state) {
+            HGroup({ width: "auto", height: BAR, align: "left center", gap: 6, padding: [8, 0], shrink: 0, clipContent: 0 });
+                if (state.stop) textButton("", "Durdur", { isEnabled: state.stop !== "stopping" });
+                if (state.clipboard) textButton("paste", "Yapıştır", { count: state.clipboard });
+                (state.actions || []).forEach(([icon, name, options]) => textButton(icon, name, options));
+                if (state.layout) {
+                    drawLayouts(state.layout);
+                    separator();
+                }
+                iconButton("settings");
+            endGroup();
+        }
+
+        // *** THE BAR
+        // tabs, shown: the tab seen now; words; layout: only while the folders are seen; actions: of a file or a search
+        function drawBar(top, width, state) {
+            startBox(0, top, width, BAR, { color: state.drag ? THEME.dragBar : THEME.side, clipContent: 0 });
+                Box(0, 0, width, 1, { color: state.drag ? THEME.focus : THEME.line });
+                HGroup({ left: 0, top: 0, width, height: BAR, align: "left center", gap: 0, clipContent: 0 });
+                    if (state.isMenuHidden) drawPlaces();
+                    else drawDisk(state.disk || DISK);
+                    drawShelf(state);
+                    drawWord(state);
+                    if (!state.drag) drawActions(state);
+                    else Box({ width: 6, height: 1, color: "transparent" });
+                endGroup();
+            endBox();
+        }
+
+        // *** THE REST OF THE WINDOW: a simple picture, to see the bar in its place
+        function writeAt(left, top, width, value, props = {}) {
+            return write(value, { left, top, width, fontSize: 13, textColor: THEME.text, ...props });
+        }
+
+        function drawLeftMenu(height, openName) {
+            const edge = "1px solid " + THEME.line;
+            ["close", "lower", "maximize"].forEach((name, i) => drawIcon(name, THEME.soft, { left: 15 + i * 28, top: 15, width: 14, height: 14 }));
+            startBox(WINDOW.strip, WINDOW.head, WINDOW.sheet, height - WINDOW.head, { color: THEME.side, css: { borderLeft: edge, borderTop: edge, borderTopLeftRadius: "10px" } });
+                Box(WINDOW.sheet - 2, 0, 1, "100%", { color: THEME.line });
+                writeAt(14, 11, 90, "Klasörler", { fontSize: 15, lineHeight: "20px", fontFamily: FONT.bold, textColor: THEME.ink });
+                writeAt(14, 45, 100, "Favoriler", { fontSize: 11, fontFamily: FONT.bold, textColor: THEME.soft });
+                [["Herbarium", THEME.green], ["Website", THEME.folder], ["Fotoğraflar", THEME.focus], ["Arşiv", THEME.folder]].forEach(([name, color], i) => {
+                    const top = 70 + i * 28;
+                    const isOpen = name === openName;
+                    if (isOpen) Box(6, top, WINDOW.sheet - 7, 28, { color: THEME.ground, css: { borderTop: edge, borderLeft: edge, borderBottom: edge, borderRadius: "6px 0 0 6px" } });
+                    drawIcon("folder", color, { left: 14, top: top + 6 });
+                    writeAt(38, top + 5, 110, name, { fontFamily: isOpen ? FONT.bold : FONT.normal });
+                });
+                writeAt(14, 193, 100, "Yerler", { fontSize: 11, fontFamily: FONT.bold, textColor: THEME.soft });
+                [["clock", "Son değiştirilenler"], ["home", "Ev"], ["desktop", "Masaüstü"], ["trash", "Çöp Kutusu"]].forEach(([icon, name], i) => {
+                    drawIcon(icon, THEME.soft, { left: 14, top: 224 + i * 28 });
+                    writeAt(38, 223 + i * 28, 126, name);
+                });
+            endBox();
+            Box(5, 54, WINDOW.strip - 4, 34, { color: THEME.side, css: { borderTop: edge, borderLeft: edge, borderBottom: edge, borderRadius: "6px 0 0 6px" } });
+            ["folder", "note", "desk", "apps", "computer", "search"].forEach((name, i) => {
+                drawIcon(name, i ? THEME.soft : THEME.ink, { left: 13, top: 62 + i * 38 + (i > 1 ? 12 : 0), width: 18, height: 18 }, false);
+            });
+            drawIcon("gear", THEME.soft, { left: 13, top: height - 34, width: 18, height: 18 });
+        }
+
+        function drawFolderTab(left, name, color) {
+            drawIcon("folder", color, { left: left + 14, top: 14 });
+            writeAt(left + 38, 13, 90, name);
+            Box(left, WINDOW.head - 2, 124, 2, { color: THEME.ink });
+        }
+        function drawList(left, width, files, chosen) {
+            files.forEach(([icon, name, size, date], i) => {
+                const top = WINDOW.head + 2 + i * WINDOW.row;
+                if (chosen.includes(name)) Box(left, top, width, WINDOW.row, { color: THEME.selected });
+                drawIcon(icon, icon === "folder" ? THEME.folder : THEME.soft, { left: left + 14, top: top + 8 });
+                writeAt(left + 40, top + 7, 180, name);
+                writeAt(left + width - 170, top + 7, 70, size, { fontSize: 12, textAlign: "right", textColor: THEME.soft });
+                writeAt(left + width - 76, top + 7, 60, date, { fontSize: 12, textColor: THEME.soft });
+                Box(left, top + WINDOW.row - 1, width, 1, { color: THEME.grid });
+            });
+        }
+        function drawPicture(left, top, width, height) {
+            startBox(left, top, width, height, { color: "#2A3140", round: 4 });
+                Box(0, height * .62, width, height * .38, { color: "#26382F" });
+                [.24, .38, .5, .63, .77].forEach((place, i) => {
+                    const stem = height * (.42 + (i % 2) * .1);
+                    Box(width * place, height - stem, 2, stem, { color: "#5B8A6C" });
+                    Box(width * place - 5, height - stem - 26, 12, 40, { color: "#9A86D6", round: 6 });
+                });
+            endBox();
+        }
+        function drawHeadLine(left, width) {
+            Box(left, WINDOW.head - 1, width, 1, { color: THEME.grid });
+        }
+
+        function drawFoldersView(left, width, height) {
+            const listWidth = 560;
+            const previewLeft = left + listWidth;
+            drawFolderTab(left, "Herbarium", THEME.green);
+            drawHeadLine(left, width);
+            drawList(left, listWidth, FILES, ["lavender.png"]);
+            Box(previewLeft, 0, 1, height, { color: THEME.line });
+            writeAt(previewLeft + 16, 13, 200, "lavender.png", { fontFamily: FONT.bold, textColor: THEME.ink });
+            drawPicture(previewLeft + 16, WINDOW.head + 16, width - listWidth - 32, 230);
+            writeAt(previewLeft + 16, WINDOW.head + 258, 300, "1600 × 1080 · 124 KB · 18 Ara", { fontSize: 12, textColor: THEME.soft });
+        }
+        function drawFileView(left, width) {
+            writeAt(left + 16, 13, 300, "field-notes.txt", { fontFamily: FONT.bold, textColor: THEME.ink });
+            drawIcon("lower", THEME.soft, { left: left + width - 66, top: 14 });
+            drawIcon("close", THEME.soft, { left: left + width - 34, top: 14 });
+            drawHeadLine(left, width);
+            NOTE_LINES.forEach((value, i) => writeAt(left + 24, WINDOW.head + 20 + i * 27, 600, value, { fontSize: 14 }));
+        }
+        function drawSearchView(left, width) {
+            Box(left + 12, 8, 420, 28, { color: "transparent", border: 1, borderColor: THEME.line, round: 14 });
+            drawIcon("search", THEME.soft, { left: left + 22, top: 15, width: 14, height: 14 });
+            writeAt(left + 44, 13, 200, "lavender");
+            drawHeadLine(left, width);
+            FOUND.forEach(([folder, date], i) => {
+                const top = WINDOW.head + 2 + i * WINDOW.row;
+                if (i === 2) Box(left, top, width, WINDOW.row, { color: THEME.selected });
+                drawIcon("image", THEME.soft, { left: left + 14, top: top + 8 });
+                writeAt(left + 40, top + 7, 160, "lavender.png");
+                writeAt(left + 340, top + 7, 260, folder, { textColor: THEME.soft });
+                writeAt(left + width - 170, top + 7, 70, "124 KB", { fontSize: 12, textAlign: "right", textColor: THEME.soft });
+                writeAt(left + width - 76, top + 7, 60, date, { fontSize: 12, textColor: THEME.soft });
+                Box(left, top + WINDOW.row - 1, width, 1, { color: THEME.grid });
+            });
+        }
+        function drawTwoPanesView(left, width, height) {
+            const half = width / 2;
+            const lowerTop = WINDOW.head + 6 * WINDOW.row + 2;
+            drawFolderTab(left, "Herbarium", THEME.green);
+            drawFolderTab(left + half, "Arşiv", THEME.folder);
+            drawHeadLine(left, width);
+            drawList(left, half, FILES.slice(0, 6), ["garden.wav", "lavender.png"]);
+            drawList(left + half, half, FILES.slice(0, 4), []);
+            Box(left + half, 0, 1, lowerTop, { color: THEME.line });
+            Box(left, lowerTop, width, 1, { color: THEME.line });
+            writeAt(left + 16, lowerTop + 14, 300, "2 öğe seçili", { fontFamily: FONT.bold });
+            writeAt(left + 16, lowerTop + 38, 300, "garden.wav, lavender.png", { textColor: THEME.soft });
+            drawSmallQueue(left + width - 14, height - 40);
+        }
+        // The small size of ozden-files-queue.htm
+        function drawSmallQueue(right, top) {
+            const width = 156;
+            startBox(right - width, top, width, 28, { color: THEME.side, border: 1, borderColor: THEME.line, round: 6 });
+                writeAt(10, 4, 34, "%42", { fontSize: 12, fontFamily: FONT.bold });
+                Box(48, 12, 56, 3, { color: THEME.track, round: 2 });
+                Box(48, 12, 24, 3, { color: THEME.ink, round: 2 });
+                [108, 122, 136].forEach(left => Box(left, 12, 10, 3, { color: THEME.faint, round: 2 }));
+            endBox();
+        }
+
+        // *** THE BOARD
+        function sectionTitle(value) {
+            Label({ plainText: value, fontSize: 18, fontFamily: FONT.bold, textColor: BOARD.text, css: { marginTop: "22px" } });
+        }
+        function exampleTitle(name, description) {
+            HGroup({ hug: 1, align: "left center", gap: 12 });
+                Label({ plainText: name, fontSize: 13, fontFamily: FONT.bold, textColor: BOARD.text });
+                Label({ plainText: description, fontSize: 12, textColor: BOARD.soft });
+            endGroup();
+        }
+        function windowExample(name, description, drawView, state, openName = "") {
+            const viewHeight = WINDOW.height - BAR;
+            VGroup({ hug: 1, align: "left top", gap: 10, clipContent: 0 });
+                exampleTitle(name, description);
+                startBox({ width: WINDOW.width, height: WINDOW.height, color: THEME.ground, clipContent: 1, css: { borderRadius: "10px", boxShadow: "0 0 0 1px " + THEME.line } });
+                    drawLeftMenu(viewHeight, openName);
+                    drawView(SIDE, WINDOW.width - SIDE, viewHeight);
+                    drawBar(viewHeight, WINDOW.width, state);
+                endBox();
+            endGroup();
+        }
+        // The lower end of a window: the view over the bar fades out
+        function barExample(name, description, state, { width = WINDOW.width, above = 30 } = {}) {
+            const edge = "1px solid " + THEME.line;
+            const fade = "linear-gradient(transparent, black " + Math.min(above, 30) + "px)";
+            VGroup({ hug: 1, align: "left top", gap: 8, clipContent: 0 });
+                exampleTitle(name, description);
+                startBox({ width, height: above + BAR, color: THEME.ground, clipContent: 1, css: { borderRadius: "0 0 10px 10px", maskImage: fade, webkitMaskImage: fade } });
+                    if (!state.isMenuHidden) {
+                        Box(WINDOW.strip, 0, WINDOW.sheet, above, { color: THEME.side, css: { borderLeft: edge, borderRight: edge } });
+                    }
+                    drawBar(above, width, state);
+                endBox();
+            endGroup();
+        }
+        // A part of the bar, for one state of the mouse or the keyboard
+        function pieceExample(name, description, draw) {
+            VGroup({ width: PIECE.width, height: "auto", align: "left top", gap: 8, clipContent: 0 });
+                VGroup({ width: "100%", height: "auto", align: "left top", gap: 2 });
+                    Label({ width: "100%", plainText: name, fontSize: 13, fontFamily: FONT.bold, textColor: BOARD.text });
+                    Label({ width: "100%", plainText: description, fontSize: 12, textColor: BOARD.soft });
+                endGroup();
+                startBox({ width: PIECE.width, height: PIECE.above + BAR, color: THEME.ground, clipContent: 1, round: 6 });
+                    Box(0, PIECE.above, PIECE.width, BAR, { color: THEME.side });
+                    Box(0, PIECE.above, PIECE.width, 1, { color: THEME.line });
+                    draw();
+                endBox();
+            endGroup();
+        }
+        function startPiece(align) {
+            HGroup({ left: 0, top: PIECE.above, width: PIECE.width, height: BAR, align: align + " center", gap: 6, padding: [8, 0], clipContent: 0 });
+        }
+        function tabPiece(name, description, tabs) {
+            pieceExample(name, description, () => {
+                startPiece("left");
+                    tabs.forEach((tab, i) => drawTab(tab, i === 0));
+                endGroup();
+            });
+        }
+        function rightPiece(name, description, draw) {
+            pieceExample(name, description, () => {
+                startPiece("right");
+                    draw();
+                endGroup();
+            });
+        }
+
+        function drawWindows() {
+            const tabs = [FOLDERS, UNSAVED, README, SEARCH];
+            windowExample("Klasörler", "Açık olan sekme, açtığı görünüme bağlıdır: aralarında çizgi yoktur. Sağda pencerenin düzeni resimleriyle seçilir.", drawFoldersView,
+                { tabs, shown: FOLDERS, words: [strong("1 / 8 seçili"), DOT, "124 KB"], layout: ONE_PANE }, "Herbarium");
+            windowExample("Bir dosya açık", "Söz, dosyanın yolu olur. Klasörlere ait düğmeler çekilir, yalnız Ayarlar kalır.", drawFileView,
+                { tabs: [FOLDERS, NOTES, README, SEARCH], shown: NOTES, words: [path("~/Herbarium/", "field-notes.txt")] });
+            windowExample("Bir arama açık", "Seçilen sonucun yolu ve onunla yapılabilecekler; asıl işlem dolu düğmede.", drawSearchView,
+                { tabs: [FOLDERS, UNSAVED, SEARCH], shown: SEARCH, words: [path("~/Archive/Studio/", "lavender.png")], actions: [["folder", "Klasöründe göster"], ["open", "Aç", { isPrimary: true }]] });
+            windowExample("Üç taslak birlikte", "Sol menü, kuyruk ve alt çubuk. Yer daralınca önce boyut düşer, seçimin sayısı kalır.", drawTwoPanesView,
+                { tabs, shown: FOLDERS, words: [strong("2 / 8 seçili")], clipboard: "3", layout: { panes: "two", hasPreview: true } }, "Herbarium");
+        }
+
+        function drawFolderStates() {
+            const tabs = [FOLDERS, README];
+            const base = { tabs, shown: FOLDERS, layout: ONE_PANE };
+            const compared = { tabs, shown: FOLDERS, layout: { panes: "compare", hasPreview: false } };
+            barExample("Başka bir şey açık değil", "Sekme görünmez. İlk dosya açılınca çubuk büyümez, liste yerinden oynamaz.", { words: ["8 öğe"], layout: ONE_PANE });
+            barExample("Okunamayan öğeler", "Yalnız sorun renklidir.", { ...base, words: ["8 öğe", DOT, warning("2 okunamadı")] });
+            barExample("Az önce yapılan", "5 sn görünür, sonra yerini yine seçime bırakır.", { ...base, isDone: true, words: [strong("Geri alındı"), "poster.pdf"] });
+            barExample("Yapıştırılacak bir şey var", "Düğme yalnız o zaman gelir; sayı kaç öğe olduğunu söyler.", { ...base, words: ["8 öğe"], clipboard: "3" });
+            barExample("Sürüklerken", "Çubuk renk değiştirir ve bırakınca ne olacağını söyler. Tuş, tuş gibi görünür.",
+                { ...base, words: ["Kopyala", strong("3 öğe"), "→", strong("Arşiv")], drag: { key: "⌘", keyText: "basılıyken taşır" } });
+            barExample("Karşılaştırma sürüyor", "Yüzde, çizgi ve Durdur yan yana; öbür işler gibi kuyruğa girmez.",
+                { ...compared, progress: { percent: "%42", share: .42 }, words: ["İçerik karşılaştırılıyor", DOT, "1,2 / 2,8 GB", DOT, "12 sn"], stop: "ready" });
+            barExample("Karşılaştırma durduruluyor", "Basılan düğme, iş bırakılana kadar soluk kalır.",
+                { ...compared, progress: { percent: "%42", share: .42 }, words: ["Durduruluyor"], stop: "stopping" });
+            barExample("Karşılaştırma bitti", "Önce farkın sayısı okunur.", { ...compared, words: [strong("7 fark"), DOT, "24 öğe", DOT, "2 seçili"] });
+            barExample("Disk dolmak üzere", "Köşedeki yazı ve çizgi renklenir, başka bir şey değişmez.", { ...base, disk: LOW_DISK, words: ["8 öğe"] });
+        }
+
+        function drawOtherStates() {
+            const trashTabs = [FOLDERS, README, TRASH];
+            const searchTabs = [FOLDERS, README, SEARCH];
+            const actions = isEnabled => [["folder", "Klasöründe göster", { isEnabled }], ["open", "Aç", { isPrimary: true, isEnabled }]];
+            barExample("Uzun ad, uzun yol", "Sekmede adın sonu, yolda klasörlerin başı kısalır; yolda dosyanın adı hep görünür.",
+                { tabs: [FOLDERS, LONG_FILE, README], shown: LONG_FILE, words: [path("…/Taramalar/", "herbaryum-taramalari-yuksek-cozunurluk-2026.tiff")] });
+            barExample("Aramada seçim yok", "Düğmeler yerinde ama soluk.", { tabs: searchTabs, shown: SEARCH, words: ["4 sonuç"], actions: actions(false) });
+            barExample("Çöp Kutusu (Windows, Linux)", "Yol, öğenin geldiği yerdir.",
+                { tabs: trashTabs, shown: TRASH, words: ["Geldiği yer:", path("~/Herbarium/", "poster.pdf")], actions: [["putBack", "Geri koy", { isPrimary: true }]] });
+            barExample("Bir ekran açık", "Çalışma Masam, Uygulamalar… Hiçbir sekme açık görünmez; bir sekme ekranı kapatır.", { tabs: [FOLDERS, UNSAVED, SEARCH], words: [] });
+            barExample("Sol menü gizli", "Menünün altı düğmesi köşeye gelir, boş alanı söz söyler.",
+                { isMenuHidden: true, tabs: [FOLDERS, UNSAVED, SEARCH], shown: FOLDERS, words: [strong("1 / 8 seçili"), DOT, "124 KB", DOT, "251,4 GB boş"], layout: ONE_PANE });
+            barExample("En dar pencere (900 px), yedi sekme", "Sığmayan sekmeler bir sayıya iner; listesi yukarı açılır.",
+                { tabs: [FOLDERS, README, SEARCH], shown: FOLDERS, moreTabs: MORE_TABS, isMoreOpen: true, words: ["8 öğe"], layout: ONE_PANE }, { width: NARROW, above: 170 });
+        }
+
+        function drawMini(panes, hasPreview) {
+            const { width, height } = MINI;
+            const sideWidth = 34;
+            const viewWidth = width - sideWidth;
+            const viewHeight = height - 9;
+            const isOne = panes === "one";
+            const listHeight = hasPreview && !isOne ? 56 : viewHeight;
+            const listEnd = hasPreview && isOne ? 80 : viewWidth;
+            const drawRows = (left, rowWidth) => {
+                for (let top = 12; top < listHeight - 6; top += 11) Box(left + 7, top, rowWidth, 3, { color: THEME.track, round: 2 });
+            };
+            startBox({ width, height, color: THEME.ground, round: 6, border: 1, borderColor: THEME.line });
+                Box(0, 0, sideWidth, viewHeight, { color: THEME.side });
+                Box(0, viewHeight, width, 9, { color: THEME.pressed });
+                startBox(sideWidth, 0, viewWidth, viewHeight, { color: "transparent" });
+                    if (hasPreview && isOne) Box(listEnd, 0, viewWidth - listEnd, viewHeight, { color: White(.20) });
+                    if (hasPreview && !isOne) Box(0, listHeight, viewWidth, viewHeight - listHeight, { color: White(.20) });
+                    if (isOne) drawRows(0, listEnd - 22);
+                    else {
+                        drawRows(0, 42);
+                        drawRows(viewWidth / 2 + 4, 42);
+                    }
+                    if (panes === "two") Box(viewWidth / 2, 0, 1, listHeight, { color: THEME.line });
+                    if (panes === "compare") {
+                        Box(viewWidth / 2 - 8, 0, 16, listHeight, { color: THEME.side });
+                        for (let top = 12; top < listHeight - 6; top += 11) Box(viewWidth / 2 - 3, top, 5, 3, { color: THEME.amber, round: 2 });
+                    }
+                endBox();
+            endBox();
+        }
+        function drawLayoutTable() {
+            HGroup({ hug: 1, align: "left top", gap: 20, clipContent: 0 });
+                [["one", false], ["one", true], ["two", false], ["two", true], ["compare", false], ["compare", true]].forEach(([panes, hasPreview]) => {
+                    VGroup({ hug: 1, align: "left top", gap: 10, clipContent: 0 });
+                        drawMini(panes, hasPreview);
+                        HGroup({ hug: 1, align: "left center", gap: 6, color: THEME.side, padding: [8, 4], round: 6, clipContent: 0 });
+                            drawLayouts({ panes, hasPreview });
+                        endGroup();
+                        Label({ width: MINI.width, plainText: LAYOUTS[layoutKey(panes, hasPreview)].name, fontSize: 12, textColor: BOARD.soft });
+                    endGroup();
+                });
+            endGroup();
+        }
+
+        function drawMouseAndKeys() {
+            HGroup({ width: WINDOW.width, height: "auto", align: "left top", gap: 24, wrap: 1, clipContent: 0 });
+                tabPiece("Sekme, fare üstünde", "× çıkar, yolun tamamı üstünde.", [FOLDERS, { ...README, state: "hover", hoveredWidth: 48, hintText: "~/Arşiv/README.md" }]);
+                tabPiece("×, fare üstünde", "Kapatan yer kırmızı.", [FOLDERS, { ...README, state: "closeHover", hoveredWidth: 48 }]);
+                tabPiece("Sekme, basılı", "Bir ton daha açık.", [FOLDERS, { ...README, state: "pressed" }]);
+                tabPiece("Sekme, klavye odağı", "⌃Tab ile de gezilir.", [FOLDERS, { ...README, state: "focus" }]);
+                rightPiece("Düzen, fare üstünde", "Resmin adı üstünde.", () => drawLayouts({ ...ONE_PANE, pointed: "two", state: "hover" }));
+                rightPiece("Düzen, klavye odağı", "Ok tuşları resimleri gezer.", () => drawLayouts({ ...ONE_PANE, pointed: "compare", state: "focus" }));
+                rightPiece("Önizleme kapalı", "Göz söner, resimlerdeki dolu yer de.", () => {
+                    drawLayouts({ panes: "one", hasPreview: false }, true);
+                    iconButton("eye", { state: "hover", hintText: "Önizlemeyi aç" });
+                });
+                rightPiece("Ayarlar, fare üstünde", "Hep en sağda.", () => iconButton("settings", { state: "hover", hintText: "Ayarlar", hintKeys: "⌘," }));
+                rightPiece("Yapıştır, fare üstünde", "Neyin yapıştırılacağı üstünde.",
+                    () => textButton("paste", "Yapıştır", { count: "3", state: "hover", hintText: "garden.wav, lavender.png, 1 öğe daha" }));
+                pieceExample("Disk, fare üstünde", "Diskin bütünü.", () => {
+                    startBox(0, PIECE.above, PIECE.width, BAR, { color: "transparent", clipContent: 0 });
+                        drawDisk(DISK, true);
+                    endBox();
+                });
+            endGroup();
+        }
+
+        function start() {
+            page.color = BOARD.ground;
+            startBox(0, 0, "100%", "100%", { color: "transparent", scrollX: 1, scrollY: 1 });
+                VGroup({ width: "max-content", height: "auto", align: "left top", gap: 26, padding: 36, clipContent: 0 });
+                    Label({ plainText: "Ozden Files  ·  Alt çubuk taslağı  ·  minimalDark", fontSize: 21, fontFamily: FONT.bold, textColor: BOARD.text });
+                    drawWindows();
+                    sectionTitle("Klasörler görünürken");
+                    drawFolderStates();
+                    sectionTitle("Başka bir şey görünürken");
+                    drawOtherStates();
+                    sectionTitle("Pencerenin düzeni: bir resme, bir göze basmak yeter");
+                    drawLayoutTable();
+                    sectionTitle("Fare ve klavye");
+                    drawMouseAndKeys();
+                endGroup();
+            endBox();
+        }
+    </script>
+</head>
+<body></body>
+</html>
