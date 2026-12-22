@@ -238,8 +238,9 @@ const TagInput = function (params = {}) {
         return tag;
     };
 
+    // WHY both: "Ideas" is "ideas" only in the first one, "İş" is "iş" only in the Turkish one, on every system
     const isSame = function (a, b) {
-        return a.toLocaleLowerCase() === b.toLocaleLowerCase();
+        return a.toLowerCase() === b.toLowerCase() || a.toLocaleLowerCase("tr") === b.toLocaleLowerCase("tr");
     };
 
     const hasTag = function (tag) {
@@ -469,13 +470,13 @@ const TagInput = function (params = {}) {
     };
 
     const getFilteredSuggestions = function () {
-        const text = isWholeList ? "" : box.input.text.trim().toLocaleLowerCase();
+        const text = isWholeList ? "" : TagInput.toSearchText(box.input.text.trim());
         const list = box.suggestions.filter(function (s) {
             if (hasTag(s)) return false;
-            return (!text) || s.toLocaleLowerCase().includes(text);
+            return (!text) || TagInput.toSearchText(s).includes(text);
         });
         const startsWithText = function (suggestion) {
-            return Number(suggestion.toLocaleLowerCase().startsWith(text));
+            return Number(TagInput.toSearchText(suggestion).startsWith(text));
         };
         // Suggestions that start with the text come first.
         if (text) list.sort(function (a, b) { return startsWithText(b) - startsWithText(a); });
@@ -487,7 +488,7 @@ const TagInput = function (params = {}) {
         const text = box.input.text.trim();
         const escaped = TagInput.escapeHtml(label);
         if (!text) return escaped;
-        const index = label.toLocaleLowerCase().indexOf(text.toLocaleLowerCase());
+        const index = TagInput.toSearchText(label).indexOf(TagInput.toSearchText(text));
         if (index < 0) return escaped;
         const before = TagInput.escapeHtml(label.slice(0, index));
         const match = TagInput.escapeHtml(label.slice(index, index + text.length));
@@ -1079,6 +1080,12 @@ TagInput._counter = 1;
 
 // WHY: Label.text uses innerHTML. Texts must not be read as HTML.
 TagInput.escapeHtml = basic.escapeHtml; // (the name is kept: other code may use it)
+
+// Lower case, the letters without their marks: "İstanbul" is found with "istanbul", "Ideas" with "id".
+// WHY not toLocaleLowerCase() alone: on a Turkish system it makes "ı" of every "I"
+TagInput.toSearchText = function (value) {
+    return String(value ?? "").toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i");
+};
 
 TagInput.getCloseSvg = function (color) {
     return '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';

@@ -100,6 +100,19 @@ test("ContextMenu: Escape closes only the menu (a listener of the page after it 
     ui.menu.remove();
 });
 
+test("ContextMenu: the action of an item may remove the menu", function () {
+    const clicks = [];
+    const menu = ContextMenu({ items: [{ text: "Close all", onClick: function () { menu.remove(); clicks.push("item"); } }], onClick: function () { clicks.push("menu"); } });
+    menu.openAt(40, 40);
+    let error = "";
+    try {
+        menu.clickItem(0);
+    } catch (thrown) {
+        error = String(thrown);
+    }
+    check("ContextMenu: the action of an item may remove the menu", !error && clicks.join() === "item,menu", clicks.join() + " " + error);
+});
+
 test("ContextMenu: an SVG icon takes the color of the text of its item", async function () {
     const ui = await openSubmenuTestMenu([]);
     const row = ui.rowOf("Copy to");

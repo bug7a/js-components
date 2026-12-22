@@ -15,8 +15,9 @@ it waits (a modal dialog: a dark cover, the keyboard stays in the dialog).
     over it; the second one runs onClick. It forgets after 5 s. (The ask of SmartButton.)
   - onClick(dialog, button) returns false: the dialog stays open. A Promise: the button waits (its clock), the
     others are disabled, and the dialog closes when it ends (a rejected one keeps it open).
-- Fields: fields: [{ key, titleText, placeholder, value, required, validate(value) -> error text }] make TextField
-  fields (comp/text-field.js, load it with comp/tooltip.js; without it a plain Input). A "primary" button checks
+- Fields: fields: [{ key, titleText, placeholder, value, required, maxLength, validate(value) -> error text }] make
+  TextField fields (comp/text-field.js, load it with comp/tooltip.js; without it a plain Input). maxLength: the most
+  letters that can be typed, 0 (its default) is no limit; Dialog.prompt() takes it too. A "primary" button checks
   them first: an error is written under the message and the field gets the focus. getValues() -> { key: value }.
 - content(dialog): any objects in the body (under the message).
 - A long body scrolls, with the bar of basic/scroll-bar.js (v26.12) when it is loaded before, made the first time it
@@ -83,7 +84,7 @@ const DialogDefaults = {
     titleText: "",
     messageText: "",
     allowHtml: 0, // 1: the title and the message are HTML (only for your own texts)
-    fields: [], // [{ key, titleText, placeholder, value, required, validate }]
+    fields: [], // [{ key, titleText, placeholder, value, required, maxLength, validate }]
     content: null, // function (dialog) {}: objects in the body
     buttons: [], // [{ text, type, key, iconFile, align, ask, ariaLabel, onClick }]
     closeOnCover: 1, // a click on the cover closes it
@@ -175,7 +176,7 @@ const Dialog = function (params = {}) {
         return Object.assign({ type: "secondary", key: "button" + index, text: "" }, button);
     });
     const fieldList = (params.fields || []).map(function (field, index) {
-        return Object.assign({ key: "field" + index, titleText: "", placeholder: "", value: "", required: 0 }, field);
+        return Object.assign({ key: "field" + index, titleText: "", placeholder: "", value: "", required: 0, maxLength: 0 }, field);
     });
     delete params.content;
     delete params.buttons;
@@ -250,9 +251,10 @@ const Dialog = function (params = {}) {
                 placeholder: field.placeholder,
                 value: field.value,
                 required: field.required ? 1 : 0,
+                maxLength: field.maxLength, // WHY always given: a TextField of its own stops at 30 letters and says nothing
             });
         } else {
-            input = Input({ width: "100%", height: INPUT_HEIGHT, placeholder: field.placeholder || field.titleText, value: field.value });
+            input = Input({ width: "100%", height: INPUT_HEIGHT, placeholder: field.placeholder || field.titleText, value: field.value, maxLength: field.maxLength });
         }
         input.css = { maxWidth: "100%" };
         box.fieldList.push({ data: field, input: input });
@@ -916,7 +918,7 @@ Dialog.prompt = function (params = {}) {
             topIconFile: params.topIconFile || "",
             topIconTone: params.topIconTone || "",
             scale: params.scale,
-            fields: [{ key: "value", titleText: params.fieldText || "", placeholder: params.placeholder || "", value: params.value || "", required: params.required ? 1 : 0, validate: params.validate }],
+            fields: [{ key: "value", titleText: params.fieldText || "", placeholder: params.placeholder || "", value: params.value || "", required: params.required ? 1 : 0, maxLength: params.maxLength || 0, validate: params.validate }],
             buttons: [
                 { key: "cancel", text: params.cancelText || "Cancel", type: "secondary" },
                 { key: "ok", text: params.confirmText || "OK", type: "primary", onClick: function (dialog) { result = dialog.getValues().value; } },

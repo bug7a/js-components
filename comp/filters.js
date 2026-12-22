@@ -179,7 +179,7 @@ const Filters = function (params = {}) {
 
     const matchesSearch = function (option) {
         if (!searchText) return true;
-        return option.text.toLocaleLowerCase().indexOf(searchText) !== -1;
+        return Filters.toSearchText(option.text).indexOf(searchText) !== -1;
     };
 
     // *** MOTION
@@ -671,7 +671,7 @@ const Filters = function (params = {}) {
 
     box.search = function (text) {
         const value = String(text || "");
-        searchText = value.trim().toLocaleLowerCase();
+        searchText = Filters.toSearchText(value.trim());
         if (box.searchInput && box.searchInput.value !== value) box.searchInput.setValue(value, 1);
         if (box.inpSearch && box.inpSearch.text !== value) box.inpSearch.text = value;
         paint();
@@ -763,6 +763,12 @@ const Filters = function (params = {}) {
 };
 
 // *** STATIC FUNCTIONS:
+
+// Lower case, the letters without their marks: "İstanbul" is found with "istanbul", "Ideas" with "id".
+// WHY not toLocaleLowerCase() alone: on a Turkish system it makes "ı" of every "I"
+Filters.toSearchText = function (value) {
+    return String(value ?? "").toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i");
+};
 
 // The sections with every value filled: keys as texts, opened / checked as 1 / 0, a text option -> { key, text }.
 Filters.normalizeSections = function (sections) {

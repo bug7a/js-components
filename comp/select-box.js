@@ -427,11 +427,11 @@ const SelectBox = function (params = {}) {
     };
 
     const getFilteredOptions = function () {
-        const text = searchText.trim().toLocaleLowerCase();
+        const text = SelectBox.toSearchText(searchText.trim());
         // WHY: with onSearch the options are the matches the page found
         if (!text || typeof box.onSearch === "function") return box.options;
         return box.options.filter(function (option) {
-            return (option.label + " " + option.description + " " + option.group).toLocaleLowerCase().includes(text);
+            return SelectBox.toSearchText(option.label + " " + option.description + " " + option.group).includes(text);
         });
     };
 
@@ -440,7 +440,7 @@ const SelectBox = function (params = {}) {
         const text = searchText.trim();
         const escaped = SelectBox.escapeHtml(label);
         if (!text) return escaped;
-        const index = label.toLocaleLowerCase().indexOf(text.toLocaleLowerCase());
+        const index = SelectBox.toSearchText(label).indexOf(SelectBox.toSearchText(text));
         if (index < 0) return escaped;
         const before = SelectBox.escapeHtml(label.slice(0, index));
         const match = SelectBox.escapeHtml(label.slice(index, index + text.length));
@@ -1666,6 +1666,12 @@ SelectBox.normalizeOptions = function (options) {
 
 // WHY: Label.text uses innerHTML. Texts must not be read as HTML.
 SelectBox.escapeHtml = basic.escapeHtml; // (the name is kept: other code may use it)
+
+// Lower case, the letters without their marks: "İstanbul" is found with "istanbul", "Ideas" with "id".
+// WHY not toLocaleLowerCase() alone: on a Turkish system it makes "ı" of every "I"
+SelectBox.toSearchText = function (value) {
+    return String(value ?? "").toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i");
+};
 
 SelectBox.getArrowSvg = function (color, size = 16) {
     return '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';

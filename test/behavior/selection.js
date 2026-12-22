@@ -778,6 +778,48 @@ test("Filters: the search shows the matches of a closed section, and says when n
     filters.remove();
 });
 
+test("TagInput, SelectBox, Filters: a search finds I and İ on a Turkish and on an English system", async function () {
+    const lowerOfSystem = String.prototype.toLocaleLowerCase;
+    const CITIES = ["Ideas", "İşler", "Work"];
+    const typeInto = function (inputElement, text) {
+        inputElement.value = text;
+        inputElement.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    const shownIn = function (root) {
+        return CITIES.filter(function (name) { return root.innerText.includes(name); }).join();
+    };
+    const findIn = async function (text) {
+        const tags = TagInput({ suggestions: CITIES });
+        tags.input.inputElement.focus();
+        typeInto(tags.input.inputElement, text);
+        const select = SelectBox({ width: 240, searchable: 1, options: CITIES.map(function (name) { return { value: name, label: name }; }) });
+        select.open();
+        typeInto(select.searchInput.inputElement, text);
+        const filters = Filters({ sections: [{ key: "a", text: "A", opened: 1, options: CITIES }] });
+        filters.search(text);
+        await wait(80);
+        const tagRows = [...document.querySelectorAll('[role="option"]')].filter(function (row) { return !select.panel.elem.contains(row); });
+        const found = [CITIES.filter(function (name) { return tagRows.some(function (row) { return row.innerText.includes(name); }); }).join(),
+            shownIn(select.list.elem), shownIn(filters.elem)];
+        tags.setTags(["Ideas"]);
+        tags.addTag("ideas");
+        found.push(tags.tags.length);
+        [tags, select, filters].forEach(function (obj) { obj.remove(); });
+        return found.join(" ");
+    };
+    for (const language of ["tr", "en"]) {
+        // WHY: the language of the system can not be changed from a page
+        String.prototype.toLocaleLowerCase = function (locale) { return lowerOfSystem.call(this, locale || language); };
+        try {
+            const ideas = await findIn("id");
+            const works = await findIn("iş");
+            check("A search finds I and İ, system " + language, ideas === "Ideas Ideas Ideas 1" && works === "İşler İşler İşler 1", ideas + " / " + works);
+        } finally {
+            String.prototype.toLocaleLowerCase = lowerOfSystem;
+        }
+    }
+});
+
 test("Filters: a popup is closed by a click outside, and it goes with the component", async function () {
     const filters = Filters({ panelMode: "popup", panelOpened: 0, sections: FILTER_SECTIONS });
     await wait(30);

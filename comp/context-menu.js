@@ -761,8 +761,10 @@ const ContextMenu = function (params = {}) {
         // WHY: Close first (every menu, with the menus before a submenu). onClick can open a dialog or another menu.
         rootMenu().close();
 
-        if (typeof item.onClick === "function") item.onClick(box, item, index);
-        box.onClick(box, item, index);
+        // WHY onClick is taken before: the action of an item may remove the menu (or the page part that owns it)
+        const menu = box;
+        if (typeof item.onClick === "function") item.onClick(menu, item, index);
+        menu.onClick(menu, item, index);
 
     };
 

@@ -116,6 +116,30 @@ test("Dialog.prompt and Dialog.alert use the style they are given", async functi
     check("Dialog.prompt and Dialog.alert use the style they are given", promptOk && alertOk, "prompt " + promptOk + ", alert " + alertOk);
 });
 
+test("Dialog: a field takes a long text (TextField alone stops at 30 letters); maxLength of a field and of Dialog.prompt limits it", async function () {
+    const LONG_TEXT = "a name that is much longer than thirty letters.txt";
+    const typeInto = function (input, text) {
+        input.focus();
+        input.select();
+        document.execCommand("insertText", false, text);
+        return input.value;
+    };
+    const dialog = Dialog({ fields: [{ key: "name" }, { key: "code", maxLength: 4 }] });
+    const inputs = dialog.elem.querySelectorAll("input");
+    const free = typeInto(inputs[0], LONG_TEXT);
+    const limited = typeInto(inputs[1], LONG_TEXT);
+    dialog.remove();
+    const promptPromise = Dialog.prompt({ titleText: "Name" });
+    await wait(30);
+    const prompted = typeInto(Dialog.getTop().elem.querySelector("input"), LONG_TEXT);
+    findByText("OK").click();
+    const answer = await promptPromise;
+    await wait(300);
+    check("Dialog: a field takes a long text", free === LONG_TEXT, free);
+    check("Dialog: maxLength limits a field", limited === LONG_TEXT.slice(0, 4), limited);
+    check("Dialog.prompt: a long text is typed and answered", prompted === LONG_TEXT && answer === LONG_TEXT, prompted + " / " + answer);
+});
+
 test("Dialog: a long content scrolls, the title and the message keep their height", async function () {
     const dialog = Dialog({
         removeOnClose: 1,
