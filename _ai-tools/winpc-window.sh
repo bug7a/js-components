@@ -1,7 +1,7 @@
 #!/bin/bash
 # Bismillah
 #
-# winpc-window.sh - v2
+# winpc-window.sh - v3
 # Opens a program with a real window on winpc (the Windows computer of the user, `ssh winpc`) in the session of the
 # user, and brings back a picture of only that window and a short log (the window, its place, the middle of the
 # screen, whether its browser left a window behind). WHY: a program started over SSH has no desktop, so a real window
@@ -20,8 +20,14 @@
 #   --no-hide the program is started as it is, not hidden: a program whose own window is the window (WebView2 of
 #             OzdenUI for Go). WHY: a hidden start hides the first window of the program too; it is there so the
 #             console of a script (ruby.exe) does not show. Build such a program with -ldflags -H=windowsgui.
-#   --force   opens the window also when a full-screen program (a game, a presentation, a video) is in front on winpc.
-#             Without it the tool looks first and, when one is there, starts nothing and ends with exit code 3.
+#   --force   opens the window also when no screen is free. Without it the tool then starts nothing and ends with exit
+#             code 3.
+# The screen: someone may be at winpc, with a game on the first screen or a film on the second one. The tool looks at
+# every screen and takes a free one: first an empty one (its desktop is seen), then one the person does not work on;
+# never one that a full-screen program covers. While there is such a program anywhere, the window does not take the
+# keyboard from it (with --keys it must). The program gets the free screen as WINPC_SCREEN=left,top,width,height and,
+# when it must not take the keyboard, WINPC_QUIET=1: one that opens there itself is never seen on the other screen
+# (Ozden Files: main.rs); every other one is moved there as soon as its window is found.
 # Before a picture of a browser window: say so to the user (a window opens on the screen of winpc for a few seconds).
 # The picture holds only the window, never the whole screen. Nothing is left on winpc: the task is removed.
 # No picture when the window is gone or another one is in front of it at that moment (the log says so): the part of
@@ -95,6 +101,19 @@ public class WinpcWindow { [DllImport("user32.dll")] public static extern bool S
  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint id);
  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
  [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
+ [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint how);
+ [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int how);
+ [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+ // To the front of the other windows and back to an ordinary one (-1, -2: topmost, not topmost), without the keyboard
+ // (0x13: its place, its size and the active window stay)
+ public static void Raise(IntPtr h) { SetWindowPos(h, new IntPtr(-1), 0, 0, 0, 0, 0x13); SetWindowPos(h, new IntPtr(-2), 0, 0, 0, 0, 0x13); }
+ // (a maximized window belongs to its screen: 4 restores it first, without the keyboard; 0x15: its size and its order stay)
+ public static void MoveTo(IntPtr h, int x, int y) { if (IsZoomed(h)) ShowWindow(h, 4); SetWindowPos(h, IntPtr.Zero, x, y, 0, 0, 0x15); }
+ public struct Place { public int X, Y; }
+ [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Place p);
+ [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint kind);
+ // The whole window (2: the root) seen at a point of the screen
+ public static IntPtr SeenAt(int x, int y) { return GetAncestor(WindowFromPoint(new Place { X = x, Y = y }), 2); }
  [DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int state);
  delegate bool EnumProc(IntPtr h, IntPtr p);
  public static IntPtr Found; public static string FoundTitle;
@@ -111,25 +130,34 @@ public class WinpcWindow { [DllImport("user32.dll")] public static extern bool S
  public struct Box { public int Left, Top, Right, Bottom; } }
 "@
 [WinpcWindow]::SetProcessDPIAware() | Out-Null
-# WHY: a window opened in front of a game, a presentation or a video takes the focus from the person on the screen.
-# Two signs: the window in front covers its whole screen (a borderless game: a maximized window leaves the taskbar),
-# or Windows says a full-screen program runs (2 busy, 3 Direct3D full screen, 4 presentation mode).
-$state = 0; [WinpcWindow]::SHQueryUserNotificationState([ref]$state) | Out-Null
+# WHY: a window opened over a game, a presentation or a film takes the screen from the person at it. A screen is taken
+# when the window seen in its middle covers all of it (a maximized window leaves the taskbar).
 $front = [WinpcWindow]::GetForegroundWindow()
-$frontBox = New-Object WinpcWindow+Box; [WinpcWindow]::GetWindowRect($front, [ref]$frontBox) | Out-Null
-$frontScreen = [System.Windows.Forms.Screen]::FromHandle($front).Bounds
-$isDesktop = ([WinpcWindow]::ClassOf($front)) -in "Progman", "WorkerW"
-$coversScreen = ($front -ne [IntPtr]::Zero) -and (-not $isDesktop) -and $frontBox.Left -le $frontScreen.Left -and
-    $frontBox.Top -le $frontScreen.Top -and $frontBox.Right -ge $frontScreen.Right -and $frontBox.Bottom -ge $frontScreen.Bottom
-$frontId = [uint32]0; [WinpcWindow]::GetWindowThreadProcessId($front, [ref]$frontId) | Out-Null
-$frontName = (Get-Process -Id $frontId -ErrorAction SilentlyContinue).ProcessName
-# WHY no title of that window: it can name what the person is doing
-"in front: $frontName, covers its screen: $coversScreen, full-screen state of Windows: $state" | Out-File $log -Append -Encoding utf8
-if (($coversScreen -or ($state -in @(2, 3, 4))) -and $settings.force -ne "1") {
-    "busy: a full-screen program ($frontName) is in front of the person on winpc; nothing was started (--force starts it anyway)" | Out-File $log -Append -Encoding utf8
+$frontScreen = [System.Windows.Forms.Screen]::FromHandle($front).DeviceName
+$screens = foreach ($screen in [System.Windows.Forms.Screen]::AllScreens) {
+    $area = $screen.Bounds
+    $seen = [WinpcWindow]::SeenAt([int]($area.Left + $area.Width / 2), [int]($area.Top + $area.Height / 2))
+    $box = New-Object WinpcWindow+Box; [WinpcWindow]::GetWindowRect($seen, [ref]$box) | Out-Null
+    $isEmpty = $seen -eq [IntPtr]::Zero -or ([WinpcWindow]::ClassOf($seen)) -in "Progman", "WorkerW"
+    $isTaken = (-not $isEmpty) -and $box.Left -le $area.Left -and $box.Top -le $area.Top -and $box.Right -ge $area.Right -and $box.Bottom -ge $area.Bottom
+    $rank = if ($isTaken) { 3 } elseif ($isEmpty) { 0 } elseif ($screen.DeviceName -eq $frontScreen) { 2 } else { 1 }
+    $seenId = [uint32]0; [WinpcWindow]::GetWindowThreadProcessId($seen, [ref]$seenId) | Out-Null
+    # WHY no title of that window: it can name what the person is doing
+    $name = if ($isEmpty) { "empty" } else { (Get-Process -Id $seenId -ErrorAction SilentlyContinue).ProcessName }
+    "screen $($screen.DeviceName) $($area.Left),$($area.Top) $($area.Width) x $($area.Height)$(if ($screen.Primary) { ', the first one' }): $name$(if ($isTaken) { ' in full screen' })" | Out-File $log -Append -Encoding utf8
+    [pscustomobject]@{ Screen = $screen; Rank = $rank; Order = [int](-not $screen.Primary) }
+}
+$free = ($screens | Sort-Object Rank, Order | Select-Object -First 1)
+$isQuiet = @($screens | Where-Object { $_.Rank -eq 3 }).Count -gt 0 -and -not ($settings.keys -or $settings.keysafter)
+if ($free.Rank -eq 3 -and $settings.force -ne "1") {
+    "busy: a full-screen program is on every screen of winpc; nothing was started (--force starts it anyway)" | Out-File $log -Append -Encoding utf8
     "done" | Out-File $log -Append -Encoding utf8
     exit
 }
+$room = $free.Screen.WorkingArea
+"the window opens on $($free.Screen.DeviceName)$(if ($isQuiet) { ', without the keyboard' })" | Out-File $log -Append -Encoding utf8
+$env:WINPC_SCREEN = "$($room.Left),$($room.Top),$($room.Width),$($room.Height)"
+if ($isQuiet) { $env:WINPC_QUIET = "1" }
 $startArgs = @{ FilePath = $settings.exe; WorkingDirectory = $settings.dir; PassThru = $true; WindowStyle = "Hidden";
     RedirectStandardOutput = "$here\out.txt"; RedirectStandardError = "$here\err.txt" }
 if ($settings.args) { $startArgs.ArgumentList = $settings.args }
@@ -141,25 +169,41 @@ $consolesBefore = & $consoleQuery  # WHY: a console that was on the screen befor
 "consoles on the screen before the program: $consolesBefore" | Out-File $log -Append -Encoding utf8
 $program = Start-Process @startArgs
 $handle = [IntPtr]::Zero
-for ($i = 0; $i -lt 80 -and $handle -eq [IntPtr]::Zero; $i++) {
-    Start-Sleep -Milliseconds 250
+for ($i = 0; $i -lt 200 -and $handle -eq [IntPtr]::Zero; $i++) {
+    Start-Sleep -Milliseconds 100
     if ([WinpcWindow]::Find($settings.title) -gt 0) { $handle = [WinpcWindow]::Found }
 }
 if ($handle -eq [IntPtr]::Zero) { "no window with the title '$($settings.title)' in 20 s" | Out-File $log -Append -Encoding utf8 } else {
     $ownerId = [uint32]0; [WinpcWindow]::GetWindowThreadProcessId($handle, [ref]$ownerId) | Out-Null
-    "window: $((Get-Process -Id $ownerId).ProcessName) '$([WinpcWindow]::FoundTitle)' after $($i * 250) ms" | Out-File $log -Append -Encoding utf8
+    "window: $((Get-Process -Id $ownerId).ProcessName) '$([WinpcWindow]::FoundTitle)' after $($i * 100) ms" | Out-File $log -Append -Encoding utf8
+    if ([System.Windows.Forms.Screen]::FromHandle($handle).DeviceName -ne $free.Screen.DeviceName) {
+        [WinpcWindow]::MoveTo($handle, $room.Left + 40, $room.Top + 40)
+        "moved to the free screen" | Out-File $log -Append -Encoding utf8
+    }
+    if ($isQuiet -and $front -ne [IntPtr]::Zero -and [WinpcWindow]::GetForegroundWindow() -eq $handle) {
+        "the keyboard was given back: $([WinpcWindow]::SetForegroundWindow($front))" | Out-File $log -Append -Encoding utf8
+    }
     Start-Sleep -Milliseconds ([int]([double]$settings.wait * 1000))
-    [WinpcWindow]::SetForegroundWindow($handle) | Out-Null
+    if ($isQuiet) { [WinpcWindow]::Raise($handle) } else { [WinpcWindow]::SetForegroundWindow($handle) | Out-Null }
     Start-Sleep -Milliseconds 400
-    if ($settings.keys) { [System.Windows.Forms.SendKeys]::SendWait($settings.keys); Start-Sleep -Milliseconds 800; "keys sent" | Out-File $log -Append -Encoding utf8 }
+    # WHY only in front: Windows may refuse it, and the keys would go to the program of the person
+    if ($settings.keys -and [WinpcWindow]::GetForegroundWindow() -eq $handle) { [System.Windows.Forms.SendKeys]::SendWait($settings.keys); Start-Sleep -Milliseconds 800; "keys sent" | Out-File $log -Append -Encoding utf8 }
+    elseif ($settings.keys) { "KEYS NOT SENT: the window is not in front" | Out-File $log -Append -Encoding utf8 }
     $r = New-Object WinpcWindow+Box
     [WinpcWindow]::GetWindowRect($handle, [ref]$r) | Out-Null
+    # (a maximized window reaches a few px over its screen, into the next one)
+    $edge = [System.Windows.Forms.Screen]::FromHandle($handle).Bounds
+    $r.Left = [Math]::Max($r.Left, $edge.Left); $r.Top = [Math]::Max($r.Top, $edge.Top)
+    $r.Right = [Math]::Min($r.Right, $edge.Right); $r.Bottom = [Math]::Min($r.Bottom, $edge.Bottom)
     $w = $r.Right - $r.Left; $h = $r.Bottom - $r.Top
-    $area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
-    "place: $($r.Left),$($r.Top), size $w x $h; its middle $($r.Left + $w / 2),$($r.Top + $h / 2); the middle of the screen $($area.Width / 2),$($area.Height / 2)" | Out-File $log -Append -Encoding utf8
+    $area = [System.Windows.Forms.Screen]::FromHandle($handle).WorkingArea
+    "place: $($r.Left),$($r.Top), size $w x $h; its middle $($r.Left + $w / 2),$($r.Top + $h / 2); the middle of its screen $($area.Left + $area.Width / 2),$($area.Top + $area.Height / 2)" | Out-File $log -Append -Encoding utf8
     # WHY: the copy is of the screen, not of the window: a window that closed (its program ended early) or that
     #      Windows kept behind (it may refuse SetForegroundWindow) would give a picture of the windows of the person
-    $isInFront = [WinpcWindow]::IsWindow($handle) -and [WinpcWindow]::GetForegroundWindow() -eq $handle -and $w -gt 0 -and $h -gt 0
+    $isInFront = [WinpcWindow]::IsWindow($handle) -and $w -gt 0 -and $h -gt 0
+    foreach ($partX in 0.02, 0.25, 0.5, 0.75, 0.98) { foreach ($partY in 0.02, 0.25, 0.5, 0.75, 0.98) {
+        if ([WinpcWindow]::SeenAt([int]($r.Left + $w * $partX), [int]($r.Top + $h * $partY)) -ne $handle) { $isInFront = $false }
+    } }
     if (-not $isInFront) { "no picture: the window is gone or not in front (the screen of the person is not copied)" | Out-File $log -Append -Encoding utf8 } else {
         $bitmap = New-Object System.Drawing.Bitmap $w, $h
         $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
@@ -172,7 +216,8 @@ if ($handle -eq [IntPtr]::Zero) { "no window with the title '$($settings.title)'
     if ($settings.keysafter) {
         [WinpcWindow]::SetForegroundWindow($handle) | Out-Null
         Start-Sleep -Milliseconds 300
-        [System.Windows.Forms.SendKeys]::SendWait($settings.keysafter); "keys after the picture sent" | Out-File $log -Append -Encoding utf8
+        if ([WinpcWindow]::GetForegroundWindow() -eq $handle) { [System.Windows.Forms.SendKeys]::SendWait($settings.keysafter); "keys after the picture sent" | Out-File $log -Append -Encoding utf8 }
+        else { "KEYS NOT SENT: the window is not in front" | Out-File $log -Append -Encoding utf8 }
     }
 }
 $program.WaitForExit([int]([double]$settings.exitwait * 1000)) | Out-Null
