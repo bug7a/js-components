@@ -1676,6 +1676,198 @@ test("CodeEditor: only the lines that are seen are drawn; a big text stays fast;
     editor.remove();
 });
 
+const FIND_KEY = (/mac/i.test(navigator.platform)) ? { metaKey: true } : { ctrlKey: true };
+
+const findKey = function (elem, name, extra) {
+    const event = new KeyboardEvent("keydown", Object.assign({ key: name, bubbles: true, cancelable: true }, extra || {}));
+    elem.dispatchEvent(event);
+    return event;
+};
+
+const typeFind = function (editor, text) {
+    const input = editor.findField.inputElement;
+    input.value = text;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+};
+
+const foundCountOf = function (editor) {
+    const text = editor.lblFindCount.plainText;
+    return (text === "No results") ? "0" : text.split(" / ").pop();
+};
+
+const marksOf = function (editor) {
+    return [...editor.foundLayer.elem.querySelectorAll(".code-editor-found")].map(function (mark) { return mark.textContent; }).join(",");
+};
+
+test("CodeEditor find: Ctrl (Cmd) + F opens the bar with the selected word, the page does not get the key; Escape closes it", async function () {
+    let pageKeys = 0;
+    const countPageKey = function () { pageKeys++; };
+    document.addEventListener("keydown", countPageKey);
+    const editor = makeEditor({ value: "total = 1\nx = Total + total\n" });
+    const hasNoBar = !editor.findBar && !editor.foundLayer;
+    editor.textareaElem.focus();
+    editor.textareaElem.setSelectionRange(14, 19);
+    const opening = findKey(editor.textareaElem, "f", FIND_KEY);
+    const input = editor.findField.inputElement;
+    const isOpened = opening.defaultPrevented && editor.isFindOpen() === 1 && document.activeElement === input && input.value === "Total";
+    const isMarked = marksOf(editor) === "total,Total,total" && editor.lblFindCount.plainText === "2 / 3";
+    const isUnder = editor.codeArea.elem.getBoundingClientRect().top >= editor.findBar.elem.getBoundingClientRect().bottom - 1;
+    const closing = findKey(input, "Escape");
+    const isClosed = closing.defaultPrevented && !editor.isFindOpen() && document.activeElement === editor.textareaElem && editor.getSelectedText() === "Total" &&
+        editor.codeArea.elem.offsetTop === 0;
+    const isQuiet = pageKeys === 0;
+    editor.setSearchable(0);
+    const left = findKey(editor.textareaElem, "f", FIND_KEY);
+    const isLeft = !left.defaultPrevented && !editor.isFindOpen() && pageKeys === 1;
+    document.removeEventListener("keydown", countPageKey);
+    check("CodeEditor find: Ctrl (Cmd) + F opens the bar with the selected word, the page does not get the key; Escape closes it",
+        hasNoBar && isOpened && isMarked && isUnder && isClosed && isQuiet && isLeft,
+        [hasNoBar, isOpened, isMarked, marksOf(editor), editor.lblFindCount.plainText, isUnder, isClosed, isQuiet, isLeft].join(" | "));
+    editor.remove();
+});
+
+test("CodeEditor find: Enter goes from place to place and around, a line far away and a place far at the right come into sight", async function () {
+    const manyLines = [];
+    for (let i = 1; i <= 3000; i++) manyLines.push((i % 1000 === 0) ? " ".repeat(300) + "needle" + i : "line " + i);
+    const editor = makeEditor({ value: manyLines.join("\n"), language: "text" });
+    editor.openFind();
+    const input = editor.findField.inputElement;
+    typeFind(editor, "needle");
+    const seenAt = function () {
+        const mark = editor.foundLayer.elem.querySelector(".code-editor-found-active");
+        if (!mark) return "none";
+        const rect = mark.getBoundingClientRect();
+        const area = editor.textareaElem.getBoundingClientRect();
+        const isSeen = rect.left >= area.left && rect.right <= area.right && rect.top >= area.top && rect.bottom <= area.bottom;
+        return editor.cursorLine + ((isSeen) ? "" : "?");
+    };
+    const steps = [seenAt()];
+    findKey(input, "Enter");
+    steps.push(seenAt());
+    findKey(input, "Enter");
+    findKey(input, "Enter");
+    steps.push(seenAt());
+    findKey(input, "Enter", { shiftKey: true });
+    steps.push(seenAt());
+    findKey(input, "F3");
+    steps.push(seenAt());
+    const keepsFocus = document.activeElement === input;
+    typeFind(editor, "nothing like it");
+    const isEmpty = editor.lblFindCount.plainText === "No results" && marksOf(editor) === "";
+    check("CodeEditor find: Enter goes from place to place and around, a line far away and a place far at the right come into sight",
+        steps.join() === "1000,2000,1000,3000,1000" && keepsFocus && isEmpty, [steps.join(), keepsFocus, isEmpty].join(" | "));
+    editor.remove();
+});
+
+test("CodeEditor find: match case, whole word, the letters i of Turkish and the marks of a pattern as plain letters", async function () {
+    const editor = makeEditor({ value: "İstanbul istanbul ISTANBUL ıstanbul istanbullu\na.b a+b (a.b) axb\n<b>x</b>", language: "text" });
+    editor.setFindText("istanbul");
+    const isAnyCase = editor.lblFindCount.plainText === "1 / 5";
+    editor.btnWholeWord.elem.click();
+    const isWholeWord = editor.lblFindCount.plainText === "1 / 4" && editor.btnWholeWord.elem.getAttribute("aria-pressed") === "true";
+    editor.btnMatchCase.elem.click();
+    const isExact = marksOf(editor) === "istanbul";
+    editor.btnWholeWord.elem.click();
+    editor.btnMatchCase.elem.click();
+    editor.setFindText("a.b");
+    const isPlain = marksOf(editor) === "a.b,a.b";
+    editor.setFindText("<b>");
+    const isText = marksOf(editor) === "<b>" && !editor.foundLayer.elem.querySelector("b");
+    check("CodeEditor find: match case, whole word, the letters i of Turkish and the marks of a pattern as plain letters",
+        isAnyCase && isWholeWord && isExact && isPlain && isText, [isAnyCase, isWholeWord, isExact, isPlain, isText, marksOf(editor)].join(" | "));
+    editor.remove();
+});
+
+test("CodeEditor find: the marks lie on the text, also in wrapped lines and after a scroll", async function () {
+    const value = Array.from({ length: 60 }, function (_, i) { return "a note number " + i + " " + "with many words that go on ".repeat(6) + "needle"; }).join("\n");
+    const results = [];
+    for (const wrapLines of [0, 1]) {
+        const editor = makeEditor({ value: value, language: "text", wrapLines: wrapLines, width: 360 });
+        editor.setFindText("needle");
+        for (let i = 0; i < 20; i++) editor.findNext();
+        await wait(30);
+        const mark = editor.foundLayer.elem.querySelector(".code-editor-found-active").getBoundingClientRect();
+        // The same letters in the layer of the code
+        const node = editor.codeLayer.elem.firstChild;
+        const start = editor.foundLayer.elem.textContent.indexOf("needle", 0);
+        const range = document.createRange();
+        const places = [];
+        for (let at = node.textContent.indexOf("needle"); at >= 0; at = node.textContent.indexOf("needle", at + 1)) {
+            range.setStart(node, at);
+            range.setEnd(node, at + 6);
+            const rect = range.getBoundingClientRect();
+            places.push(Math.abs(rect.left - mark.left) + Math.abs(rect.top - mark.top) + Math.abs(rect.width - mark.width));
+        }
+        results.push(start >= 0 && Math.min(...places) < 1.5 && editor.cursorLine === 21);
+        editor.remove();
+    }
+    check("CodeEditor find: the marks lie on the text, also in wrapped lines and after a scroll", results.every(Boolean), results.join());
+});
+
+test("CodeEditor replace: one and the next, all of them in one step of undo and its redo; a read only editor has none", async function () {
+    let changes = 0;
+    const value = "one two one\nthree one\n";
+    const editor = makeEditor({ value: value, language: "text", onChange: function () { changes++; } });
+    editor.openFind(1);
+    const isShown = editor.replaceRow.visible === 1 && editor.btnShowReplace.elem.getAttribute("aria-pressed") === "true";
+    typeFind(editor, "one");
+    const replaceInput = editor.replaceField.inputElement;
+    replaceInput.focus();
+    replaceInput.value = "1";
+    findKey(replaceInput, "Enter");
+    const isOne = editor.getValue() === "1 two one\nthree one\n" && document.activeElement === replaceInput && editor.lblFindCount.plainText === "1 / 2" && changes === 1;
+    const count = editor.replaceAllFound("one more");
+    const afterAll = "1 two one more\nthree one more\n";
+    const isAll = count === 2 && editor.getValue() === afterAll && changes === 2 && document.activeElement === editor.textareaElem;
+    const isTold = editor.lblFindCount.plainText === "2 replaced";
+    const undo = findKey(editor.textareaElem, "z", { ctrlKey: true });
+    const isBack = undo.defaultPrevented && editor.getValue() === "1 two one\nthree one\n" && changes === 3;
+    findKey(editor.textareaElem, "z", { ctrlKey: true, shiftKey: true });
+    const isAgain = editor.getValue() === afterAll;
+    editor.insertText("x");
+    const isOthers = !findKey(editor.textareaElem, "z", { ctrlKey: true }).defaultPrevented;
+    // In one line: the undo of the browser
+    editor.setValue("a b a", 1);
+    editor.setFindText("a");
+    editor.replaceAllFound("");
+    const isLine = editor.getValue() === " b ";
+    document.execCommand("undo");
+    const isLineBack = editor.getValue() === "a b a";
+    editor.setReadOnly(1);
+    const isReadOnly = editor.replaceRow.visible === 0 && editor.btnShowReplace.visible === 0 && editor.replaceAllFound("z") === 0 && editor.getValue() === "a b a";
+    check("CodeEditor replace: one and the next, all of them in one step of undo and its redo; a read only editor has none",
+        isShown && isOne && isAll && isTold && isBack && isAgain && isOthers && isLine && isLineBack && isReadOnly,
+        [isShown, isOne, isAll, isTold, isBack, isAgain, isOthers, isLine, isLineBack, isReadOnly, changes].join(" | "));
+    editor.remove();
+});
+
+test("CodeEditor find: it follows a new text, a typed one and a new look; a text of 100000 lines stays fast", async function () {
+    const editor = makeEditor({ value: "x = 1\ny = x\n" });
+    editor.openFind(1);
+    typeFind(editor, "x");
+    editor.replaceField.text = "z";
+    editor.setTheme("minimalDark");
+    const isRemade = editor.isFindOpen() === 1 && editor.findField.text === "x" && editor.replaceField.text === "z" && marksOf(editor) === "x,x" && editor.replaceRow.visible === 1 &&
+        editor.elem.querySelectorAll(".code-editor-find-field").length === 2;
+    editor.insertText("x x");
+    await wait(220);
+    const isTyped = foundCountOf(editor) === "3";
+    const manyLines = Array.from({ length: 100000 }, function (_, i) { return "value_" + i + " = " + i; }).join("\n");
+    editor.setValue(manyLines);
+    const isNew = foundCountOf(editor) === "0";
+    let startedAt = performance.now();
+    typeFind(editor, "value");
+    const findTime = performance.now() - startedAt;
+    startedAt = performance.now();
+    const count = editor.replaceAllFound("result");
+    const replaceTime = performance.now() - startedAt;
+    const isReplaced = count === 100000 && editor.getValue() === manyLines.split("value").join("result");
+    check("CodeEditor find: it follows a new text, a typed one and a new look; a text of 100000 lines stays fast",
+        isRemade && isTyped && isNew && isReplaced && findTime < 1000 && replaceTime < 2000,
+        [isRemade, isTyped, isNew, isReplaced, Math.round(findTime), Math.round(replaceTime), editor.lblFindCount.plainText].join(" | "));
+    editor.remove();
+});
+
 // The numbers with the empty rows between them: "1..2" = line 1 has three rows
 const editorRowsOf = function (editor) {
     return editor.gutterLayer.elem.textContent.replace(/\n/g, ".").replace(/\.(?=\d)/g, " ");

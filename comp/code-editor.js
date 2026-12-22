@@ -33,6 +33,15 @@ UI COMPONENT
   "SEL" gives "SELECT". A read only editor has no list. The focus stays in the editor (aria-activedescendant).
   The list is made on the page the first time it opens (over a Dialog that holds the editor) and goes with the editor.
   Its look: the keys completionList, completionRow, completionActive, completionMatch, completionNote of the style.
+- Find and replace (searchable: 1): Ctrl + F (macOS: Cmd + F) opens a bar over the code with the selected word in it;
+  with the row of replace: Ctrl + H (macOS: Option + Cmd + F). Every found text is marked and the bar says which one is
+  selected and how many there are. Enter, F3 or Ctrl (Cmd) + G: the next one, with Shift the one before; Escape closes
+  the bar, the found text stays selected. Buttons: match case, whole word. Without match case i, ı, İ and I are one
+  letter ("istanbul" finds "İstanbul"). In the field of replace Enter changes the selected one and goes on, Ctrl (Cmd) +
+  Enter changes all. Replace all is one step of undo; when it changes more than one line, the steps before it are
+  forgotten (a browser needs seconds to insert many lines, so the text is written as a new value). A read only editor
+  has no replace. The texts of the bar: findTexts. With comp/tooltip.js on the page its buttons show their names in a
+  bubble. The bar is made the first time it opens. Its look: findBar, findField, findButton, findCount, found.
 - Style packages: "light" (default), "dark", "minimal", "minimalDark" (the minimal theme, _designs/minimal-theme.htm).
   Select with styleName (CodeEditor.styles), or later with setTheme().
 - CodeEditor.colorHtml(text, language, styleName): the same colors without an editor, as HTML for a Label (its parts
@@ -59,6 +68,8 @@ editor.setTabSize(2);
 editor.goToLine(120);              // the cursor goes there too
 editor.scrollToLine(120);          // only the view (editor.getTopLine(): the line at its top)
 editor.focusEditor();
+editor.openFind();                 // as Ctrl + F; openFind(1): with the row of replace. closeFind(), isFindOpen()
+editor.setFindText("total");       // findNext(), findPrevious(), replaceFound(), replaceAllFound() (how many it changed)
 editor.setTheme("dark");
 CodeEditor({ styleName: "dark", placeholder: "Write here", changeDelay: 150 });
 CodeEditor({ language: "text", wrapLines: 1, style: { text: { fontFamily: "opensans", fontSize: 20, lineHeight: 30 } } });
@@ -112,6 +123,22 @@ const CodeEditorDefaults = {
     completeKeywords: 1, // The keywords of the language are in the list too, after the items
     completeWhileTyping: 1, // The list opens by itself while typing. 0: only with Ctrl + Space
     minCompletionLetters: 2, // The letters of a word that open it while typing
+    searchable: 1, // Ctrl (macOS: Cmd) + F opens the bar of find and replace. 0: the key is left to the page
+    findTexts: { // The texts of the bar of find and replace
+        find: "Find",
+        replace: "Replace with",
+        matchCase: "Match case",
+        wholeWord: "Whole word",
+        previous: "Previous",
+        next: "Next",
+        showReplace: "Replace",
+        close: "Close",
+        replaceOne: "Replace",
+        replaceAll: "Replace all",
+        count: "{index} / {count}",
+        none: "No results",
+        replaced: "{count} replaced",
+    },
     onChange: function (self) { }, // self.value changed. (Not at create time, not with silent: 1)
     onCursorChange: function (self) { }, // self.cursorLine, self.cursorColumn (from 1)
     styleName: "light", // "light", "dark", "minimal", "minimalDark" or a name added to CodeEditor.styles
@@ -160,6 +187,16 @@ const CodeEditorDefaults = {
         completionActive: { color: "rgba(91, 186, 193, 0.22)", borderColor: "transparent" }, // The row that Enter puts in
         completionMatch: { textColor: "#00717A", bold: 1 }, // The typed letters in an item
         completionNote: { fontSize: 12, textColor: Black(0.55) }, // The kind and the description of an item
+        // Find and replace: the bar over the code
+        findBar: { color: "#F6F6F4", lineColor: Black(0.08), rowHeight: 38, padding: 7, gap: 3 },
+        findField: { height: 26, fontSize: 13, color: "white", textColor: "#2B2B2A", placeholderColor: Black(0.45), border: 1,
+            borderColor: Black(0.16), focusBorderColor: "#3D7A80", round: 5, padding: 7, minWidth: 70 },
+        // onColor: a button that is pressed in (match case); hintStyleName: the bubble of its name (Tooltip.looks)
+        findButton: { size: 26, iconSize: 16, fontSize: 12, textColor: "#2B2B2A", padding: 9, border: 1, borderColor: "transparent",
+            round: 5, hoverColor: Black(0.07), onColor: "rgba(91, 186, 193, 0.28)", onBorderColor: "transparent", ringColor: "#3D7A80",
+            hintStyleName: "minimal" },
+        findCount: { fontSize: 12, textColor: Black(0.6), emptyTextColor: "#B4371F", minWidth: 44, space: 5 }, // space: to the buttons
+        found: { color: "rgba(255, 196, 0, 0.32)", activeColor: "rgba(255, 145, 0, 0.6)", round: 2 }, // activeColor: the selected one
         // The colors of the code
         kinds: {
             keyword: "#8A2F8E",
@@ -220,12 +257,30 @@ const CodeEditor = function (params = {}) {
     let isOpenedByShortcut = 0;
     let removeOpenEvents = []; // The removers of the events of an open list
     let completionBarWatch = null; // ScrollBar.whenNeeded() of the rows
+    // Find and replace
+    const FIND_REFRESH_DELAY = 150; // ms after the last typed letter: the found texts are counted again
+    const MAX_CHOSEN_FIND_LETTERS = 200; // A longer selection does not go into the find field
+    const MAX_WHOLE_CHANGES = 5; // WHY few: each one holds the whole text twice
+    let isFindOpen = 0;
+    let isReplaceShown = 0;
+    let isMatchCase = 0;
+    let isWholeWord = 0;
+    let findPattern = null;
+    let foundPlaces = []; // The places of the found text in the whole text
+    let findNote = ""; // Shown in place of the count ("12 replaced")
+    let cancelFindRefresh = null;
+    let wholeChanges = []; // The changes of the whole text (replace all): [{ before, after, cursor }]
+    let undoneChange = null; // The last one of them that was taken back
 
     // *** PUBLIC VARIABLES:
     box.cursorLine = 1; // Read only (from 1)
     box.cursorColumn = 1;
     box.completionList = null; // The list of code completion, on the page (made the first time it opens)
     box.completionRows = null; // Its rows (role listbox; they scroll)
+    box.findText = ""; // The text of the find field (setFindText)
+    box.findBar = null; // The bar of find and replace (made the first time it opens)
+    box.foundLayer = null; // The marks of the found texts, under the code
+    box.findHint = null; // The bubble of a button of the bar
     // NOTE: Default values are also public variables. (box.value, box.language, box.readOnly...)
 
     // *** PRIVATE FUNCTIONS:
@@ -399,6 +454,7 @@ const CodeEditor = function (params = {}) {
             makeStatesUpTo(drawnLastLine);
             drawCode();
             drawGutter();
+            drawFoundMarks();
         }
         placeLayers();
     };
@@ -431,6 +487,7 @@ const CodeEditor = function (params = {}) {
         box.gutterLayer.css.transform = "translateY(" + top + "px)";
         box.activeLine.top = _s.text.paddingY + rowOfLine(box.cursorLine - 1) * lineHeight() - elem.scrollTop;
         box.activeLine.height = rowCountOfLine(box.cursorLine - 1) * lineHeight();
+        placeFoundLayer();
     };
 
     // LAYOUT: the gutter is as wide as the number of the last line
@@ -480,6 +537,7 @@ const CodeEditor = function (params = {}) {
         box.cursorColumn = column;
         if (isOtherLine) drawGutter();
         placeLayers();
+        drawFoundMarks();
         if (!isSame) box.onCursorChange(box);
     };
 
@@ -501,6 +559,7 @@ const CodeEditor = function (params = {}) {
         refreshGutterWidth();
         drawVisibleLines(1);
         readCursor();
+        refreshFoundSoon();
         tellChange();
     };
 
@@ -1048,6 +1107,520 @@ const CodeEditor = function (params = {}) {
         return 1;
     };
 
+    // *** FIND AND REPLACE:
+
+    // The text of the find field as a pattern.
+    // WHY the four letters: without the case, "istanbul" must find "İstanbul" and "ISTANBUL" too; for a browser the
+    //     letters i of Turkish are not the same letter.
+    const makeFindPattern = function () {
+        if (box.findText === "") return null;
+        const text = CodeEditor.escapeRegExp(box.findText);
+        if (isMatchCase) return new RegExp(text, "gu");
+        return new RegExp(text.replace(/[iıİI]/g, "[iıİI]"), "giu");
+    };
+
+    const isWordAt = function (text, start) {
+        const end = start + box.findText.length;
+        const isLetter = function (at) { return at >= 0 && at < text.length && CodeEditor.WORD_LETTER.test(text[at]); };
+        return !isLetter(start - 1) && !isLetter(end);
+    };
+
+    // The places of the found text in a text, from its start
+    const findPlacesIn = function (text) {
+        const places = [];
+        if (!findPattern) return places;
+        findPattern.lastIndex = 0;
+        let match = findPattern.exec(text);
+        while (match) {
+            if (!isWholeWord || isWordAt(text, match.index)) places.push(match.index);
+            match = findPattern.exec(text);
+        }
+        return places;
+    };
+
+    // The first found place at or after a place of the text (its index; foundPlaces.length: none)
+    const firstFoundFrom = function (place) {
+        let first = 0;
+        let last = foundPlaces.length;
+        while (first < last) {
+            const middle = Math.floor((first + last) / 2);
+            if (foundPlaces[middle] < place) first = middle + 1;
+            else last = middle;
+        }
+        return first;
+    };
+
+    // The found place that is selected now, or -1
+    const selectedFoundIndex = function () {
+        const elem = textarea();
+        if (elem.selectionEnd - elem.selectionStart !== box.findText.length) return -1;
+        const index = firstFoundFrom(elem.selectionStart);
+        return (foundPlaces[index] === elem.selectionStart) ? index : -1;
+    };
+
+    // One line with its found parts marked; activeColumn: the one that is selected
+    const foundLineHtml = function (text, activeColumn) {
+        let html = "";
+        let end = 0;
+        findPlacesIn(text).forEach(function (column) {
+            const next = column + box.findText.length;
+            const className = (column === activeColumn) ? "code-editor-found code-editor-found-active" : "code-editor-found";
+            html += basic.escapeHtml(text.slice(end, column));
+            html += '<span class="' + className + '">' + basic.escapeHtml(text.slice(column, next)) + "</span>";
+            end = next;
+        });
+        return html + basic.escapeHtml(text.slice(end));
+    };
+
+    // CONTENT: the marks, in a layer of the same text under the code. WHY by line: they need no count of the whole text.
+    const drawFoundMarks = function () {
+        if (!isFindOpen) return;
+        const selected = selectedFoundIndex();
+        const selectedPlace = (selected < 0) ? -1 : foundPlaces[selected];
+        let lineStart = 0;
+        for (let i = 0; i < drawnFirstLine; i++) lineStart += lines[i].length + 1;
+        const parts = [];
+        for (let i = drawnFirstLine; i <= drawnLastLine; i++) {
+            parts.push(foundLineHtml(lines[i], (selected < 0) ? -1 : selectedPlace - lineStart));
+            lineStart += lines[i].length + 1;
+        }
+        box.foundLayer.text = parts.join("\n");
+        paintFindCount(selected);
+    };
+
+    // LAYOUT: WHY a copy of the look of the code: the marks lie under it only when both break and place their lines as one
+    const placeFoundLayer = function () {
+        if (!isFindOpen) return;
+        const codeCss = box.codeLayer.elem.style;
+        const foundCss = box.foundLayer.elem.style;
+        ["fontFamily", "fontSize", "lineHeight", "tabSize", "width", "transform"].forEach(function (name) { foundCss[name] = codeCss[name]; });
+        box.foundLayer.elem.classList.toggle("code-editor-wrapped", isWrapped());
+    };
+
+    const paintFindCount = function (selected) {
+        const texts = box.findTexts;
+        const hasNothing = (box.findText !== "" && foundPlaces.length === 0);
+        const total = CodeEditor.fillText((selected < 0) ? "{count}" : texts.count, { index: selected + 1, count: foundPlaces.length });
+        const text = (hasNothing) ? texts.none : total;
+        box.lblFindCount.plainText = findNote || ((box.findText === "") ? "" : text);
+        box.lblFindCount.textColor = (hasNothing && !findNote) ? _s.findCount.emptyTextColor : _s.findCount.textColor;
+    };
+
+    // Everything of a new search or a new text
+    const refreshFound = function () {
+        if (cancelFindRefresh) cancelFindRefresh();
+        cancelFindRefresh = null;
+        findPattern = makeFindPattern();
+        foundPlaces = findPlacesIn(box.value);
+        drawFoundMarks();
+    };
+
+    // WHY a wait: in a big text the whole of it is read again
+    const refreshFoundSoon = function () {
+        if (!isFindOpen) return;
+        findNote = "";
+        if (cancelFindRefresh) cancelFindRefresh();
+        cancelFindRefresh = box.after(FIND_REFRESH_DELAY, refreshFound);
+    };
+
+    // Selects a found place and shows it. The focus stays where it is (the find field).
+    const showFound = function (index) {
+        const start = foundPlaces[index];
+        const length = box.findText.length;
+        closeCompletion();
+        textarea().setSelectionRange(start, start + length);
+        readCursor();
+        const line = lineOfPlace(start);
+        const from = positionInLine(line, start - line.start);
+        const to = positionInLine(line, start - line.start + length);
+        showRowAt(from.top);
+        if (!isWrapped()) showColumns(from.left, to.left);
+        drawVisibleLines(0);
+    };
+
+    // step: 1: the next one from the cursor, -1: the one before it. After the last one the first one comes.
+    const stepFound = function (step) {
+        if (!isFindOpen) return;
+        findNote = "";
+        if (cancelFindRefresh) refreshFound();
+        const count = foundPlaces.length;
+        if (count === 0) {
+            drawFoundMarks();
+            return;
+        }
+        const elem = textarea();
+        const index = (step > 0) ? firstFoundFrom(elem.selectionEnd) : firstFoundFrom(elem.selectionStart) - 1;
+        showFound((index + count) % count);
+    };
+
+    const onFindInput = function () {
+        box.findText = box.findField.text;
+        findNote = "";
+        refreshFound();
+        // WHY from the start of the selection: the found text grows with the typed letters and stays at its place
+        if (foundPlaces.length > 0) showFound(firstFoundFrom(textarea().selectionStart) % foundPlaces.length);
+    };
+
+    // A text as a change that has its own step of undo.
+    // WHY not insertText: a browser needs seconds to insert many lines (WebKit about 10 ms for each line).
+    const changeWholeText = function (text, cursor) {
+        const elem = textarea();
+        wholeChanges.push({ before: box.value, after: text, cursor: elem.selectionStart });
+        if (wholeChanges.length > MAX_WHOLE_CHANGES) wholeChanges.shift();
+        undoneChange = null;
+        writeWholeText(text, cursor);
+    };
+
+    // WHY the scroll written again: a new value takes the textarea to its start
+    const writeWholeText = function (text, cursor) {
+        const elem = textarea();
+        const top = elem.scrollTop;
+        const left = elem.scrollLeft;
+        elem.value = text;
+        elem.setSelectionRange(cursor, cursor);
+        elem.scrollTop = top;
+        elem.scrollLeft = left;
+        onInput();
+    };
+
+    // Ctrl (Cmd) + Z right after such a change, and the same key with Shift (Ctrl + Y) right after that. Returns 1 when
+    // it was one: every other undo is the one of the browser.
+    const onUndoKey = function (event) {
+        if (!(event.ctrlKey || event.metaKey) || event.altKey) return 0;
+        const key = event.key.toLowerCase();
+        const isRedo = (key === "y" || (key === "z" && event.shiftKey));
+        if (isRedo && undoneChange && box.value === undoneChange.before) {
+            const change = undoneChange;
+            wholeChanges.push(change);
+            undoneChange = null;
+            writeWholeText(change.after, Math.min(change.cursor, change.after.length));
+            return 1;
+        }
+        const last = wholeChanges[wholeChanges.length - 1];
+        if (key !== "z" || isRedo || !last || box.value !== last.after) return 0;
+        undoneChange = wholeChanges.pop();
+        writeWholeText(last.before, last.cursor);
+        return 1;
+    };
+
+    // The selected found text; the next one is selected after it. With none selected it only goes to the next one.
+    const replaceSelectedFound = function () {
+        if (!isFindOpen || box.readOnly == 1) return;
+        if (cancelFindRefresh) refreshFound();
+        if (selectedFoundIndex() >= 0) {
+            const focused = document.activeElement;
+            insertAtSelection(box.replaceField.text);
+            if (box.findBar.elem.contains(focused)) focused.focus({ preventScroll: true });
+            refreshFound();
+        }
+        stepFound(1);
+    };
+
+    // Returns how many were replaced.
+    const replaceEveryFound = function () {
+        if (!isFindOpen || box.readOnly == 1) return 0;
+        refreshFound();
+        const count = foundPlaces.length;
+        if (count === 0) return 0;
+        const oldText = box.value;
+        const newPart = box.replaceField.text;
+        const length = box.findText.length;
+        const first = foundPlaces[0];
+        const last = foundPlaces[count - 1] + length;
+        let changed = "";
+        let end = first;
+        foundPlaces.forEach(function (place) {
+            changed += oldText.slice(end, place) + newPart;
+            end = place + length;
+        });
+        if (oldText.slice(first, last).includes("\n")) {
+            changeWholeText(oldText.slice(0, first) + changed + oldText.slice(last), first);
+        } else {
+            textarea().setSelectionRange(first, last);
+            insertAtSelection(changed);
+        }
+        textarea().focus({ preventScroll: true }); // (undo takes it back from here)
+        findNote = CodeEditor.fillText(box.findTexts.replaced, { count: count });
+        refreshFound();
+        return count;
+    };
+
+    // *** THE BAR OF FIND AND REPLACE, made the first time it opens:
+
+    const paintFindButton = function (button) {
+        const look = _s.findButton;
+        const restColor = (button.isPressedIn) ? look.onColor : "transparent";
+        button.color = (button.isMouseOver) ? look.hoverColor : restColor;
+        button.borderColor = (button.isPressedIn) ? look.onBorderColor : look.borderColor;
+    };
+
+    // name: read by a screen reader, and shown as a hint when the button has no text of its own
+    const createFindButton = function (name, content, hasIcon, onClick) {
+        const look = _s.findButton;
+        const button = Button({
+            width: "auto",
+            height: look.size,
+            fontSize: look.fontSize,
+            textColor: look.textColor,
+            color: "transparent",
+            border: look.border,
+            borderColor: look.borderColor,
+            round: look.round,
+            shrink: 0,
+            css: { minWidth: look.size + "px", padding: (hasIcon) ? "0" : "0 " + look.padding + "px", display: "flex",
+                alignItems: "center", justifyContent: "center", boxSizing: "border-box", whiteSpace: "nowrap" },
+        });
+        button.minimal = 1;
+        if (hasIcon) button.text = CodeEditor.findIcon(content, look.iconSize);
+        else button.plainText = content;
+        button.aria = { label: name };
+        button.setFocusRing(look.ringColor);
+        button.onHoverChange(function (self, isOver) {
+            button.isMouseOver = isOver;
+            paintFindButton(button);
+            if (name !== content) showFindHint(button, name, isOver);
+        });
+        button.on("click", onClick);
+        return button;
+    };
+
+    const hideFindHint = function () {
+        if (box.findHint) box.findHint.remove();
+        box.findHint = null;
+    };
+
+    const showFindHint = function (button, name, isOver) {
+        hideFindHint();
+        if (typeof Tooltip === "undefined") {
+            // WHY the property of the element: basic.js has no prop for the title of the browser
+            button.elem.title = name;
+            return;
+        }
+        if (!isOver) return;
+        box.findHint = Tooltip.show(button, name, Tooltip.looks[_s.findButton.hintStyleName] || {}, "bottom");
+        box.own(box.findHint);
+    };
+
+    // A button that stays pressed in: match case, whole word, the row of replace
+    const pressIn = function (button, isOn) {
+        button.isPressedIn = isOn;
+        button.aria = { pressed: (isOn) ? "true" : "false" };
+        paintFindButton(button);
+    };
+
+    const createFindField = function (name) {
+        const look = _s.findField;
+        const field = Input({
+            width: 1,
+            grow: 1,
+            height: look.height,
+            fontSize: look.fontSize,
+            textColor: look.textColor,
+            color: look.color,
+            border: look.border,
+            borderColor: look.borderColor,
+            round: look.round,
+            placeholder: name,
+            css: { minWidth: look.minWidth + "px" },
+        });
+        const input = field.inputElement;
+        input.classList.add("code-editor-find-field");
+        input.spellcheck = false;
+        input.setAttribute("autocomplete", "off");
+        input.setAttribute("autocorrect", "off");
+        input.setAttribute("autocapitalize", "off");
+        input.setAttribute("aria-label", name);
+        box.listenTo(input, "focus", function () { field.borderColor = look.focusBorderColor; });
+        box.listenTo(input, "blur", function () { field.borderColor = look.borderColor; });
+        return field;
+    };
+
+    const startFindRow = function () {
+        const look = _s.findBar;
+        return HGroup({ width: "100%", height: look.rowHeight, align: "left center", gap: look.gap, padding: [look.padding, 0], clipContent: 0, shrink: 0 });
+    };
+
+    const createFindBar = function () {
+        const texts = box.findTexts;
+        const variables = {
+            "--code-editor-found": _s.found.color,
+            "--code-editor-found-active": _s.found.activeColor,
+            "--code-editor-found-round": _s.found.round + "px",
+            "--code-editor-find-placeholder": _s.findField.placeholderColor,
+            "--code-editor-find-padding": _s.findField.padding + "px",
+        };
+        basic.addCss("code-editor-find", CodeEditor.FIND_CSS);
+        Object.keys(variables).forEach(function (name) { box.elem.style.setProperty(name, variables[name]); });
+
+        // LABEL: The marks of the found texts (under the code)
+        box.foundLayer = createIn(box.codeArea, function () { return Label({ left: 0, top: 0, textColor: "transparent" }); });
+        box.foundLayer.elem.classList.add("code-editor-layer");
+        box.foundLayer.aria = { hidden: "true" };
+        box.codeArea.elem.insertBefore(box.foundLayer.elem, box.codeLayer.elem);
+
+        box.findBar = createIn(box, function () {
+            // GROUP: The bar, over the code
+            const bar = VGroup({ left: 0, top: 0, width: "100%", height: "auto", align: "left top", gap: 0, color: _s.findBar.color,
+                clipContent: 0, css: { boxSizing: "border-box", borderBottom: "1px solid " + _s.findBar.lineColor } });
+
+                // GROUP: Find
+                startFindRow();
+                    box.findField = createFindField(texts.find);
+                    box.lblFindCount = Label({ width: "auto", fontSize: _s.findCount.fontSize, textColor: _s.findCount.textColor, shrink: 0,
+                        textAlign: "right", css: { minWidth: _s.findCount.minWidth + "px", marginRight: _s.findCount.space + "px", whiteSpace: "nowrap" } });
+                    box.lblFindCount.aria = { live: "polite" };
+                    box.btnMatchCase = createFindButton(texts.matchCase, "matchCase", 1, function () { setFindOption("matchCase", !isMatchCase); });
+                    box.btnWholeWord = createFindButton(texts.wholeWord, "wholeWord", 1, function () { setFindOption("wholeWord", !isWholeWord); });
+                    box.btnFindPrevious = createFindButton(texts.previous, "previous", 1, function () { stepFound(-1); });
+                    box.btnFindNext = createFindButton(texts.next, "next", 1, function () { stepFound(1); });
+                    box.btnShowReplace = createFindButton(texts.showReplace, "replace", 1, function () { showReplaceRow(!isReplaceShown); });
+                    box.btnCloseFind = createFindButton(texts.close, "close", 1, closeFindBar);
+                endGroup();
+
+                // GROUP: Replace
+                box.replaceRow = startFindRow();
+                    box.replaceField = createFindField(texts.replace);
+                    box.btnReplace = createFindButton(texts.replaceOne, texts.replaceOne, 0, replaceSelectedFound);
+                    box.btnReplaceAll = createFindButton(texts.replaceAll, texts.replaceAll, 0, replaceEveryFound);
+                endGroup();
+
+            endGroup();
+            return bar;
+        });
+        // WHY first in the box: the Tab key goes from the bar to the code under it
+        box.elem.insertBefore(box.findBar.elem, box.elem.firstChild);
+        // WHY: a press on a button keeps the focus in the field (typing goes on)
+        box.findBar.on("mousedown", function (self, event) { if (event.target.tagName !== "INPUT") event.preventDefault(); });
+        box.listenTo(box.findField.inputElement, "input", onFindInput);
+        box.listenTo(box.findBar.elem, "keydown", onFindBarKey);
+        box.findField.text = box.findText;
+        pressIn(box.btnMatchCase, isMatchCase);
+        pressIn(box.btnWholeWord, isWholeWord);
+    };
+
+    // A new look (setTheme): the bar is made again in it.
+    const remakeFindBar = function () {
+        if (!box.findBar) return;
+        const wasOpen = isFindOpen;
+        const newPart = box.replaceField.text;
+        isFindOpen = 0;
+        hideFindHint();
+        box.findBar.remove();
+        box.foundLayer.remove();
+        box.findBar = null;
+        box.foundLayer = null;
+        placeFindBar();
+        if (!wasOpen) return;
+        createFindBar();
+        box.replaceField.text = newPart;
+        showFindBar();
+    };
+
+    // LAYOUT: the code stands under the bar
+    const placeFindBar = function () {
+        const rowCount = (isReplaceShown) ? 2 : 1;
+        const height = (isFindOpen) ? rowCount * _s.findBar.rowHeight + 1 : 0; // (+ its line)
+        [box.gutter, box.codeArea].forEach(function (part) {
+            part.top = height;
+            part.height = (height > 0) ? "calc(100% - " + height + "px)" : "100%";
+        });
+        drawVisibleLines(1);
+    };
+
+    const showReplaceRow = function (isShown) {
+        isReplaceShown = (isShown && box.readOnly != 1) ? 1 : 0;
+        box.replaceRow.visible = isReplaceShown;
+        box.btnShowReplace.visible = (box.readOnly == 1) ? 0 : 1;
+        pressIn(box.btnShowReplace, isReplaceShown);
+        placeFindBar();
+    };
+
+    const showFindBar = function () {
+        isFindOpen = 1;
+        box.findBar.visible = 1;
+        box.foundLayer.visible = 1;
+        showReplaceRow(isReplaceShown);
+        refreshFound();
+    };
+
+    const openFindBar = function (withReplace) {
+        const chosen = box.getSelectedText();
+        const canFindChosen = (chosen !== "" && !chosen.includes("\n") && chosen.length <= MAX_CHOSEN_FIND_LETTERS);
+        closeCompletion();
+        if (!box.findBar) createFindBar();
+        if (withReplace) isReplaceShown = 1;
+        if (canFindChosen) {
+            box.findText = chosen;
+            box.findField.text = chosen;
+        }
+        findNote = "";
+        showFindBar();
+        box.findField.inputElement.focus({ preventScroll: true });
+        box.findField.inputElement.select();
+    };
+
+    const closeFindBar = function () {
+        if (!isFindOpen) return;
+        const hasFocus = box.findBar.elem.contains(document.activeElement);
+        if (cancelFindRefresh) cancelFindRefresh();
+        cancelFindRefresh = null;
+        isFindOpen = 0;
+        hideFindHint();
+        box.findBar.visible = 0;
+        box.foundLayer.visible = 0;
+        placeFindBar();
+        if (hasFocus) box.focusEditor(); // (the found text stays selected)
+    };
+
+    const setFindOption = function (name, isOn) {
+        if (name === "matchCase") isMatchCase = (isOn) ? 1 : 0;
+        else isWholeWord = (isOn) ? 1 : 0;
+        if (!box.findBar) return;
+        pressIn(box.btnMatchCase, isMatchCase);
+        pressIn(box.btnWholeWord, isWholeWord);
+        findNote = "";
+        refreshFound();
+    };
+
+    // The keys in the two fields. The buttons keep Enter and Space.
+    const onFindBarKey = function (self, event) {
+        if (event.key !== "Enter" || event.isComposing || event.target.tagName !== "INPUT") return;
+        event.preventDefault();
+        const isReplaceField = (event.target === box.replaceField.inputElement);
+        if (!isReplaceField) stepFound((event.shiftKey) ? -1 : 1);
+        else if (event.ctrlKey || event.metaKey) replaceEveryFound();
+        else replaceSelectedFound();
+    };
+
+    // The work of a key of find, or null. Ctrl (macOS: Cmd) + F, with replace: Ctrl + H (macOS: Option + Cmd + F);
+    // F3 or Ctrl (Cmd) + G: the next one, with Shift the one before; Escape closes the bar.
+    const findWorkOfKey = function (event) {
+        if (event.key === "Escape") return (isFindOpen) ? closeFindBar : null;
+        const step = function () {
+            if (isFindOpen) stepFound((event.shiftKey) ? -1 : 1);
+            else openFindBar(0);
+        };
+        if (event.key === "F3") return step;
+        // WHY not Ctrl on macOS: there Ctrl + F and Ctrl + H are keys of every text field (go right, delete a letter)
+        const isCommand = (CodeEditor.IS_MAC) ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+        if (!isCommand) return null;
+        // WHY code: with Option a key of macOS gives another letter
+        const letter = (event.altKey && event.code === "KeyF") ? "f" : event.key.toLowerCase();
+        if (letter === "g" && !event.altKey) return step;
+        if (letter === "h" && !CodeEditor.IS_MAC && !event.altKey) return function () { openFindBar(1); };
+        if (letter !== "f" || event.shiftKey || (event.altKey && !CodeEditor.IS_MAC)) return null;
+        return function () { openFindBar(event.altKey); };
+    };
+
+    const onFindKey = function (self, event) {
+        if (box.searchable != 1 || event.isComposing || !event.key) return; // (an autofill has no key)
+        const work = findWorkOfKey(event);
+        if (!work) return;
+        event.preventDefault();
+        event.stopPropagation(); // WHY: the page around it must not close or search with the same key
+        work();
+    };
+
     const onKeyDown = function (event) {
         if (onCompletionKey(event)) return; // WHY first: the keys of an open list are its own (Escape does not leave)
         const isTab = (event.key === "Tab");
@@ -1061,7 +1634,9 @@ const CodeEditor = function (params = {}) {
         }
         if (box.readOnly == 1) return;
 
-        if (isTab) {
+        if (onUndoKey(event)) {
+            event.preventDefault();
+        } else if (isTab) {
             event.preventDefault();
             if (event.shiftKey) onShiftTabKey();
             else onTabKey();
@@ -1118,6 +1693,26 @@ const CodeEditor = function (params = {}) {
         box.cursorColumn = 1;
         refreshGutterWidth();
         drawVisibleLines(1);
+        wholeChanges = [];
+        undoneChange = null;
+        if (isFindOpen) refreshFound();
+    };
+
+    // LAYOUT: a row that is not seen comes to the middle of the view
+    const showRowAt = function (top) {
+        const elem = textarea();
+        const margin = CARET_MARGIN_LINES * lineHeight();
+        const isSeen = (top - margin >= elem.scrollTop && top + lineHeight() + margin <= elem.scrollTop + elem.clientHeight);
+        if (!isSeen) elem.scrollTop = Math.max(0, top - elem.clientHeight / 2);
+    };
+
+    // The same for a part of a long line, from its left side to its right side
+    const showColumns = function (left, right) {
+        const elem = textarea();
+        const room = elem.clientWidth - 2 * _s.text.paddingX;
+        const isSeen = (left >= elem.scrollLeft && right <= elem.scrollLeft + room);
+        if (isSeen) return;
+        elem.scrollLeft = (right <= room) ? 0 : Math.max(0, left - room / 2);
     };
 
     // *** PUBLIC FUNCTIONS:
@@ -1160,6 +1755,7 @@ const CodeEditor = function (params = {}) {
         box.readOnly = basic.isOn(value) ? 1 : 0;
         textarea().readOnly = (box.readOnly == 1);
         if (box.readOnly == 1) closeCompletion();
+        if (box.findBar) showReplaceRow(isReplaceShown);
     };
     // USAGE: editor.setReadOnly(1)
 
@@ -1211,10 +1807,7 @@ const CodeEditor = function (params = {}) {
         for (let i = 0; i < line - 1; i++) place += lines[i].length + 1;
         elem.focus({ preventScroll: true });
         elem.setSelectionRange(place, place);
-        const top = rowOfLine(line - 1) * lineHeight();
-        const margin = CARET_MARGIN_LINES * lineHeight();
-        const isSeen = (top - margin >= elem.scrollTop && top + lineHeight() + margin <= elem.scrollTop + elem.clientHeight);
-        if (!isSeen) elem.scrollTop = Math.max(0, top - elem.clientHeight / 2);
+        showRowAt(rowOfLine(line - 1) * lineHeight());
         drawVisibleLines(0);
         readCursor();
     };
@@ -1232,6 +1825,7 @@ const CodeEditor = function (params = {}) {
         box.style = _s;
         applyLook();
         removeCompletionList();
+        remakeFindBar();
     };
     // USAGE: editor.setTheme("dark")
 
@@ -1259,6 +1853,57 @@ const CodeEditor = function (params = {}) {
     box.isCompletionOpen = function () {
         return isCompletionOpen;
     };
+
+    // The bar of find and replace, as Ctrl (Cmd) + F. withReplace: 1: its second row too
+    box.openFind = function (withReplace = 0) {
+        openFindBar(basic.isOn(withReplace));
+    };
+    // USAGE: editor.openFind()
+
+    box.closeFind = function () {
+        closeFindBar();
+    };
+
+    box.isFindOpen = function () {
+        return isFindOpen;
+    };
+
+    // Opens the bar when it is closed. The first found text from the cursor is selected.
+    box.setFindText = function (text) {
+        if (!isFindOpen) openFindBar(0);
+        box.findField.text = text;
+        onFindInput();
+    };
+    // USAGE: editor.setFindText("total")
+
+    box.findNext = function () {
+        stepFound(1);
+    };
+
+    box.findPrevious = function () {
+        stepFound(-1);
+    };
+
+    // The selected found text gets the text of the field of replace; the next one is selected.
+    box.replaceFound = function (text = null) {
+        if (isFindOpen && text !== null) box.replaceField.text = text;
+        replaceSelectedFound();
+    };
+    // USAGE: editor.replaceFound("sum")
+
+    // Returns how many were changed. One step of undo takes them back.
+    box.replaceAllFound = function (text = null) {
+        if (isFindOpen && text !== null) box.replaceField.text = text;
+        return replaceEveryFound();
+    };
+    // USAGE: editor.replaceAllFound("sum")
+
+    // 0: the keys of find are left to the page
+    box.setSearchable = function (value) {
+        box.searchable = basic.isOn(value) ? 1 : 0;
+        if (box.searchable != 1) closeFindBar();
+    };
+    // USAGE: editor.setSearchable(0)
 
     // *** OBJECT VIEW:
 
@@ -1333,6 +1978,7 @@ const CodeEditor = function (params = {}) {
         topLine = box.getTopLine();
     });
     box.listenTo(textarea(), "keydown", function (self, event) { onKeyDown(event); });
+    box.listenTo(box.elem, "keydown", onFindKey); // WHY after onKeyDown: Escape closes an open completion list first
     box.listenTo(textarea(), "keyup", readCursor);
     box.listenTo(textarea(), "mouseup", readCursor);
     box.listenTo(textarea(), "focus", readCursor);
@@ -1465,6 +2111,40 @@ CodeEditor.completionRowHtml = function (match, typedLength) {
         parts.push('<span class="code-editor-completion-note code-editor-completion-kind">' + basic.escapeHtml(match.entry.kind) + "</span>");
     }
     return parts.join("");
+};
+
+// *** FIND AND REPLACE:
+
+CodeEditor.IS_MAC = /mac/i.test(navigator.platform);
+
+CodeEditor.FIND_CSS =
+    ".code-editor-found { background: var(--code-editor-found); border-radius: var(--code-editor-found-round); }" +
+    ".code-editor-found-active { background: var(--code-editor-found-active); }" +
+    // WHY the classes of basic.css too: over the padding (another one while typing) and the shade it gives a field
+    ".basic_textbox.code-editor-find-field, .basic_textbox.basic_textbox-own-border.code-editor-find-field:focus" +
+    " { padding: 0 var(--code-editor-find-padding); background-image: none; }" +
+    ".code-editor-find-field::placeholder { color: var(--code-editor-find-placeholder); }" +
+    ".code-editor-find-letters { font-size: 12px; line-height: 13px; }" +
+    ".code-editor-find-word { font-size: 11px; line-height: 10px; padding: 0 2px; border: 1px solid currentColor; border-top: 0; }";
+
+// The pictures of the buttons (in the color of their text). WHY letters for two of them: "Aa" is what every editor shows.
+CodeEditor.FIND_ICONS = {
+    previous: '<path d="M4 10l4-4 4 4"/>',
+    next: '<path d="M4 6l4 4 4-4"/>',
+    replace: '<path d="M3 5.5h9.5M10 3l2.5 2.5L10 8M13 10.5H3.5M6 8l-2.5 2.5L6 13"/>',
+    close: '<path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/>',
+};
+CodeEditor.findIcon = function (name, size) {
+    if (name === "matchCase") return '<span class="code-editor-find-letters">Aa</span>';
+    if (name === "wholeWord") return '<span class="code-editor-find-letters code-editor-find-word">ab</span>';
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="' + size + '" height="' + size + '" fill="none"' +
+        ' stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" style="display: block">' +
+        CodeEditor.FIND_ICONS[name] + "</svg>";
+};
+
+// "{index} / {count}" with its values
+CodeEditor.fillText = function (text, values) {
+    return Object.keys(values).reduce(function (filled, name) { return filled.split("{" + name + "}").join(values[name]); }, text);
 };
 
 CodeEditor.escapeRegExp = function (text) {
@@ -2042,6 +2722,11 @@ CodeEditor.styles = {
         completionActive: { color: "rgba(111, 198, 205, 0.22)" },
         completionMatch: { textColor: "#6FC6CD" },
         completionNote: { textColor: White(0.55) },
+        findBar: { color: "#232322", lineColor: White(0.08) },
+        findField: { color: "#1C1C1B", textColor: "#E6E6E3", placeholderColor: White(0.45), borderColor: White(0.16), focusBorderColor: "#6FC6CD" },
+        findButton: { textColor: "#E6E6E3", hoverColor: White(0.1), onColor: "rgba(111, 198, 205, 0.28)", ringColor: "#6FC6CD", hintStyleName: "minimalDark" },
+        findCount: { textColor: White(0.6), emptyTextColor: "#F0907C" },
+        found: { color: "rgba(255, 205, 80, 0.26)", activeColor: "rgba(255, 160, 50, 0.6)" },
         kinds: {
             keyword: "#D7A2E8",
             string: "#8FD694",
@@ -2162,18 +2847,26 @@ CodeEditor.createMinimalStyle = function (colors) {
         completionActive: { color: "transparent", borderColor: colors.lineHover },
         completionMatch: { textColor: colors.ink, bold: 1 },
         completionNote: { fontSize: 12, textColor: colors.faintText },
+        findBar: { color: "transparent", lineColor: colors.line },
+        findField: { color: "transparent", textColor: colors.text, placeholderColor: colors.faintText, borderColor: colors.line, focusBorderColor: colors.ink, round: 3 },
+        findButton: { textColor: colors.text, round: 3, hoverColor: colors.hover, onColor: colors.hover, onBorderColor: colors.lineHover,
+            ringColor: colors.focus, hintStyleName: colors.minimalName },
+        findCount: { textColor: colors.faintText, emptyTextColor: colors.danger },
+        found: { color: colors.found, activeColor: colors.foundActive },
         kinds: colors.kinds,
     };
 };
 CodeEditor.MINIMAL_COLORS = {
     ground: "#FFFFFF", text: Black(0.85), faintText: Black(0.54), line: Black(0.2), lineHover: Black(0.45), hover: Black(0.05),
     ink: "#1F1F1F", focus: "#3D8BD9", scrollBar: Alpha("#373836", 0.4), scrollBarHover: Alpha("#373836", 0.9),
+    danger: "#C24A36", found: "rgba(255, 196, 0, 0.3)", foundActive: "rgba(255, 145, 0, 0.55)", minimalName: "minimal",
     kinds: { comment: "#686D75" }, // WHY: the comment of light is 4.0:1 on white; this one is 4.5:1 on the line of the cursor too
 };
 CodeEditor.styles.minimal = CodeEditor.createMinimalStyle(CodeEditor.MINIMAL_COLORS);
 CodeEditor.MINIMAL_DARK_COLORS = {
     ground: "#1A1A19", text: White(0.88), faintText: White(0.48), line: White(0.18), lineHover: White(0.42), hover: White(0.07),
     ink: "#EDEDEB", focus: "#7FB6DE", scrollBar: Alpha("#CFCFCD", 0.4), scrollBarHover: Alpha("#CFCFCD", 0.9),
+    danger: "#FF9F93", found: "rgba(255, 205, 80, 0.24)", foundActive: "rgba(255, 160, 50, 0.55)", minimalName: "minimalDark",
     kinds: CodeEditor.styles.dark.kinds,
 };
 CodeEditor.styles.minimalDark = CodeEditor.createMinimalStyle(CodeEditor.MINIMAL_DARK_COLORS);
