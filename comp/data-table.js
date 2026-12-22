@@ -56,6 +56,8 @@ inside a text: comp/tiny-table.js (TinyTable).
   of createView). 10 000 rows: about 200 DOM nodes instead of 90 000; the scroll stays at 60 frames a second.
 - box.rowList: the rows that are made now; box.shownRows: the records that are seen ({ id, data, row }: row is null
   while it is not made); getRow(id): the row object or null. The data of every row: getRows(), getSelectedData().
+- Something of the page stands over the lower edge of the rows (a small card, a round button): bottomSpace, px of empty
+  room under the last row, so it can be scrolled over that thing; a selected row stops over it too. setBottomSpace().
 - The values are shown as plain text (a value can not inject HTML).
 - Style packages: "light" (default; the old name "classic" works too), "plain" (white, lines only), "dark",
   "minimal", "minimalDark" (the minimal theme, _designs/minimal-theme.htm: as SmartTable "minimal"). (DataTable.styles)
@@ -139,6 +141,7 @@ const DataTableDefaults = {
     noResultText: "No records found.",
     sortIconFile: "data:image/svg+xml;utf8," + encodeURIComponent('<?xml version="1.0" encoding="UTF-8"?> <svg xmlns="http://www.w3.org/2000/svg" id="Outline" viewBox="0 0 24 24" width="512" height="512"><path d="M17.71,9.88l-4.3-4.29a2,2,0,0,0-2.82,0L6.29,9.88a1,1,0,0,0,0,1.41,1,1,0,0,0,1.42,0L11,8V19a1,1,0,0,0,2,0V8l3.29,3.29a1,1,0,1,0,1.42-1.41Z"/></svg>'),
     useScrollBar: 1, // basic/scroll-bar.js ScrollBar
+    bottomSpace: 0, // px of empty room under the last row (something of the page covers the lower edge). setBottomSpace()
     multiple: 0, // 1: more rows can be selected (Shift, Cmd / Ctrl + a click or an arrow, Cmd / Ctrl + A)
     canSelectCell: 0, // 1: a cell of the selected row is selected too: Left / Right, Tab go from cell to cell
     onRowClick: function (self, row) {}, // A click on a row, or Enter on the selected row
@@ -782,6 +785,11 @@ const DataTable = function (params = {}) {
         return measuredCount ? measuredSum / measuredCount : guessRowHeight();
     };
 
+    // An empty table has nothing to scroll over what covers it
+    const findBottomSpace = function () {
+        return box.shownRows.length ? box.bottomSpace : 0;
+    };
+
     // The rows of the screen, a margin above and under it: their first and last index in box.shownRows, the room above
     // the first one and the room under the last one.
     const findWindow = function () {
@@ -832,7 +840,7 @@ const DataTable = function (params = {}) {
         box.rowList.forEach(function (row) {
             if (!windowRows.has(row)) row.visible = 0;
         });
-        box.rowsGroup.css = { paddingTop: Math.round(range.roomAbove) + "px", paddingBottom: Math.round(range.roomUnder) + "px" };
+        box.rowsGroup.css = { paddingTop: Math.round(range.roomAbove) + "px", paddingBottom: Math.round(range.roomUnder + findBottomSpace()) + "px" };
     };
 
     // The real heights of the rows of the window. Returns 1 when one of them was not what the window counted with.
@@ -1106,7 +1114,11 @@ const DataTable = function (params = {}) {
         const rowTop = row.elem.offsetTop + box.rowsGroup.elem.offsetTop;
         const rowBottom = rowTop + row.elem.offsetHeight;
         if (rowTop < area.scrollTop) area.scrollTop = rowTop;
-        else if (rowBottom > area.scrollTop + area.clientHeight) area.scrollTop = rowBottom - area.clientHeight;
+        else {
+            // WHY the limit: in a table lower than the space and a row, the top of the row stays seen
+            const seenHeight = Math.max(area.clientHeight - box.bottomSpace, row.elem.offsetHeight);
+            if (rowBottom > area.scrollTop + seenHeight) area.scrollTop = rowBottom - seenHeight;
+        }
     };
 
     // A key that scrolls the rows, [left, top] px, or null. WHY here: the box of the rows is not a stop of Tab (the
@@ -1389,6 +1401,13 @@ const DataTable = function (params = {}) {
         return shownRowCount;
     };
     // USAGE: table.setRowFilter(function (data) { return data.status == "open"; })
+
+    box.setBottomSpace = function (px) {
+        if (box.bottomSpace === px) return;
+        box.bottomSpace = px;
+        placeRows();
+    };
+    // USAGE: table.setBottomSpace(90) / table.setBottomSpace(0)
 
     // silent: 1 -> onSelect is not called. With multiple: the row alone.
     box.select = function (id, silent = 0) {

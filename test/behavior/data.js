@@ -3374,6 +3374,37 @@ test("DataTable: sortRows: 0 shows the arrow of a sort and calls onSort, and the
         result === "Cem,Ann,Bob ; name asc 1 ; Cem,Ann,Bob,Ada ; Ann,Bob,Cem", result); // (the old code: Ann,Bob,Cem)
 });
 
+test("DataTable: bottomSpace leaves empty room under the last row, a selected row stops over it, and 0 takes it back", async function () {
+    const rows = [];
+    for (let i = 0; i < 400; i++) rows.push([i, "Row " + i]);
+    const faults = [];
+    // (up to 300 rows all of them are made, more: a window of them)
+    for (const count of [40, 400]) {
+        const table = DataTable({ left: 0, top: 0, width: 300, height: 240, rowHeight: 30, columns: [{ key: "id", title: "#" }], rows: rows.slice(0, count) });
+        await wait(40);
+        const area = table.scrollBox.elem;
+        const plainHeight = area.scrollHeight;
+        const roomUnder = function (id) {
+            return Math.round(area.getBoundingClientRect().bottom - table.getRow(id).elem.getBoundingClientRect().bottom);
+        };
+        table.setBottomSpace(80);
+        const grown = area.scrollHeight - plainHeight;
+        table.select(count - 1);
+        await wait(40);
+        const underLast = roomUnder(count - 1);
+        table.select(0);
+        table.select(20);
+        await wait(40);
+        const underRow = roomUnder(20);
+        table.setBottomSpace(0);
+        const back = area.scrollHeight - plainHeight;
+        if (grown !== 80 || Math.abs(underLast - 80) > 1 || underRow < 79 || back !== 0) faults.push([count, grown, underLast, underRow, back].join());
+        table.remove();
+    }
+    check("DataTable: bottomSpace leaves empty room under the last row, a selected row stops over it, and 0 takes it back",
+        faults.length === 0, faults.join(" ; "));
+});
+
 test("MinimalAccent: the file views (LeftMenu, Breadcrumbs, MarkdownView, JsonView, ImageView, MediaView) take the color of the page", async function () {
     const ACCENT = "#397894";
     const names = MinimalAccent.addPackages("fileViews", ACCENT);
