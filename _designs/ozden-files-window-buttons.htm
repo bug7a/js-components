@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <title>Ozden Files · Pencere düğmeleri taslağı</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="../basic/basic.css">
+    <script src="../basic/basic.js"></script>
+    <script>
+        /* Bismillah */
+        /*
+        DRAFT DESIGN of the buttons of the window of Ozden Files (minimalDark only): close, minimize, maximize or restore.
+        They are the corner of the window itself: one leaf that hangs from its upper left edge, with no room between a
+        button and the edge. The three marks are drawn on one square: its diagonals, its base, its sides. The mark under
+        the mouse makes the move the window will make.
+        Still frames for basic.js Designer, with no components.
+        http://127.0.0.1:5505/_basic-designer/index.htm?page=_designs/ozden-files-window-buttons.htm
+
+        Started Date: December 2026
+        Webpage: https://bug7a.github.io/
+        Copyright 2026 Bugra Ozden <bugra.ozden@gmail.com> (https://bug7a.github.io/)
+        Licensed under the Apache License, Version 2.0
+        SPDX-License-Identifier: Apache-2.0
+        */
+
+        "use strict";
+
+        // *** COLORS: minimalDark of minimal-theme.htm, with the window colors of ozden-files.htm
+        const THEME = {
+            ground: "#1A1A19", side: "#232423", ink: "#EDEDEB", onInk: "#1A1A19",
+            text: White(.88), soft: White(.60), faint: White(.42), line: White(.18), grid: White(.08),
+            hover: White(.07), pressed: White(.14), selected: White(.08), focus: "#7FB6DE",
+            danger: "#C9463F", dangerPressed: "#A93A34", changed: "#F1C74A", folder: "#EFBA62",
+        };
+        const BOARD = { ground: "#0F0F0E", text: White(.88), soft: White(.55), guide: "#7FB6DE" };
+        const FONT = { normal: "opensans", bold: "opensans-bold" };
+
+        // *** THE LEAF
+        const HEAD = 44;            // the title bar of the app, the same on every screen
+        const LEAF = { width: 94, height: HEAD, round: 10, color: THEME.side }; // its lower line is the line of the title bar
+        const MARK = 16;            // the picture of a mark; the square in it is 10 px
+        const MARK_TOP = (HEAD - MARK) / 2;
+        // left, width: what is pressed. center: the middle of the mark
+        const KEYS = {
+            close: { left: 0, width: 36, center: 22 },
+            lower: { left: 36, width: 28, center: 50 },
+            size: { left: 64, width: 30, center: 78 },
+        };
+        const INSET = 104;          // where a title begins beside the leaf (WINDOW_INSET of ui/view.js)
+        const DOT = { size: 6, left: 28, top: 11 };
+        const RING = { space: 3, round: 5, cornerRound: 8 };
+
+        // The marks on a 16 grid. The square is 3 to 13 in all of them
+        const MARKS = {
+            close: ["M3.5 3.5l9 9M12.5 3.5l-9 9"],
+            lower: ["M3 13h10"],
+            lowerMoved: ["M3 15h10"],
+            maximize: ["M5.5 3h5q2.5 0 2.5 2.5v5q0 2.5-2.5 2.5h-5q-2.5 0-2.5-2.5v-5q0-2.5 2.5-2.5z"],
+            maximizeMoved: ["M4 1.3h8q2.7 0 2.7 2.7v8q0 2.7-2.7 2.7h-8q-2.7 0-2.7-2.7v-8q0-2.7 2.7-2.7z"],
+            restore: ["M5 6h3q2 0 2 2v3q0 2-2 2h-3q-2 0-2-2v-3q0-2 2-2z", "M6.5 3h4q2.5 0 2.5 2.5v4"],
+            restoreMoved: ["M4.7 7.4h2.2q1.7 0 1.7 1.7v2.2q0 1.7-1.7 1.7h-2.2q-1.7 0-1.7-1.7v-2.2q0-1.7 1.7-1.7z", "M6.5 3h4q2.5 0 2.5 2.5v4"],
+        };
+
+        // *** SIZES OF THE FRAMES
+        const WINDOW = { width: 612, height: 206, side: 182, toolRow: 38, row: 32 };
+        const PIECE = { width: 236, height: 116 };
+        const LARGE = 3;            // the leaf seen from near
+
+        const FAVORITES = [["Herbarium", true], ["Studio", false], ["Archive", false]];
+        const FILES = [["folder", "Images", "—"], ["folder", "Notes", "—"], ["file", "field-notes.txt", "1,1 KB"]];
+        const NOTE_LINES = ["Arazi notları, 19 Aralık", "Lavanta: kuzey yamacında 14 kök, çoğu çiçekte.", "Gelincik: tohum kapsülleri açılmış, örnek alındı.",
+            "Adaçayı: iki yeni öbek, yol kenarında."];
+
+        // The icons of ui/view.js of Ozden Files
+        const PATHS = {
+            close: "M6 6l12 12M6 18L18 6", lower: "M6 16h12", plus: "M5 12h14M12 5v14",
+            folder: "M2 6q0-2 2-2h6l2 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2z", file: "M5 3h9l5 5v13H5zM14 3v6h5M9 13h6M9 17h4",
+            note: "M4 4h16v11l-5 5H4zM20 15h-5v5M8 9h8M8 13h4", search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6",
+            back: "M14 5l-7 7 7 7", next: "M9 5l7 7-7 7", up: "M5 11l7-7 7 7M12 4v16",
+        };
+
+        // *** SMALL PARTS
+        function write(left, top, width, value, props = {}) {
+            return Label(left, top, width, "auto", { plainText: value, textColor: THEME.soft, fontSize: 13, fontFamily: FONT.normal,
+                lineHeight: "18px", ellipsis: 1, ...props });
+        }
+
+        function loadSvg(icon, viewBox, content) {
+            const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + viewBox + '" fill="none" stroke-linecap="round" stroke-linejoin="round">' + content + '<\/svg>';
+            icon.load("data:image/svg+xml;utf8," + encodeURIComponent(svg));
+            return icon;
+        }
+
+        function drawIcon(left, top, name, color, size = 16, isSolid = false) {
+            const path = '<path d="' + PATHS[name] + '" stroke="' + color + '" fill="' + (isSolid ? color : "none") + '" stroke-width="1.8"/>';
+            return loadSvg(Icon(left, top, size, size), "0 0 24 24", path);
+        }
+
+        // The second line of a mark (the trace of the large window behind the small one) is fainter
+        function drawMark(left, top, name, color, size) {
+            const lines = MARKS[name].map((line, i) =>
+                '<path d="' + line + '" stroke="' + color + '" stroke-width="1.5"' + (i ? ' opacity=".55"' : "") + "/>");
+            return loadSvg(Icon(left, top, size, size), "0 0 16 16", lines.join(""));
+        }
+
+        // name: what the button does. reason: what is asked first, seen before the click
+        function hint(left, name, reason = "") {
+            VGroup(left, HEAD + 4, "auto", "auto", { align: "left top", gap: 1, padding: [9, 4], color: THEME.ink, round: 4, css: { width: "max-content" } });
+                Label({ plainText: name, fontSize: 12, lineHeight: "18px", textColor: THEME.onInk });
+                if (reason) Label({ plainText: reason, fontSize: 12, lineHeight: "18px", textColor: Black(.62) });
+            endGroup();
+        }
+
+        // *** THE LEAF
+        // hovered, pressed, focused: close, lower, size. isNear: the mouse is over the leaf. isMaximized, isBehind (another
+        // program is in front), asksFirst (a close would ask something first). scale: the leaf seen from near
+        function drawLeaf(state = {}, scale = 1) {
+            const edge = scale + "px solid " + THEME.line;
+            startBox(0, 0, LEAF.width * scale, LEAF.height * scale, { color: LEAF.color, clipContent: 1,
+                css: { borderRight: edge, borderBottom: edge, borderBottomRightRadius: LEAF.round * scale + "px" } });
+                for (const name of Object.keys(KEYS)) drawKey(name, state, scale);
+            endBox();
+        }
+
+        function drawKey(name, state, scale) {
+            const { left, width, center } = KEYS[name];
+            const isActive = state.hovered === name || state.pressed === name;
+            const ground = groundOf(name, state);
+            if (ground) Box(left * scale, 0, width * scale, LEAF.height * scale, { color: ground });
+            drawMark((center - MARK / 2) * scale, MARK_TOP * scale, markOf(name, state, isActive), markColor(state, isActive), MARK * scale);
+            if (name === "close" && state.asksFirst) drawDot(ground || LEAF.color, scale);
+            if (state.focused === name) drawFocus(name, scale);
+        }
+
+        function groundOf(name, state) {
+            const isClose = name === "close";
+            if (state.pressed === name) return isClose ? THEME.dangerPressed : THEME.pressed;
+            if (state.hovered === name) return isClose ? THEME.danger : THEME.hover;
+            return "";
+        }
+
+        function markOf(name, state, isActive) {
+            if (name === "close") return "close";
+            const mark = name === "size" ? (state.isMaximized ? "restore" : "maximize") : "lower";
+            return mark + (isActive ? "Moved" : "");
+        }
+
+        // The three wake together: they are one thing, the window
+        function markColor(state, isActive) {
+            if (isActive) return THEME.ink;
+            if (state.hovered || state.pressed || state.isNear || state.focused) return THEME.text;
+            return state.isBehind ? White(.28) : THEME.soft;
+        }
+
+        // The dot of an unsaved file, as on its tab. The ring in the color of the ground cuts it out of the mark
+        function drawDot(ground, scale) {
+            Box((DOT.left - 2) * scale, (DOT.top - 2) * scale, (DOT.size + 4) * scale, (DOT.size + 4) * scale, { color: ground, round: 5 * scale });
+            Box(DOT.left * scale, DOT.top * scale, DOT.size * scale, DOT.size * scale, { color: THEME.changed, round: 3 * scale });
+        }
+
+        function drawFocus(name, scale) {
+            const { left, width } = KEYS[name];
+            const { space, round, cornerRound } = RING;
+            const edge = name === "size" ? 1 : 0;
+            const corners = { close: { borderTopLeftRadius: cornerRound * scale + "px" }, size: { borderBottomRightRadius: cornerRound * scale + "px" } };
+            Box((left + space) * scale, space * scale, (width - space * 2 - edge) * scale, (LEAF.height - space * 2 - 1) * scale, { color: "transparent",
+                border: 2 * scale, borderColor: THEME.focus, round: round * scale, css: corners[name] || {} });
+        }
+
+        // *** THE WINDOW AROUND IT: a simple picture
+        function drawSideMenu() {
+            const { side, height } = WINDOW;
+            startBox(0, 0, side, height, { color: THEME.side, css: { borderRight: "1px solid " + THEME.line } });
+                startBox(102, 8, 72, 28, { color: "transparent", border: 1, borderColor: THEME.line, round: 6 });
+                    Box(2, 2, 32, 22, { color: THEME.selected, border: 1, borderColor: THEME.ink, round: 4 });
+                endBox();
+                drawIcon(113, 15, "folder", THEME.ink, 15);
+                drawIcon(146, 15, "note", THEME.soft, 15);
+                write(16, 56, 120, "Favoriler", { fontSize: 12, fontFamily: FONT.bold });
+                FAVORITES.forEach(([name, isOpen], i) => {
+                    const top = 80 + i * 31;
+                    if (isOpen) Box(0, top, side - 1, 31, { color: THEME.selected });
+                    drawIcon(16, top + 7, "folder", THEME.folder, 16, true).opacity = isOpen ? 1 : .6;
+                    write(42, top + 6, 120, name, { textColor: THEME.text });
+                });
+            endBox();
+        }
+
+        function drawFolderTabs(left, firstTab) {
+            const tabs = [["Herbarium", 124], ["Studio", 100], ["Archive", 100]];
+            let tabLeft = firstTab;
+            tabs.forEach(([name, width], i) => {
+                const isShown = i === 0;
+                drawIcon(tabLeft + 11, 14, "folder", isShown ? THEME.folder : THEME.faint, 15, isShown);
+                write(tabLeft + 32, 13, width - 52, name, { textColor: isShown ? THEME.ink : THEME.soft });
+                drawIcon(tabLeft + width - 18, 16, "close", THEME.soft, 13);
+                if (isShown) Box(tabLeft, HEAD - 3, width, 2, { color: THEME.ink });
+                tabLeft += width;
+            });
+            drawIcon(WINDOW.width - 28, 14, "plus", THEME.soft, 16);
+            Box(left, HEAD - 1, WINDOW.width - left, 1, { color: THEME.line });
+        }
+
+        function drawFolder(left) {
+            const width = WINDOW.width - left;
+            const listTop = HEAD + WINDOW.toolRow + 4;
+            ["back", "next", "up"].forEach((name, i) => drawIcon(left + 12 + i * 30, HEAD + 13, name, i === 1 ? THEME.faint : THEME.text, 15));
+            Box(left + 106, HEAD + 7, width - 122, 28, { color: "transparent", border: 1, borderColor: THEME.line, round: 14 });
+            drawIcon(left + 117, HEAD + 14, "search", THEME.soft, 14);
+            write(left + 138, HEAD + 12, 180, "Bu klasörde filtrele", { textColor: THEME.faint });
+            FILES.forEach(([icon, name, size], i) => {
+                const top = listTop + i * WINDOW.row;
+                Box(left, top, width, 1, { color: THEME.grid });
+                drawIcon(left + 12, top + 9, icon, icon === "folder" ? THEME.folder : THEME.soft, 16, icon === "folder");
+                write(left + 38, top + 8, 200, name, { textColor: THEME.text });
+                write(WINDOW.width - 96, top + 8, 80, size, { textAlign: "right" });
+            });
+        }
+
+        // The buttons of a file have a frame each and stand at the right: never taken for the ones of the window
+        function drawFileButtons(right) {
+            ["lower", "close"].forEach((name, i) => {
+                Box(right - 60 + i * 32, 8, 28, 28, { color: "transparent", border: 1, borderColor: THEME.line, round: 4 });
+                drawIcon(right - 53 + i * 32, 15, name, THEME.text, 14);
+            });
+        }
+
+        const SCENES = {
+            everyday() {
+                drawSideMenu();
+                drawFolderTabs(WINDOW.side, WINDOW.side);
+                drawFolder(WINDOW.side);
+            },
+            noMenu() {
+                drawFolderTabs(0, INSET);
+                drawFolder(0);
+            },
+            openFile() {
+                drawIcon(INSET + 8, 14, "file", THEME.soft, 16);
+                write(INSET + 32, 13, 180, "field-notes.txt", { textColor: THEME.ink, fontFamily: FONT.bold });
+                drawFileButtons(WINDOW.width - 8);
+                Box(0, HEAD - 1, WINDOW.width, 1, { color: THEME.line });
+                NOTE_LINES.forEach((text, i) => {
+                    write(14, HEAD + 14 + i * 24, 20, String(i + 1), { textAlign: "right", textColor: THEME.faint });
+                    write(50, HEAD + 14 + i * 24, 480, text, { textColor: THEME.text });
+                });
+            },
+            favorites() {
+                drawFolderTabs(0, INSET);
+                drawFolder(0);
+                Box(0, 0, WINDOW.width, WINDOW.height, { color: Black(.5) });
+                startBox(0, 0, 380, WINDOW.height, { color: THEME.ground, css: { borderRight: "1px solid " + THEME.line } });
+                    write(INSET + 8, 11, 160, "Favoriler", { fontSize: 15, lineHeight: "20px", textColor: THEME.ink, fontFamily: FONT.bold });
+                    drawIcon(350, 14, "close", THEME.soft, 16);
+                    Box(0, HEAD - 1, 380, 1, { color: THEME.line });
+                    FAVORITES.forEach(([name], i) => {
+                        const top = HEAD + 10 + i * 44;
+                        drawIcon(16, top + 12, "folder", THEME.folder, 18, true);
+                        write(46, top + 3, 200, name, { textColor: THEME.text });
+                        write(46, top + 20, 200, "~/" + name, { fontSize: 11, textColor: THEME.faint });
+                    });
+                endBox();
+            },
+        };
+
+        // *** THE BOARD
+        function sectionTitle(text) {
+            Label({ plainText: text, fontSize: 16, fontFamily: FONT.bold, textColor: BOARD.text, css: { marginTop: "12px" } });
+        }
+        function startExample(width, name, description) {
+            VGroup({ width, height: "auto", align: "left top", gap: 10, clipContent: 0 });
+                VGroup({ width: "100%", height: "auto", align: "left top", gap: 2 });
+                    Label({ width: "100%", plainText: name, fontSize: 13, fontFamily: FONT.bold, textColor: BOARD.text });
+                    Label({ width: "100%", plainText: description, fontSize: 12, lineHeight: "17px", textColor: BOARD.soft });
+                endGroup();
+        }
+        function startRow() {
+            HGroup({ hug: 1, align: "left top", gap: 24, clipContent: 0 });
+        }
+
+        function windowExample(name, description, drawScene) {
+            startExample(WINDOW.width, name, description);
+                startBox({ width: WINDOW.width, height: WINDOW.height, position: "relative", color: THEME.ground, clipContent: 1,
+                    css: { borderRadius: "10px 10px 0 0", boxShadow: "0 0 0 1px " + THEME.line } });
+                    drawScene();
+                    drawLeaf();
+                endBox();
+            endGroup();
+        }
+
+        // The upper left corner of the window. A maximized one has no round corner: it is the corner of the screen
+        function pieceExample(name, description, state) {
+            const isRound = !state.isMaximized;
+            startExample(PIECE.width, name, description);
+                startBox({ width: PIECE.width, height: PIECE.height, position: "relative", color: THEME.ground, clipContent: 1,
+                    css: { borderRadius: isRound ? "10px 0 0 0" : "0", boxShadow: isRound ? "-1px -1px 0 0 " + THEME.line : "none" } });
+                    Box(0, HEAD - 1, PIECE.width, 1, { color: THEME.line });
+                    write(INSET + 8, 13, 110, "Herbarium", { textColor: state.isBehind ? THEME.faint : THEME.text });
+                    drawLeaf(state);
+                    if (state.hintText) hint(state.hintLeft || 8, state.hintText, state.reason);
+                endBox();
+            endGroup();
+        }
+
+        // *** SEEN FROM NEAR
+        function largeExample(name, description, state, drawGuides) {
+            const width = 100 * LARGE;
+            startExample(width, name, description);
+                startBox({ width, height: 50 * LARGE, position: "relative", color: THEME.ground, clipContent: 1,
+                    css: { borderRadius: state.isMaximized ? "0" : 10 * LARGE + "px 0 0 0" } });
+                    Box(0, (HEAD - 1) * LARGE, width, LARGE, { color: THEME.line });
+                    drawLeaf(state, LARGE);
+                    if (drawGuides) drawGuides();
+                endBox();
+            endGroup();
+        }
+
+        // The square the three marks are drawn on, and the end of what can be pressed
+        function drawSquares() {
+            const dashed = { borderStyle: "dashed" };
+            for (const { center } of Object.values(KEYS)) {
+                Box((center - 5) * LARGE, (MARK_TOP + 3) * LARGE, 10 * LARGE, 10 * LARGE, { color: "transparent", border: 1, borderColor: Alpha(BOARD.guide, .7), css: dashed });
+            }
+        }
+        function drawPressedAreas() {
+            for (const { left, width } of Object.values(KEYS)) {
+                Box(left * LARGE + 2, 2, width * LARGE - 4, HEAD * LARGE - 4, { color: Alpha(BOARD.guide, .1), border: 1, borderColor: Alpha(BOARD.guide, .7),
+                    css: { borderStyle: "dashed" } });
+            }
+        }
+
+        function drawWindows() {
+            startRow();
+                windowExample("Her zamanki", "Köşe pencerenindir, yanındaki çerçeve uygulamanın. Alt çizgisi başlık çizgisiyle aynı hizada.", SCENES.everyday);
+                windowExample("Sol menü gizli", "Aynı yer, aynı boy; klasör sekmeleri yaprağın yanından başlar.", SCENES.noMenu);
+            endGroup();
+            startRow();
+                windowExample("Bir dosya açık", "Dosyanın küçült ve kapat düğmeleri sağda ve çerçeveli, karışmaz.", SCENES.openFile);
+                windowExample("Favoriler paneli", "Panelin üstünde kalır.", SCENES.favorites);
+            endGroup();
+        }
+
+        function drawFromNear() {
+            startRow();
+                largeExample("Tek kare", "Üç işaret: karenin köşegenleri, tabanı, kenarları.", {}, drawSquares);
+                largeExample("Basılan yer", "Kenara kadar: fareyi köşeye atmak kapata yeter.", {}, drawPressedAreas);
+                largeExample("Kapat, fare üstünde", "Kırmızı köşeyi doldurur, öbür ikisi de uyanır.", { hovered: "close" });
+                largeExample("Büyütülmüş, kapatınca soracak", "Eski boyut işareti ve sarı nokta.", { isMaximized: true, asksFirst: true });
+            endGroup();
+        }
+
+        function drawMouseAndKeys() {
+            startRow();
+                pieceExample("Sakin", "Soluk durur, içerikle yarışmaz.", {});
+                pieceExample("Fare yaprağın üstünde", "Üçü birlikte uyanır.", { isNear: true });
+                pieceExample("Kapat", "Yalnız kapat kırmızı olur.", { hovered: "close", hintText: "Pencereyi kapat" });
+                pieceExample("Aşağı al", "Çizgi 2 px iner.", { hovered: "lower", hintText: "Pencereyi aşağı al" });
+                pieceExample("Büyüt", "Kare büyür.", { hovered: "size", hintText: "Pencereyi büyüt", hintLeft: 24 });
+            endGroup();
+            startRow();
+                pieceExample("Kapat, basılı", "Kırmızı koyulaşır.", { pressed: "close" });
+                pieceExample("Büyüt, basılı", "Zemin bir ton açılır.", { pressed: "size" });
+                pieceExample("Klavye: kapat", "Halka yaprağın içinde kalır.", { focused: "close" });
+                pieceExample("Klavye: aşağı al", "Tab soldan sağa gezer.", { focused: "lower" });
+                pieceExample("Klavye: büyüt", "Köşesi yaprağın köşesini izler.", { focused: "size" });
+            endGroup();
+        }
+
+        function drawSpecialCases() {
+            startRow();
+                pieceExample("Büyütülmüş", "Küçük pencere, arkasında büyüğün izi.", { isMaximized: true });
+                pieceExample("Eski boyut", "Küçük kare biraz daha küçülür.", { isMaximized: true, hovered: "size", hintText: "Pencereyi eski boyutuna getir" });
+                pieceExample("Kapatınca sorulacak", "Sarı nokta, dosya sekmesindekinin aynısı.", { asksFirst: true });
+                pieceExample("Neden sorulacak", "Tıklamadan önce ipucunda yazar.",
+                    { asksFirst: true, hovered: "close", hintText: "Pencereyi kapat", reason: "Önce sorar: 2 kaydedilmemiş dosya" });
+                pieceExample("Başka program önde", "Bir ton daha soluk; fare gelince uyanır.", { isBehind: true });
+            endGroup();
+        }
+
+        function start() {
+            page.color = BOARD.ground;
+            startBox(0, 0, "100%", "100%", { color: "transparent", scrollX: 1, scrollY: 1 });
+                VGroup({ width: "max-content", height: "auto", align: "left top", gap: 22, padding: 36, clipContent: 0 });
+                    Label({ plainText: "Ozden Files  ·  Pencere düğmeleri taslağı  ·  minimalDark", fontSize: 21, fontFamily: FONT.bold, textColor: BOARD.text });
+                    drawWindows();
+                    sectionTitle("Yakından (3 kat)");
+                    drawFromNear();
+                    sectionTitle("Fare ve klavye");
+                    drawMouseAndKeys();
+                    sectionTitle("Özel durumlar");
+                    drawSpecialCases();
+                endGroup();
+            endBox();
+        }
+    </script>
+</head>
+<body></body>
+</html>
