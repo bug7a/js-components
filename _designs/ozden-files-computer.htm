@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <title>Ozden Files · Bilgisayarım taslağı</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="../basic/basic.css">
+    <script src="../basic/basic.js"></script>
+    <script>
+        /* Bismillah */
+        /*
+        DRAFT DESIGN of My Computer of Ozden Files (minimalDark only).
+        Everything that can run out has one shape: its name at the left, a large number at the right, its amount under
+        them. The disks, the processor and the memory are drawn with it. Under the last two the apps stand in the
+        middle, their processor going to the left and their memory to the right. A fact is said once, where it
+        belongs; the rest is on the plate at the bottom.
+        Still frames for basic.js Designer, with no components.
+        http://127.0.0.1:5505/_basic-designer/index.htm?page=_designs/ozden-files-computer.htm
+
+        Started Date: December 2026
+        Webpage: https://bug7a.github.io/
+        Copyright 2026 Bugra Ozden <bugra.ozden@gmail.com> (https://bug7a.github.io/)
+        Licensed under the Apache License, Version 2.0
+        SPDX-License-Identifier: Apache-2.0
+        */
+
+        "use strict";
+
+        // *** COLORS: minimalDark of minimal-theme.htm, with the window colors of ozden-files.htm.
+        // Amber, red and green only say a state
+        const THEME = {
+            ground: "#1A1A19", plate: "#232423", ink: "#EDEDEB", onInk: "#1A1A19",
+            text: White(.88), soft: White(.60), faint: White(.45), line: White(.18), lineHover: White(.42), grid: White(.08),
+            hover: White(.07), pressed: White(.14), track: White(.14), past: White(.34), focus: "#7FB6DE",
+            amber: "#F0B56A", danger: "#FF9F93", green: "#7FE3B5",
+        };
+        const BOARD = { ground: "#0F0F0E", text: White(.88), soft: White(.55) };
+        const FONT = { normal: "opensans", bold: "opensans-bold" };
+
+        // *** SIZES
+        const HEAD = 44;            // the title bar of the app
+        const STATUS = 32;
+        const SIDE = 28;            // the room at the left and the right of a screen
+        const COLUMN_GAP = 32;
+        const CONTROL = 28;
+        const AMOUNT = 6;           // the thickness of every amount: a disk, an app, a reading
+        const BIG_NUMBER = 26;
+        const DISK_HEIGHT = 106;
+        const BAND = { top: 14, bottom: 14 };
+        const GRAPH = 40;           // as high as 100%
+        const READINGS = 30;        // one every 2 seconds: the last minute
+        const APP = { row: 24, processor: 48, memory: 68, gap: 8 };
+        const NAMES = { smallest: 190, largest: 260, share: .23 }; // the middle of the apps
+        const NARROW_DISK = 330;    // under this Eject is only its icon, and the path is in the hint of the name
+        const BUTTON = { room: 86, eject: 68, open: 44, copy: 128, monitor: 136 };
+        const FACT = { label: 18, line: 18, space: 8 };
+        const DISK_FILLING = .8;
+        const DISK_FULL = .9;
+
+        // *** WHAT THE FRAMES SHOW
+        // used: 0 to 1. state: hover, focus, ejecting, ejected, failed
+        const MAC_DISK = { icon: "drive", name: "Macintosh HD", free: "412", unit: "GB", used: .59, percent: "%59", facts: "994 GB · APFS · SSD" };
+        const USB_DISK = { icon: "usb", name: "LAVENDER", path: "/Volumes/LAVENDER", free: "21,6", unit: "GB", used: .66, percent: "%66",
+            facts: "64 GB · EXFAT", isRemovable: true, inside: "İçinde 3 öğe: invoice-2026.pdf, Photos, Prints" };
+        const WINDOWS_DISKS = [
+            { icon: "drive", name: "Yerel Disk", path: "C:\\", free: "38,2", unit: "GB", used: .92, percent: "%92", facts: "476 GB · NTFS · SSD" },
+            { icon: "drive", name: "Arşiv", path: "D:\\", free: "322", unit: "GB", used: .83, percent: "%83", facts: "1,8 TB · NTFS · HDD" },
+            { icon: "usb", name: "KAMERA", path: "E:\\", free: "97,3", unit: "GB", used: .24, percent: "%24", facts: "128 GB · EXFAT", isRemovable: true,
+                inside: "İçinde 2 öğe: DCIM, MISC" },
+        ];
+
+        // readings: percents, the newest last
+        const CPU_READINGS = [14, 12, 15, 19, 26, 38, 52, 47, 33, 24, 18, 16, 14, 13, 17, 22, 31, 44, 58, 61, 42, 30, 22, 19, 17, 16, 20, 25, 27, 24];
+        const MEMORY_READINGS = [58, 58, 58, 59, 59, 60, 62, 64, 64, 64, 63, 63, 62, 62, 62, 62, 63, 64, 65, 66, 66, 65, 64, 64, 63, 63, 63, 63, 63, 63];
+        const BUSY_READINGS = [22, 24, 31, 48, 66, 82, 91, 95, 97, 96, 98, 97, 95, 96, 98, 99, 97, 96, 97, 98, 97, 95, 96, 97, 98, 98, 97, 96, 97, 97];
+        const PROCESSOR = { name: "İşlemci", number: "%24", unit: "", note: "Apple M4 Pro · 14 çekirdek", readings: CPU_READINGS };
+        const MEMORY = { name: "Bellek", number: "30,2", unit: "GB", note: "48 GB · %63 kullanımda", readings: MEMORY_READINGS };
+
+        // An app: its name, its processes, its processor (text, share of the largest), its memory (the same)
+        const APPS = [
+            ["Google Chrome", 18, "%7,5", 1, "3,1 GB", 1],
+            ["Visual Studio Code", 23, "%4,8", .64, "1,9 GB", .61],
+            ["Ozden Files", 3, "%1,4", .19, "409,6 MB", .13],
+            ["Figma", 6, "%1,1", .15, "1,2 GB", .39],
+            ["Music", 1, "%0,4", .05, "307,2 MB", .1],
+        ];
+        const APPS_BY_MEMORY = [
+            ["Google Chrome", 31, "%3,2", .52, "4,6 GB", 1],
+            ["Adobe Photoshop 2026", 4, "%6,1", 1, "3,8 GB", .83],
+            ["Microsoft Teams", 9, "%1,8", .3, "1,4 GB", .3],
+            ["Ozden Files", 6, "%0,9", .15, "512 MB", .11],
+            ["Windows Defender", 1, "%0,3", .05, "288 MB", .06],
+        ];
+
+        // The plate: the width of a column (a share of the room), then its facts: the name, the lines of the value
+        const MAC = {
+            name: "Studio Mac", system: "MacBook Pro · macOS 26.2",
+            columns: [
+                [.30, ["Ekran kartı", "Apple M4 Pro · 20 çekirdek"], ["USB aygıtları", "USB Receiver, SanDisk Ultra"]],
+                [.42, ["Ekran", "Built-in Retina Display · 3456 × 2234"], ["Açık kalma süresi", "3 gün 4 sa"]],
+                [.28, ["Pil", "%82 · Şarjda"], ["Kullanıcı", "studio"]],
+            ],
+        };
+        const MAC_NARROW = { ...MAC, columns: [
+            [.52, ["Ekran", "Built-in Retina Display", "3456 × 2234"], ["USB aygıtları", "USB Receiver, SanDisk Ultra"], ["Ekran kartı", "Apple M4 Pro · 20 çekirdek"]],
+            [.48, ["Pil", "%82 · Şarjda"], ["Açık kalma süresi", "3 gün 4 sa"], ["Kullanıcı", "studio"]],
+        ] };
+        const MAC_FIRST = { ...MAC, isLoading: true, columns: [
+            [.30, MAC.columns[0][1], ["USB aygıtları", "…"]],
+            MAC.columns[1],
+            [.28, ["Pil", "…"], MAC.columns[2][2]],
+        ] };
+        const WINDOWS = {
+            name: "STUDIO-PC", system: "Windows 11 Pro",
+            columns: [
+                [.36, ["Ekran kartı", "NVIDIA GeForce RTX 5060", "Intel UHD Graphics 770"], ["USB aygıtları", "Takılı aygıt yok"]],
+                [.36, ["Ekran", "DELL U2723QE · 3840 × 2160", "LG ULTRAGEAR · 2560 × 1440"], ["Açık kalma süresi", "5 sa 12 dk"]],
+                [.28, ["Kullanıcı", "studio"]],
+            ],
+        };
+
+        // The icons of ui/view.js of Ozden Files, and a disk
+        const PATHS = {
+            close: "M6 6l12 12M6 18L18 6", lower: "M6 16h12", maximize: "M5 5h14v14H5z",
+            computer: "M4 5h16v11H4zM2 19h20", drive: "M6 5h12l4 9v6H2v-6zM2 14h20M17.5 17h.5",
+            usb: "M9 3h6v6H9zM7 9h10v8a5 5 0 0 1-10 0zM11 5h.5M13 5h.5",
+            eject: "M5 14h14l-7-8zM5 19h14", sizes: "M3 4h18v16H3zM13 4v16M13 12h8M17 12v8", copy: "M8 8h12v12H8zM16 8V4H4v12h4",
+            open: "M14 4h6v6M20 4L10 14M10 5H4v15h15v-6", check: "M4 12l5 5L20 6",
+            folder: "M2 6q0-2 2-2h6l2 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2z", tab: "M3 5h18v15H3zM3 10h18M10 5v5",
+            desk: "M2 15h20M4 15v6M20 15v6M7.5 15l-3-6 6-6M10.5 3 18 5.5l-5 5z",
+            apps: "M4 4h6v6H4zM20 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M7 14l3.5 6h-7zM17 14v6M14 17h6",
+            search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6",
+            star: "m12 2 3.1 6.4 7 1-5.1 5 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5.1-5 7-1Z",
+            gear: "M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1",
+        };
+
+        // *** SMALL PARTS
+        function write(left, top, width, value, props = {}) {
+            return Label(left, top, width, "auto", { plainText: value, textColor: THEME.soft, fontSize: 12, fontFamily: FONT.normal,
+                lineHeight: "18px", ellipsis: 1, ...props });
+        }
+
+        function drawIcon(left, top, name, color, size = 16) {
+            const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="' + color +
+                '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + PATHS[name] + '"/><\/svg>';
+            const icon = Icon(left, top, size, size);
+            icon.load("data:image/svg+xml;utf8," + encodeURIComponent(svg));
+            return icon;
+        }
+
+        function focusRing() {
+            return { outline: "2px solid " + THEME.focus, outlineOffset: "1px" };
+        }
+
+        // state: "", hover, pressed, focus, off
+        function button(left, top, width, icon, text, state = "") {
+            const colors = { hover: THEME.hover, pressed: THEME.pressed };
+            startBox(left, top, width, CONTROL, { round: 4, color: colors[state] || "transparent", border: 1, clipContent: 0,
+                borderColor: colors[state] ? THEME.lineHover : THEME.line, opacity: state === "off" ? .4 : 1, css: state === "focus" ? focusRing() : {} });
+                if (icon) drawIcon(8, 6, icon, THEME.text, 14);
+                const textLeft = icon ? 28 : 0;
+                write(textLeft, 4, width - 2 - textLeft, text, { textColor: THEME.text, textAlign: icon ? "left" : "center" });
+            endBox();
+        }
+
+        function hint(left, top, value) {
+            HGroup(left, top, "auto", 26, { align: "left center", padding: [9, 0], color: THEME.ink, round: 4 });
+                Label({ plainText: value, fontSize: 12, textColor: THEME.onInk });
+            endGroup();
+        }
+
+        // The large number at the right end, its unit smaller
+        function bigNumber(value, unit, color) {
+            HGroup({ width: "auto", height: 36, align: "right center", gap: 5, shrink: 0, css: { alignItems: "baseline" } });
+                Label({ plainText: value, fontSize: BIG_NUMBER, lineHeight: "36px", fontFamily: FONT.bold, textColor: color });
+                if (unit) Label({ plainText: unit, fontSize: 13, textColor: THEME.soft });
+            endGroup();
+        }
+
+        // *** A DISK
+        function diskColor(disk) {
+            if (disk.used > DISK_FULL) return THEME.danger;
+            if (disk.used > DISK_FILLING) return THEME.amber;
+            return THEME.ink;
+        }
+
+        function drawDiskGround(left, top, width, height, state) {
+            if (state !== "hover" && state !== "focus") return;
+            Box(left - 12, top - 4, width + 24, height + 8, { round: 8, color: state === "hover" ? THEME.hover : "transparent",
+                css: state === "focus" ? focusRing() : {} });
+        }
+
+        // What a disk leaves in its place for a while
+        function drawEjected(left, top, width, disk) {
+            startBox(left, top, width, 84, { color: "transparent", round: 8, border: 1, borderColor: THEME.line, css: { borderStyle: "dashed" } });
+                drawIcon(18, 22, "check", THEME.green, 18);
+                write(50, 21, width - 70, disk.name + " çıkarıldı", { fontSize: 14, fontFamily: FONT.bold, textColor: THEME.green });
+                write(50, 43, width - 70, "Artık bilgisayardan güvenle ayırabilirsiniz.");
+            endBox();
+        }
+
+        function drawDiskActions(right, top, disk, ejectWidth) {
+            const { state, buttonStates = {} } = disk;
+            const offState = state === "ejecting" ? "off" : "";
+            button(right - BUTTON.open, top, BUTTON.open, "", "Aç", buttonStates.open || offState);
+            if (!disk.isRemovable) return;
+            const ejectLeft = right - BUTTON.open - 8 - ejectWidth;
+            button(ejectLeft, top, ejectWidth, "eject", ejectWidth === CONTROL ? "" : "Çıkar", buttonStates.eject || offState);
+        }
+
+        function drawDisk(left, top, width, disk) {
+            if (disk.state === "ejected") return drawEjected(left, top, width, disk);
+            const color = diskColor(disk);
+            const isEjecting = disk.state === "ejecting";
+            const isNarrow = width < NARROW_DISK;
+            const ejectWidth = isNarrow ? CONTROL : BUTTON.eject;
+            const hasPath = disk.path && !isNarrow && !disk.isLongName;
+            drawDiskGround(left, top, width, disk.inside ? DISK_HEIGHT : DISK_HEIGHT - 22, disk.state);
+
+            // The name, its place and the room that is left
+            HGroup(left, top, width, 36, { align: "left center", gap: 9 });
+                drawIcon(0, 0, disk.icon, THEME.soft, 18).shrink = 0;
+                Label({ plainText: disk.name, fontSize: 15, fontFamily: FONT.bold, textColor: THEME.text, ellipsis: 1, css: { minWidth: "40px" } });
+                if (hasPath) Label({ plainText: disk.path, fontSize: 12, textColor: THEME.faint, ellipsis: 1, css: { minWidth: "0px" } });
+                Box({ width: 1, height: 1, grow: 1, color: "transparent" });
+                bigNumber(disk.free, disk.unit + " boş", color);
+            endGroup();
+
+            // The whole line is the disk
+            Box(left, top + 42, width, AMOUNT, { color: THEME.track, round: AMOUNT / 2 });
+            Box(left, top + 42, Math.round(width * disk.used), AMOUNT, { color, round: AMOUNT / 2, opacity: isEjecting ? .4 : 1 });
+
+            button(left, top + 56, BUTTON.room, "sizes", disk.percent + " dolu", disk.buttonStates?.room || (isEjecting ? "off" : ""));
+            const factsLeft = BUTTON.room + 12;
+            const actionsWidth = BUTTON.open + 10 + (disk.isRemovable ? ejectWidth + 8 : 0);
+            write(left + factsLeft, top + 61, width - factsLeft - actionsWidth, disk.facts);
+            drawDiskActions(left + width, top + 56, disk, ejectWidth);
+
+            let note = disk.inside;
+            let noteColor = THEME.soft;
+            if (isEjecting) note = "Çıkarılıyor…";
+            if (disk.state === "failed") {
+                note = "Disk çıkarılamadı. Üzerindeki dosyaları kapatıp yeniden deneyin.";
+                noteColor = THEME.danger;
+            }
+            if (note) write(left, top + 88, width, note, { textColor: noteColor });
+        }
+
+        // Before the first answer: the same shape with nothing in it
+        function drawUnknownDisk(left, top, width) {
+            drawIcon(left, top + 9, "drive", THEME.faint, 18);
+            write(left + 27, top + 9, 200, "Diskler okunuyor…", { fontSize: 13 });
+            Box(left, top + 42, width, AMOUNT, { color: THEME.track, round: AMOUNT / 2 });
+        }
+
+        // *** THE PROCESSOR AND THE MEMORY
+        // A stroke for each reading. shown: the place of the one under the mouse
+        function drawReadings(left, top, width, readings, shown = -1) {
+            const step = (width - AMOUNT) / (READINGS - 1);
+            const missing = READINGS - readings.length;
+            for (let i = 0; i < READINGS; i++) {
+                const value = i < missing ? 0 : readings[i - missing];
+                const height = Math.max(2, Math.round(GRAPH * value / 100));
+                const isMarked = shown === -1 ? i === READINGS - 1 : i === shown;
+                let color = isMarked ? THEME.ink : THEME.past;
+                if (i < missing) color = THEME.track;
+                Box(Math.round(left + step * i), top + GRAPH - height, AMOUNT, height, { color, css: { borderRadius: "2px 2px 0 0" } });
+            }
+        }
+
+        function drawUsage(left, top, width, usage) {
+            if (usage.state) drawDiskGround(left, top, width, 102, usage.state);
+            HGroup(left, top, width, 36, { align: "left center", gap: 9 });
+                Label({ plainText: usage.name, fontSize: 15, fontFamily: FONT.bold, textColor: THEME.text });
+                Box({ width: 1, height: 1, grow: 1, color: "transparent" });
+                bigNumber(usage.number, usage.unit, THEME.ink);
+            endGroup();
+            drawReadings(left, top + 40, width, usage.readings, usage.shownReading);
+            Box(left, top + 40 + GRAPH, width, 1, { color: THEME.line });
+            write(left, top + 85, width - 100, usage.note);
+            write(left + width - 100, top + 85, 100, "son bir dakika", { textAlign: "right", textColor: THEME.faint });
+        }
+
+        // *** THE APPS: the processor of each to the left of its name, its memory to the right
+        // The two amounts have the same longest line, so a row can be read across
+        function appColumns(left, width) {
+            const names = Math.round(Math.min(NAMES.largest, Math.max(NAMES.smallest, width * NAMES.share)));
+            const longest = Math.floor((width - names - APP.processor - APP.memory - APP.gap * 2) / 2);
+            const processorLeft = left + longest + APP.gap;
+            const namesLeft = processorLeft + APP.processor;
+            const memoryLeft = namesLeft + names;
+            return { names, longest, processorLeft, namesLeft, memoryLeft, memoryLineLeft: memoryLeft + APP.memory + APP.gap };
+        }
+
+        // A click on a title orders the apps by it
+        function drawColumnTitle(left, top, width, text, textAlign, isChosen, isHovered) {
+            startBox(left, top, width, CONTROL, { color: isHovered ? THEME.hover : "transparent", round: 4 });
+                write(8, 5, width - 16, text + (isChosen ? "  ↓" : ""), { textAlign, fontFamily: isChosen ? FONT.bold : FONT.normal,
+                    textColor: isChosen || isHovered ? THEME.text : THEME.soft });
+            endBox();
+        }
+
+        function drawAppRow(top, columns, app, order) {
+            const [name, count, processor, processorShare, memory, memoryShare] = app;
+            const { longest, names, processorLeft, namesLeft, memoryLeft, memoryLineLeft } = columns;
+            const isByMemory = order === "memory";
+            const lineTop = top + (APP.row - AMOUNT) / 2;
+            const chosen = { fontSize: 13, fontFamily: FONT.bold, textColor: THEME.text };
+            const other = { fontSize: 13 };
+
+            const processorWidth = Math.max(AMOUNT, Math.round(longest * processorShare));
+            Box(processorLeft - APP.gap - processorWidth, lineTop, processorWidth, AMOUNT, { round: AMOUNT / 2, color: isByMemory ? THEME.past : THEME.ink });
+            write(processorLeft, top + 3, APP.processor, processor, { textAlign: "right", ...(isByMemory ? other : chosen) });
+
+            HGroup(namesLeft, top, names, APP.row, { align: "center center", gap: 7, padding: [6, 0] });
+                Label({ plainText: name, fontSize: 13, textColor: THEME.text, ellipsis: 1, css: { minWidth: "0px" } });
+                if (count > 1) Label({ plainText: count + " işlem", fontSize: 11, textColor: THEME.faint, shrink: 0 });
+            endGroup();
+
+            write(memoryLeft, top + 3, APP.memory, memory, isByMemory ? chosen : other);
+            Box(memoryLineLeft, lineTop, Math.max(AMOUNT, Math.round(longest * memoryShare)), AMOUNT,
+                { round: AMOUNT / 2, color: isByMemory ? THEME.ink : THEME.past });
+        }
+
+        // isCompact: only the titles and the rows
+        function drawApps(left, top, width, frame) {
+            const { apps, order = "processor", monitor = "Etkinlik Monitörü", isCompact, hoveredTitle } = frame;
+            const columns = appColumns(left, width);
+            const isByMemory = order === "memory";
+            const titleWidth = 76;
+            drawColumnTitle(columns.namesLeft - titleWidth + 8, top, titleWidth, "İşlemci", "right", !isByMemory, hoveredTitle === "processor");
+            drawColumnTitle(columns.memoryLeft - 8, top, titleWidth, "Bellek", "left", isByMemory, hoveredTitle === "memory");
+            if (!isCompact) {
+                write(left, top + 5, columns.longest, "En çok kullananlar", { fontFamily: FONT.bold, textColor: THEME.text });
+                button(left + width - BUTTON.monitor, top, BUTTON.monitor, "open", monitor);
+            }
+            apps.forEach((app, i) => drawAppRow(top + 34 + i * APP.row, columns, app, order));
+            if (!apps.length) write(left, top + 34 + APP.row * 2, width, "Okunuyor…", { textAlign: "center" });
+        }
+
+        // *** THE PLATE: what the computer is, as on the label under a machine
+        function drawFact(left, top, width, [name, ...lines]) {
+            write(left, top, width, name, { fontSize: 11, textColor: THEME.faint });
+            lines.forEach((line, i) => write(left, top + FACT.label + i * FACT.line, width, line, { fontSize: 13, textColor: THEME.text }));
+        }
+
+        function factRowHeight(columns, row) {
+            const lineCounts = columns.map(([, ...facts]) => facts[row] ? facts[row].length - 1 : 0);
+            return FACT.label + Math.max(...lineCounts) * FACT.line + FACT.space;
+        }
+
+        function plateHeight(machine) {
+            const rowCount = Math.max(...machine.columns.map(column => column.length - 1));
+            let height = BAND.top * 2 - FACT.space;
+            for (let row = 0; row < rowCount; row++) height += factRowHeight(machine.columns, row);
+            return Math.max(110, height);
+        }
+
+        function drawPlate(top, paneWidth, height, machine) {
+            const nameWidth = 200;
+            startBox(0, top, paneWidth, height, { color: THEME.plate, css: { borderTop: "1px solid " + THEME.line } });
+                write(SIDE, BAND.top - 2, nameWidth, machine.name, { fontSize: 18, lineHeight: "24px", fontFamily: FONT.bold, textColor: THEME.ink });
+                write(SIDE, BAND.top + 23, nameWidth, machine.system);
+                button(SIDE, BAND.top + 48, BUTTON.copy, "copy", "Bilgileri kopyala", machine.isLoading ? "off" : "");
+                let left = SIDE + nameWidth + 20;
+                const room = paneWidth - left - SIDE;
+                for (const [share, ...facts] of machine.columns) {
+                    const width = Math.round(room * share);
+                    let factTop = BAND.top;
+                    facts.forEach((fact, row) => {
+                        drawFact(left, factTop, width - 16, fact);
+                        factTop += factRowHeight(machine.columns, row);
+                    });
+                    left += width;
+                }
+            endBox();
+        }
+
+        // *** THE SCREEN: the head and the three bands
+        function drawHead(width, hasWindowButtons) {
+            let left = SIDE - 10;
+            if (hasWindowButtons) {
+                ["close", "lower", "maximize"].forEach((name, i) => drawIcon(15 + i * 28, 15, name, THEME.soft, 14));
+                left = 104;
+            }
+            drawIcon(left, 13, "computer", THEME.text, 18);
+            write(left + 28, 12, 200, "Bilgisayarım", { fontSize: 15, lineHeight: "20px", fontFamily: FONT.bold, textColor: THEME.ink });
+            drawIcon(width - 29, 15, "close", THEME.soft, 14);
+            Box(0, HEAD - 1, width, 1, { color: THEME.line });
+        }
+
+        function drawDisks(top, width, disks) {
+            const room = width - SIDE * 2;
+            const diskWidth = Math.floor((room - COLUMN_GAP * (disks.length - 1)) / disks.length);
+            disks.forEach((disk, i) => drawDisk(SIDE + i * (diskWidth + COLUMN_GAP), top + BAND.top, diskWidth, disk));
+        }
+
+        function drawBody(width, height, frame) {
+            const room = width - SIDE * 2;
+            const half = (room - COLUMN_GAP) / 2;
+            const diskBand = BAND.top + DISK_HEIGHT + BAND.bottom;
+            const usageTop = diskBand + BAND.top;
+            const appsTop = usageTop + 112;
+            const plateTop = Math.max(appsTop + 34 + APP.row * 5 + 12, height - plateHeight(frame.machine));
+            if (frame.disks.length) drawDisks(0, width, frame.disks);
+            else drawUnknownDisk(SIDE, BAND.top, room);
+            Box(SIDE, diskBand, room, 1, { color: THEME.grid });
+            drawUsage(SIDE, usageTop, half, frame.processor || PROCESSOR);
+            drawUsage(SIDE + half + COLUMN_GAP, usageTop, half, frame.memory || MEMORY);
+            drawApps(SIDE, appsTop, room, frame);
+            drawPlate(plateTop, width, plateHeight(frame.machine), frame.machine);
+            return plateTop + plateHeight(frame.machine);
+        }
+
+        function drawStatusBar(top, width) {
+            Box(0, top, width, 1, { color: THEME.line });
+            ["desk", "apps", "computer", "search", "star", "gear"].forEach((name, i) =>
+                drawIcon(17 + i * 32, top + 9, name, name === "computer" ? THEME.ink : THEME.soft, 15));
+            write(214, top + 7, 260, "8 öğe · 38,2 GB boş");
+            write(width - 80, top + 7, 64, "Ayarlar", { textAlign: "right", textColor: THEME.text });
+        }
+
+        // scrolled: "" for a body that fits, start or end
+        function drawScreen(frame) {
+            const { width, height, scrolled = "" } = frame;
+            const bodyHeight = height - HEAD - (frame.isWholeWindow ? STATUS : 0);
+            startBox({ width, height, position: "relative", shrink: 0, color: THEME.ground, clipContent: 1,
+                css: { borderRadius: "10px", boxShadow: "0 0 0 1px " + THEME.line } });
+                startBox(0, HEAD, width, bodyHeight, { color: "transparent", clipContent: 1 });
+                    const body = startBox(0, 0, width, 700, { color: "transparent", clipContent: 0 });
+                        const contentHeight = drawBody(width, bodyHeight, frame);
+                    endBox();
+                    if (scrolled) {
+                        const bar = Math.round(bodyHeight * bodyHeight / contentHeight) - 8;
+                        const isAtEnd = scrolled === "end";
+                        if (isAtEnd) body.top = bodyHeight - contentHeight;
+                        Box(width - 8, isAtEnd ? bodyHeight - bar - 4 : 4, 4, bar, { color: THEME.past, round: 2 });
+                    }
+                endBox();
+                drawHead(width, frame.isWholeWindow);
+                if (frame.isWholeWindow) drawStatusBar(height - STATUS, width);
+            endBox();
+        }
+
+        // *** THE BOARD
+        function sectionTitle(text) {
+            Label({ plainText: text, fontSize: 16, fontFamily: FONT.bold, textColor: BOARD.text, css: { marginTop: "14px" } });
+        }
+        function startExamples() {
+            HGroup({ hug: 1, align: "left top", gap: 32, clipContent: 0 });
+        }
+        function startExample(width, name, description) {
+            VGroup({ width, height: "auto", align: "left top", gap: 12, clipContent: 0 });
+                VGroup({ width: "100%", height: "auto", align: "left top", gap: 2 });
+                    Label({ width: "100%", plainText: name, fontSize: 13, fontFamily: FONT.bold, textColor: BOARD.text });
+                    Label({ width: "100%", plainText: description, fontSize: 12, lineHeight: "17px", textColor: BOARD.soft });
+                endGroup();
+        }
+        function screenExample(name, description, frame) {
+            startExample(frame.width, name, description);
+                drawScreen(frame);
+            endGroup();
+        }
+        // One part of the screen on its own piece of ground
+        function partExample(name, description, height, drawPart) {
+            const width = 424;
+            startExample(width + SIDE * 2, name, description);
+                startBox({ width: width + SIDE * 2, height, position: "relative", shrink: 0, color: THEME.ground, round: 8, clipContent: 0 });
+                    drawPart(SIDE, 16, width);
+                endBox();
+            endGroup();
+        }
+        function diskExample(name, description, disk, drawOver) {
+            partExample(name, description, 138, (left, top, width) => {
+                drawDisk(left, top, width, disk);
+                if (drawOver) drawOver(left, top, width);
+            });
+        }
+
+        function drawScreens() {
+            const pane = { width: 924, height: 580, disks: [MAC_DISK, USB_DISK], apps: APPS, machine: MAC };
+            startExamples();
+                screenExample("Her zamanki hâli", "Sol menünün yanında, uygulamanın ilk açılış boyunda; hiçbir şey kaymaz.", pane);
+                screenExample("Windows, üç disk, belleğe göre", "Sol menü kapalı, pencerenin tamamı. Dolmakta olan disk sarı, dolan kırmızı; uygulamalarda parlak taraf sıralanan taraf.",
+                    { ...pane, width: 1140, height: 640, isWholeWindow: true, disks: WINDOWS_DISKS, apps: APPS_BY_MEMORY, order: "memory",
+                        monitor: "Görev Yöneticisi", machine: WINDOWS, processor: { ...PROCESSOR, note: "Intel Core i7-14700 · 20 çekirdek, 28 iş parçacığı" },
+                        memory: { ...MEMORY, number: "20,2", note: "32 GB · %63 kullanımda" } });
+            endGroup();
+            startExamples();
+                screenExample("İlk an", "Künye geçen seferden hemen gelir; okunmayan yer “…” kalır. Bantların yeri sonradan değişmez.",
+                    { ...pane, disks: [], apps: [], machine: MAC_FIRST, processor: { ...PROCESSOR, number: "…", readings: [] },
+                        memory: { ...MEMORY, number: "…", unit: "", note: "48 GB", readings: [] } });
+                screenExample("En küçük pencere", "Aynı düzen daralır, gövde kayar.", { ...pane, width: 684, height: 478, scrolled: "start", machine: MAC_NARROW });
+                screenExample("En küçük pencere, sonu", "Künye iki sütuna iner.", { ...pane, width: 684, height: 478, scrolled: "end", machine: MAC_NARROW });
+            endGroup();
+        }
+
+        function drawMenu(left, top) {
+            const items = [["folder", "Aç"], ["tab", "Yeni sekmede aç"], ["sizes", "Ne yer kaplıyor"], null, ["eject", "Çıkar"]];
+            startBox(left, top, 176, 136, { color: THEME.plate, round: 6, border: 1, borderColor: THEME.line, boxShadow: "0 8px 24px " + Black(.5) });
+                let itemTop = 5;
+                for (const item of items) {
+                    if (!item) {
+                        Box(8, itemTop + 5, 158, 1, { color: THEME.line });
+                        itemTop += 11;
+                        continue;
+                    }
+                    if (item[0] === "sizes") Box(4, itemTop, 166, 28, { color: THEME.hover, round: 4 });
+                    drawIcon(12, itemTop + 7, item[0], THEME.soft, 14);
+                    write(36, itemTop + 5, 128, item[1], { textColor: THEME.text });
+                    itemTop += 28;
+                }
+            endBox();
+        }
+
+        function drawDiskStates() {
+            startExamples();
+                diskExample("Fare üstünde", "Çift tık açar, sağ tık menüsünü gösterir.", { ...USB_DISK, state: "hover" });
+                diskExample("Klavye odağı", "Enter açar.", { ...USB_DISK, state: "focus" });
+                diskExample("Ne kadar dolu", "Yüzde bir düğmedir: neyin yer kapladığını gösterir.", { ...USB_DISK, buttonStates: { room: "hover" } },
+                    (left, top) => hint(left, top + 90, "Ne yer kaplıyor"));
+                diskExample("Düğmeler", "Çıkar'da klavye odağı, Aç basılı.", { ...USB_DISK, buttonStates: { eject: "focus", open: "pressed" } });
+            endGroup();
+            startExamples();
+                diskExample("Çıkarılıyor", "Düğmeler bekler, çizgi söner.", { ...USB_DISK, state: "ejecting" });
+                diskExample("Çıkarıldı", "Haberi diskin kendi yerinde.", { ...USB_DISK, state: "ejected" });
+                diskExample("Çıkarılamadı", "Nedeni aynı satırda, düğme yeniden denemeye hazır.", { ...USB_DISK, state: "failed" });
+                diskExample("Uzun ad", "Yol ipucuna geçer, ad kısalır; sayı hiç kısalmaz.", { ...USB_DISK, name: "2026 bitki fotoğrafları ve tarama yedeği", isLongName: true,
+                    free: "1.004,5", used: .48, percent: "%48", facts: "1,9 TB · APFS · SSD", inside: "İçinde 128 öğe: 2026-01 kar altında kardelenler, 2026-02 çiğdem ve sümbül, …" });
+            endGroup();
+        }
+
+        function drawOtherStates() {
+            startExamples();
+                partExample("Sağ tık", "Diskin bütün işleri.", 196, (left, top, width) => {
+                    drawDisk(left, top, width, { ...USB_DISK, state: "hover" });
+                    drawMenu(left + 150, top + 26);
+                });
+                partExample("Bir okumanın üstünde", "O anın değeri ve ne kadar önce olduğu.", 196, (left, top, width) => {
+                    drawUsage(left, top, width, { ...PROCESSOR, shownReading: 19 });
+                    hint(left + 216, top + 24, "%61 · 20 sn önce");
+                });
+                partExample("Grafiğin üstünde", "Tıklayınca sistemin kendi izleyicisi açılır.", 196, (left, top, width) => {
+                    drawUsage(left, top, width, { ...PROCESSOR, state: "hover", number: "%97", readings: BUSY_READINGS });
+                    hint(left, top + 116, "Ayrıntılar: Etkinlik Monitörü");
+                });
+                partExample("Yeni açıldı, bilgiler kopyalandı", "Okumalar sağdan dolar. Düğme kopyaladığını kendi söyler.", 196, (left, top, width) => {
+                    drawUsage(left, top, width, { ...PROCESSOR, readings: [18, 21, 26, 24] });
+                    button(left, top + 122, BUTTON.copy, "copy", "Bilgileri kopyala", "hover");
+                    button(left + BUTTON.copy + 12, top + 122, BUTTON.copy, "check", "Kopyalandı", "pressed");
+                });
+                partExample("Sıralama", "Fare “Bellek” başlığında: tıklayınca uygulamalar belleğe göre sıralanır.", 196, (left, top, width) =>
+                    drawApps(left, top, width, { apps: APPS, isCompact: true, hoveredTitle: "memory" }));
+            endGroup();
+        }
+
+        function start() {
+            page.color = BOARD.ground;
+            startBox(0, 0, "100%", "100%", { color: "transparent", scrollX: 1, scrollY: 1 });
+                VGroup({ width: "max-content", height: "auto", align: "left top", gap: 28, padding: 36, clipContent: 0 });
+                    Label({ plainText: "Ozden Files  ·  Bilgisayarım taslağı  ·  minimalDark", fontSize: 21, fontFamily: FONT.bold, textColor: BOARD.text });
+                    drawScreens();
+                    sectionTitle("Bir diskin durumları");
+                    drawDiskStates();
+                    sectionTitle("Menü, okumalar, kopyalama");
+                    drawOtherStates();
+                endGroup();
+            endBox();
+        }
+    </script>
+</head>
+<body></body>
+</html>
