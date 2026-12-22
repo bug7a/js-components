@@ -46,12 +46,16 @@
         const AMOUNT = 6;           // the thickness of every amount: a disk, an app, a reading
         const BIG_NUMBER = 26;
         const DISK_HEIGHT = 106;
+        const DISK_NOTE = 22;       // the line under the buttons, only a removable disk has it
+        const SMALLEST_DISK = 260;  // no more disks beside each other than fit with this width
+        const DISK_ROW_GAP = 16;
         const BAND = { top: 14, bottom: 14 };
         const GRAPH = 40;           // as high as 100%
         const READINGS = 30;        // one every 2 seconds: the last minute
         const APP = { row: 24, processor: 48, memory: 68, gap: 8 };
         const NAMES = { smallest: 190, largest: 260, share: .23 }; // the middle of the apps
-        const NARROW_DISK = 330;    // under this Eject is only its icon, and the path is in the hint of the name
+        const NARROW_DISK = 330;    // under this Eject is only its icon
+        const PATH_FROM = 400;      // under this the path is in the hint of the name; the letter of a Windows drive always shows
         const BUTTON = { room: 86, eject: 68, open: 44, copy: 128, monitor: 136 };
         const FACT = { label: 18, line: 18, space: 8 };
         const DISK_FILLING = .8;
@@ -62,6 +66,11 @@
         const MAC_DISK = { icon: "drive", name: "Macintosh HD", free: "412", unit: "GB", used: .59, percent: "%59", facts: "994 GB · APFS · SSD" };
         const USB_DISK = { icon: "usb", name: "LAVENDER", path: "/Volumes/LAVENDER", free: "21,6", unit: "GB", used: .66, percent: "%66",
             facts: "64 GB · EXFAT", isRemovable: true, inside: "İçinde 3 öğe: invoice-2026.pdf, Photos, Prints" };
+        const BACKUP_DISK = { icon: "drive", name: "Yedek", path: "/Volumes/Yedek", free: "640", unit: "GB", used: .65, percent: "%65", facts: "1,8 TB · APFS · HDD" };
+        const PHOTO_DISK = { icon: "usb", name: "Fotoğraflar", path: "/Volumes/Fotoğraflar", free: "121", unit: "GB", used: .87, percent: "%87",
+            facts: "931 GB · APFS · SSD", isRemovable: true, inside: "İçinde 14 öğe: 2024, 2025, 2026, Baskılar, …" };
+        const CAMERA_DISK = { icon: "usb", name: "KAMERA", path: "/Volumes/KAMERA", free: "97,3", unit: "GB", used: .24, percent: "%24",
+            facts: "128 GB · EXFAT", isRemovable: true, inside: "İçinde 2 öğe: DCIM, MISC" };
         const WINDOWS_DISKS = [
             { icon: "drive", name: "Yerel Disk", path: "C:\\", free: "38,2", unit: "GB", used: .92, percent: "%92", facts: "476 GB · NTFS · SSD" },
             { icon: "drive", name: "Arşiv", path: "D:\\", free: "322", unit: "GB", used: .83, percent: "%83", facts: "1,8 TB · NTFS · HDD" },
@@ -214,8 +223,9 @@
             const isEjecting = disk.state === "ejecting";
             const isNarrow = width < NARROW_DISK;
             const ejectWidth = isNarrow ? CONTROL : BUTTON.eject;
-            const hasPath = disk.path && !isNarrow && !disk.isLongName;
-            drawDiskGround(left, top, width, disk.inside ? DISK_HEIGHT : DISK_HEIGHT - 22, disk.state);
+            const isDriveLetter = disk.path?.length === 3;
+            const hasPath = disk.path && (width >= PATH_FROM || isDriveLetter) && !disk.isLongName;
+            drawDiskGround(left, top, width, disk.inside ? DISK_HEIGHT : DISK_HEIGHT - DISK_NOTE, disk.state);
 
             // The name, its place and the room that is left
             HGroup(left, top, width, 36, { align: "left center", gap: 9 });
@@ -389,21 +399,41 @@
             Box(0, HEAD - 1, width, 1, { color: THEME.line });
         }
 
-        function drawDisks(top, width, disks) {
-            const room = width - SIDE * 2;
-            const diskWidth = Math.floor((room - COLUMN_GAP * (disks.length - 1)) / disks.length);
-            disks.forEach((disk, i) => drawDisk(SIDE + i * (diskWidth + COLUMN_GAP), top + BAND.top, diskWidth, disk));
+        // The disks in rows as even as they can be: four are two and two, five are three and two
+        function diskRows(disks, room) {
+            const mostInRow = Math.max(1, Math.floor((room + COLUMN_GAP) / (SMALLEST_DISK + COLUMN_GAP)));
+            const rowCount = Math.ceil(disks.length / mostInRow);
+            const inRow = Math.ceil(disks.length / rowCount);
+            const rows = [];
+            for (let i = 0; i < disks.length; i += inRow) rows.push(disks.slice(i, i + inRow));
+            return rows;
+        }
+
+        // Gives back the height of the rows
+        function drawDisks(top, room, disks) {
+            const rows = diskRows(disks, room);
+            const inRow = rows[0].length;
+            const diskWidth = Math.floor((room - COLUMN_GAP * (inRow - 1)) / inRow);
+            let rowTop = top;
+            for (const row of rows) {
+                row.forEach((disk, i) => drawDisk(SIDE + i * (diskWidth + COLUMN_GAP), rowTop, diskWidth, disk));
+                // WHY: one row keeps the room of the note, so a USB disk put in moves nothing under it
+                const hasNote = rows.length === 1 || row.some(disk => disk.isRemovable);
+                rowTop += (hasNote ? DISK_HEIGHT : DISK_HEIGHT - DISK_NOTE) + DISK_ROW_GAP;
+            }
+            return rowTop - DISK_ROW_GAP - top;
         }
 
         function drawBody(width, height, frame) {
             const room = width - SIDE * 2;
             const half = (room - COLUMN_GAP) / 2;
-            const diskBand = BAND.top + DISK_HEIGHT + BAND.bottom;
+            let disksHeight = DISK_HEIGHT;
+            if (frame.disks.length) disksHeight = drawDisks(BAND.top, room, frame.disks);
+            else drawUnknownDisk(SIDE, BAND.top, room);
+            const diskBand = BAND.top + disksHeight + BAND.bottom;
             const usageTop = diskBand + BAND.top;
             const appsTop = usageTop + 112;
             const plateTop = Math.max(appsTop + 34 + APP.row * 5 + 12, height - plateHeight(frame.machine));
-            if (frame.disks.length) drawDisks(0, width, frame.disks);
-            else drawUnknownDisk(SIDE, BAND.top, room);
             Box(SIDE, diskBand, room, 1, { color: THEME.grid });
             drawUsage(SIDE, usageTop, half, frame.processor || PROCESSOR);
             drawUsage(SIDE + half + COLUMN_GAP, usageTop, half, frame.memory || MEMORY);
@@ -412,11 +442,11 @@
             return plateTop + plateHeight(frame.machine);
         }
 
-        function drawStatusBar(top, width) {
+        function drawStatusBar(top, width, text) {
             Box(0, top, width, 1, { color: THEME.line });
             ["desk", "apps", "computer", "search", "star", "gear"].forEach((name, i) =>
                 drawIcon(17 + i * 32, top + 9, name, name === "computer" ? THEME.ink : THEME.soft, 15));
-            write(214, top + 7, 260, "8 öğe · 38,2 GB boş");
+            write(214, top + 7, 260, text);
             write(width - 80, top + 7, 64, "Ayarlar", { textAlign: "right", textColor: THEME.text });
         }
 
@@ -427,7 +457,7 @@
             startBox({ width, height, position: "relative", shrink: 0, color: THEME.ground, clipContent: 1,
                 css: { borderRadius: "10px", boxShadow: "0 0 0 1px " + THEME.line } });
                 startBox(0, HEAD, width, bodyHeight, { color: "transparent", clipContent: 1 });
-                    const body = startBox(0, 0, width, 700, { color: "transparent", clipContent: 0 });
+                    const body = startBox(0, 0, width, 900, { color: "transparent", clipContent: 0 });
                         const contentHeight = drawBody(width, bodyHeight, frame);
                     endBox();
                     if (scrolled) {
@@ -438,7 +468,7 @@
                     }
                 endBox();
                 drawHead(width, frame.isWholeWindow);
-                if (frame.isWholeWindow) drawStatusBar(height - STATUS, width);
+                if (frame.isWholeWindow) drawStatusBar(height - STATUS, width, frame.statusText);
             endBox();
         }
 
@@ -482,9 +512,16 @@
             startExamples();
                 screenExample("Her zamanki hâli", "Sol menünün yanında, uygulamanın ilk açılış boyunda; hiçbir şey kaymaz.", pane);
                 screenExample("Windows, üç disk, belleğe göre", "Sol menü kapalı, pencerenin tamamı. Dolmakta olan disk sarı, dolan kırmızı; uygulamalarda parlak taraf sıralanan taraf.",
-                    { ...pane, width: 1140, height: 640, isWholeWindow: true, disks: WINDOWS_DISKS, apps: APPS_BY_MEMORY, order: "memory",
+                    { ...pane, width: 1140, height: 640, isWholeWindow: true, statusText: "8 öğe · 38,2 GB boş", disks: WINDOWS_DISKS, apps: APPS_BY_MEMORY, order: "memory",
                         monitor: "Görev Yöneticisi", machine: WINDOWS, processor: { ...PROCESSOR, note: "Intel Core i7-14700 · 20 çekirdek, 28 iş parçacığı" },
                         memory: { ...MEMORY, number: "20,2", note: "32 GB · %63 kullanımda" } });
+            endGroup();
+            startExamples();
+                screenExample("Dört disk", "İki sıra, ikişer ikişer. Gövde kayar, ama ilk bakışta yalnız künye aşağıda kalır.",
+                    { ...pane, scrolled: "start", disks: [MAC_DISK, BACKUP_DISK, PHOTO_DISK, USB_DISK] });
+                screenExample("Beş disk", "Geniş pencerede üç ve iki. Takılı diskler sonda; bir disk 260 px'ten dar olmaz, sığmayan alt sıraya geçer.",
+                    { ...pane, width: 1140, height: 640, isWholeWindow: true, scrolled: "start", statusText: "8 öğe · 412 GB boş",
+                        disks: [MAC_DISK, BACKUP_DISK, PHOTO_DISK, USB_DISK, CAMERA_DISK] });
             endGroup();
             startExamples();
                 screenExample("İlk an", "Künye geçen seferden hemen gelir; okunmayan yer “…” kalır. Bantların yeri sonradan değişmez.",
