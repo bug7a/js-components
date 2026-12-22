@@ -178,7 +178,8 @@ const loadPuppeteer = function () {
 const SCROLL_BAR_ARGS = ["--disable-features=OverlayScrollbar"];
 
 const launchChrome = async function ({ scrollBars = false } = {}) {
-    const options = { headless: "new", executablePath: CHROME_FILE, args: ["--no-sandbox"] };
+    // WHY the language: without it Chrome takes the one of the computer, and on a Turkish Windows "25%" was "%25"
+    const options = { headless: "new", executablePath: CHROME_FILE, args: ["--no-sandbox", "--lang=en-US"] };
     if (scrollBars) {
         options.args = options.args.concat(SCROLL_BAR_ARGS);
         options.ignoreDefaultArgs = ["--hide-scrollbars"];

@@ -176,6 +176,7 @@ const TabsDefaults = {
             color: Black(0.4),
             hoverColor: "#D64545",
             activeColor: "", // The x of the active tab. "": color. (Ex: on the pill of a dark color)
+            activeHoverColor: "", // The same under the mouse. "": hoverColor.
             size: 14,
             round: 3,
         },
@@ -345,8 +346,9 @@ const Tabs = function (params = {}) {
     const paintCloseButton = function (item) {
         if (!item.closeButton) return;
         const isActive = (item.tab.key === box.value);
-        if (item.isCloseHovered) item.closeButton.textColor = _s.close.hoverColor;
-        else item.closeButton.textColor = (isActive && _s.close.activeColor) ? _s.close.activeColor : _s.close.color;
+        const { color, hoverColor, activeColor, activeHoverColor } = _s.close;
+        if (item.isCloseHovered) item.closeButton.textColor = (isActive && activeHoverColor) || hoverColor;
+        else item.closeButton.textColor = (isActive && activeColor) || color;
     };
 
     const paintTabs = function () {

@@ -576,6 +576,22 @@ test("Tabs: the x of the active tab takes close.activeColor (the others close.co
         "rgb(250, 250, 250) / rgb(1, 2, 3) | rgb(1, 2, 3) / rgb(250, 250, 250) | rgb(200, 0, 0) | rgb(250, 250, 250)", result);
 });
 
+test("Tabs: close.activeHoverColor is the x of the active tab under the mouse, the others keep close.hoverColor", async function () {
+    const tabs = Tabs({ left: 0, top: 0, width: 400, variant: "pill", value: "a",
+        tabs: [{ key: "a", text: "First", closable: 1 }, { key: "b", text: "Second", closable: 1 }],
+        style: { close: { hoverColor: "rgb(200, 0, 0)", activeHoverColor: "rgb(255, 150, 150)" } } });
+    const hoveredColorOf = function (index) {
+        const elem = tabs.elem.querySelectorAll("[role=tab] [role=button]")[index];
+        elem.dispatchEvent(new MouseEvent("mouseenter"));
+        const color = elem.style.color;
+        elem.dispatchEvent(new MouseEvent("mouseleave"));
+        return color;
+    };
+    const result = hoveredColorOf(0) + " | " + hoveredColorOf(1);
+    tabs.remove();
+    check("Tabs: close.activeHoverColor only on the active tab", result === "rgb(255, 150, 150) | rgb(200, 0, 0)", result);
+});
+
 test("LeftMenu: a pinned menu stays open and reports a path only inside its box", async function () {
     let name = "";
     const menu = LeftMenu({ styleName: "minimal", pinned: 1, expandedWidth: 178, onDrop: (self, paths) => { name = paths[0]; } });
