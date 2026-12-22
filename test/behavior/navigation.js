@@ -676,6 +676,90 @@ test("LeftMenu: a drag ends at a move without a pressed button; setItems keeps t
     menu.remove();
 });
 
+test("LeftMenu: one line for each place of a drag, none where the item already is; over the first row and in the empty part", async function () {
+    const holder = Box(0, 0, 200, 300);
+    const items = ["a", "b", "c", "d"].map(function (key) { return { key: key, type: "button", text: "Item " + key, reorderable: 1 }; });
+    items.push({ key: "P", type: "header", text: "Places", reorderable: 1 }, { key: "home", type: "button", text: "Home" });
+    let moved = "";
+    const menu = createIn(holder, function () {
+        return LeftMenu({ styleName: "minimal", pinned: 1, expandedWidth: 200, items: items,
+            onReorder: function (self, item, beforeItem) { moved = item.key + ">" + (beforeItem ? beforeItem.key : "end"); } });
+    });
+    menu.addItemToBottom({ key: "settings", type: "button", text: "Settings" });
+    await wait(50);
+    const send = function (target, type, y, buttons) {
+        target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: 40, clientY: y, pointerId: 7, isPrimary: true, button: 0, buttons: buttons }));
+    };
+    // The px of the line a drag to y shows ("none", "ring") and what its release does
+    const dragTo = function (row, y) {
+        moved = "nothing";
+        const start = row.getBoundingClientRect().top + 10;
+        send(row, "pointerdown", start, 1);
+        send(window, "pointermove", start + 8, 1);
+        const isFaint = row.style.opacity < 1;
+        send(window, "pointermove", y, 1);
+        const marked = [...menu.elem.querySelectorAll("*")].find(function (el) { return el.style.boxShadow.includes("inset"); });
+        const rect = marked && marked.getBoundingClientRect();
+        const isAtBottom = marked && marked.style.boxShadow.includes("-2px");
+        const line = !marked ? "none" : marked === menu.scrollableBox.elem ? "ring" : Math.round(isAtBottom ? rect.bottom : rect.top);
+        send(window, "pointerup", y, 0);
+        return { line: line, moved: moved, isFaint: isFaint && Number(row.style.opacity) === 1 };
+    };
+    const rows = [...menu.topBox.elem.children];
+    const rectOf = function (index) { return rows[index].getBoundingClientRect(); };
+    // Every px of the menu: the same place has one line, a line always moves the item, no line never does
+    const linesOf = {};
+    let isTrue = true;
+    let isFaint = true;
+    for (let y = 1; y < 300; y += 1) {
+        const drag = dragTo(rows[1], y);
+        if ((drag.line === "none") !== (drag.moved === "nothing")) isTrue = false;
+        if (!drag.isFaint) isFaint = false;
+        if (drag.line !== "none") (linesOf[drag.moved] ||= new Set()).add(drag.line);
+        await wait(0); // (the click of a drag is let go after it)
+    }
+    const places = Object.entries(linesOf).map(function ([place, lines]) { return place + " " + [...lines].join("/"); }).join(", ");
+    check("LeftMenu: one line for each place of a drag, a line only where a release moves the item",
+        isTrue && places === "b>a " + rectOf(0).top + ", b>d " + rectOf(3).top + ", b>P " + rectOf(4).top, isTrue + " " + places);
+    check("LeftMenu: the dragged row is faint only while it is dragged", isFaint);
+    const first = dragTo(rows[2], 2).moved;                                      // over the first row
+    const last = dragTo(rows[0], rectOf(5).bottom + 20).moved;                    // the empty part: over the fixed items
+    const own = dragTo(rows[3], rectOf(5).bottom + 20);                           // (where the last one is)
+    const bottom = dragTo(rows[0], menu.bottomBox.elem.getBoundingClientRect().top + 5).line;
+    check("LeftMenu: a drag over the first row, into the empty part and over a bottom item",
+        first === "c>a" && last === "a>P" && own.line + own.moved === "nonenothing" && bottom === "none", [first, last, own.line, own.moved, bottom].join(" "));
+    // Items set again while one is dragged: its place is still known
+    const start = rectOf(0).top + 10;
+    moved = "nothing";
+    send(rows[0], "pointerdown", start, 1);
+    send(window, "pointermove", start + 8, 1);
+    menu.setItems(items.map(function (item) { return { ...item }; }));
+    send(window, "pointermove", start + 9, 1);
+    send(window, "pointerup", start + 9, 0);
+    check("LeftMenu: new items during a drag: a release at its own place moves nothing", moved === "nothing", moved);
+    menu.remove();
+    holder.remove();
+});
+
+test("LeftMenu: the scrolling items follow the height of the menu when the page keeps its size", async function () {
+    const holder = Box(0, 0, 200, 300);
+    const menu = createIn(holder, function () {
+        return LeftMenu({ styleName: "minimal", pinned: 1, expandedWidth: 200, items: [{ key: "a", type: "button", text: "Item a" }] });
+    });
+    menu.addItemToBottom({ key: "settings", type: "button", text: "Settings" });
+    const gap = function () { return Math.round(menu.bottomBox.elem.getBoundingClientRect().top - menu.scrollableBox.elem.getBoundingClientRect().bottom); };
+    await wait(50);
+    const gaps = [gap()];
+    for (const height of [260, 340]) {
+        holder.height = height;
+        await wait(80);
+        gaps.push(gap());
+    }
+    menu.remove();
+    holder.remove();
+    check("LeftMenu: the same room over the bottom items at every height", new Set(gaps).size === 1, gaps.join(" "));
+});
+
 test("LeftMenu: a title is dragged with its section, an item goes to another section, not among fixed items", async function () {
     const items = [
         { key: "top", type: "button", text: "Row top", reorderable: 1 },

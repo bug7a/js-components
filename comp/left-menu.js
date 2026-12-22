@@ -31,7 +31,9 @@ UI COMPONENT TEMPLATE
   clearDrop() when they leave. Over a reorderable item a line shows its place (the upper half: before it, the lower
   half: after it), elsewhere a ring around the items. A closed hover menu opens while the drop is over it.
 - An item with reorderable: 1 can be dragged before or after another reorderable item, or to the end:
-  onReorder(self, item, beforeItem). The owner applies the new order with setItems(items).
+  onReorder(self, item, beforeItem). The owner applies the new order with setItems(items). The dragged row is faint, one
+  line shows each place, and none shows where the item already is (a release there changes nothing). Over the first row:
+  the first place; in the empty part under the rows: the last one.
 - A title with reorderable: 1 is dragged with its section: before or after a whole section (beforeItem: the title it
   goes before, null: the end). An item goes also to such a title: its upper half is the end of the section over it, its
   lower half the start of its own (never into a section of items that are not reorderable).
@@ -123,6 +125,7 @@ const LeftMenu = function(params = {}) {
     const DESCRIPTION_HEIGHT = box.compact ? 13 : 17; // the second line of an item: its row is this much taller
     const DESCRIPTION_OPACITY = 0.7;
     const MUTED_OPACITY = 0.55;
+    const DRAGGED_OPACITY = 0.4;                    // a row while it is dragged
     const DRAG_THRESHOLD = 5;                       // px a pressed item moves before it is dragged
     const DROP_LINE = 2;                            // px of the line and the ring of a drop
     const CLOSED_LINE_OPACITY = 0.5;
@@ -602,6 +605,51 @@ const LeftMenu = function(params = {}) {
         return { element: section.last, isBefore: false, beforeItem: findNextItem(section.last) };
     };
 
+    // The row of an item of the scrolling part. WHY by the key: setItems() may bring new items while one is dragged
+    const findRow = function (item) {
+        const found = itemElements.find(function (element) {
+            return element.data.key === item.key && box.topBox.elem.contains(element.elem);
+        });
+        return found || null;
+    };
+
+    // Where a dragged item or title goes: beside the row under the pointer; over the first row or in the empty part
+    // under the last one, beside that row (null: it does not go here)
+    const findDragPlace = function (element, x, y, draggedItem) {
+        const isTitleDragged = (draggedItem.type === "header");
+        const findPlace = isTitleDragged ? findTitlePlace : findItemPlace;
+        if (element) return findPlace(element, y);
+        if (y >= box.bottomBox.elem.getBoundingClientRect().top) return null;
+        const scrollRect = box.scrollableBox.elem.getBoundingClientRect();
+        const nearestY = basic.clamp(y, scrollRect.top, scrollRect.bottom - 1);
+        const nearest = findItemAt(x, nearestY);
+        if (nearest) return findPlace(nearest, nearestY);
+        const last = itemElements.find(function (other) { return other.elem === box.topBox.elem.lastElementChild; });
+        if (!last) return null;
+        // WHY: nothing goes among fixed items; the last place is over the title of their section
+        const row = (!isTitleDragged && isFixedItem(last.data)) ? findSection(last).first : last;
+        return findPlace(row, nearestY);
+    };
+
+    // A drop there changes nothing: just before or just after itself (a title: its section)
+    const isOwnPlace = function (item, beforeItem) {
+        const row = findRow(item);
+        if (!row) return false;
+        const lastRow = (item.type === "header") ? findSection(row).last : row;
+        return beforeItem === row.data || beforeItem === findNextItem(lastRow);
+    };
+
+    // WHY at the next row: the bottom of a row and the top of the next one are one place; a line at each looked like two
+    const paintDropLine = function (place) {
+        const nextElem = place.isBefore ? null : place.element.elem.nextElementSibling;
+        const nextRow = itemElements.find(function (element) { return element.elem === nextElem; });
+        const scrollBottom = box.scrollableBox.elem.getBoundingClientRect().bottom;
+        const isNextSeen = Boolean(nextRow) && nextElem.getBoundingClientRect().top <= scrollBottom - DROP_LINE;
+        const lineY = (place.isBefore || isNextSeen) ? DROP_LINE : -DROP_LINE;
+        dropMark = isNextSeen ? nextRow : place.element;
+        dropMark.css.boxShadow = `inset 0 ${lineY}px 0 0 ${box.selectedTextColor}`;
+    };
+
     // Marks where a drop at x, y goes. draggedItem: an item or a title of the menu is dragged (it goes only among the
     // reorderable ones); null: paths are dropped (anywhere in the menu, at the end when not over a reorderable item).
     const markDropAt = function (x, y, draggedItem) {
@@ -609,15 +657,11 @@ const LeftMenu = function(params = {}) {
         if (!isPointIn(box.elem.getBoundingClientRect(), x, y)) return null;
         const element = findItemAt(x, y);
         const target = element ? element.data : null;
-        const isTitleDragged = Boolean(draggedItem) && draggedItem.type === "header";
-        const place = isTitleDragged ? findTitlePlace(element, y) : findItemPlace(element, y);
+        const place = draggedItem ? findDragPlace(element, x, y, draggedItem) : findItemPlace(element, y);
+        if (draggedItem && (!place || isOwnPlace(draggedItem, place.beforeItem))) return null;
         if (place) {
-            const lineY = place.isBefore ? DROP_LINE : -DROP_LINE;
             dropBefore = place.beforeItem;
-            dropMark = place.element;
-            dropMark.css.boxShadow = `inset 0 ${lineY}px 0 0 ${box.selectedTextColor}`;
-        } else if (draggedItem && element) {
-            return null; // WHY: a reorderable item does not go among the fixed items (a place, a title)
+            paintDropLine(place);
         } else {
             dropBefore = null;
             dropMark = box.scrollableBox;
@@ -677,7 +721,14 @@ const LeftMenu = function(params = {}) {
     };
     // USAGE: menu.dropPaths(["/Users/me/Music"], event.clientX, event.clientY)
 
+    const paintDragged = function (item, isDragged) {
+        const row = findRow(item);
+        const ownOpacity = item.muted ? MUTED_OPACITY : 1;
+        if (row) row.opacity = isDragged ? DRAGGED_OPACITY : ownOpacity;
+    };
+
     const cancelDrag = function () {
+        if (drag && skipClick) paintDragged(drag.item, 0);
         drag = null;
         clearDropMark();
         box.after(0, function () { skipClick = false; }); // (after the click of the same press)
@@ -692,6 +743,7 @@ const LeftMenu = function(params = {}) {
         }
         const isStill = Math.abs(event.clientY - drag.y) < DRAG_THRESHOLD;
         if (!skipClick && isStill) return;
+        if (!skipClick) paintDragged(drag.item, 1);
         skipClick = true;
         markDropAt(event.clientX, event.clientY, drag.item);
     };
@@ -704,13 +756,7 @@ const LeftMenu = function(params = {}) {
         const isAccepted = wasDragged && isDropMarked;
         const beforeItem = dropBefore;
         cancelDrag();
-        if (!isAccepted) return;
-        // (dropped on its own place: just before or just after itself; a title: its section)
-        const element = itemElements.find(function (other) { return other.data === item; });
-        const section = (element && item.type === "header") ? findSection(element) : null;
-        const lastElement = section ? section.last : element;
-        if (beforeItem === item || (lastElement && findNextItem(lastElement) === beforeItem)) return;
-        box.onReorder(box, item, beforeItem);
+        if (isAccepted) box.onReorder(box, item, beforeItem);
     };
 
     // *** PUBLIC FUNCTIONS:
@@ -740,9 +786,6 @@ const LeftMenu = function(params = {}) {
     box.remove = function () {
 
         if (!box) return; // WHY: remove() can be called twice (also by the parent's remove()).
-        // WHY: page.onResize() is not cleaned by box.remove(). (box.onPageResize() is a window resize: not the same time.)
-        page.remove_onResize(queueResize);
-
         superRemove.call(box); // NOTE: basic.js remove(). It cleans all the events and the objects inside.
         box = null;
 
@@ -953,7 +996,8 @@ const LeftMenu = function(params = {}) {
         else that.left = 0;
         that.color = "transparent";
         box.bottomBox.onResize(queueResize);
-        page.onResize(queueResize);
+        // WHY the menu itself, not the page: its box may get another height while the page keeps its size
+        box.onResize(queueResize);
         updateTabStop();
         resizeScrollableBox(); // (at once: the first view has its height, no frame without it)
 
