@@ -10,11 +10,10 @@
         /* Bismillah */
         /*
         DRAFT DESIGN of the search of the computer (Bilgisayarda ara) of Ozden Files (minimalDark only).
-        The word that is looked for is the axis of the page: it is typed at the top, and in every find the same word stands
-        right under it. At the left of the axis is where (the place, then the folder of a find), at its right what (the text,
-        then the rest of the name). So a question and its answers are written in one way: folder, icon, name.
-        A find whose name begins with the word has its icon at the axis; the farther the word is in the name, the farther
-        the icon goes to the left. The best finds are at the top.
+        One line goes down the page, the axis: the text is typed at it, and every name begins at it. At its left is where
+        (the place, then the folder of a find), at its right what (the text, then the name). So a question and its answers
+        are written in one way: folder, icon, name. The icons stand in one straight column, the found word is bold.
+        The best finds, the ones whose names begin with the word, are at the top.
         Still frames for basic.js Designer, with no components.
         http://127.0.0.1:5505/_basic-designer/index.htm?page=_designs/ozden-files-search.htm
 
@@ -46,10 +45,11 @@
         const STATUS = 34;
         const CONTROL = 28;
         const ROW = { height: 28, withText: 48, icon: 16, iconGap: 8, pathGap: 10, inset: 12 };
-        const LEAST_FOLDER = 72;    // what a folder keeps beside a long name
+        const NAME_SPACE = ROW.icon + ROW.iconGap + ROW.pathGap;    // from the end of a folder to its name
+        const FAR_WORD = { from: 50, before: 30 };                  // letters
         const COLUMN = { size: 64, date: 88, gap: 14 };
         const HEAD_BUTTONS = { own: 122, more: 94 };   // [_] and Close, and each button before them
-        // axis: the left edge of the word that is looked for
+        // axis: the left edge of the text that is typed and of every name
         const WIDE = { width: 958, height: 544, edge: 28, axis: 328 };      // a window of 1140 x 612
         const NARROW = { width: 718, height: 442, edge: 20, axis: 250 };    // 900 x 510, the smallest window
 
@@ -78,7 +78,7 @@
         const TEXT_FINDS = [
             [["Herbarium", "alan-notları.txt", "text", "1,1 KB", "Dün 18:05"], 5, "İnce yapraklar, iki yüzü gümüş yeşili lavanta, ilk çiçekler bahçenin güneyinde açtı."],
             [["Belgeler", "yapılacaklar.md", "markdown", "2,4 KB", "Bugün 15:02"], 12, "Matbaaya lavanta renginin son hâlini gönder"],
-            [["Belgeler / Toplantı", "matbaa.md", "markdown", "1,9 KB", "Dün 10:15"], 3, "Kâğıt sıcak beyaz, 240 g. Mürekkep koyu mor, lavanta serisi için ikinci kalıp gerekiyor."],
+            [["Belgeler / Toplantı", "matbaa.md", "markdown", "1,9 KB", "Dün 10:15"], 3, "Kâğıt sıcak beyaz, 240 g. Mürekkep koyu mor, dört baskının üçü bitti; lavanta serisi için ikinci kalıp gerekiyor."],
             [["Web / site", "package.json", "json", "967 B", "10 Ara 23:33"], 8, "\"keywords\": [\"herbaryum\", \"lavanta\", \"baskı\"],"],
             [["Studio / Lavanta sergisi", "davet metni.md", "markdown", "3,3 KB", "Bugün 11:05"], 1, "Lavanta sergisi 14 Şubat'ta açılıyor, giriş serbest."],
         ].map(([find, line, text]) => ({ ...toFind(find), line, text }));
@@ -272,51 +272,41 @@
             return [[text.slice(0, at), false], [text.slice(at, at + length), true], ...foundParts(text.slice(at + length), words)].filter(([part]) => part);
         }
 
-        // What stands before the axis and what begins at it. A pattern is a whole name, so the name begins at the axis
-        function splitAtAxis(text, query) {
-            const words = wordsOf(query);
-            const at = isPattern(query) || !words.length ? 0 : Math.max(0, folded(text).indexOf(folded(words[0])));
-            return { before: foundParts(text.slice(0, at), words), after: foundParts(text.slice(at), words) };
-        }
-
         // How far the word is from the beginning of a name: the nearest find is the best one
         function distanceOf(name, query) {
             return folded(name).indexOf(folded(wordsOf(query)[0]));
         }
 
-        // A text that is cut at its left: its end is what is needed
-        function writeFromEnd(value, props = {}, leastWidth = 0) {
-            return word("\u200E" + value + "\u200E", { ellipsis: 1, shrink: 1, ...props,
-                css: { minWidth: leastWidth + "px", direction: "rtl", textAlign: "right", whiteSpace: "pre" } });
+        // A folder is cut at its left: its last name is what is needed
+        function writeFolder(value, color) {
+            word("\u200E" + value + "\u200E", { fontSize: 12, textColor: color, ellipsis: 1, shrink: 1,
+                css: { minWidth: "0px", direction: "rtl", textAlign: "right", whiteSpace: "pre" } });
         }
 
-        function writeParts(parts, { fontSize = 13, color = THEME.text, isBeforeAxis = false }) {
+        function writeParts(parts, { fontSize = 13, color = THEME.text } = {}) {
             parts.forEach(([text, isFound], i) => {
-                const props = { fontSize, textColor: isFound ? THEME.ink : color, fontFamily: isFound ? FONT.bold : FONT.normal };
-                if (isBeforeAxis && i === 0) return writeFromEnd(text, props);
-                const isLast = i === parts.length - 1 && !isBeforeAxis;
-                word(text, { ...props, ellipsis: Number(isLast), shrink: Number(isLast), css: { whiteSpace: "pre", minWidth: "0px" } });
+                const isLast = Number(i === parts.length - 1);
+                word(text, { fontSize, textColor: isFound ? THEME.ink : color, fontFamily: isFound ? FONT.bold : FONT.normal,
+                    ellipsis: isLast, shrink: isLast, css: { whiteSpace: "pre", minWidth: "0px" } });
             });
         }
 
-        // *** A FIND: its folder, its icon and its name, as they stand in a path. The word is at the axis
+        // *** A FIND: its folder, its icon and its name, as they stand in a path. The name begins at the axis
         // state: hover, chosen, focus. withFolder: 0 when the row over it has said the folder
         function drawFind(top, view, item, { state = "", withFolder = true } = {}) {
             const { width, edge, axis, query = "" } = view;
-            const { before, after } = splitAtAxis(item.name, item.text ? "" : query);
             const isChosen = state === "chosen";
             const side = isChosen ? THEME.text : THEME.soft;
             drawRowGround(top, view, item, state);
             HGroup(edge, top, axis - edge, ROW.height, { align: "right center", gap: 0 });
-                if (withFolder) writeFromEnd(item.folder || "Ev", { fontSize: 12, textColor: isChosen ? THEME.text : THEME.faint, shrink: 1000 }, LEAST_FOLDER);
+                if (withFolder) writeFolder(item.folder || "Ev", isChosen ? THEME.text : THEME.faint);
                 Box({ width: ROW.pathGap, height: 1, color: "transparent", shrink: 0 });
                 drawItemIcon(0, 0, ROW.icon, item.icon);
                 Box({ width: ROW.iconGap, height: 1, color: "transparent", shrink: 0 });
-                writeParts(before, { isBeforeAxis: true });
             endGroup();
             const { sizeLeft, dateLeft } = columnsOf(view);
             HGroup(axis, top, sizeLeft - axis - COLUMN.gap, ROW.height, { align: "left center", gap: 0 });
-                writeParts(after, {});
+                writeParts(foundParts(item.name, wordsOf(query)));
                 if (state === "hover") drawRowTools();
             endGroup();
             write(sizeLeft, top + 5, COLUMN.size, item.size, { fontSize: 12, textAlign: "right", textColor: side });
@@ -346,18 +336,22 @@
             }
         }
 
-        // The line of a text, its word at the axis too
+        // The line of a text under the name, its number under the folder
         function drawFoundLine(top, view, item, color) {
             const { edge, axis, query } = view;
-            const { before, after } = splitAtAxis(item.text, query);
             const { sizeLeft } = columnsOf(view);
-            write(edge, top, 56, item.line + ". satır", { fontSize: 11, textColor: THEME.faint });
-            HGroup(edge + 62, top, axis - edge - 62, 18, { align: "right center", gap: 0 });
-                writeParts(before, { fontSize: 12, color, isBeforeAxis: true });
-            endGroup();
+            const words = wordsOf(query);
+            write(edge, top, axis - edge - NAME_SPACE, item.line + ". satır", { fontSize: 11, textAlign: "right", textColor: THEME.faint });
             HGroup(axis, top, sizeLeft + COLUMN.size - axis, 18, { align: "left center", gap: 0 });
-                writeParts(after, { fontSize: 12, color });
+                writeParts(foundParts(nearWord(item.text, words[0]), words), { fontSize: 12, color });
             endGroup();
+        }
+
+        // A word that is far in a long line would not be seen: the line begins a little before it
+        function nearWord(text, typed) {
+            const at = folded(text).indexOf(folded(typed));
+            if (at < FAR_WORD.from) return text;
+            return "… " + text.slice(text.indexOf(" ", at - FAR_WORD.before) + 1);
         }
 
         // *** THE HEAD: a question written as its answers are, the place, the icon, the word
@@ -373,8 +367,8 @@
                 if (place) drawPlace(place, placeState);
                 Box({ width: 10, height: 1, color: "transparent", shrink: 0 });
             endGroup();
-            if (titleIcon) drawItemIcon(axis - 28, 12, 20, titleIcon);
-            else drawIcon(axis - 26, 13, "search", THEME.ink, 18);
+            if (titleIcon) drawItemIcon(axis - 26, 12, 20, titleIcon);
+            else drawIcon(axis - 25, 13, "search", THEME.ink, 18);
             HGroup(axis, 0, width - axis - 14, HEAD, { align: "left center", gap: 6, clipContent: 0 });
                 drawQuestion(view);
                 fillRest();
@@ -468,7 +462,7 @@
             const { sizeLeft, dateLeft } = columnsOf(view);
             const draw = key => drawOrder(names[key] || ORDERS[key], key, view);
             Box(0, top + ORDER_ROW - 1, width, 1, { color: THEME.line });
-            HGroup(edge, top, axis - edge - ROW.icon - ROW.iconGap - ROW.pathGap, ORDER_ROW, { align: "right bottom" });
+            HGroup(edge, top, axis - edge - NAME_SPACE, ORDER_ROW, { align: "right bottom" });
                 draw("folder");
             endGroup();
             HGroup(axis, top, 200, ORDER_ROW, { align: "left bottom", gap: 18 });
@@ -814,12 +808,12 @@
             startRow();
                 windowExample("Sorulmadan önce", "Sayfanın iki yanı baştan belli: solda nereye bakılacağı, sağda ne yazılacağı. Örneğe basmak onu alana yazar.",
                     { isStart: true, tabs: [["search", "Ara"], ...OTHER_TABS], hoveredExample: "*.pdf", tools: [] });
-                windowExample("Bulunanlar", "Yazılan söz ile bulunan adlardaki aynı söz alt alta. En yakın ad en üstte: söz adın başından uzaklaştıkça simge sola kayar.",
+                windowExample("Bulunanlar", "Simgeler tek sütunda; bütün adlar, yazılan sözün altında başlar. Bulunan söz kalın, adı onunla başlayanlar en üstte.",
                     { query: "lavanta", info: DONE, counts: COUNTS.names, list: rowsOf(finds, { "kart-lavanta-03.png": "chosen", "Lavanta sergisi": "hover" }),
                         chosen: find("kart-lavanta-03.png"), tabs: [QUERY_TAB, ...OTHER_TABS], bar: [LIST_TOP, 150], isTyping: false });
             endGroup();
             startRow();
-                windowExample("Metinlerin içi", "Metninde geçenler adında geçenlerden sonra gelir; sözün geçtiği satır da aynı eksende okunur, basınca dosya o satırda açılır.",
+                windowExample("Metinlerin içi", "Metninde geçenler adında geçenlerden sonra gelir; sözün geçtiği satır adın altında, numarası klasörün altında. Basınca dosya o satırda açılır.",
                     { query: "lavanta", info: "1.204 klasör, 386 metin · 9 sn", withTexts: true, counts: COUNTS.texts, tabs: [["search", "“lavanta”", "61"], ...OTHER_TABS], chosen: find("matbaa.md"), isTyping: false,
                         list: [...rowsOf(finds.slice(0, 5)), { group: "Metninde geçenler", count: "14" }, ...rowsOf(TEXT_FINDS, { "matbaa.md": "chosen" })], bar: [LIST_TOP, 120] });
                 windowExample("Ararken", "Bulunanlar geldikçe yerine girer, sayılar türlere dağılır. Bakılan klasör sayısı ve süre yazıyla; Durdur sağda.",
@@ -827,7 +821,7 @@
                         list: [...rowsOf(finds.slice(0, 9)), { end: { text: "Aranıyor…" } }] });
             endGroup();
             startRow();
-                windowExample("Kalıp ve boyut", "Kalıp adın tamamıdır, bu yüzden ad eksende başlar. Sonunda liste ne kadar tam olduğunu söyler ve başka nereye bakılabileceğini önerir.",
+                windowExample("Kalıp ve boyut", "Kalıpta yazılan harfler kalın. Listenin sonu ne kadar tam olduğunu söyler ve başka nereye bakılabileceğini önerir.",
                     { query: "*.pdf", info: DONE, counts: COUNTS.pdf, size: "> 10 MB", order: "size", tabs: [["search", "“*.pdf”", "7"], ["search", "“lavanta”", "47"]], statusText: "7 sonuç", isTyping: false,
                         list: [...rowsOf(PDF_FINDS), { end: { text: "Hepsi bu: Ev içinde 1.204 klasöre bakıldı, 2 klasör okunamadı.", steps: [STEPS.hidden, STEPS.disk] } }] });
                 windowExample("Klasöre göre", "Klasör yalnız ilk satırında yazar; aynı yerde duranlar bir bakışta bir arada görünür.",
@@ -837,7 +831,7 @@
                 windowExample("Bulunamadı", "Boş sayfa değil, listenin sonu: bakılan yer ve bir basışta genişletme.",
                     { query: "kaktüs", info: DONE, counts: COUNTS.none, noOrders: true, tabs: [["search", "“kaktüs”", "0"], ...OTHER_TABS], statusText: "0 sonuç",
                         list: [{ end: { title: "“kaktüs” hiçbir adda yok", text: "Ev içinde 1.204 klasöre bakıldı.", steps: [[...STEPS.texts, "hover"], STEPS.hidden, STEPS.disk] } }] });
-                windowExample("En dar pencere (900 × 510)", "Eksen sola gelir; önce klasör baştan kısalır, sonra ad. Son klasör hep okunur.",
+                windowExample("En dar pencere (900 × 510)", "Klasöre ayrılan yer daralır; klasör baştan, ad sondan kısalır.",
                     { ...NARROW, query: "lavanta", info: DONE, counts: COUNTS.names, list: rowsOf(finds, { "kart-lavanta-03.png": "chosen" }), chosen: find("kart-lavanta-03.png"),
                         tabs: [QUERY_TAB, OTHER_TABS[0]], bar: [LIST_TOP, 110], isTyping: false });
             endGroup();
@@ -880,13 +874,13 @@
             startRow();
                 rowExample("Dört hâl", "Normal, farenin altında (klasöründe göster ve aç yanında belirir), seçili, klavye odağı.", "lavanta",
                     [[find("kuru lavanta.jpg")], [card, "hover"], [find("kart-lavanta-03.png"), "chosen"], [find("lavanta-notları.md"), "focus"]], 132);
-                rowExample("Metnindeki satır", "Üstte dosya, altta sözün geçtiği satır; solda satırın numarası.", "lavanta",
+                rowExample("Metnindeki satır", "Üstte dosya, altta sözün geçtiği satır. Söz uzakta kalıyorsa satır ona yakın bir yerden başlar.", "lavanta",
                     [[TEXT_FINDS[0]], [TEXT_FINDS[2], "chosen"]], 120);
             endGroup();
             startRow();
-                rowExample("İki sözcük", "Eksen ilk yazılan sözcük; öbürü nerede geçerse orada parlar.", "lavanta 2026",
+                rowExample("İki sözcük", "Yazılan sözcüklerin hepsi, adın neresinde geçerse orada kalın.", "lavanta 2026",
                     [[toFind(["Studio", "lavanta sergisi 2026", "folder", "—", "Bugün 11:05"])], [find("2026 lavanta siparişi.pdf")], [find("2026-06-12 güney lavanta sırası.heic")]], 104);
-                rowExample("Uzun ad, uzun yol", "Önce klasör baştan kısalır, sonra adın başı ya da sonu; bütünü ipucunda ve alttaki çubukta.", "lavanta",
+                rowExample("Uzun ad, uzun yol", "Klasör baştan, ad sondan kısalır; bütünü ipucunda ve alttaki çubukta.", "lavanta",
                     [[toFind(["Studio / Sergiler / 2026 / Bahar / Baskıya gidenler", "Botanik bahçesinin güney yanındaki kuru lavanta.jpg", "image", "4,1 MB", "12 Haz 08:45"])],
                         [toFind(["Studio / Sergiler / 2026 / Bahar / Baskıya gidenler / Son düzeltmeler", "lavanta.png", "image", "2,2 MB", "12 Haz 08:50"])],
                         [toFind(["", "lavanta sergisinin açılışı için çağrılacak olanların son hâli, düzeltilmiş ve onaylanmış.md", "markdown", "8 KB", "18 Ara 09:12"])]], 104);
@@ -927,10 +921,10 @@
             endGroup();
         }
 
-        // The recents and the trash are lists of the same window: every name begins at the axis
+        // The recents and the trash are lists of the same window
         function drawOtherLists() {
             startRow();
-                windowExample("Son değiştirilenler", "Aranan söz yok, bütün adlar eksende başlar; sözün yerinde listenin adı ve ne kadar geriye bakıldığı.",
+                windowExample("Son değiştirilenler", "Aranan söz yok; yerinde listenin adı ve ne kadar geriye bakıldığı.",
                     { title: "Son değiştirilenler", titleIcon: "recents", choice: "Son 30 gün", info: "318 dosya · 1 sn", counts: COUNTS.recent, order: "date", noTexts: true, size: "",
                         buttons: [["refresh", "Yenile"]], list: rowsOf(RECENT_FINDS, { "çiçeklenme.json": "hover" }), statusText: "318 sonuç",
                         tabs: [["recents", "Son değiştirilenler", "318"], ["search", "“lavanta”", "47"]] });
