@@ -11,6 +11,9 @@ UI COMPONENT TEMPLATE
 - Easy to grab with a mouse (both off by default): bar_wideHitArea: 1 gives the bar the area of bar_mouseOverWidth
   under the mouse, also while it is thin (or hidden); showGrip: 1 draws three small lines on the wide bar (bar_gripColor):
   it can be dragged.
+- bar_contentSpace: px the content leaves free for the vertical bar, only while it scrolls. For rows with a line around
+  them: the bar lies over the content, so it crossed that line. (0: the bar is over the content.) The content must be
+  in the flow of the box (position "relative", width "100%").
 
 
 Webpage: https://bug7a.github.io/js-components/
@@ -47,6 +50,7 @@ const ScrollBar = function (params = {}) {
         bar_wideHitArea: 0, // 1: the mouse finds the bar in its wide area (bar_mouseOverWidth), also while it is thin
         showGrip: 0,        // 1: three lines on the bar while it is wide (the mouse on it, a drag)
         bar_gripColor: "rgba(255, 255, 255, 0.9)",
+        bar_contentSpace: 0, // px: the content ends this much before the edge of the box while the vertical bar is there
     };
 
     box.props(defaults, params);
@@ -423,6 +427,27 @@ const ScrollBar = function (params = {}) {
 
     };
 
+    // --- The space of the bar beside the content (bar_contentSpace) ---
+
+    let _hasContentSpace = false;
+    let _ownPaddingRight = 0; // the padding the box has without it
+
+    // Returns true when the space came or went.
+    // WHY not always there: a list that does not scroll would have more room at its right than at its left.
+    const _syncContentSpace = function (isBarShown) {
+
+        const elem = box.scrollableBox.elem;
+        const isWanted = !!isBarShown;
+        if (!box.bar_contentSpace || isWanted === _hasContentSpace) return false;
+        if (elem.clientHeight <= 0) return false; // (a hidden box is not measured: it keeps what it has)
+
+        if (isWanted) _ownPaddingRight = parseFloat(getComputedStyle(elem).paddingRight) || 0;
+        elem.style.paddingRight = (_ownPaddingRight + (isWanted ? box.bar_contentSpace : 0)) + "px";
+        _hasContentSpace = isWanted;
+        return true;
+
+    };
+
     // --- Scroll refresh ---
 
     box.refreshScroll = function () {
@@ -435,7 +460,9 @@ const ScrollBar = function (params = {}) {
             _showBars();
         }
 
-        _layoutBar(true);  // Dikey
+        const isBarShown = _layoutBar(true);  // Dikey
+        // (narrower rows may wrap: the length of the bar is measured again)
+        if (_syncContentSpace(isBarShown)) _layoutBar(true);
         _layoutBar(false); // Yatay
 
         _syncHitArea(true);

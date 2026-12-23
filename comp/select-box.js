@@ -1895,6 +1895,7 @@ SelectBox.DARK_STYLE = SelectBox.styles.dark;
 // a 13 px text, a 14 px chevron; the list on the ground of the window with a line and no shadow, a line around the row
 // under the mouse, the selected row in ink with a check. minimalDark: the same on a dark window.
 SelectBox.createMinimalStyle = function (colors) {
+    // WHY bar_contentSpace 7: the line around a row ends 2 px before the bar (3 px wide, 2 px from the edge of the list)
     return {
         height: 28,
         style: {
@@ -1925,7 +1926,7 @@ SelectBox.createMinimalStyle = function (colors) {
                 selected: { color: "transparent", borderColor: colors.ink },
                 check: { color: colors.ink, iconColor: colors.onInk, borderColor: colors.edge },
             },
-            scrollBar: { bar_color: colors.scrollBar, bar_mouseOverColor: colors.scrollBar, bar_width: 3, bar_mouseOverWidth: 10, bar_wideHitArea: 1, showGrip: 1, bar_gripColor: colors.ground, showDots: 0, neverHide: 1 },
+            scrollBar: { bar_color: colors.scrollBar, bar_mouseOverColor: colors.scrollBar, bar_width: 3, bar_mouseOverWidth: 10, bar_wideHitArea: 1, showGrip: 1, bar_gripColor: colors.ground, showDots: 0, neverHide: 1, bar_contentSpace: 7 },
         },
     };
 };

@@ -1176,6 +1176,7 @@ TreeView.styles.classic = TreeView.styles.light; // the old name of light: the p
 // 13 px text, no fill; a line around the row under the mouse, an ink line around the selected one (with the focus of
 // the keys: a blue line inside it). minimalDark: the same on a dark window.
 TreeView.createMinimalStyle = function (colors) {
+    // WHY bar_contentSpace 3: with the padding of the box the line around a row ends 2 px before the bar
     return {
         box: { color: "transparent", border: 1, borderColor: colors.line, round: 4, padding: [4, 4] },
         row: { height: 28, fontSize: 13, textColor: colors.text, indent: 16, paddingLeft: 6, paddingRight: 8, gap: 6, round: 3, border: 1, borderColor: "transparent", space: 2 },
@@ -1188,7 +1189,7 @@ TreeView.createMinimalStyle = function (colors) {
         note: { textColor: colors.faintText, fontSize: 12 },
         disabled: { opacity: 0.4 },
         empty: { textColor: colors.softText, fontSize: 12 },
-        scrollBar: { bar_color: colors.scrollBar, bar_mouseOverColor: colors.scrollBar, bar_width: 3, bar_mouseOverWidth: 10, bar_wideHitArea: 1, showGrip: 1, bar_gripColor: colors.scrollBarGrip, showDots: 0, neverHide: 1 },
+        scrollBar: { bar_color: colors.scrollBar, bar_mouseOverColor: colors.scrollBar, bar_width: 3, bar_mouseOverWidth: 10, bar_wideHitArea: 1, showGrip: 1, bar_gripColor: colors.scrollBarGrip, showDots: 0, neverHide: 1, bar_contentSpace: 3 },
     };
 };
 TreeView.MINIMAL_COLORS = { line: Black(0.2), text: Black(0.85), softText: Black(0.55), faintText: Black(0.54), lineHover: Black(0.45), ink: "#1F1F1F", focus: "#3D8BD9", scrollBar: "#373836", scrollBarGrip: "#FFFFFF" };

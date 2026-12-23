@@ -249,6 +249,7 @@ const CodeEditor = function (params = {}) {
     let topLine = 1; // The line at the top of the view (from 1): it stays there at a new width
     // Code completion
     const COMPLETION_LINE_SPACE = 2; // px between the line of the caret and the list
+    const BAR_SIDE_SPACE = 2; // px at each side of the bar of the list (bar_padding of ScrollBar)
     const PAGE_SIDE_SPACE = 8; // px between the list and the sides of the page
     let completionEntries = []; // The items, ready to be matched
     let completionPlace = null; // The word of the open list: { wordStart, wordEnd, typed, parent }
@@ -857,6 +858,8 @@ const CodeEditor = function (params = {}) {
                     showGrip: 1,
                     bar_gripColor: _s.scrollBar.gripColor,
                 });
+                // WHY: the line around the row that Enter puts in ends 2 px before the bar, which crossed it
+                if (_s.completionRow.border) barLook.bar_contentSpace = barLook.bar_width + BAR_SIDE_SPACE * 2;
             }
             completionBarWatch = ScrollBar.whenNeeded(box.completionRows, { params: barLook });
         }
