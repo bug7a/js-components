@@ -1801,7 +1801,6 @@ ItemList.styles = {
 // of two rows never meet. The search box is the head of the list, a line under it. A row with a description needs
 // more room: style: { row: { height: 44 } }. minimalDark: the same on a dark window.
 ItemList.createMinimalStyle = function (colors) {
-    // WHY bar_contentSpace 3: with the padding of the box the line around a row ends 2 px before the bar
     return {
         box: { color: "transparent", border: 1, borderColor: colors.line, round: 4, padding: 4 },
         list: { gap: 2 },
@@ -1817,7 +1816,7 @@ ItemList.createMinimalStyle = function (colors) {
         check: { visible: 1, size: 14, color: "transparent", iconColor: colors.ink, borderColor: "transparent" },
         empty: { fontSize: 12, textColor: colors.softText },
         search: { styleName: colors.searchStyleName, height: 30, padding: [0, 0, 0, 0], color: "transparent", border: 0, round: 0, borderBottomStyle: "1px solid " + colors.line, searchIconLeft: 13 },
-        scrollBar: { bar_color: colors.scrollBar, bar_mouseOverColor: colors.scrollBar, bar_width: 3, bar_mouseOverWidth: 10, bar_wideHitArea: 1, showGrip: 1, bar_gripColor: colors.scrollBarGrip, showDots: 0, bar_contentSpace: 3 },
+        scrollBar: { bar_color: colors.scrollBar, bar_mouseOverColor: colors.scrollBar, bar_width: 3, bar_mouseOverWidth: 10, bar_wideHitArea: 1, showGrip: 1, bar_gripColor: colors.scrollBarGrip, showDots: 0 },
     };
 };
 ItemList.MINIMAL_COLORS = {
