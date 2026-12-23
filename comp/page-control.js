@@ -560,7 +560,11 @@ const PageControl = function (params = {}) {
         if (box.pageScroll == 1 && !fitsOpenPage) {
             page.scrollY = 1;
             // (the box scrolls it with the keys: scrollOpenPage; without keyboard: 1 the page keeps its own stop of Tab)
-            if (box.keyboard == 1) page.tabIndex = -1;
+            if (box.keyboard == 1) {
+                page.tabIndex = -1;
+                // WHY: a click still puts the focus into a page with a tabIndex, and there Left / Right did not open the next one
+                page.on("focus", function () { box.elem.focus({ preventScroll: true }); });
+            }
             createPageScrollBar(page);
         }
         if (fitsOpenPage) {

@@ -1581,6 +1581,8 @@ const DataTable = function (params = {}) {
     // BOX: Scrolling area of the rows (to the side too, when the table is narrower than its columns)
     box.scrollBox = startBox(0, rowsTop, "100%", "calc(100% - " + rowsTop + "px)", { color: "transparent", scrollY: 1, scrollX: 1 });
     box.scrollBox.tabIndex = -1; // (the table scrolls it with the keys: findScrollOfKey)
+    // WHY: a click still puts the focus into a box with a tabIndex, and there the keys did not reach the table
+    box.scrollBox.on("focus", function () { box.elem.focus({ preventScroll: true }); });
 
         // GROUP: Rows (the order: their CSS order, showRows)
         box.rowsGroup = VGroup({ width: "100%", height: "auto", align: "left top", css: { minWidth: findColumnsWidth() + "px" } });

@@ -1289,8 +1289,13 @@ test("Focus: a DataTable and a PageControl are one stop of Tab; their keys scrol
     const isArrowDown = pageBox.scrollTop > 0 && pages.value === "a"; // (the pages go to the side: Down scrolls)
     // WHY the attribute: tabIndex reads -1 on a box without one too, which the browser still makes a stop when it scrolls
     const stops = [rowsBox, selecting.scrollBox.elem, pageBox].map((elem) => elem.getAttribute("tabindex")).join(" ");
+    // A click puts the focus into the box that scrolls: it goes on to the component, whose keys work then
+    const isFocusOfClick = [[table, rowsBox], [selecting, selecting.scrollBox.elem], [pages, pageBox]].every(function (pair) {
+        pair[1].focus();
+        return document.activeElement === pair[0].elem;
+    });
     [table, selecting, pages].forEach(function (obj) { obj.remove(); });
     check("Focus: a DataTable and a PageControl are one stop of Tab; their keys scroll the rows and the open page",
-        stops === "-1 -1 -1" && isDown && isEnd && isSide && isSideOfSelecting && isPageDown && isArrowDown,
-        "tabIndex: " + stops + " | table down, end, side: " + [isDown, isEnd, isSide, isSideOfSelecting].join(" ") + " | page: " + isPageDown + " " + isArrowDown);
+        isFocusOfClick && stops === "-1 -1 -1" && isDown && isEnd && isSide && isSideOfSelecting && isPageDown && isArrowDown,
+        "tabIndex: " + stops + " | table down, end, side: " + [isDown, isEnd, isSide, isSideOfSelecting].join(" ") + " | page: " + isPageDown + " " + isArrowDown + " | the focus of a click: " + isFocusOfClick);
 });
