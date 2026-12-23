@@ -87,6 +87,19 @@ test("LeftMenu: a tap opens it first; direct selects at once", async function ()
     directMenu.remove();
 });
 
+test("LeftMenu: iconSize and iconOpacity draw the icons as they are; without them the look keeps its own", async function () {
+    const items = [{ key: "a", type: "button", text: "A", iconFile: "" }, { key: "b", type: "button", text: "B", iconFile: "" }];
+    const own = LeftMenu({ styleName: "minimal", pinned: 1, items: items, iconSize: 16, iconOpacity: 1 });
+    const plain = LeftMenu({ styleName: "minimal", pinned: 1, items: items });
+    await wait(50);
+    const iconOf = function (menu) { return basic.objectOf(menu.topBox.elem.children[0]).icon; };
+    const lookOf = function (menu) { return [iconOf(menu).elem.offsetWidth, Number(iconOf(menu).elem.style.opacity)].join(); };
+    check("LeftMenu: iconSize and iconOpacity draw the icons as they are; without them the look keeps its own",
+        lookOf(own) === "16,1" && lookOf(plain) === "17,0.6", lookOf(own) + " / " + lookOf(plain));
+    own.remove();
+    plain.remove();
+});
+
 // 2026-11-05 (the user): a light theme for a light page
 test("LeftMenu: the light package colors the menu, its line, its shadow while open and its scroll bar; a param wins; dark stays", async function () {
     const light = LeftMenu({ styleName: "light", openOnClick: 0 });

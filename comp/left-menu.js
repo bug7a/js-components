@@ -20,7 +20,8 @@ UI COMPONENT TEMPLATE
   LeftMenu({ styleName: "light" }), LeftMenu({ styleName: "light", selectedColor: "#DCEBEC" }) (a param wins).
   Samples: 02-comp-examples/left-menu.htm (dark), left-menu-2.htm (light).
 - minimal and minimalDark: compact rows (13 px text, 17 px icons; compact: 1). Their dark package inverts the icons as
-  dark does (black icon files); an app that draws its icons in the colors of the theme gives invertIconColor: 0.
+  dark does (black icon files); an app that draws its icons in the colors of the theme gives invertIconColor: 0, and
+  iconOpacity: 1 when they are colored drawings. iconSize: 16 for icons drawn for that size.
   pinned: 1 keeps the menu open at expandedWidth (a side bar, no hover). A closed compact menu shows a short line in
   the place of a title (its text would be cut by the 40 px of the icons).
 - side: "right" puts the menu at the right side of its box: it opens to the left, its icons stay at the edge, the texts
@@ -83,6 +84,8 @@ const LeftMenuDefaults = {
     selectedTextColor: "rgba(255, 255, 255, 0.95)",
     allowHtml: 0, // 1: the texts of the items are HTML (only for your own texts)
     invertIconColor: 1,
+    iconSize: 0,                  // px, 0: the size of the look (24, compact 17)
+    iconOpacity: 0.6,             // The icon of an item that is not hovered or selected (1: icons in full color)
     lineColor: "",                // A line at the right side of the menu ("": none)
     expandedShadow: "",           // The shadow of the open menu over the page ("": none). Ex: "6px 0 18px rgba(0, 0, 0, 0.08)"
     scrollBarColor: "#FFFFFF",    // The bar of the scroll of the items (a dark one on a light menu)
@@ -112,8 +115,7 @@ const LeftMenu = function(params = {}) {
     const itemList = [];          // Array to store menu items
     const itemElements = [];      // Array to store item UI elements
     const WIDTH = 40;             // Collapsed width (only the icons)
-    const ICON_OPACITY = 0.6;     // The icon of an item that is not hovered or selected
-    const ICON_SIZE = box.compact ? 17 : 24;
+    const ICON_SIZE = box.iconSize || (box.compact ? 17 : 24);
     const TEXT_SIZE = box.compact ? 13 : 18;
     const ROW_GAP = box.compact ? 10 : 20;          // between the icon and the text
     const ROW_PADDING = box.compact ? 16 : 8;       // at the left of a row
@@ -147,7 +149,7 @@ const LeftMenu = function(params = {}) {
     const paintButtonItem = function(buttonBox, look) {
         if (look === "normal") {
             buttonBox.css.background = "transparent";
-            buttonBox.icon.opacity = ICON_OPACITY;
+            buttonBox.icon.opacity = box.iconOpacity;
             buttonBox.textLabel.textColor = box.textColor;
             return;
         }
@@ -212,7 +214,7 @@ const LeftMenu = function(params = {}) {
                     width: ICON_SIZE,
                     height: ICON_SIZE,
                     color: "transparent",
-                    opacity: ICON_OPACITY,
+                    opacity: box.iconOpacity,
                 });
                 buttonBox.icon.load(item.iconFile);
 
