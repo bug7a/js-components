@@ -18,7 +18,7 @@ UI COMPONENT
   fast.
 - Keys: Tab and Shift + Tab indent (also many lines), Enter keeps the indent of its line (one more after ":" in Python,
   after "{", "[" or "(" in the others), Backspace in the indent goes back one level, Ctrl (or Cmd) + / comments the
-  lines out. Undo takes all of them back. Escape, then Tab leaves the editor (for a keyboard user).
+  lines out (a caret alone stays at its letter). Undo takes all of them back. Escape, then Tab leaves the editor (for a keyboard user).
 - changeDelay (ms): onChange waits for the typing to rest (for a big text sent to another place).
 - Code completion (v26.12): a list under the line of the caret (over it when there is no room under it).
   completionItems: [{ text, kind, description, parent }]: text goes in place of the word; kind ("table", "column",
@@ -592,9 +592,33 @@ const CodeEditor = function (params = {}) {
         return { start: start, end: end };
     };
 
+    // Changes the line of a caret alone with one step of undo; the caret stays at its letter. changeLine puts letters in
+    // at one place of the line or takes some out.
+    // WHY not the whole line, selected: the next typed letter took the place of the line, also after an undo
+    const changeLineOfCaret = function (changeLine) {
+        const elem = textarea();
+        const caret = elem.selectionStart;
+        const range = selectedLineRange();
+        const oldLine = elem.value.slice(range.start, range.end);
+        const newLine = changeLine(oldLine);
+        const added = newLine.length - oldLine.length;
+        if (added === 0) return;
+        let column = 0; // where the two lines begin to differ
+        while (column < oldLine.length && oldLine[column] === newLine[column]) column++;
+        const place = range.start + column;
+        elem.setSelectionRange(place, place + Math.max(0, -added));
+        insertAtSelection(newLine.slice(column, column + Math.max(0, added)));
+        const newCaret = (caret < place) ? caret : Math.max(place, caret + added);
+        elem.setSelectionRange(newCaret, newCaret);
+    };
+
     // Changes the whole lines of the selection with one step of undo, and selects them.
     const changeSelectedLines = function (changeLine) {
         const elem = textarea();
+        if (elem.selectionStart === elem.selectionEnd) {
+            changeLineOfCaret(changeLine);
+            return;
+        }
         const range = selectedLineRange();
         const oldLines = elem.value.slice(range.start, range.end).split("\n");
         const newText = oldLines.map(changeLine).join("\n");

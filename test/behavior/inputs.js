@@ -2027,6 +2027,42 @@ test("CodeEditor: Tab, Shift + Tab, Enter, Backspace and Ctrl + / edit the lines
     editor.remove();
 });
 
+test("CodeEditor: Shift + Tab and Ctrl + / with a caret alone keep it at its letter: the next letter does not take the place of the line", async function () {
+    const start = "SELECT 1\n        WHERE a = 1\n    b";
+    const editor = makeEditor({ value: start, language: "sql" });
+    const area = editor.textareaElem;
+    area.focus();
+    // The key with the caret after the letters of before; what the text is, with a "|" at the caret, after the key and an "x"
+    const pressAt = function (before, key, options) {
+        editor.setValue(start, 1);
+        const caret = start.indexOf(before) + before.length;
+        area.setSelectionRange(caret, caret);
+        editorKey(editor, key, options);
+        const isCaret = (area.selectionStart === area.selectionEnd);
+        document.execCommand("insertText", false, "x");
+        return (isCaret ? "" : "SELECTED ") + area.value;
+    };
+    const results = [
+        pressAt("a = 1", "Tab", { shiftKey: true }) === "SELECT 1\n    WHERE a = 1x\n    b",
+        pressAt("SELECT 1\n      ", "Tab", { shiftKey: true }) === "SELECT 1\n    xWHERE a = 1\n    b", // in the indent
+        pressAt("SELECT 1", "Tab", { shiftKey: true }) === "SELECT 1x\n        WHERE a = 1\n    b", // no indent: nothing to do
+        pressAt("WHERE a", "/", { ctrlKey: true }) === "SELECT 1\n        -- WHERE ax = 1\n    b",
+        pressAt("SELECT 1\n  ", "/", { ctrlKey: true }) === "SELECT 1\n  x      -- WHERE a = 1\n    b", // before the mark
+    ];
+
+    // The mark goes again, and one undo takes a change back with no line selected
+    editor.setValue("-- SELECT 1", 1);
+    area.setSelectionRange(11, 11);
+    editorKey(editor, "/", { ctrlKey: true });
+    results.push(area.value === "SELECT 1" && area.selectionStart === 8 && area.selectionEnd === 8);
+    document.execCommand("undo");
+    results.push(area.value === "-- SELECT 1" && area.selectionEnd - area.selectionStart < area.value.length && editor.value === area.value);
+
+    check("CodeEditor: Shift + Tab and Ctrl + / with a caret alone keep it at its letter: the next letter does not take the place of the line",
+        results.every(Boolean), results.join(" ") + " " + JSON.stringify(area.value));
+    editor.remove();
+});
+
 test("CodeEditor: read only; setValue silent; changeDelay waits; the line and the column; the width of the numbers", async function () {
     let changes = 0;
     let cursors = 0;
