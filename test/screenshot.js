@@ -143,8 +143,9 @@ const deleteOldPictures = function () {
     fs.readdirSync(SCREENSHOTS_FOLDER).forEach(function (name) {
         if (name === "readme.md") return;
         const file = path.join(SCREENSHOTS_FOLDER, name);
-        const stat = fs.statSync(file);
-        if (stat.isFile() && now - stat.mtimeMs > OLD_PICTURE_AGE) fs.unlinkSync(file);
+        // WHY no error for a missing file: another run may delete the same old pictures at this moment
+        const stat = fs.statSync(file, { throwIfNoEntry: false });
+        if (stat?.isFile() && now - stat.mtimeMs > OLD_PICTURE_AGE) fs.rmSync(file, { force: true });
     });
 };
 
