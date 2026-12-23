@@ -1124,7 +1124,11 @@ const SmartTable = function (params = {}) {
             return;
         }
 
-        box.lblNoDataFound.opacity = 0;
+        // WHY at once: a text that fades out stands over the first rows
+        if (box.lblNoDataFound.opacity != 0) {
+            box.lblNoDataFound.dontMotion();
+            box.lblNoDataFound.opacity = 0;
+        }
 
         // The first index (+1: people count from 1, not from 0)
         const start = box.startedItemIndexForScrolling + 1;

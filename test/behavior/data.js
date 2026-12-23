@@ -114,6 +114,22 @@ test("SmartTable: the numbers of the info line are in the language of the page, 
     table.remove();
 });
 
+test("SmartTable: the text of an empty table goes at once when the first rows come", async function () {
+    const table = SmartTable({ width: 500, itemLineCount: 3, itemDataList: [] });
+    await wait(300);
+    const opacityNow = () => getComputedStyle(table.lblNoDataFound.elem).opacity;
+    const whenEmpty = opacityNow();
+    table.setItemDataList([{ id: 1, name: "Row 1", email: "", active: 1 }]);
+    // (the rows are drawn a moment after they are given)
+    for (let i = 0; i < 100 && table.lblNoDataFound.opacity != 0; i++) await wait(5);
+    const withRows = opacityNow();
+    table.setItemDataList([]);
+    await wait(300);
+    const result = [whenEmpty, withRows, opacityNow()].join(" | ");
+    check("SmartTable: the text of an empty table goes at once when the first rows come", result === "1 | 0 | 1", result);
+    table.remove();
+});
+
 test("SmartTable: a column with numberFormat shows its numbers formatted, and sorts them as numbers", async function () {
     // WHY: a page that wrote "$1,200.00" itself got it sorted as text ("$1,200.00" before "$18.50"); the Python kit can pass no updateCellView
     const table = SmartTable({
