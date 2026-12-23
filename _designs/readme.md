@@ -34,6 +34,12 @@ bileşene aktarılır. Amaç: tasarım yüzeyi basit ve kolay değişir kalsın,
    bir satırı çizen yardımcı fonksiyondan geliyorsa (designer "All N from this line" der), hangi pakete ait olduğu
    sayfanın başındaki nesnelerden bulunur.
 
+## Taslaktan uygulamaya geçmek
+
+Taslaktaki yerler ve genişlikler (`left`, `top`, `width`) **çizim ölçüsüdür**, uygulamaya taşınmaz. Uygulamada yerleşimi
+gruplar (`HGroup` / `VGroup`), genişliği içerik belirler: yazılı bir düğme yazısı kadar geniştir. Sabit ölçü yalnızca
+tasarımın kendisi olan yerde kalır (bir çubuğun yüksekliği, bir sütunun eni).
+
 ## Güncel tutmak
 
 Bu klasör ara sıra kullanılır: taslaklar **her bileşen değişikliğinde güncellenmez**. Bir taslak kullanılmadan önce

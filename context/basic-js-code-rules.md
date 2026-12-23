@@ -21,6 +21,7 @@ These rules hold for components, pages, templates and projects. When a rule figh
 - Global things are registered through the box: `box.listenTo(window, ...)`, `box.onPageResize(...)`, `box.after(...)`, `box.every(...)`, `box.own(menu)`. Then no `remove()` has to be written.
 - Objects added later: `createIn(box, function () { ... })`.
 - "Is it on?" is `basic.isOn(value)`, not `(v == 1 || v === true)`.
+- A `SmartButton` / `LightButton` with a text gets no `width`: it is as wide as its text, with the same space at its sides in every language. A fixed width needs a reason of the layout (Ex: it fills a column). When the text does not fit, take the width away; do not make the number larger.
 - A text from a person or a server goes in with `plainText` (Label.text is HTML). The texts of a component (its `...Text` params, the texts of its items) are shown as plain text too; HTML only with `allowHtml: 1`, for the page's own texts.
 
 ## 3. A function does one job
