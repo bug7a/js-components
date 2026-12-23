@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <title>Ozden Files · Favoriler taslağı</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="../basic/basic.css">
+    <script src="../basic/basic.js"></script>
+    <script>
+        /* Bismillah */
+        /*
+        DRAFT DESIGN of the favorites (Manage favorites) of Ozden Files (minimalDark only).
+        One index of every favorite folder and note, beside the left menu and not over it. It has five orders, and an
+        order is a tool too: a favorite put into another group takes the title, the tag or the color of that group.
+        Under it the label of the chosen favorite, where all of it is changed in its place: no dialog, no Save.
+        The folder one came from is chosen at the start; when it is no favorite yet, the label offers to add it.
+        Still frames for basic.js Designer, with no components.
+        http://127.0.0.1:5505/_basic-designer/index.htm?page=_designs/ozden-files-favorites.htm
+
+        Started Date: December 2026
+        Webpage: https://bug7a.github.io/
+        Copyright 2026 Bugra Ozden <bugra.ozden@gmail.com> (https://bug7a.github.io/)
+        Licensed under the Apache License, Version 2.0
+        SPDX-License-Identifier: Apache-2.0
+        */
+
+        "use strict";
+
+        // *** COLORS: minimalDark of minimal-theme.htm, with the window colors of ozden-files.htm
+        const THEME = {
+            ground: "#1A1A19", side: "#232423", ink: "#EDEDEB", onInk: "#1A1A19",
+            text: White(.88), soft: White(.60), faint: White(.48), line: White(.18), lineHover: White(.42), grid: White(.08),
+            hover: White(.07), selected: White(.14), focus: "#7FB6DE", danger: "#FF9F93",
+        };
+        const BOARD = { ground: "#0F0F0E", text: White(.88), soft: White(.55) };
+        const FONT = { normal: "opensans", bold: "opensans-bold" };
+
+        // The colors a person gives (FAVORITE_COLORS of ui/favorites.js), as ui/icons.js draws them: a folder is all of
+        // its color, a note is a sheet [paper, mark]
+        const COLORS = {
+            blue: { name: "Mavi", folder: "#7DB2F2", note: ["#426FA8", "#D3E5FF"] },
+            green: { name: "Yeşil", folder: "#73D3A2", note: ["#397D52", "#C3F4D1"] },
+            amber: { name: "Kehribar", folder: "#F2935C", note: ["#AA622A", "#FFE5C8"] },
+            purple: { name: "Mor", folder: "#BD98EC", note: ["#6F5DB3", "#E4DAFF"] },
+            danger: { name: "Kırmızı", folder: "#F08B80", note: ["#AE4A40", "#FFE0DB"] },
+            "": { name: "Renksiz", folder: "#EFBA62", note: ["#696C66", "#F1F2EE"] },
+        };
+        const MISSING = "#8B8D88";
+
+        // *** SIZES
+        const HEAD = 44;            // the title bar of the app, the same on every screen
+        const SIDE = 182;           // the left menu of the app
+        const STATUS = 34;
+        const EDGE = 28;            // the search, the orders, the index and the label begin on one line
+        const VIEW = { width: 958, height: 578 };   // what a window of 1140 x 612 leaves beside the left menu
+        const NARROW = { width: 718, height: 476 }; // 900 x 510, the smallest window
+        const WIDE_FROM = 900;      // four columns, under it three
+        const CONTROL = 28;
+        const ORDERS_ROW = 44;      // the row of the orders under the search
+        const INDEX = { top: HEAD + ORDERS_ROW + 2, columnGap: 32, row: 26, head: 28, groupGap: 12, letterGap: 9, gutter: 20, icon: 18 };
+        const LETTER = { name: 6.7, tag: 6 };     // about how wide a letter of a row is, so only whole tags are shown
+        const LABEL = { height: 120, icon: 48, textLeft: 92, actions: 116, rowTops: [14, 46, 78], nameWidth: 62 };
+        const COLOR_STEP = 34;
+
+        // *** THE FAVORITES
+        // name, path, title, color, tags, day (its group in the order of the dates), date, size (a note)
+        const HOME = "/Users/studio/";
+        const FOLDER_ROWS = [
+            ["Herbarium", HOME + "Herbarium", "Favoriler", "green", ["bitki", "lavanta"], "Bugün", "14:20"],
+            ["Studio", HOME + "Studio", "Favoriler", "blue", ["iş"], "Dün", "20:50"],
+            ["Arşiv", HOME + "Archive", "Favoriler", "", ["yedek"], "Bu ay", "4 Ara"],
+            ["Lavanta sergisi", HOME + "Studio/Lavanta sergisi", "Baskı işleri", "purple", ["baskı", "2026"], "Bugün", "11:05"],
+            ["Kâğıt denemeleri", HOME + "Herbarium/Lavanta/Kâğıt", "Baskı işleri", "amber", ["baskı"], "Son 7 gün", "21 Ara"],
+            ["Kartpostallar", HOME + "Studio/Kartpostallar", "Baskı işleri", "purple", ["baskı"], "Son 7 gün", "18 Ara"],
+            ["Takvim 2027", HOME + "Studio/Takvim 2027", "Baskı işleri", "amber", ["baskı", "2027"], "Bugün", "09:40"],
+            ["Matbaa", "/Volumes/Ortak/Matbaa", "Baskı işleri", "", ["iş"], "Bu ay", "9 Ara"],
+            ["Site kaynakları", HOME + "Web/site", "Web", "blue", ["kod"], "Dün", "17:32"],
+            ["basic.js örnekleri", HOME + "Web/ornekler", "Web", "blue", ["kod"], "Bu ay", "12 Ara"],
+            ["Yazı tipleri", HOME + "Web/fonts", "Web", "blue", ["kod", "baskı"], "Daha eski", "3 Eki"],
+            ["Fotoğraflar 2026", HOME + "Pictures/2026", "Kişisel", "", ["lavanta", "2026"], "Son 7 gün", "19 Ara"],
+            ["Tarifler", HOME + "Documents/Tarifler", "Kişisel", "danger", [], "Daha eski", "28 Kas"],
+            ["Faturalar", HOME + "Documents/Faturalar", "Kişisel", "danger", ["evrak"], "Bu ay", "15 Ara"],
+            ["Ses kayıtları", HOME + "Music/Kayıtlar", "Kişisel", "", [], "Daha eski", "6 Ağu"],
+            ["LAVENDER yedeği", "/Volumes/LAVENDER/Yedek", "Yedekler", "", ["yedek"], "Bulunamadı", ""],
+            ["Eski dizüstü", "/Volumes/Depo/2023", "Yedekler", "", ["yedek"], "Daha eski", "2024"],
+        ];
+        const NOTE_ROWS = [
+            ["Alan notları", HOME + "Herbarium/field-notes.txt", "Notlar", "green", ["bitki", "lavanta"], "Dün", "18:05", "1,1 KB"],
+            ["Yapılacaklar", HOME + "Documents/yapilacaklar.md", "Notlar", "danger", ["iş"], "Bugün", "15:02", "2,4 KB"],
+            ["Okuma listesi", HOME + "Documents/okuma.md", "Notlar", "", [], "Son 7 gün", "17 Ara", "3,8 KB"],
+            ["Paket ayarları", HOME + "Web/site/package.json", "Notlar", "blue", ["kod"], "Bu ay", "10 Ara", "967 B"],
+            ["Lavanta baskısı", HOME + "Herbarium/print.md", "Herbaryum", "purple", ["baskı"], "Son 7 gün", "20 Ara", "5,2 KB"],
+            ["Bitki adları", HOME + "Herbarium/catalog.json", "Herbaryum", "green", ["bitki"], "Bu ay", "15 Ara", "12 KB"],
+            ["Matbaa görüşmesi", HOME + "Documents/matbaa.md", "Toplantı", "", ["iş"], "Dün", "10:15", "1,9 KB"],
+            ["2027 planı", HOME + "Documents/plan-2027.md", "Toplantı", "amber", ["iş", "2027"], "Bu ay", "8 Ara", "4,6 KB"],
+        ];
+        // A crowd, only for the frame that scrolls
+        const MORE_ROWS = {
+            "Müşteriler": "Ada Kitabevi, Bahçe Atölyesi, Cam Ocağı, Deniz Feneri, Eski Han, Fidanlık, Gül Kurusu, Hisar Kafe, İpek Yolu, Kuyumcu",
+            "Dersler": "Botanik çizim, Desen, Gravür, Işık, Kompozisyon, Renk bilgisi, Seri baskı",
+            "Fuarlar": "Ankara 2025, Berlin 2026, Bologna 2026, İstanbul 2026, İzmir 2027",
+            "Kaynaklar": "Dokular, Fırçalar, Kâğıt örnekleri, Mürekkepler, Paletler, Simgeler, Şablonlar, Tarama",
+            "Fotoğraf": "2021, 2022, 2023, 2024, 2025, Ham, Seçilenler",
+        };
+
+        const toFavorite = isNote => ([name, path, title, color, tags, day, date, size]) =>
+            ({ name, path, title, color, tags, day, date, size, isNote, isMissing: day === "Bulunamadı" });
+        const FAVORITES = [...FOLDER_ROWS.map(toFavorite(false)), ...NOTE_ROWS.map(toFavorite(true))];
+        const CROWD = Object.entries(MORE_ROWS).flatMap(([title, names], place) => names.split(", ").map((name, i) =>
+            toFavorite(false)([name, HOME + title + "/" + name, title, Object.keys(COLORS)[(place + (i % 3 ? 0 : 5)) % 6], [], "Bu ay", ""])));
+        const favorite = name => FAVORITES.find(item => item.name === name);
+
+        // *** THE FIVE ORDERS. groupsOf: what the groups of an order are
+        const ORDERS = { title: "Başlık", tag: "Etiket", color: "Renk", date: "Tarih", name: "A–Z" };
+        const DAYS = ["Bugün", "Dün", "Son 7 gün", "Bu ay", "Daha eski", "Bulunamadı"];
+        const MONTHS = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
+        const NEW_TITLE = { name: "Yeni başlık", isNew: true, items: [] };
+        const NEW_TAG = { name: "Yeni etiket", isNew: true, items: [] };
+
+        const inTurkish = (a, b) => a.localeCompare(b, "tr");
+        const byName = (a, b) => inTurkish(a.name, b.name);
+        const firstLetter = item => [...item.name][0].toLocaleUpperCase("tr");
+
+        // "14:20" of a day, "21 Ara" of a year, "2024": the newest is the largest
+        function dateValue(date) {
+            const [day, month] = date.split(" ");
+            if (month) return MONTHS.indexOf(month) * 100 + Number(day);
+            return date.includes(":") ? Number(date.replace(":", "")) : 0;
+        }
+
+        const GROUPS_OF = {
+            // The order of the left menu itself
+            title: items => namesIn(items, item => [item.title]).map(name => ({ name, items: items.filter(item => item.title === name) })),
+            tag: items => [
+                ...namesIn(items, item => item.tags).sort(inTurkish).map(tag => ({ name: "#" + tag, tag, items: items.filter(item => item.tags.includes(tag)) })),
+                { name: "Etiketsiz", items: items.filter(item => !item.tags.length) },
+                NEW_TAG,
+            ],
+            color: items => Object.entries(COLORS).map(([color, { name, folder }]) =>
+                ({ name, dot: color ? folder : "", items: items.filter(item => item.color === color) })),
+            date: items => DAYS.map(name => ({ name, items: items.filter(item => item.day === name).sort((a, b) => dateValue(b.date) - dateValue(a.date)) })),
+            name: items => namesIn([...items].sort(byName), item => [firstLetter(item)]).map(letter =>
+                ({ letter, items: items.filter(item => firstLetter(item) === letter).sort(byName) })),
+        };
+        function namesIn(items, namesOf) {
+            return [...new Set(items.flatMap(namesOf))];
+        }
+
+        // *** ICONS (24 x 24 lines), the ones of ui/view.js of Ozden Files
+        const PATHS = {
+            plus: "M5 12h14M12 5v14", close: "M6 6l12 12M6 18L18 6", check: "M4 12l5 5L20 6", more: "M5 11.500h1v1h-1zM11.500 11.500h1v1h-1zM18 11.500h1v1h-1z",
+            search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6", down: "M6 9l6 6 6-6", undo: "M9 6 4 11l5 5M4 11h10a5 5 0 0 1 5 5v2",
+            folder: "M2 6q0-2 2-2h6l2 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2z", note: "M4 4h16v11l-5 5H4zM20 15h-5v5M8 9h8M8 13h4",
+            open: "M9 4H4v16h16v-5M13 4h7v7M20 4l-9 9", tab: "M3 5h18v15H3zM3 10h18M10 5v5", rename: "M4 20l1-5L16 4l4 4L9 19zM14 6l4 4",
+            star: "m12 2 3.1 6.4 7 1-5.1 5 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5.1-5 7-1Z", computer: "M4 5h16v11H4zM2 19h20",
+            desk: "M2 15h20M4 15v6M20 15v6M7.5 15l-3-6 6-6M10.5 3 18 5.5l-5 5z", drive: "M6 5h12l4 9v6H2v-6zM2 14h20M17.5 17h.5",
+            apps: "M4 4h6v6H4zM20 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M7 14l3.5 6h-7zM17 14v6M14 17h6",
+            gear: "M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1",
+            settings: "M4 8h9M17 8h3M4 16h3M11 16h9M17 8a2 2 0 1 1-4 0 2 2 0 1 1 4 0M11 16a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
+            enter: "M20 5v7a3 3 0 0 1-3 3H5M9 11l-4 4 4 4",
+        };
+
+        // The folders and the notes (32 x 32), the ones of ui/icons.js. BODY, FOLD, MARK: places for the colors
+        const SHEET = '<path fill="BODY" d="M10 2h8.3a3 3 0 0 1 2.1.9l4.7 4.7a3 3 0 0 1 .9 2.1V26a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4z"/>';
+        const CORNER = '<path fill="FOLD" d="M18.3 2v5.4a2.3 2.3 0 0 0 2.3 2.3H26a3 3 0 0 0-.9-2.1l-4.7-4.7a3 3 0 0 0-2.1-.9z"/>';
+        const markLine = (path, width) => '<path fill="none" stroke="MARK" stroke-linecap="round" stroke-linejoin="round" stroke-width="' + width + '" d="' + path + '"/>';
+        const BRACES = "M13.4 13c-2.6 0-2.6 1.4-2.6 3s0 3-2 3c2 0 2 1.4 2 3s0 3 2.6 3M18.6 13c2.6 0 2.6 1.4 2.6 3s0 3 2 3c-2 0-2 1.4-2 3s0 3-2.6 3";
+        const DRAWINGS = {
+            folder: '<path fill="FOLD" d="M2 8a4 4 0 0 1 4-4h6.2a4 4 0 0 1 2.8 1.2L17.8 8H26a4 4 0 0 1 4 4v10H2z"/>' +
+                '<path fill="BODY" d="M6 10h20a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V14a4 4 0 0 1 4-4z"/>',
+            missing: '<path fill="none" stroke="BODY" stroke-width="2" stroke-linejoin="round" stroke-dasharray="4 2.6" ' +
+                'd="M3 9a4 4 0 0 1 4-4h5.2a4 4 0 0 1 2.8 1.2L17.8 9H25a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/>',
+            txt: SHEET + '<path fill="MARK" d="M10 13h12v2H10zM10 17h12v2H10zM10 21h7v2h-7z"/>',
+            md: SHEET + markLine("M14.2 13.6l-1.6 11M19.8 13.6l-1.6 11M10.2 17h12M9.8 21.4h12", 2.2),
+            json: SHEET + markLine(BRACES, 2.2),
+        };
+        const LARGE_DRAWINGS = {
+            txt: SHEET + CORNER + '<path fill="MARK" d="M10 13h12v1.6H10zM10 17h12v1.6H10zM10 21h12v1.6H10zM10 25h7v1.6h-7z"/>',
+            md: SHEET + CORNER + markLine("M13.4 12.4l-1 6.6M17 12.4l-1 6.6M11.1 14.4h7M10.7 17h7", 1.5) + '<path fill="MARK" d="M10 21.6h12v1.6H10zM10 25h8v1.6h-8z"/>',
+            json: SHEET + CORNER + markLine(BRACES, 1.8),
+        };
+        const LARGE_FROM = 28;      // px: from this size on a note shows its folded corner
+
+        // *** SMALL PARTS
+        function write(left, top, width, value, props = {}) {
+            return Label(left, top, width, "auto", { plainText: value, textColor: THEME.soft, fontSize: 13, fontFamily: FONT.normal,
+                lineHeight: "18px", ellipsis: 1, ...props });
+        }
+
+        function loadSvg(left, top, size, viewSize, content) {
+            const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + viewSize + " " + viewSize + '">' + content + "<\/svg>";
+            const icon = Icon(left, top, size, size);
+            icon.shrink = 0;
+            icon.load("data:image/svg+xml;utf8," + encodeURIComponent(svg));
+            return icon;
+        }
+
+        function drawIcon(left, top, name, color, size = 16) {
+            return loadSvg(left, top, size, 24, '<path d="' + PATHS[name] + '" fill="none" stroke="' + color +
+                '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>');
+        }
+
+        function mixColors(color, other, share) {
+            const part = (hex, at) => parseInt(hex.slice(at, at + 2), 16);
+            const mixed = [1, 3, 5].map(at => Math.round(part(color, at) * (1 - share) + part(other, at) * share));
+            return "#" + mixed.map(value => value.toString(16).padStart(2, "0")).join("");
+        }
+
+        function drawItemIcon(left, top, size, { path, color, isNote, isMissing }) {
+            const type = path.split(".").pop();
+            const key = isNote ? type : (isMissing ? "missing" : "folder");
+            const drawing = size >= LARGE_FROM && LARGE_DRAWINGS[key] || DRAWINGS[key];
+            const [paper, mark] = COLORS[color].note;
+            const front = COLORS[color].folder;
+            const fills = isNote ? { BODY: paper, MARK: mark, FOLD: mixColors(paper, mark, .38) } :
+                { BODY: isMissing ? MISSING : front, FOLD: mixColors(front, "#000000", .28) };
+            return loadSvg(left, top, size, 32, drawing.replace(/BODY|FOLD|MARK/g, place => fills[place]));
+        }
+
+        function drawPointer(left, top) {
+            loadSvg(left, top, 20, 24, '<path d="M5 2l14 11-6.500.8 3.600 6.700-3 1.500-3.500-6.800L5 19.500z" fill="#fff" stroke="#111" stroke-width="1.400" stroke-linejoin="round"/>');
+        }
+
+        function focusRing(offset = 1) {
+            return { outline: "2px solid " + THEME.focus, outlineOffset: offset + "px" };
+        }
+
+        function drawHint(left, top, value) {
+            HGroup(left, top, "auto", 26, { align: "left center", padding: [9, 0], color: THEME.ink, round: 4, css: { width: "max-content" } });
+                Label({ plainText: value, fontSize: 12, textColor: THEME.onInk });
+            endGroup();
+        }
+
+        function drawPanel(left, top, width, height) {
+            Box(left, top, width, height, { color: THEME.ground, border: 1, borderColor: THEME.lineHover, round: 4, css: { boxShadow: "0 10px 24px " + Black(.5) } });
+        }
+
+        // look: main (the one next step), danger, "". state: hover, focus, off
+        function drawButton(left, top, width, icon, text, { look = "", state = "", iconAtEnd = false } = {}) {
+            const isMain = look === "main";
+            const color = isMain ? THEME.onInk : (look === "danger" ? THEME.danger : THEME.text);
+            const ground = state === "hover" ? THEME.hover : "transparent";
+            HGroup(left, top, width, CONTROL, { align: "center center", gap: 7, round: 4, border: 1, clipContent: 0, opacity: state === "off" ? .4 : 1,
+                color: isMain ? THEME.ink : ground, borderColor: isMain ? THEME.ink : (state === "hover" ? THEME.lineHover : THEME.line),
+                css: { boxSizing: "border-box", flexDirection: iconAtEnd ? "row-reverse" : "row", ...(state === "focus" ? focusRing() : {}) } });
+                if (icon) drawIcon(0, 0, icon, color, 14);
+                if (text) Label({ plainText: text, fontSize: 13, textColor: color, fontFamily: isMain ? FONT.bold : FONT.normal });
+            endGroup();
+        }
+
+        // *** THE LETTERS OF A SEARCH: they stand out, the others step back
+        function folded(text) {
+            return text.toLocaleLowerCase("tr").replace(/ı/g, "i").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        }
+
+        function isFound(text, query) {
+            return folded(text).includes(folded(query));
+        }
+
+        function foundParts(text, query) {
+            const at = folded(text).indexOf(folded(query));
+            if (at < 0) return [[text, false]];
+            const end = at + query.length;
+            return [[text.slice(0, at), false], [text.slice(at, end), true], [text.slice(end), false]].filter(([part]) => part);
+        }
+
+        function writeFound(text, query, fontSize, restColor = THEME.soft) {
+            HGroup({ hug: 1, gap: 0, align: "left center", css: { minWidth: "0px" } });
+                for (const [part, isMatch] of foundParts(text, query)) {
+                    Label({ plainText: part, fontSize, textColor: isMatch ? THEME.ink : restColor, fontFamily: isMatch ? FONT.bold : FONT.normal, css: { whiteSpace: "pre" } });
+                }
+            endGroup();
+        }
+
+        // Why it was found, when its name does not say it: a tag of it, or a folder of its path
+        function reasonOf(item, query) {
+            if (isFound(item.name, query)) return "";
+            const tag = item.tags.find(tag => isFound(tag, query));
+            return tag ? "#" + tag : "/" + item.path.split("/").find(part => isFound(part, query));
+        }
+
+        // *** A ROW: the icon, the name, and at its end what the order does not say already
+        function sideTextOf(item, order, group, width) {
+            if (item.isMissing) return "yok";
+            if (order === "date") return item.date;
+            return wholeTags(item.tags.filter(tag => tag !== group.tag), width - INDEX.icon - 24 - item.name.length * LETTER.name);
+        }
+
+        // The tags that fit with all their letters, then how many more there are
+        function wholeTags(tags, room) {
+            const shown = tags.map(tag => "#" + tag);
+            const textOf = () => [...shown, tags.length > shown.length ? "+" + (tags.length - shown.length) : ""].join(" ").trim();
+            while (shown.length && textOf().length * LETTER.tag > room) shown.pop();
+            return textOf();
+        }
+
+        // state: hover, selected, focus, dragged
+        function drawRow(left, top, width, item, { state = "", side = "", query = "" } = {}) {
+            const grounds = { hover: THEME.hover, selected: THEME.selected };
+            const isSelected = state === "selected";
+            if (grounds[state] || state === "focus") {
+                Box(left - 6, top, width + 12, INDEX.row, { color: grounds[state] || "transparent", round: 4, css: state === "focus" ? focusRing(-2) : {} });
+            }
+            HGroup(left, top, width, INDEX.row, { align: "left center", gap: 8, opacity: state === "dragged" ? .3 : 1 });
+                drawItemIcon(0, 0, INDEX.icon, item);
+                if (query) writeFound(item.name, query, 13, isSelected ? THEME.text : THEME.soft);
+                else Label({ plainText: item.name, fontSize: 13, ellipsis: 1, textColor: isSelected ? THEME.ink : THEME.text,
+                    fontFamily: isSelected ? FONT.bold : FONT.normal, css: { minWidth: "60px" } });
+                Box({ width: 1, height: 1, grow: 1, color: "transparent" });
+                if (state === "hover") drawIcon(0, 0, "open", THEME.text, 14);
+                else if (query && !item.isMissing) writeFound(reasonOf(item, query), query, 11);
+                else if (side) Label({ plainText: side, fontSize: 11, shrink: 0,
+                    textColor: item.isMissing ? THEME.danger : THEME.faint });
+            endGroup();
+        }
+
+        // The place a dropped or a new favorite will take
+        function drawSlot(left, top, width, text = "") {
+            HGroup(left - 6, top + 1, width + 12, INDEX.row - 2, { align: "left center", gap: 8, padding: [6, 0], round: 4, color: "transparent", border: 1,
+                borderColor: THEME.lineHover, css: { borderStyle: "dashed", boxSizing: "border-box" } });
+                if (text) drawIcon(0, 0, "plus", THEME.soft, 14);
+                if (text) Label({ plainText: text, fontSize: 13, textColor: THEME.soft, ellipsis: 1, css: { minWidth: "0px" } });
+            endGroup();
+        }
+
+        // *** A GROUP: its name on a thin line, its favorites under it
+        // state: hover (its menu can be opened), target (a drag is over it), naming
+        function drawGroupHead(left, top, width, group) {
+            const { state = "" } = group;
+            const isTarget = state === "target";
+            Box(left, top + INDEX.head - 3, width, 1, { color: isTarget ? THEME.ink : THEME.line, css: group.isNew ? { opacity: .7 } : {} });
+            if (state === "naming") return drawNaming(left, top, width, group.name);
+            HGroup(left, top, width, INDEX.head - 4, { align: "left center", gap: 7 });
+                if (group.isNew) drawIcon(0, 0, "plus", THEME.faint, 12);
+                if (group.dot) Box({ width: 9, height: 9, round: 5, color: group.dot, shrink: 0 });
+                Label({ plainText: group.name, fontSize: 12, fontFamily: group.isNew ? FONT.normal : FONT.bold, ellipsis: 1, css: { minWidth: "0px" },
+                    textColor: isTarget ? THEME.ink : (group.isNew ? THEME.faint : THEME.soft) });
+                if (!group.isNew) Label({ plainText: String(group.items.length), fontSize: 11, textColor: THEME.faint, shrink: 0 });
+                Box({ width: 1, height: 1, grow: 1, color: "transparent" });
+                if (state === "hover") drawIcon(0, 0, "more", THEME.text, 16);
+            endGroup();
+        }
+
+        // A title is named on its own line, never in a dialog
+        function drawNaming(left, top, width, name) {
+            HGroup(left, top, width, INDEX.head - 4, { align: "left center", gap: 1 });
+                Label({ plainText: name, fontSize: 12, fontFamily: FONT.bold, textColor: THEME.ink });
+                Box({ width: 1, height: 15, color: THEME.ink });
+            endGroup();
+            Box(left, top + INDEX.head - 3, width, 1, { color: THEME.ink });
+        }
+
+        function groupHeight(group) {
+            const rowCount = group.items.length + (group.slot ? 1 : 0);
+            return (group.letter ? 0 : INDEX.head) + rowCount * INDEX.row;
+        }
+
+        function drawGroup(left, top, width, group, view) {
+            const gutter = group.letter ? INDEX.gutter : 0;
+            if (group.letter) write(left, top + 4, gutter, group.letter, { fontSize: 12, fontFamily: FONT.bold });
+            else drawGroupHead(left, top, width, group);
+            let rowTop = top + (group.letter ? 0 : INDEX.head);
+            for (const item of group.items) {
+                drawRow(left + gutter, rowTop, width - gutter, item, { state: stateOf(item, view), side: sideTextOf(item, view.order, group, width - gutter), query: view.query });
+                rowTop += INDEX.row;
+            }
+            if (group.slot) drawSlot(left, rowTop, width, group.slot === true ? "" : group.slot);
+        }
+
+        function stateOf(item, { selected = [], states = {} }) {
+            return states[item.name] || (selected.includes(item.name) ? "selected" : "");
+        }
+
+        // *** THE INDEX: the groups in columns of the same height, in their order
+        function gapAfter(group) {
+            return group.letter ? INDEX.letterGap : INDEX.groupGap;
+        }
+
+        function placeInColumns(groups, limit) {
+            const columns = [];
+            let height = Infinity;
+            for (const group of groups) {
+                if (height + groupHeight(group) > limit) {
+                    columns.push([]);
+                    height = 0;
+                }
+                columns.at(-1).push({ group, top: height });
+                height += groupHeight(group) + gapAfter(group);
+            }
+            return columns;
+        }
+
+        // The lowest index that needs no more columns than there are
+        function lowestColumns(groups, columnCount) {
+            let height = Math.max(0, ...groups.map(groupHeight));
+            while (placeInColumns(groups, height).length > columnCount) height += 2;
+            return { columns: placeInColumns(groups, height), height, columnCount };
+        }
+
+        // Under the titles the folders and the notes stand apart, as they do in the left menu
+        function columnsOfTitles(items, columnCount, { slot, query }) {
+            const groupsOfKind = isNote => GROUPS_OF.title(items.filter(item => item.isNote === isNote));
+            const [folders, notes] = [groupsOfKind(false), groupsOfKind(true)];
+            if (slot) folders.find(group => group.name === slot.group).slot = slot.text;
+            if (!query) [folders, notes].forEach(groups => groups.length && groups.push(NEW_TITLE));
+            if (!folders.length || !notes.length) return [lowestColumns([...folders, ...notes], columnCount)];
+            const splits = [];
+            for (let count = 1; count < columnCount; count++) splits.push([lowestColumns(folders, columnCount - count), lowestColumns(notes, count)]);
+            const heightOf = parts => Math.max(...parts.map(part => part.height));
+            return splits.sort((a, b) => heightOf(a) - heightOf(b))[0];
+        }
+
+        function shownItems({ items = FAVORITES, query, kind = "all" }) {
+            return items.filter(item => (kind === "all" || item.isNote === (kind === "notes")) &&
+                (!query || [item.name, item.path, ...item.tags].some(text => isFound(text, query))));
+        }
+
+        function partsOfIndex(view, columnCount) {
+            const items = shownItems(view);
+            if (view.order === "title") return columnsOfTitles(items, columnCount, view);
+            const groups = GROUPS_OF[view.order](items).filter(group => group.items.length || (group.isNew && !view.query));
+            for (const group of groups) Object.assign(group, view.groups?.[group.name]);
+            return [lowestColumns(groups, columnCount)];
+        }
+
+        function drawIndex(view) {
+            const columnCount = view.width >= WIDE_FROM ? 4 : 3;
+            const columnWidth = Math.floor((view.width - EDGE * 2 - INDEX.columnGap * (columnCount - 1)) / columnCount);
+            const step = columnWidth + INDEX.columnGap;
+            const top = INDEX.top - (view.scroll || 0);
+            let left = EDGE;
+            partsOfIndex(view, columnCount).forEach((part, i) => {
+                if (i) Box(left - INDEX.columnGap / 2, INDEX.top, 1, view.height - INDEX.top - LABEL.height - 14, { color: THEME.line });
+                part.columns.forEach((column, place) => {
+                    for (const { group, top: groupTop } of column) drawGroup(left + place * step, top + groupTop, columnWidth, group, view);
+                });
+                left += part.columnCount * step;
+            });
+        }
+
+        // *** THE HEAD: the search is the title, always ready to type
+        function drawHead({ width, query, items = FAVORITES, count }) {
+            Box(0, 0, width, HEAD, { color: THEME.ground });
+            Box(0, HEAD - 1, width, 1, { color: query ? THEME.ink : THEME.line });
+            drawIcon(EDGE, 13, "search", query ? THEME.ink : THEME.soft, 18);
+            HGroup(EDGE + 30, 0, width - 260, HEAD, { align: "left center", gap: query ? 2 : 5 });
+                if (query) Label({ plainText: query, fontSize: 17, textColor: THEME.ink });
+                Box({ width: 1, height: 20, color: THEME.ink });
+                if (!query) Label({ plainText: items.length ? items.length + " favoride ara" : "Favorilerde ara", fontSize: 17, textColor: THEME.faint });
+            endGroup();
+            if (query) write(width - 180, 13, 130, (count ?? shownItems({ items, query }).length) + " favori", { fontSize: 12, textAlign: "right" });
+            drawIcon(width - 29, 15, "close", THEME.soft, 14);
+        }
+
+        // *** THE ORDERS, and at the right what is listed
+        // hovered, focused: an order. kind: all, folders, notes
+        function drawOrders(top, { width, order = "title", hovered, focused, kind = "all", items = FAVORITES }) {
+            Box(0, top, width, ORDERS_ROW, { color: THEME.ground });
+            HGroup(EDGE, top + 9, "auto", CONTROL + 2, { hug: 1, align: "left center", gap: 0, padding: 2, border: 1, borderColor: THEME.line, round: 5, clipContent: 0 });
+                for (const [key, name] of Object.entries(ORDERS)) drawOrder(name, key === order, key === hovered, key === focused);
+            endGroup();
+            const folders = items.filter(item => !item.isNote);
+            const missing = items.filter(item => item.isMissing).length;
+            HGroup(width - EDGE - 420, top + 10, 420, CONTROL, { align: "right center", gap: 6, clipContent: 0 });
+                if (missing) drawCount("", missing + " bulunamadı", THEME.danger);
+                drawCount("folder", folders.length + " klasör", kind === "notes" ? "" : THEME.text);
+                drawCount("note", items.length - folders.length + " not", kind === "folders" ? "" : THEME.text);
+            endGroup();
+        }
+
+        function drawOrder(name, isChosen, isHovered, isFocused) {
+            HGroup({ width: 66, height: 24, align: "center center", round: 4, border: 1, color: isHovered ? THEME.hover : "transparent",
+                borderColor: isChosen ? THEME.ink : "transparent", css: isFocused ? focusRing() : {} });
+                Label({ plainText: name, fontSize: 13, textColor: isChosen || isHovered ? THEME.ink : THEME.soft });
+            endGroup();
+        }
+
+        // A press hides or shows the folders (the notes). color "": hidden
+        function drawCount(icon, text, color) {
+            HGroup({ hug: 1, height: 24, align: "left center", gap: 6, padding: [7, 0], opacity: color ? 1 : .5 });
+                if (icon) drawIcon(0, 0, icon, color || THEME.soft, 14);
+                Label({ plainText: text, fontSize: 12, textColor: color || THEME.soft, css: color ? {} : { textDecoration: "line-through" } });
+            endGroup();
+        }
+
+        // *** THE LABEL OF THE CHOSEN FAVORITE
+        function labelPlaces(width) {
+            const isWide = width >= WIDE_FROM;
+            const actionsLeft = width - EDGE - LABEL.actions;
+            const left = isWide ? 420 : 296;
+            return { left, width: actionsLeft - left - 24, actionsLeft, textWidth: left - LABEL.textLeft - 24, isWide };
+        }
+
+        // label: { item, state, ... }. state: nameHover, naming, nameEmpty, tagTyping, relink, candidate, removed, many, carry, none
+        function drawLabel(top, width, label) {
+            const places = labelPlaces(width);
+            const { state, item } = label;
+            startBox(0, top, width, LABEL.height, { color: THEME.side });
+                Box(0, 0, width, 1, { color: THEME.line });
+                if (state === "none") {
+                    write(0, 50, width, "Seçilen favorinin künyesi burada durur.", { textAlign: "center" });
+                } else if (state === "carry") {
+                    drawCarriedLabel(width, label);
+                } else {
+                    drawIdentity(places, label);
+                    if (state === "candidate") drawCandidate(places, item);
+                    else if (state === "removed") drawRemoved(places, item);
+                    else drawDetails(places, label);
+                }
+            endBox();
+        }
+
+        // Its picture, its name, where it is, when it changed
+        function drawIdentity({ textWidth }, label) {
+            const { item, state = "" } = label;
+            if (state === "many") return drawManyIdentity(textWidth, label);
+            const left = LABEL.textLeft;
+            drawItemIcon(EDGE, 34, LABEL.icon, item).opacity = state === "removed" ? .3 : 1;
+            drawName(left, 20, textWidth, item.name, state);
+            if (state === "nameEmpty") return write(left, 52, textWidth, "Bir ad yazın", { fontSize: 12, textColor: THEME.danger });
+            if (state === "relink") return drawRelink(left, 52, textWidth, item);
+            write(left, 50, textWidth, item.path, { fontSize: 12 });
+            const isAlarm = item.isMissing;
+            write(left, 71, textWidth, isAlarm ? "Bu yolda bulunamadı" : factsOf(item, state), { fontSize: 12, textColor: isAlarm ? THEME.danger : THEME.faint });
+        }
+
+        function factsOf(item, state) {
+            if (state === "candidate") return "Şu an açık olan " + (item.isNote ? "dosya" : "klasör");
+            const isClock = item.date.includes(":");
+            const changed = "Son değişiklik " + (isClock ? item.day.toLocaleLowerCase("tr") + " " : "") + item.date;
+            return item.size ? item.size + "  ·  " + changed : changed;
+        }
+
+        // The name is a field that shows itself under the mouse
+        function drawName(left, top, width, name, state) {
+            const isTyping = state === "naming" || state === "nameEmpty";
+            const borders = { nameHover: THEME.line, naming: THEME.ink, nameEmpty: THEME.danger };
+            HGroup(left - 8, top, width + 8, CONTROL, { align: "left center", gap: 1, padding: [7, 0], round: 4, border: 1, color: isTyping ? THEME.ground : "transparent",
+                borderColor: borders[state] || "transparent" });
+                if (state !== "nameEmpty") Label({ plainText: name, fontSize: 18, fontFamily: FONT.bold, textColor: THEME.ink, ellipsis: 1,
+                    css: { minWidth: "0px", ...(state === "removed" ? { textDecoration: "line-through", opacity: .5 } : {}) } });
+                if (isTyping) Box({ width: 1, height: 19, color: THEME.ink, shrink: 0 });
+                if (state === "nameHover") Box({ width: 1, height: 1, grow: 1, color: "transparent" });
+                if (state === "nameHover") drawIcon(0, 0, "rename", THEME.soft, 14);
+            endGroup();
+        }
+
+        function drawRelink(left, top, width, item) {
+            HGroup(left - 8, top, width + 8, CONTROL, { align: "left center", gap: 1, padding: [7, 0], round: 4, border: 1, color: THEME.ground, borderColor: THEME.ink });
+                Label({ plainText: item.path, fontSize: 12, textColor: THEME.ink, ellipsis: 1, css: { minWidth: "0px" } });
+                Box({ width: 1, height: 16, color: THEME.ink, shrink: 0 });
+            endGroup();
+        }
+
+        // The title, the color and the tags, each with its name before it
+        function drawDetails(places, label) {
+            const { left, width, actionsLeft } = places;
+            const valueLeft = left + LABEL.nameWidth;
+            const [titleTop, colorTop, tagTop] = LABEL.rowTops;
+            ["Başlık", "Renk", "Etiketler"].forEach((name, i) => write(left, LABEL.rowTops[i] + 5, LABEL.nameWidth, name, { fontSize: 12, textColor: THEME.faint }));
+            drawTitleChoice(valueLeft, titleTop, label);
+            drawColorChoice(valueLeft, colorTop, label);
+            drawTags(valueLeft, tagTop, width - LABEL.nameWidth, label);
+            drawActions(actionsLeft, label);
+        }
+
+        function drawTitleChoice(left, top, { item, state, title = item?.title }) {
+            HGroup(left, top, 168, CONTROL, { align: "left center", gap: 6, padding: [9, 0], round: 4, border: 1, color: "transparent",
+                borderColor: state === "titleOpen" ? THEME.ink : THEME.line });
+                Label({ plainText: title, fontSize: 13, textColor: THEME.text, grow: 1, ellipsis: 1, css: { minWidth: "0px" } });
+                drawIcon(0, 0, "down", THEME.soft, 14);
+            endGroup();
+        }
+
+        // The favorite itself in every color: what is pressed is what it will be
+        function drawColorChoice(left, top, { item, colorsInUse = [item.color], hoveredColor }) {
+            Object.keys(COLORS).forEach((color, i) => {
+                const choiceLeft = left + i * COLOR_STEP;
+                const isInUse = colorsInUse.includes(color);
+                if (isInUse || color === hoveredColor) {
+                    Box(choiceLeft, top, 30, CONTROL, { color: color === hoveredColor ? THEME.hover : "transparent", round: 4, border: 1,
+                        borderColor: isInUse ? THEME.ink : "transparent", css: { borderStyle: colorsInUse.length > 1 ? "dashed" : "solid" } });
+                }
+                drawItemIcon(choiceLeft + 6, top + 5, 18, { ...item, color, isMissing: false });
+            });
+        }
+
+        // partTags: tags only some of the chosen ones have, with how many
+        function drawTags(left, top, width, { item, tags = item.tags, partTags = [], state, typed = "", hoveredTag }) {
+            HGroup(left, top, width, CONTROL, { align: "left center", gap: 6 });
+                for (const tag of tags) drawTag("#" + tag, tag === hoveredTag);
+                for (const text of partTags) drawTag("#" + text, false, true);
+                if (state === "tagTyping") drawTagField(typed);
+                else drawAddTag(tags.length + partTags.length === 0);
+            endGroup();
+        }
+
+        function drawTag(text, isHovered, isPart = false) {
+            HGroup({ width: "auto", height: 24, align: "left center", gap: 6, padding: [8, 0], round: 4, border: 1, shrink: 0, color: isHovered ? THEME.hover : "transparent",
+                borderColor: isHovered ? THEME.lineHover : THEME.line, css: { borderStyle: isPart ? "dashed" : "solid" } });
+                Label({ plainText: text, fontSize: 12, textColor: isPart ? THEME.soft : THEME.text });
+                drawIcon(0, 0, "close", isHovered ? THEME.text : THEME.faint, 10);
+            endGroup();
+        }
+
+        function drawTagField(typed) {
+            HGroup({ width: 110, height: 24, align: "left center", gap: 1, padding: [8, 0], round: 4, border: 1, color: THEME.ground, borderColor: THEME.ink, shrink: 0 });
+                Label({ plainText: "#" + typed, fontSize: 12, textColor: THEME.ink });
+                Box({ width: 1, height: 14, color: THEME.ink });
+            endGroup();
+        }
+
+        function drawAddTag(isFirst) {
+            HGroup({ width: "auto", height: 24, align: "left center", gap: 5, padding: [isFirst ? 0 : 4, 0], shrink: 0 });
+                drawIcon(0, 0, "plus", THEME.soft, 12);
+                if (isFirst) Label({ plainText: "Etiket ekle", fontSize: 12, textColor: THEME.soft });
+            endGroup();
+        }
+
+        function drawActions(left, { item, state, actionStates = {} }) {
+            const [first, second, third] = LABEL.rowTops;
+            const { actions } = LABEL;
+            const half = (actions - 6) / 2;
+            const removeText = "Çıkar";
+            if (state === "many") return drawButton(left, third, actions, "close", removeText);
+            drawButton(left, third, actions, "close", removeText, { state: actionStates.remove });
+            if (state === "relink") {
+                drawButton(left, first, actions, "enter", "Uygula", { look: "main", iconAtEnd: true });
+                return drawButton(left, second, actions, "", "Vazgeç");
+            }
+            if (item.isMissing) return drawButton(left, first, actions, "", "Yeni konum", { look: "main" });
+            drawButton(left, first, actions, "enter", "Aç", { look: "main", iconAtEnd: true, state: actionStates.open });
+            if (item.isNote) return drawButton(left, second, actions, "folder", "Göster");
+            drawButton(left, second, half, "tab", "", { state: actionStates.tab });
+            drawButton(left + half + 6, second, half, "folder", "", { state: actionStates.reveal });
+        }
+
+        // The folder one came from, no favorite yet: one step
+        function drawCandidate({ left, width, actionsLeft }, item) {
+            const name = item.isNote ? "Notlar" : "Favoriler";
+            write(left, 34, width, item.isNote ? "Bu dosya bir not değil" : "Bu klasör favori değil", { fontSize: 14, fontFamily: FONT.bold, textColor: THEME.text });
+            write(left, 58, width - 10, "Eklenince “" + name + "” başlığının altına gelir; adı, rengi ve etiketleri burada açılır.",
+                { fontSize: 12, ellipsis: 0, css: { textWrap: "balance" } });
+            drawButton(actionsLeft, LABEL.rowTops[1], LABEL.actions, "star", "Ekle", { look: "main" });
+        }
+
+        // WHY no question before it: nothing is lost, all of it comes back with one press
+        function drawRemoved({ left, width, actionsLeft }, item) {
+            write(left, 34, width, "Favorilerden çıkarıldı", { fontSize: 14, fontFamily: FONT.bold, textColor: THEME.text });
+            write(left, 58, width - 10, (item.isNote ? "Dosyanın" : "Klasörün") + " kendisi yerinde duruyor. Geri alınca adı, başlığı, rengi ve etiketleriyle döner.",
+                { fontSize: 12, ellipsis: 0, css: { textWrap: "balance" } });
+            drawButton(actionsLeft, LABEL.rowTops[1], LABEL.actions, "undo", "Geri al", { look: "main" });
+        }
+
+        function drawStack(left, top, size, items) {
+            items.slice(0, 3).reverse().forEach((item, i, shown) => {
+                const place = shown.length - 1 - i;
+                drawItemIcon(left + place * 9, top - place * 7, size, item).opacity = 1 - place * .3;
+            });
+        }
+
+        function drawManyIdentity(textWidth, { items }) {
+            drawStack(EDGE, 44, 38, items);
+            write(LABEL.textLeft, 24, textWidth, items.length + " favori seçili", { fontSize: 18, lineHeight: "24px", fontFamily: FONT.bold, textColor: THEME.ink });
+            write(LABEL.textLeft, 50, textWidth, items.map(item => item.name).join(", "), { fontSize: 12 });
+            write(LABEL.textLeft, 71, textWidth, "Değişen, hepsinde değişir", { fontSize: 12, textColor: THEME.faint });
+        }
+
+        // While something is carried the label says what letting go will do
+        function drawCarriedLabel(width, { items, before, after }) {
+            HGroup(0, 0, width, LABEL.height, { align: "center center", gap: 16 });
+                HGroup({ hug: 1, gap: 6, align: "left center" });
+                    for (const item of items) drawItemIcon(0, 0, 28, item);
+                endGroup();
+                drawIcon(0, 0, "enter", THEME.faint, 16).css = { transform: "scaleX(-1)" };
+                HGroup({ hug: 1, gap: 6, align: "left center" });
+                    for (const item of items) drawItemIcon(0, 0, 28, { ...item, ...after });
+                endGroup();
+                Label({ plainText: before, fontSize: 14, textColor: THEME.text });
+            endGroup();
+        }
+
+        // *** WHAT OPENS OVER THE LABEL. rows: [text, side, state]. state: chosen, hover. "-" a line
+        function drawList(left, bottom, width, rows) {
+            const height = rows.reduce((sum, row) => sum + (row === "-" ? 9 : INDEX.row), 10);
+            const top = bottom - height;
+            drawPanel(left, top, width, height);
+            let rowTop = top + 5;
+            for (const row of rows) {
+                if (row === "-") {
+                    Box(left + 1, rowTop + 4, width - 2, 1, { color: THEME.line });
+                    rowTop += 9;
+                    continue;
+                }
+                const [text, side = "", state = ""] = row;
+                if (state === "hover") Box(left + 5, rowTop, width - 10, INDEX.row, { color: THEME.hover, round: 3 });
+                write(left + 14, rowTop + 4, width - 60, text, { textColor: THEME.text, fontFamily: state === "chosen" ? FONT.bold : FONT.normal });
+                if (state === "chosen") drawIcon(left + width - 28, rowTop + 6, "check", THEME.ink, 14);
+                else write(left + 60, rowTop + 4, width - 74, side, { fontSize: 11, textAlign: "right", textColor: THEME.faint });
+                rowTop += INDEX.row;
+            }
+        }
+
+        // *** THE VIEW
+        // width, height, order, selected (names), states (name: state), query, slot, groups, label, scroll, over (drawn last)
+        function drawView(left, view) {
+            const { width, height, selected = [] } = view;
+            const label = view.label || (selected.length ? { item: favorite(selected[0]) } : { state: "none" });
+            startBox(left, 0, width, height, { color: THEME.ground, clipContent: 1 });
+                if (view.empty) view.empty();
+                else drawIndex(view);
+                drawHead(view);
+                if (!view.items || view.items.length) drawOrders(HEAD, view);
+                if (view.scroll) Box(0, HEAD + ORDERS_ROW, width, 1, { color: THEME.line });
+                drawLabel(height - LABEL.height, width, label);
+                if (view.bar) Box(width - 7, view.bar[0], 3, view.bar[1], { color: THEME.lineHover, round: 2 });
+                if (view.over) view.over();
+            endBox();
+        }
+
+        // *** THE WINDOW AROUND IT: the left menu and the status bar of the app, as they are
+        function drawWindowButtons() {
+            const edge = "1px solid " + THEME.line;
+            Box(0, 0, 94, HEAD, { color: THEME.side, css: { borderRight: edge, borderBottom: edge, borderBottomRightRadius: "10px", boxSizing: "border-box" } });
+            drawIcon(14, 14, "close", THEME.soft, 16);
+            Box(44, 25, 12, 1.5, { color: THEME.soft });
+            Box(72, 16, 12, 12, { color: "transparent", round: 3, css: { border: "1.5px solid " + THEME.soft, boxSizing: "border-box" } });
+        }
+
+        function drawMenuRow(top, icon, text, isOpen = false) {
+            if (isOpen) Box(0, top, SIDE - 1, 30, { color: THEME.selected });
+            if (typeof icon === "string") drawIcon(17, top + 7, icon, isOpen ? THEME.ink : THEME.soft, 16);
+            else drawItemIcon(16, top + 6, 18, icon);
+            write(42, top + 6, SIDE - 56, text, { textColor: isOpen ? THEME.ink : THEME.text });
+        }
+
+        function drawLeftMenu(height) {
+            startBox(0, 0, SIDE, height, { color: THEME.side, clipContent: 1 });
+                let top = 56;
+                for (const group of GROUPS_OF.title(FOLDER_ROWS.map(toFavorite(false)))) {
+                    write(16, top, 140, group.name, { fontSize: 12, fontFamily: FONT.bold });
+                    top += 24;
+                    for (const item of group.items) {
+                        drawMenuRow(top, item, item.name);
+                        top += 30;
+                    }
+                    top += 6;
+                }
+                Box(0, height - 114, SIDE, 114, { color: THEME.side });
+                Box(0, height - 114, SIDE, 1, { color: THEME.line });
+                Box(SIDE - 5, 58, 3, 150, { color: THEME.lineHover, round: 2 });
+                drawMenuRow(height - 110, "desk", "Çalışma Masam");
+                drawMenuRow(height - 80, "apps", "Uygulamalar");
+                Box(0, height - 48, SIDE, 1, { color: THEME.line });
+                Box(91, height - 41, 34, 34, { color: THEME.selected, round: 6 });
+                ["computer", "search", "star", "gear"].forEach((name, i) => drawIcon(25 + i * 37, height - 33, name, name === "star" ? THEME.ink : THEME.text, 18));
+                Box(SIDE - 1, 0, 1, height, { color: THEME.line });
+                drawWindowButtons();
+                Box(102, 8, 72, 28, { color: "transparent", round: 6, border: 1, borderColor: THEME.line });
+                Box(105, 11, 32, 22, { color: "transparent", round: 4, border: 1, borderColor: THEME.ink });
+                drawIcon(113, 14, "folder", THEME.ink, 16);
+                drawIcon(147, 14, "note", THEME.soft, 16);
+            endBox();
+        }
+
+        function drawStatus(top, width) {
+            startBox(0, top, width, STATUS, { color: THEME.side });
+                Box(0, 0, width, 1, { color: THEME.line });
+                drawIcon(14, 9, "drive", THEME.soft, 16);
+                write(38, 8, 80, "412 GB boş", { fontSize: 12 });
+                Box(110, 16, 58, 3, { color: THEME.line, round: 2 });
+                Box(110, 16, 34, 3, { color: THEME.text, round: 2 });
+                drawIcon(width - 30, 9, "settings", THEME.text, 16);
+            endBox();
+        }
+
+        // item: [icon, text, state], "-" a line. state: hover, danger
+        function drawMenu(left, top, width, items) {
+            VGroup(left, top, width, "auto", { align: "left top", gap: 0, padding: 4, color: THEME.ground, border: 1, borderColor: THEME.line, round: 4,
+                css: { boxShadow: "0 10px 24px " + Black(.5) } });
+                for (const item of items) {
+                    if (item === "-") {
+                        VGroup({ width: "100%", height: 9, align: "center center" });
+                            Box({ width: "100%", height: 1, color: THEME.line });
+                        endGroup();
+                        continue;
+                    }
+                    const [icon, text, state = ""] = item;
+                    HGroup({ width: "100%", height: 28, align: "left center", gap: 8, padding: [8, 0], round: 3, border: 1, color: "transparent",
+                        borderColor: state === "hover" ? THEME.lineHover : "transparent" });
+                        drawIcon(0, 0, icon, THEME.text, 14);
+                        Label({ plainText: text, fontSize: 13, textColor: THEME.text });
+                    endGroup();
+                }
+            endGroup();
+        }
+
+        // *** THE BOARD
+        function sectionTitle(text) {
+            VGroup({ hug: 1, align: "left top", css: { marginTop: "20px" } });
+                Label({ plainText: text, fontSize: 17, fontFamily: FONT.bold, textColor: BOARD.text });
+            endGroup();
+        }
+
+        function startExample(name, description, width) {
+            VGroup({ width, height: "auto", align: "left top", gap: 12, clipContent: 0 });
+                VGroup({ width: "100%", height: "auto", align: "left top", gap: 3 });
+                    Label({ width: "100%", plainText: name, fontSize: 14, fontFamily: FONT.bold, textColor: BOARD.text });
+                    Label({ width: "100%", plainText: description, fontSize: 12, lineHeight: "17px", textColor: BOARD.soft });
+                endGroup();
+        }
+
+        function startFrame(width, height) {
+            startBox({ width, height, position: "relative", shrink: 0, color: THEME.ground, clipContent: 1,
+                css: { borderRadius: "8px", boxShadow: "0 0 0 1px " + THEME.line } });
+        }
+
+        function viewExample(name, description, view) {
+            const full = { ...VIEW, order: "title", ...view };
+            startExample(name, description, full.width);
+                startFrame(full.width, full.height);
+                    drawView(0, full);
+                endBox();
+            endGroup();
+        }
+
+        function windowExample(name, description, view) {
+            const full = { ...VIEW, order: "title", ...view };
+            startExample(name, description, full.width + SIDE);
+                startFrame(full.width + SIDE, full.height + STATUS);
+                    drawLeftMenu(full.height);
+                    drawView(SIDE, full);
+                    drawStatus(full.height, full.width + SIDE);
+                endBox();
+            endGroup();
+        }
+
+        // room: the height over the label, for what opens from it
+        function labelExample(name, description, label, room = 0, draw = () => {}) {
+            startExample(name, description, VIEW.width);
+                startFrame(VIEW.width, room + LABEL.height);
+                    drawLabel(room, VIEW.width, label);
+                    draw(labelPlaces(VIEW.width).left + LABEL.nameWidth, room);
+                endBox();
+            endGroup();
+        }
+
+        function cardExample(name, description, width, height, draw) {
+            startExample(name, description, width);
+                startFrame(width, height);
+                    draw();
+                endBox();
+            endGroup();
+        }
+
+        function startRow(gap = 32) {
+            HGroup({ hug: 1, align: "left top", gap, clipContent: 0 });
+        }
+
+        // *** THE PARTS OF THE BOARD
+        const NEW_FOLDER = toFavorite(false)(["Sergi afişi", HOME + "Studio/Sergi afişi", "Favoriler", "", [], "Bugün", "15:10"]);
+
+        function drawMainFrames() {
+            startRow();
+                windowExample("Favoriler", "Sol menünün üstünü örtmez, yanında durur: yapılan değişiklik menüde hemen görünür. Gelinen klasör seçili açılır, künyesi altta.",
+                    { selected: ["Herbarium"] });
+                viewExample("Gelinen klasör favori değilse", "Yeri dizinde kesik çizgiyle görünür, künyesi tek bir şey sorar.",
+                    { slot: { group: "Favoriler", text: "Sergi afişi" }, label: { item: NEW_FOLDER, state: "candidate" } });
+            endGroup();
+            startRow();
+                viewExample("Renge göre, sürüklerken", "Dizilim aynı zamanda araçtır: başka gruba bırakılan favori o grubun rengini alır. Bırakınca ne olacağı künyede görünür.", carriedView());
+                viewExample("Etikete göre", "Klasörler ve notlar aynı etiketin altında birlikte. İki etiketi olan iki yerde durur; başka etikete bırakmak etiketini değiştirir.",
+                    { order: "tag", selected: ["Alan notları"] });
+            endGroup();
+            startRow();
+                viewExample("Yazınca", "Dizilim değişmez, yalnız bulunanlar kalır; ilki seçilir, Enter onu açar. Ad değil de etiket ya da yol bulunduysa sağda o yazar.",
+                    { query: "lav", selected: ["Herbarium"] });
+                viewExample("Tarihe göre", "Sağda etiketlerin yerine değişme zamanı. Yerinde olmayanlar kendi grubunda, sonda.",
+                    { order: "date", selected: ["Lavanta sergisi"] });
+            endGroup();
+            startRow();
+                viewExample("A–Z", "Harf, ilk favorisinin yanında.", { order: "name", selected: ["Site kaynakları"], states: { "Takvim 2027": "hover" } });
+                viewExample("En dar pencere (900 × 510)", "Üç sütun; künyede ad ve yol kısalır, düğmeler yerinde kalır.",
+                    { ...NARROW, selected: ["Lavanta sergisi"], bar: [INDEX.top, 200] });
+            endGroup();
+        }
+
+        function carriedView() {
+            const carried = [favorite("Fotoğraflar 2026"), favorite("Ses kayıtları")];
+            return {
+                order: "color", states: { "Fotoğraflar 2026": "dragged", "Ses kayıtları": "dragged" }, groups: { Mor: { state: "target", slot: true } },
+                label: { state: "carry", items: carried, after: { color: "purple" }, before: "Bırakınca 2 favori mor olur" },
+                over: () => drawCarried(612, 186, carried, "2 favori"),
+            };
+        }
+
+        function drawCarried(left, top, items, text) {
+            HGroup(left, top, "auto", 34, { align: "left center", gap: 8, padding: [10, 0], color: THEME.side, border: 1, borderColor: THEME.lineHover, round: 6,
+                css: { width: "max-content", boxShadow: "0 10px 24px " + Black(.6) } });
+                for (const item of items) drawItemIcon(0, 0, 18, item);
+                Label({ plainText: text, fontSize: 13, textColor: THEME.ink });
+            endGroup();
+            drawPointer(left + 18, top + 22);
+        }
+
+        function drawLabelStates() {
+            const herbarium = favorite("Herbarium");
+            startRow();
+                labelExample("Ad, farenin altında", "Ad bir alandır; kenarı yalnız farede görünür.", { item: herbarium, state: "nameHover" });
+                labelExample("Ad yazılırken", "Enter ya da başka yere basmak kaydeder, Escape eskisine döner.", { item: { ...herbarium, name: "Herbaryum 2026" }, state: "naming" });
+            endGroup();
+            startRow();
+                labelExample("Ad boş", "Boş ad kaydedilmez, eskisi kalır.", { item: herbarium, state: "nameEmpty" });
+                labelExample("Renk, farenin altında", "Renkler favorinin kendi resmidir: hangisine basılırsa öyle olur.", { item: herbarium, hoveredColor: "amber" }, 0,
+                    (left, room) => drawHint(left + 2 * COLOR_STEP - 16, room + 12, "Kehribar"));
+            endGroup();
+            startRow();
+                labelExample("Düğmeler, farenin altında", "Üç satır künyenin satırlarıyla aynı hizada; yazısı olmayanın adı ipucunda.", { item: herbarium, actionStates: { tab: "hover" } }, 0,
+                    (left, room) => drawHint(VIEW.width - EDGE - LABEL.actions - 30, room + 79, "Yeni sekmede aç"));
+                labelExample("Klavye", "Tab künyenin içinde soldan sağa gider; dizinde oklar, Enter açar.", { item: herbarium, actionStates: { open: "focus" } });
+            endGroup();
+            startRow();
+                labelExample("Başlık seçerken", "Başlıklar menüdeki sırayla; yenisi de buradan.", { item: herbarium, state: "titleOpen" }, 200, (left, room) =>
+                    drawList(left, room + 10, 220, [["En üstte, başlıksız"], ["Favoriler", "", "chosen"], ["Baskı işleri", "5", "hover"], ["Web", "3"], ["Kişisel", "4"], ["Yedekler", "2"], "-", ["Yeni başlık…"]]));
+                labelExample("Etiket yazarken", "Kullanılan etiketler kaç favoride olduklarıyla; olmayan, yazıldığı gibi eklenir.", { item: herbarium, state: "tagTyping", typed: "b" }, 200, (left, room) =>
+                    drawList(left + 154, room + 74, 220, [["#baskı", "6 favoride", "hover"], ["#yedek", "3 favoride"], "-", ["“b” etiketini ekle"]]));
+            endGroup();
+            startRow();
+                labelExample("Bir not", "Rengi kâğıdının rengi. Notun yeni sekmesi yoktur, Göster tek düğme olur.", { item: favorite("Lavanta baskısı"), hoveredTag: "baskı" });
+                labelExample("Etiketi yoksa", "Boş satır ne yapılacağını söyler.", { item: favorite("Tarifler") });
+            endGroup();
+            startRow();
+                labelExample("Yerinde yok", "Tek adım yeni konumu göstermek; adı, rengi ve etiketleri durur.", { item: favorite("LAVENDER yedeği") });
+                labelExample("Yeni konum yazılırken", "Yol kendi yerinde düzenlenir.", { item: { ...favorite("LAVENDER yedeği"), path: "/Volumes/LAVENDER 2/Yedek" }, state: "relink" });
+            endGroup();
+            startRow();
+                labelExample("Çıkarınca", "Önce sormaz, çünkü geri alınır: başka favori seçilene kadar burada durur.", { item: herbarium, state: "removed" });
+                labelExample("Birden çok favori", "Kesik çizgi: yalnız bir kısmında olan. Basılan renk, başlık ya da etiket hepsine geçer.", { state: "many", item: favorite("Tarifler"),
+                    items: [favorite("Tarifler"), favorite("Faturalar"), favorite("Fotoğraflar 2026")], title: "Kişisel", colorsInUse: ["danger", ""], tags: [], partTags: ["evrak  1/3", "lavanta  1/3"] });
+            endGroup();
+        }
+
+        function drawRowStates() {
+            const width = 214;
+            const rows = [["", "Herbarium"], ["hover", "Studio"], ["selected", "Lavanta sergisi"], ["focus", "Kartpostallar"], ["dragged", "Matbaa"], ["", "LAVENDER yedeği"]];
+            const names = ["Normal", "Fare üstünde", "Seçili", "Klavye odağı", "Sürüklenirken", "Yerinde yok"];
+            cardExample("Satır", "Bir basış seçer, çift basış ya da sağdaki ok açar.", 390, 212, () => rows.forEach(([state, name], i) => {
+                const item = favorite(name);
+                write(20, 22 + i * 29, 120, names[i], { fontSize: 12, textColor: THEME.faint });
+                drawRow(150, 18 + i * 29, width, item, { state, side: sideTextOf(item, "title", {}, width) });
+            }));
+            cardExample("Uzun ad", "Etiketler sayıya iner, sonra ad kısalır.", 254, 212, () => {
+                const longRows = [["Studio", "Lavanta sergisi", ["baskı", "2026", "sergi"]], ["Kartpostallar", "Yılbaşı kartpostalları", ["baskı", "2026"]],
+                    ["Alan notları", "Bahçenin güney yanındaki lavantalar", ["bitki"]]];
+                longRows.forEach(([base, name, tags], i) => {
+                    const item = { ...favorite(base), name, tags };
+                    drawRow(20, 18 + i * 29, width, item, { side: sideTextOf(item, "title", {}, width) });
+                });
+                drawHint(20, 112, "Bahçenin güney yanındaki lavantalar");
+            });
+            const print = { name: "Baskı işleri", items: [favorite("Lavanta sergisi"), favorite("Kartpostallar")] };
+            cardExample("Grup, farenin altında", "Adından tutulup sıraya konur.", 254, 212, () => {
+                drawGroup(20, 18, width, { ...print, state: "hover" }, { order: "title" });
+                drawMenu(74, 44, 170, [["rename", "Yeniden adlandır", "hover"], ["close", "Başlığı kaldır"]]);
+            });
+            cardExample("Üstüne sürüklenirken", "Çizgisi parlar, yeri açılır.", 254, 212, () => drawGroup(20, 18, width, { ...print, state: "target", slot: true }, { order: "title" }));
+            cardExample("Yeni başlık", "Adı kendi çizgisinin üstünde yazılır.", 254, 212, () => {
+                drawGroup(20, 18, width, { name: "Sergi", items: [], state: "naming" }, { order: "title" });
+                drawGroup(20, 66, width, NEW_TITLE, { order: "title" });
+            });
+        }
+
+        function drawOrderStates() {
+            const ordersExample = (name, description, orders) =>
+                cardExample(name, description, VIEW.width, ORDERS_ROW + 4, () => drawOrders(2, { width: VIEW.width, ...orders }));
+            startRow();
+                ordersExample("Fare ve klavye", "Renk farenin altında, Tarih'te klavye odağı.", { hovered: "color", focused: "date" });
+                ordersExample("Yalnız notlar", "Sayısına basılan tür gizlenir, bir daha basınca döner.", { kind: "notes" });
+            endGroup();
+        }
+
+        function drawSpecialCases() {
+            startRow();
+                viewExample("İlk açılış", "Favori yokken tek adım, gelinen klasörü eklemektir.", { items: [], label: { item: NEW_FOLDER, state: "candidate" },
+                    empty: () => drawEmpty("Henüz favori yok", "Bir klasörü sol menüye sürükleyin ya da açık olanı aşağıdan ekleyin.") });
+                viewExample("Bulunamadı", "Aranan yok; künye boş kalır.", { query: "kaktüs", count: 0, empty: () => drawEmpty("“kaktüs” hiçbir favoride yok", "Adlarda, etiketlerde ve yollarda arandı.") });
+            endGroup();
+            startRow();
+                viewExample("Kalabalık", "62 favori: dizin kayar, arama, dizilim ve künye yerinde kalır.",
+                    { items: [...FAVORITES, ...CROWD], selected: ["Lavanta sergisi"], scroll: 76, bar: [INDEX.top + 40, 210] });
+                viewExample("Sağ tık", "Künyedeki düğmelerin aynısı. Soldaki menünün “Favoriyi düzenle”si de buraya, o favori seçili gelir.",
+                    { selected: ["Studio"], over: () => drawMenu(150, 168, 200, [["open", "Aç", "hover"], ["tab", "Yeni sekmede aç"], ["folder", "Göster"], "-", ["rename", "Adını değiştir"], ["close", "Favorilerden çıkar"]]) });
+            endGroup();
+        }
+
+        function drawEmpty(title, text) {
+            const width = 460;
+            startBox((VIEW.width - width) / 2, 210, width, 104, { color: "transparent", round: 8, border: 1, borderColor: THEME.line, css: { borderStyle: "dashed" } });
+                write(20, 27, width - 40, title, { fontSize: 15, lineHeight: "22px", fontFamily: FONT.bold, textColor: THEME.text, textAlign: "center" });
+                write(20, 54, width - 40, text, { textAlign: "center", fontSize: 12 });
+            endBox();
+        }
+
+        function start() {
+            page.color = BOARD.ground;
+            startBox(0, 0, "100%", "100%", { color: "transparent", scrollX: 1, scrollY: 1 });
+                VGroup({ width: "max-content", height: "auto", align: "left top", gap: 28, padding: 36, clipContent: 0 });
+                    Label({ plainText: "Ozden Files  ·  Favoriler taslağı  ·  minimalDark", fontSize: 21, fontFamily: FONT.bold, textColor: BOARD.text });
+                    drawMainFrames();
+                    sectionTitle("Künye");
+                    drawLabelStates();
+                    sectionTitle("Satırlar ve gruplar");
+                    startRow(24);
+                        drawRowStates();
+                    endGroup();
+                    sectionTitle("Dizilim");
+                    drawOrderStates();
+                    sectionTitle("Özel durumlar");
+                    drawSpecialCases();
+                endGroup();
+            endBox();
+        }
+    </script>
+</head>
+<body></body>
+</html>
