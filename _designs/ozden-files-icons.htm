@@ -254,6 +254,7 @@
             link: badgeLine("M6.5 25.5l3-3", 1.8) + '<circle fill="none" stroke="ONINK" stroke-width="1.8" cx="5.2" cy="26.8" r="1.9"/><circle fill="none" stroke="ONINK" stroke-width="1.8" cx="10.8" cy="21.2" r="1.9"/>',
             broken: badgeLine("M5.4 21.4l5.2 5.2M10.6 21.4l-5.2 5.2", 2.2),
             locked: '<path fill="ONINK" d="' + round(4.5, 23, 7, 5, 1) + '"/>' + badgeLine("M6 23v-1.5a2 2 0 0 1 4 0V23", 1.6),
+            cloud: '<path fill="ONINK" d="M5.4 27.6a2.4 2.4 0 0 1-.3-4.8 3.3 3.3 0 0 1 6.3-.4 2.6 2.6 0 0 1-.3 5.2z"/>',
             shared: '<circle fill="ONINK" cx="8" cy="21.5" r="2.2"/><path fill="ONINK" d="M3.9 28.3c0-2.7 1.5-4 4.1-4s4.1 1.3 4.1 4z"/>',
         };
 
@@ -456,6 +457,7 @@
             ["Kısayol", "folder", "Herbarium kısayolu", { badge: "shortcut" }], ["Kısayol", "image", "lavanta kısayolu", { badge: "shortcut" }],
             ["Bağ (sembolik)", "folder", "son-surum", { badge: "link" }], ["Bağ (sembolik)", "code", "ortak.js", { badge: "link" }],
             ["Kopuk bağ", "folder", "eski-disk", { badge: "broken" }], ["Kopuk bağ, hedefi bilinmiyor", "unknown", "taslak", { badge: "broken" }],
+            ["Yalnız bulutta", "image", "tarama.png", { badge: "cloud" }], ["Yalnız bulutta", "document", "sözleşme.docx", { badge: "cloud" }],
             ["Paylaşılan", "folder", "Ekip", { badge: "shared" }], ["Kilitli", "document", "sözleşme.docx", { badge: "locked" }],
             ["Gizli", "folder", ".git", { opacity: .5 }], ["Gizli", "settings", ".env", { opacity: .5 }],
             ["Favori", "folder", "Fotoğraflar", { tint: "blue", star: "blue" }], ["Favori", "markdown", "yapılacaklar.md", { star: "" }],
@@ -475,9 +477,9 @@
                 STATES.forEach(state => drawStateRow(theme, state));
             endGroup();
         }
-        const BADGE_ROW = [["folder", "shortcut"], ["image", "shortcut"], ["folder", "link"], ["code", "link"], ["folder", "broken"], ["unknown", "broken"], ["folder", "shared"], ["document", "locked"]];
+        const BADGE_ROW = [["folder", "shortcut"], ["image", "shortcut"], ["folder", "link"], ["code", "link"], ["folder", "broken"], ["unknown", "broken"], ["image", "cloud"], ["folder", "shared"], ["document", "locked"]];
         function drawBadges(theme) {
-            HGroup({ width: PANEL.width, height: "auto", align: "left bottom", gap: 40, padding: PANEL.padding, color: theme.ground, round: 10, border: 1, borderColor: theme.line });
+            HGroup({ width: PANEL.width, height: "auto", align: "left bottom", gap: 28, padding: PANEL.padding, color: theme.ground, round: 10, border: 1, borderColor: theme.line });
                 BADGE_ROW.forEach(([key, badge]) => drawIcon(theme, 0, 0, key, 48, { badge }));
             endGroup();
         }

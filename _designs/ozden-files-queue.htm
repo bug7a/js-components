@@ -65,6 +65,8 @@
             { title: "İki iş birlikte", note: "“Şimdi başlat” ile öne alınan iş", running: [COPY, ZIP], waiting: NEXT.slice(0, 1) },
             { title: "Cevap bekliyor", note: "Kopya durur, süre sayılmaz", waiting: NEXT.slice(0, 1),
                 running: [{ ...COPY, mark: "question", color: THEME.amber, shortText: "Cevap bekliyor", amount: "Bir cevap bekliyor" }] },
+            { title: "Duraklatıldı", note: "Üçgen sürdürür; süre sayılmaz, sıradaki beklemeye devam eder", waiting: NEXT.slice(0, 1),
+                running: [{ ...COPY, mark: "pause", color: THEME.amber, isPaused: true, shortText: "Duraklatıldı", amount: "Duraklatıldı  ·  2,1 / 4,8 GB" }] },
             { title: "Durduruluyor", note: "O anki dosya bırakılana kadar", waiting: NEXT.slice(0, 1),
                 running: [{ ...COPY, number: "0:52", unit: "geçti", isStopping: true, shortText: "Duruyor", amount: "Durduruluyor" }] },
             { title: "Bitti", note: "2,5 sn görünür, sonra kaybolur", waiting: [],
@@ -93,7 +95,7 @@
         // *** ICONS (24 x 24 lines)
         const PATHS = {
             smaller: "M5 9l7 7 7-7", start: "M8 5v14l11-7z", remove: "M6 6l12 12M6 18L18 6", check: "M4 12l5 5L20 6",
-            question: "M8 9a4 4 0 1 1 6 3.4c-1.4 .8-2 1.5-2 3M12 19.5v.2",
+            pause: "M8 5v14M16 5v14", question: "M8 9a4 4 0 1 1 6 3.4c-1.4 .8-2 1.5-2 3M12 19.5v.2",
             folder: "M2 6q0-2 2-2h6l2 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2z", file: "M5 3h9l5 5v13H5zM14 3v6h5",
         };
 
@@ -205,10 +207,11 @@
         function drawRunning(top, job, isStopHovered) {
             const right = DETAILS.width - NUMBER.left - 2;
             drawNumber(top + 10, job);
-            const textWidth = right - TEXT_LEFT - (job.isDone ? 0 : 76);
+            const textWidth = right - TEXT_LEFT - (job.isDone ? 0 : 108);
             write(TEXT_LEFT, top + 11, textWidth, titleOf(job), { fontSize: 13, fontFamily: FONT.bold, textColor: THEME.text });
             write(TEXT_LEFT, top + 31, textWidth, job.names);
             if (!job.isDone) stopButton(right - 64, top + 16, job, isStopHovered);
+            if (!job.isDone && !job.isStopping) iconButton(right - 98, top + 16, job.isPaused ? "start" : "pause");
             drawShare(NUMBER.left, top + 62, right - NUMBER.left, job);
             const facts = job.color || job.isStopping ? job.amount : [percentOf(job), job.amount].filter(Boolean).join("  ·  ");
             write(NUMBER.left, top + 71, 250, facts, { textColor: job.color || THEME.soft });
@@ -231,7 +234,8 @@
             const waitingHeight = state.waiting.length ? state.waiting.length * waiting + 12 : 0;
             const waitingCount = (state.total || state.running.length + state.waiting.length) - state.running.length;
             const isDone = state.running.every(job => job.isDone);
-            const counts = isDone ? "Hepsi bitti" : state.running.length + " sürüyor" + (waitingCount ? "  ·  " + waitingCount + " bekliyor" : "");
+            const isPaused = state.running[0]?.isPaused;
+            const counts = isDone ? "Hepsi bitti" : state.running.length + (isPaused ? " duraklatıldı" : " sürüyor") + (waitingCount ? "  ·  " + waitingCount + " bekliyor" : "");
             const box = panel(width, waitingTop + waitingHeight);
                 write(NUMBER.left, 11, 60, "Kuyruk", { fontSize: 13, fontFamily: FONT.bold, textColor: THEME.text });
                 write(TEXT_LEFT, 11, 240, counts);
