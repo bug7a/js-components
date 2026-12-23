@@ -89,6 +89,7 @@
         const OPEN_FOLDER = fold("M2 8a4 4 0 0 1 4-4h6.2a4 4 0 0 1 2.8 1.2L17.8 8H24a4 4 0 0 1 4 4v8L4 27a4 4 0 0 1-2-3z") +
             body("M8.3 14h20.4a2.6 2.6 0 0 1 2.5 3.3l-2.3 8A3.7 3.7 0 0 1 25.3 28H4.6a2.6 2.6 0 0 1-2.5-3.3l2.5-8A3.8 3.8 0 0 1 8.3 14z");
         const DRIVE = body(round(2, 8, 28, 16, 4));
+        const TILE = body(round(2, 2, 28, 28, 8));          // what runs: a program, a screen of the app
 
         // *** THE MARKS THAT MORE THAN ONE ICON HAS: a folder and the files that go into it carry the same one
         const LINES = mark("M10 13h12v2H10zM10 17h12v2H10zM10 21h7v2h-7z");
@@ -143,6 +144,21 @@
             fullTrash: { name: "Çöp Kutusu", about: "dolu", tone: "gray", isNew: 1,
                 small: mark("M8 10 6.7 5.6a1.6 1.6 0 0 1 1.2-2L14 2.2a1.6 1.6 0 0 1 1.9 1.2L17.4 10z") + fold("M16 10l2.2-5.3a1.6 1.6 0 0 1 2-.9l4.7 1.7a1.6 1.6 0 0 1 .9 2L24.8 10z") +
                     body("M6 11h20l-1.5 15.4a4 4 0 0 1-4 3.6h-9a4 4 0 0 1-4-3.6z") + foldLine("M13 16l.5 9M19 16l-.5 9", 2) },
+
+            // THE SCREENS OF THE APP, at the bottom of the left menu
+            deskScreen: { name: "Masa ve lamba", about: "uygulamadaki", tone: "orange", isNew: 1,
+                small: TILE + mark("M10 6h4l2 6H8zM11 12h2v3h-2zM6 14h20v3H6zM8 17h2v8H8zM16 17h8v8h-8z") + '<path fill="BODY" d="M18 20h4v2h-4z"/>',
+                large: TILE + mark("M10.2 6.4h3.6l2.2 5.4H8zM11.2 11.8h1.6v2.6h-1.6z" + round(6, 14.2, 20, 2.4, 1) + "M7.8 16h2v9.4h-2zM16.4 16h7.8v8.4a1 1 0 0 1-1 1h-5.8a1 1 0 0 1-1-1z") + fold(round(18.4, 9.6, 5, 4.6, .8)) + '<path fill="BODY" d="M18.6 18.6h3.4v1.2h-3.4zM18.6 22h3.4v1.2h-3.4z"/>' },
+            deskFree: { name: "Yalnız masa", about: "karosuz", tone: "orange", isNew: 1,
+                small: body(round(2, 14, 28, 4, 1.6) + "M4 18h4v12H4zM18 18h10v12H18z") + mark("M8 2h6l3 8H5zM10 10h2v4h-2zM21 22h4v2h-4z") + fold(round(20, 8, 6, 6, 1)) },
+            deskNotes: { name: "Yapışkan not", about: "karo", tone: "orange", isNew: 1,
+                small: TILE + '<path fill="MARK" d="M8 10a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8l-6 6h-8a2 2 0 0 1-2-2z"/>' + '<path fill="BODY" d="M11 12h10v2H11zM11 16h6v2h-6z"/>' + fold("M18 24v-4a2 2 0 0 1 2-2h4z") },
+            appsScreen: { name: "Dört kare", about: "uygulamadaki", tone: "violet", isNew: 1,
+                small: TILE + mark(round(8, 8, 7, 7, 2) + round(17, 8, 7, 7, 2) + round(8, 17, 7, 7, 2) + round(17, 17, 7, 7, 2)) },
+            appsShapes: { name: "Dört biçim", about: "karo", tone: "violet", isNew: 1,
+                small: TILE + mark(round(8, 8, 7, 7, 1.6) + circle(20.5, 11.5, 3.8)) + softMark("M11.5 18.2l3 5.2h-6z") + line("M20.5 17v7M17 20.5h7", 2.4) },
+            appsPlus: { name: "Kare ve artı", about: "karo", tone: "violet", isNew: 1,
+                small: TILE + mark(round(8, 8, 7, 7, 2) + round(17, 8, 7, 7, 2) + round(8, 17, 7, 7, 2)) + line("M20.5 17.4v6.2M17.4 20.5h6.2", 2.6) },
 
             // WRITTEN
             text: { name: "Düz metin", about: "txt", tone: "gray", small: SHEET + LINES,
@@ -200,7 +216,7 @@
             package: { name: "Kurulum", about: "pkg, msi, deb", tone: "brown", isNew: 1, small: body("M4 13h24v12a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z") + fold("M8.2 4h15.6a3 3 0 0 1 2.6 1.5L30 12H2l3.6-6.5A3 3 0 0 1 8.2 4z") + line("M16 14.5v9M11.8 19.8l4.2 4.2 4.2-4.2", 2.8) },
             diskImage: { name: "Disk görüntüsü", about: "dmg, iso, img", tone: "brown", isNew: 1,
                 small: pierced(circle(16, 16, 14) + circle(16, 16, 3)) + '<circle fill="none" stroke="MARK" stroke-width="2.6" cx="16" cy="16" r="5"/>' + foldLine("M7 16a9 9 0 0 1 9-9", 2.2) },
-            program: { name: "Program", about: "app, exe, AppImage", tone: "gray", isNew: 1, small: body(round(2, 2, 28, 28, 8)) + softMark("M17.8 6.8 9.5 17.6h5.3l-.8 7.6 8.5-11h-5.4z") },
+            program: { name: "Program", about: "app, exe, AppImage", tone: "gray", isNew: 1, small: TILE + softMark("M17.8 6.8 9.5 17.6h5.3l-.8 7.6 8.5-11h-5.4z") },
             systemFile: { name: "Sistem dosyası", about: "dll, dylib, so, sys", tone: "gray", isNew: 1, small: SHEET + GEAR, large: FOLDED_SHEET + GEAR },
             binary: { name: "İkili dosya", about: "bin, dat", tone: "gray", small: SHEET + '<ellipse fill="none" stroke="MARK" stroke-width="2.4" cx="12.3" cy="19" rx="2.6" ry="4.6"/>' + line("M18.6 15.7l2.2-1.5v9.6", 2.4),
                 large: FOLDED_SHEET + '<ellipse fill="none" stroke="MARK" stroke-width="1.7" cx="12.2" cy="15.6" rx="1.9" ry="2.7"/><ellipse fill="none" stroke="MARK" stroke-width="1.7" cx="19.8" cy="23.4" rx="1.9" ry="2.7"/>' + line("M18.6 14l1.5-1v5.3M10.9 21.8l1.5-1v5.3", 1.7) },
@@ -390,6 +406,8 @@
                 ["Klasörler", "tek dolu renk; üstündeki işaret, içine giren dosyanınkiyle aynı",
                     ["folder", "openFolder", "home", "desktop", "documents", "downloads", "pictures", "music", "videos", "applications", "developer", "cloud", "shared", "system", "locked", "newFolder", "missingFolder"]],
                 ["Yerler", "kendi biçimi olan nesneler", ["recents", "drive", "externalDrive", "usb", "networkDrive", "trash", "fullTrash"]],
+                ["Çalışma Masam", "sol menünün altında; seçenekler", ["deskScreen", "deskFree", "deskNotes"]],
+                ["Uygulamalar", "sol menünün altında; seçenekler", ["appsScreen", "appsShapes", "appsPlus"]],
             ],
             files: [
                 ["Yazı", "dik kâğıt", ["text", "log", "markdown", "document", "book", "pdf", "newFile"]],
