@@ -1,7 +1,7 @@
 /* Bismillah */
 
 /*
-SCREENSHOT: one picture of a page (or of a part of it) for a report, in one command.
+SCREENSHOT: one picture of a page (or of a part of it) for a report, in one command; many states of it in one run.
 
     node test/screenshot.js tabs.htm                         a sample at 1280 px (a name alone is in 02-comp-examples)
     node test/screenshot.js tabs.htm --width 390             at the width of a phone
@@ -24,16 +24,29 @@ SCREENSHOT: one picture of a page (or of a part of it) for a report, in one comm
         --click "Your name" --type "Ada" --click "Save"     (the example runs in an iframe: it is searched too)
     node test/screenshot.js 04-templates/ozden-panel/index.htm --init "localStorage.setItem('appid_login', '{}')" \
         --run "openPageByKey('Reports')"                    (a page of the panel: it opens after its login)
+    node test/screenshot.js dialog.htm --state ask "Dialog.confirm('Delete?')" --state note "Dialog.alert('Saved')" \
+        --size 1280x800 --size 390 --sheet                  many states and windows, in one Chrome (much faster than a
+                                                             command for each), here all in one picture with labels
     node test/screenshot.js index.htm --og index/og-image.jpg
+                                                             the link preview of a site, made again
     node test/screenshot.js https://bug7a.github.io/basic.js/ --width 390
                                                              a published page, as it is on the web (Ex: after GitHub
                                                              Pages built it; not with --before or --live)
-                                                             the link preview of a site, made again
 
 Options:
     --init "code"     runs before the scripts of the page, in the page of --before too: a login that the page keeps
                       in localStorage
     --run "code"      runs in the page after it is loaded (await works): open a menu, a dialog, a state
+                      More than one --run: each is a state of its own, a picture for each (as in compare-pages.js),
+                      named -1, -2...
+    --state name "code"  a state with a name: its code runs after --run (what all of them need), on a page of its own.
+                      More than one: a picture for each, NAME-ask.png, NAME-note.png
+    --size 1140x612   the window (--size 390: that width, as high as --width makes it); more than one: a picture for
+                      each. More than one page is taken too (Ex: index.htm?light index.htm?dark). Every page, in every
+                      state, in every window: all in one Chrome, 4 at a time. What is printed begins with the name of
+                      its picture
+    --sheet [n]       all the pictures of the run in one, with their names, n in a row (2), in the place of a file for
+                      each: many states are read at once
     --wait-for "js"   after the load it waits until this JavaScript is true (30 s at most), then --run: a page that
                       loads in parts (basic.js Designer: "BasicDesigner.state.rt"); in the page of --before too. Still
                       not true: an error (exit code 1), and the picture shows where the page stopped
@@ -111,6 +124,8 @@ const PHONE_WIDTH = 500; // a window narrower than this is a phone
 const PHONE_HEIGHT = 844;
 const DEFAULT_WAIT = 600; // ms: the first animations of a page, the motion of a menu
 const DEFAULT_MARGIN = 12; // px around a clipped part
+const SHOTS_AT_ONCE = 4; // pages open at the same time, when a run takes many pictures
+const SHEET_COLUMNS = 2; // pictures in a row of --sheet
 const LOAD_TIMEOUT = 30000; // ms
 const PICTURES_TIMEOUT = 10000; // ms: the pictures of a page of the web
 const OLD_PICTURE_AGE = 48 * 60 * 60 * 1000; // ms
@@ -471,6 +486,11 @@ const takePictureOnce = async function (browser, url, options, drops) {
         chrome.watchNetworkDrops(page, drops);
         await chrome.guardPage(page, { guardNetwork: !options.allowNetwork });
         if (options.init) await page.evaluateOnNewDocument(options.init);
+        // WHY: of pages open side by side only one has the focus of Chrome; the others showed no caret and no focus ring
+        if (options.isOneOfMany) {
+            const session = await page.createCDPSession();
+            await session.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+        }
         const log = [];
         watchPage(page, log);
         await page.setViewport({ width: options.width, height: options.height, deviceScaleFactor: options.scale });
@@ -479,9 +499,10 @@ const takePictureOnce = async function (browser, url, options, drops) {
         if (options.waitFor) await waitForReady(page, options.waitFor, log);
         await sleep(options.wait);
 
-        if (options.run) {
+        for (const code of [options.run, options.state]) {
+            if (!code) continue;
             try {
-                await page.evaluate(runCode, options.run);
+                await page.evaluate(runCode, code);
             } catch (error) {
                 log.push({ isError: true, text: "RUN ERROR " + error.message.split("\n")[0] });
             }
@@ -561,9 +582,10 @@ const escapeHtml = function (text) {
 };
 
 // sides: [{ picture, label, type }], the left one first. Every picture keeps its own pixels (zoom 1 / scale).
+// columns: so many in a row (--sheet); 0: all of them in one row.
 // scale 0: found from the pictures (--join): one more for every DEFAULT_WIDTH of the widest, so the labels of a
 // picture of 2x pixels are as large as the ones of --before.
-const sideBySide = async function (browser, sides, scale) {
+const sideBySide = async function (browser, sides, scale, columns = 0) {
     const context = await browser.createBrowserContext();
     try {
         const page = await context.newPage();
@@ -572,12 +594,15 @@ const sideBySide = async function (browser, sides, scale) {
             const source = "data:" + (side.type || "image/png") + ";base64," + Buffer.from(side.picture).toString("base64");
             return '<div class="side"><div class="label">' + escapeHtml(side.label) + '</div><img src="' + source + '"></div>';
         };
+        const rows = [];
+        for (let i = 0; i < sides.length; i += columns || sides.length) rows.push(sides.slice(i, i + (columns || sides.length)));
         const html = "<!DOCTYPE html><style>" +
             "body { margin: 0; background: #E9E9EC; font: 13px -apple-system, sans-serif; color: #333; }" +
-            "#all { display: inline-flex; gap: " + SIDE_GAP + "px; padding: " + SIDE_GAP + "px; align-items: flex-start; }" +
+            "#all { display: inline-flex; flex-direction: column; gap: " + SIDE_GAP + "px; padding: " + SIDE_GAP + "px; }" +
+            ".row { display: flex; gap: " + SIDE_GAP + "px; align-items: flex-start; }" +
             ".label { height: " + LABEL_HEIGHT + "px; font-weight: 600; white-space: nowrap; }" +
             "img { display: block; zoom: var(--zoom); }" +
-            "</style><div id=\"all\">" + sides.map(half).join("") + "</div>";
+            "</style><div id=\"all\">" + rows.map(function (row) { return '<div class="row">' + row.map(half).join("") + "</div>"; }).join("") + "</div>";
         await page.setViewport({ width: SIDE_VIEW.width, height: SIDE_VIEW.height, deviceScaleFactor: scale || 1 });
         await page.setContent(html, { waitUntil: "load" });
         if (!scale) {
@@ -650,10 +675,40 @@ const timeStampText = function () {
     return dayText + "-" + timeText;
 };
 
+const heightOfWidth = function (width) {
+    return (width < PHONE_WIDTH) ? PHONE_HEIGHT : DEFAULT_HEIGHT;
+};
+
+// "1140x612", or a width alone ("390")
+const readSize = function (text) {
+    const parts = /^(\d+)(?:x(\d+))?$/i.exec(text);
+    if (!parts) throw new Error("--size takes the width and the height of the window: --size 1140x612 (or the width alone)");
+    const width = Number(parts[1]);
+    return { width: width, height: Number(parts[2]) || heightOfWidth(width) };
+};
+
+const readState = function (name, code) {
+    const isMissing = (!name || !code || name.startsWith("--") || code.startsWith("--"));
+    if (isMissing) throw new Error("--state takes a name and the code of the state: --state ask \"Dialog.confirm('Delete?')\"");
+    return { name: toFileName(name), code: code };
+};
+
+// A text as a part of a file name: "index?lang=tr&dark" -> "index-lang-tr-dark"
+const toFileName = function (text) {
+    return text.replace(/[^\p{L}\p{N}_.]+/gu, "-").replace(/^-|-$/g, "");
+};
+
+// "04-templates/shop/index.htm?dark" -> "index-dark"
+const nameOfPage = function (page) {
+    const [file, ...rest] = page.split(/[?#]/);
+    return [path.basename(file).replace(/\.html?$/i, ""), toFileName(rest.join("-"))].filter(Boolean).join("-");
+};
+
 const readOptions = function (args) {
-    const options = { page: "", init: "", run: "", actions: [], clips: [], prints: [], name: "", before: "", width: DEFAULT_WIDTH,
+    const runs = [];
+    const options = { pages: [], states: [], sizes: [], init: "", run: "", actions: [], clips: [], prints: [], name: "", before: "", width: DEFAULT_WIDTH,
         height: 0, scale: 0, wait: DEFAULT_WAIT, margin: DEFAULT_MARGIN, isNoPicture: false, isHelp: false, join: [], labels: [],
-        isScaleGiven: false, og: "", waitFor: "" };
+        isScaleGiven: false, og: "", waitFor: "", sheet: 0 };
     for (let i = 0; i < args.length; i++) {
         const arg = args[i];
         const hasValue = (args[i + 1] !== undefined && !args[i + 1].startsWith("--"));
@@ -666,7 +721,10 @@ const readOptions = function (args) {
         else if (arg === "--label") options.labels.push(args[++i]);
         else if (arg === "--init") options.init = args[++i];
         else if (arg === "--wait-for") options.waitFor = args[++i];
-        else if (arg === "--run") options.run = args[++i];
+        else if (arg === "--run") runs.push(args[++i]);
+        else if (arg === "--state") options.states.push(readState(args[++i], args[++i]));
+        else if (arg === "--size") options.sizes.push(readSize(args[++i] || ""));
+        else if (arg === "--sheet") options.sheet = (hasValue && /^\d+$/.test(args[i + 1])) ? Number(args[++i]) : SHEET_COLUMNS;
         else if (arg === "--click") options.actions.push({ kind: "click", text: args[++i], count: 1 });
         else if (arg === "--double-click") options.actions.push({ kind: "click", text: args[++i], count: 2 });
         else if (arg === "--type") options.actions.push({ kind: "type", text: args[++i] });
@@ -685,43 +743,114 @@ const readOptions = function (args) {
         else if (arg === "--scale") { options.scale = Number(args[++i]); options.isScaleGiven = true; }
         else if (arg === "--wait") options.wait = Number(args[++i]);
         else if (arg === "--margin") options.margin = Number(args[++i]);
-        else options.page = (WEB_ADDRESS.test(arg)) ? arg : chrome.toPagePath(arg);
+        else options.pages.push((WEB_ADDRESS.test(arg)) ? arg : chrome.toPagePath(arg));
     }
+    if (runs.length > 1 && options.states.length) throw new Error("With --state one --run: the code that every state needs");
+    if (runs.length > 1) options.states = runs.map(function (code, index) { return { name: String(index + 1), code: code }; });
+    else options.run = runs[0] || "";
     if (options.og) Object.assign(options, { width: OG_SIZE.width, height: options.height || OG_SIZE.height, scale: 1 });
-    if (!options.height) options.height = (options.width < PHONE_WIDTH) ? PHONE_HEIGHT : DEFAULT_HEIGHT;
+    if (!options.height) options.height = heightOfWidth(options.width);
     if (!options.scale) options.scale = (options.clips.length) ? 2 : 1;
-    if (!options.name) options.name = path.basename(options.page.split(/[?#]/)[0]).replace(/\.html?$/i, "");
+    if (!options.name && options.pages.length === 1) options.name = nameOfPage(options.pages[0].split(/[?#]/)[0]);
     return options;
 };
 
-const printLog = function (title, log) {
-    log.forEach(function (line) { console.log("  " + title + line.text); });
+// *** THE PICTURES OF ONE RUN: every page, in every state (--state, more than one --run), in every window (--size)
+
+// The options of each picture; title: what tells it from the others ("" when it is the only one).
+const listShots = function (options) {
+    const states = (options.states.length) ? options.states : [{ name: "", code: "" }];
+    const sizes = (options.sizes.length) ? options.sizes : [{ width: options.width, height: options.height }];
+    const shots = [];
+    const titleCounts = new Map();
+    const add = function (page, state, size) {
+        const parts = [(options.pages.length > 1) ? nameOfPage(page) : "", state.name, (sizes.length > 1) ? size.width + "x" + size.height : ""];
+        let title = parts.filter(Boolean).join("-");
+        // WHY: two pages of one name (index.htm of two folders) would write one file
+        const count = (titleCounts.get(title) || 0) + 1;
+        titleCounts.set(title, count);
+        if (count > 1) title += "-" + count;
+        shots.push(Object.assign({}, options, size, { page: page, state: state.code, title: title, isWebPage: WEB_ADDRESS.test(page) }));
+    };
+    options.pages.forEach(function (page) {
+        states.forEach(function (state) {
+            sizes.forEach(function (size) { add(page, state, size); });
+        });
+    });
+    shots.forEach(function (shot) { shot.isOneOfMany = (shots.length > 1); });
+    return shots;
 };
 
-const printValues = function (title, prints) {
-    prints.forEach(function (line) { console.log(title + line); });
+// One picture (with --before: the two side by side) and what is printed under its name.
+const takeShot = async function (browser, origin, shot) {
+    const title = (shot.title) ? shot.title + ": " : "";
+    const lines = [];
+    const addLines = function (side, result) {
+        result.log.forEach(function (line) { lines.push("  " + title + side + line.text); });
+        result.prints.forEach(function (line) { lines.push(title + side + line); });
+    };
+    const after = await takePicture(browser, (shot.isWebPage) ? shot.page : origin + "/" + shot.page, shot);
+    let picture = after.picture;
+    if (shot.before) {
+        const before = await takePicture(browser, origin + OLD_PATH + "/" + shot.page, shot);
+        if (!shot.isNoPicture) {
+            // WHY no stop: a page that is not in the commit is served from the folder under the old path too (readOldFile),
+            //     so its basic/ and comp/ are the ones of the commit: a page made to try a component shows its change
+            const isPageInCommit = isInCommit(shot.before, shot.page.split(/[?#]/)[0]);
+            const beforeLabel = (isPageInCommit) ? "before (" + shot.before + ")" : "before (basic/, comp/ of " + shot.before + ")";
+            const sides = [{ picture: before.picture, label: beforeLabel }, { picture: after.picture, label: "after (now)" }];
+            picture = await sideBySide(browser, sides, shot.scale);
+        }
+        addLines("before: ", before);
+    }
+    addLines((shot.before) ? "after: " : "", after);
+    return { picture: picture, lines: lines, hasError: after.log.some(function (line) { return line.isError; }) };
+};
+
+// All of them, a few at the same time; their results in the order of the shots.
+// WHY an error of one does not stop the others: a page that did not load is one missing picture, not a lost run
+const takeShots = async function (browser, origin, shots) {
+    const results = [];
+    let next = 0;
+    const work = async function () {
+        while (next < shots.length) {
+            const index = next++;
+            try {
+                results[index] = await takeShot(browser, origin, shots[index]);
+            } catch (error) {
+                if (shots.length === 1) throw error;
+                results[index] = { picture: null, hasError: true, lines: ["  " + shots[index].title + ": NOT TAKEN " + error.message.split("\n")[0]] };
+            }
+        }
+    };
+    await Promise.all(Array.from({ length: Math.min(SHOTS_AT_ONCE, shots.length) }, work));
+    return results;
+};
+
+// What can not be together is said before Chrome opens.
+const checkOptions = function (options, shots) {
+    options.pages.forEach(function (page) {
+        const isWebPage = WEB_ADDRESS.test(page);
+        // WHY: a published site (GitHub Pages) can break where the folder works: its paths, its files, what Jekyll left
+        if (isWebPage && (options.before || options.isLive)) throw new Error("An address is the page as it is on the web: not with --before or --live");
+        // WHY # too: a page of the catalog is index.htm#/text-field
+        const pageFile = page.split(/[?#]/)[0];
+        if (!isWebPage && !fs.existsSync(path.join(ROOT, pageFile))) throw new Error("No such page: " + pageFile);
+    });
+    if (options.og && (options.before || options.clips.length)) throw new Error("--og is the first screen of the page now: not with --before or --clip");
+    if (options.og && (shots.length > 1 || options.sheet)) throw new Error("--og is one picture: not with more than one page, --run, --state or --size, nor with --sheet");
+    if (options.isLive && options.before) throw new Error("--live shows the page now: not with --before");
 };
 
 const main = async function () {
     const options = readOptions(process.argv.slice(2));
     if (options.join.length && !options.isHelp) return joinPictures(options);
-    if (options.isHelp || !options.page) {
+    if (options.isHelp || !options.pages.length) {
         console.log(chrome.helpText(__filename));
         return 0;
     }
-
-    // WHY: a published site (GitHub Pages) can break where the folder works: its paths, its files, what Jekyll left
-    const isWebPage = WEB_ADDRESS.test(options.page);
-    if (isWebPage && (options.before || options.isLive)) throw new Error("An address is the page as it is on the web: not with --before or --live");
-    options.isWebPage = isWebPage;
-    // WHY # too: a page of the catalog is index.htm#/text-field
-    const pageFile = options.page.split(/[?#]/)[0];
-    if (!isWebPage && !fs.existsSync(path.join(ROOT, pageFile))) throw new Error("No such page: " + pageFile);
-    // WHY no stop: a page that is not in the commit is served from the folder under the old path too (readOldFile), so
-    //     its basic/ and comp/ are the ones of the commit: a page made to try a component shows its change
-    const isPageInCommit = !options.before || isInCommit(options.before, pageFile);
-    if (options.og && (options.before || options.clips.length)) throw new Error("--og is the first screen of the page now: not with --before or --clip");
-    if (options.isLive && options.before) throw new Error("--live shows the page now: not with --before");
+    const shots = listShots(options);
+    checkOptions(options, shots);
 
     deleteOldPictures();
     fs.mkdirSync(SCREENSHOTS_FOLDER, { recursive: true });
@@ -730,37 +859,32 @@ const main = async function () {
     const browser = await chrome.launchChrome({ scrollBars: options.scrollBars });
     // WHY --live: Live Server changes what it serves (its script), and a page can break only there
     const origin = (options.isLive) ? LIVE_SERVER : "http://127.0.0.1:" + server.address().port;
-    // WHY --og into the repository: the link preview is a file of the site (assets/og-image.jpg)
-    const file = (options.og) ? path.resolve(ROOT, options.og)
-        : path.join(SCREENSHOTS_FOLDER, timeStampText() + "-" + options.name + ".png");
+    const timeStamp = timeStampText();
+    const saveAs = function (name, picture) {
+        // WHY --og into the repository: the link preview is a file of the site (assets/og-image.jpg)
+        const file = (options.og) ? path.resolve(ROOT, options.og) : path.join(SCREENSHOTS_FOLDER, timeStamp + "-" + name + ".png");
+        fs.writeFileSync(file, picture);
+        console.log(path.relative(ROOT, file));
+    };
     let hasError = false;
     const run = chrome.startRun("screenshot");
 
     try {
-        const address = (isWebPage) ? options.page : origin + "/" + options.page;
-        const after = await takePicture(browser, address, options);
-        let picture = after.picture;
-        if (options.before) {
-            const before = await takePicture(browser, origin + OLD_PATH + "/" + options.page, options);
-            if (!options.isNoPicture) {
-                const beforeLabel = (isPageInCommit) ? "before (" + options.before + ")" : "before (basic/, comp/ of " + options.before + ")";
-                const sides = [{ picture: before.picture, label: beforeLabel }, { picture: after.picture, label: "after (now)" }];
-                picture = await sideBySide(browser, sides, options.scale);
-            }
-            printLog("before: ", before.log);
-            printValues("before: ", before.prints);
-        }
-        printLog((options.before) ? "after: " : "", after.log);
-        printValues((options.before) ? "after: " : "", after.prints);
-        hasError = after.log.some(function (line) { return line.isError; });
-        if (!options.isNoPicture) fs.writeFileSync(file, picture);
+        const results = await takeShots(browser, origin, shots);
+        results.forEach(function (result, index) {
+            result.lines.forEach(function (line) { console.log(line); });
+            if (result.picture && !options.sheet) saveAs([options.name, shots[index].title].filter(Boolean).join("-"), result.picture);
+        });
+        hasError = results.some(function (result) { return result.hasError; });
+        const sides = results.map(function (result, index) { return { picture: result.picture, label: shots[index].title || options.name }; })
+            .filter(function (side) { return side.picture; });
+        if (options.sheet && sides.length) saveAs((options.name || "pages") + "-sheet", await sideBySide(browser, sides, options.scale, options.sheet));
     } finally {
         await browser.close();
         server.close();
         run.end();
     }
 
-    if (!options.isNoPicture) console.log(path.relative(ROOT, file));
     if (run.hasOthers()) console.log(run.describeOthers());
     return (hasError) ? 1 : 0;
 };
