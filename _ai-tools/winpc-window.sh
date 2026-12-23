@@ -251,7 +251,13 @@ Start-ScheduledTask -TaskName "'"$TASK"'"
 for ($i = 0; $i -lt '"$LIMIT"'; $i++) { Start-Sleep 1; if ((Test-Path "$d\window.log") -and (Select-String -Path "$d\window.log" -Pattern "^done" -Quiet)) { break } }
 Unregister-ScheduledTask -TaskName "'"$TASK"'" -Confirm:$false
 Get-Content "$d\window.log"
-if ((Test-Path "$d\out.txt") -and (Get-Item "$d\out.txt").Length -gt 0) { "--- what the program printed:"; Get-Content "$d\out.txt" -Encoding UTF8 | Select-Object -Last 60 }
+if ((Test-Path "$d\out.txt") -and (Get-Item "$d\out.txt").Length -gt 0) {
+    # WHY the FAIL lines first: a long check prints hundreds of lines, and a step that failed early was not in the last ones
+    $printed = @(Get-Content "$d\out.txt" -Encoding UTF8)
+    $early = @($printed | Select-Object -SkipLast 60 | Where-Object { $_ -match "^FAIL" })
+    if ($early.Count -gt 0) { "--- failed before the last 60 lines:"; $early }
+    "--- what the program printed (the last 60 of $($printed.Count) lines):"; $printed | Select-Object -Last 60
+}
 if ((Test-Path "$d\err.txt") -and (Get-Item "$d\err.txt").Length -gt 0) { "--- the errors of the program:"; Get-Content "$d\err.txt" | Select-Object -Last 15 }
 ' 2>&1 | grep -v '^\*\*' | tee "$WORK/result.txt" || true
 if grep -q "^busy:" "$WORK/result.txt"; then exit 3; fi
