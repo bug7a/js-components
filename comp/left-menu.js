@@ -213,6 +213,7 @@ const LeftMenu = function(params = {}) {
                 buttonBox.icon = Icon({
                     width: ICON_SIZE,
                     height: ICON_SIZE,
+                    shrink: 0, // (a narrow row: the text gives way, an icon between two pixels is blurred)
                     color: "transparent",
                     opacity: box.iconOpacity,
                 });

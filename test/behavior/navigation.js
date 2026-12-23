@@ -100,6 +100,20 @@ test("LeftMenu: iconSize and iconOpacity draw the icons as they are; without the
     plain.remove();
 });
 
+// The icon and the text of a compact row are a few px wider than the row: both gave way, and an icon of 16 px was drawn 15.56 px wide
+test("LeftMenu: the text of a compact row gives way, its icon keeps its size", async function () {
+    const items = [{ key: "a", type: "button", text: "A long name that has no room in the row", iconFile: "" },
+        { key: "b", type: "button", text: "Two lines", descriptionText: "the second one", iconFile: "" }];
+    const menu = LeftMenu({ styleName: "minimal", pinned: 1, expandedWidth: 182, items: items, iconSize: 16 });
+    await wait(50);
+    const rows = [...menu.topBox.elem.children].map(function (elem) { return basic.objectOf(elem); });
+    const widths = rows.map(function (row) { return row.icon.elem.getBoundingClientRect().width; });
+    const overs = rows.map(function (row) { return row.textLabel.elem.getBoundingClientRect().right - row.elem.getBoundingClientRect().right; });
+    check("LeftMenu: the text of a compact row gives way, its icon keeps its size",
+        widths.join() === "16,16" && overs.every(function (over) { return over <= -15; }), widths.join() + " / " + overs.join());
+    menu.remove();
+});
+
 // 2026-11-05 (the user): a light theme for a light page
 test("LeftMenu: the light package colors the menu, its line, its shadow while open and its scroll bar; a param wins; dark stays", async function () {
     const light = LeftMenu({ styleName: "light", openOnClick: 0 });
