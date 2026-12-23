@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <title>Ozden Files · Sağ alt taslağı</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="../basic/basic.css">
+    <script src="../basic/basic.js"></script>
+    <script>
+        /* Bismillah */
+        /*
+        DRAFT DESIGN of the right end of the bar of Ozden Files (minimalDark only): the layout of the window, the preview
+        and Settings. (ui/status.js of the app: drawListTools())
+        Every sign is drawn on the paper of the pictures of the layouts (22 x 16, a line of 1.5 px), so the eye and
+        Settings weigh as much as the pictures beside them. What is on is told with a line, as everywhere in the theme,
+        and the half filled tone is always the preview: its room in the pictures, the iris of the eye.
+        Three ways (A, B, C) beside the one of today. Still frames for basic.js Designer, with no components.
+        http://127.0.0.1:5505/_basic-designer/index.htm?page=_designs/ozden-files-tools.htm
+
+        Started Date: December 2026
+        Webpage: https://bug7a.github.io/
+        Copyright 2026 Bugra Ozden <bugra.ozden@gmail.com> (https://bug7a.github.io/)
+        Licensed under the Apache License, Version 2.0
+        SPDX-License-Identifier: Apache-2.0
+        */
+
+        "use strict";
+
+        // *** COLORS: LOOKS.minimalDark of ui/view.js of Ozden Files
+        const THEME = {
+            ground: "#1A1A19", side: "#232423", ink: "#EDEDEB", onInk: "#1A1A19",
+            text: White(.88), soft: White(.60), line: White(.18), strongLine: White(.42), grid: White(.08),
+            selected: White(.08), track: White(.18), focus: "#7FB6DE", folder: "#EFBA62",
+            plate: "rgba(237, 237, 235, 0.12)", // the ground of the eye of today
+        };
+        const BOARD = { ground: "#0F0F0E", text: White(.88), soft: White(.55) };
+        const FONT = { normal: "opensans", bold: "opensans-bold" };
+
+        // *** SIZES
+        const BAR = { height: 34, space: 8, gap: 6 };
+        const CONTROL = 28;
+        const CELL = { width: 34, height: 22, round: 3 };
+        const FRAME = { space: 2, gap: 2, round: 4 };
+        const PAPER = { width: 22, height: 16, line: 1.5 };
+        const TODAY = { cell: 32.66, icon: 14, line: 1.8 };
+        const SWITCH = { width: 28, height: 16, knob: 10 };     // Toggle.styles.minimalDark
+        const LINE_MARK = 2;                                    // as thick as the line under the open folder tab
+        const WINDOW = { width: 1140, height: 206, side: 182, row: 32, preview: 460 };
+        const COLUMN = { label: 210, piece: 282, gap: 16 };
+        const HINT_ROOM = 40;
+        const NEAR = 2.5;             // how many times larger the close-ups are
+        const CLOSE_UP = { width: 696, gap: 26 };
+        const PAPER_NEAR = 5;
+
+        // *** THE SIGNS on the paper of 22 x 16. fill: the half filled tone, the preview
+        const SIGNS = {
+            one: { name: "Tek panel", line: "M3 1h16q2 0 2 2v10q0 2-2 2H3q-2 0-2-2V3q0-2 2-2z" },
+            onePreview: { line: "M3 1h16q2 0 2 2v10q0 2-2 2H3q-2 0-2-2V3q0-2 2-2zM13 1v14", fill: "M13 1h6q2 0 2 2v10q0 2-2 2h-6z" },
+            two: { name: "İki panel", line: "M3 1h16q2 0 2 2v10q0 2-2 2H3q-2 0-2-2V3q0-2 2-2zM11 1v14" },
+            twoPreview: { line: "M3 1h16q2 0 2 2v10q0 2-2 2H3q-2 0-2-2V3q0-2 2-2zM11 1v9M1 10h20", fill: "M1 10h20v3q0 2-2 2H3q-2 0-2-2z" },
+            compare: { name: "Karşılaştır", line: "M3 1h4.5v14H3q-2 0-2-2V3q0-2 2-2zM14.5 1H19q2 0 2 2v10q0 2-2 2h-4.5zM10.2 6.2h1.6M10.2 9.8h1.6" },
+            comparePreview: { line: "M3 1h4.5v7H1V3q0-2 2-2zM14.5 1H19q2 0 2 2v5h-6.5zM10.2 3.2h1.6M10.2 6h1.6M1 11h20v2q0 2-2 2H3q-2 0-2-2z",
+                fill: "M1 11h20v2q0 2-2 2H3q-2 0-2-2z" },
+            eye: { line: "M1 8Q11-5 21 8Q11 21 1 8zM14 8a3 3 0 1 1-6 0 3 3 0 1 1 6 0", fill: "M14 8a3 3 0 1 1-6 0 3 3 0 1 1 6 0" },
+            eyeClosed: { line: "M1 4Q11 15 21 4M4.6 7.2 2.8 9.8M8.7 9.2 7.9 12.3M13.3 9.2l.8 3.1M17.4 7.2l1.8 2.6" },
+            settings: { line: "M2 4h4.5M10.5 4H20M2 12h9.5M15.5 12H20M6.5 2h4v4h-4zM11.5 10h4v4h-4z" },
+        };
+        const LAYOUTS = ["one", "two", "compare"];
+
+        // The line icons of ui/view.js of the app, on a paper of 24 x 24
+        const PATHS = {
+            eye: "M2 12q10-14 20 0q-10 14-20 0zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0", settings: "M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z",
+            paste: "M8 5H5v16h14V5h-3M9 3h6v4H9z", open: "M14 4h6v6M20 4L10 14M10 5H4v15h15v-6", folder: "M2 6q0-2 2-2h6l2 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2z",
+            file: "M5 3h9l5 5v13H5zM14 3v6h5M9 13h6M9 17h4", image: "M3 3h18v18H3zM3 17l5-5 4 4 4-5 5 6M8 8h.5", code: "M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16",
+            markdown: "M2 5h20v14H2zM5 15V9l3 4 3-4v6M17 9v6m-2-2 2 2 2-2", drive: "M3 14l3-9h12l3 9v5H3zM3 14h18M16 16.5h1",
+            computer: "M4 5h16v11H4zM2 19h20", search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6",
+            star: "m12 2 3.1 6.4 7 1-5.1 5 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5.1-5 7-1Z",
+            gear: "M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1",
+        };
+
+        // *** WHAT IS SHOWN. pointed: the sign under the mouse or with the keyboard; mouse: hover, pressed, focus
+        const ONE = { panes: "one", hasPreview: true };
+        const ONE_CLOSED = { panes: "one", hasPreview: false };
+        const STATES = [
+            { name: "Tek panel, önizleme açık", state: ONE },
+            { name: "Tek panel, önizleme kapalı", state: ONE_CLOSED },
+            { name: "İki panel, önizleme açık", state: { panes: "two", hasPreview: true } },
+            { name: "İki panel, önizleme kapalı", state: { panes: "two", hasPreview: false } },
+            { name: "Karşılaştırma, önizleme açık", state: { panes: "compare", hasPreview: true } },
+            { name: "Karşılaştırma, önizleme kapalı", state: { panes: "compare", hasPreview: false } },
+            { name: "Önizleme, fare üstünde", state: { ...ONE_CLOSED, pointed: "preview", mouse: "hover" } },
+            { name: "Önizleme açıkken, fare üstünde", state: { ...ONE, pointed: "preview", mouse: "hover" } },
+            { name: "Önizleme, basılı", state: { ...ONE_CLOSED, pointed: "preview", mouse: "pressed" } },
+            { name: "Önizleme, klavye odağı", state: { ...ONE, pointed: "preview", mouse: "focus" } },
+            { name: "Düzen, fare üstünde", state: { ...ONE, pointed: "two", mouse: "hover" } },
+            { name: "Düzen, klavye odağı", state: { ...ONE, pointed: "two", mouse: "focus" } },
+            { name: "Ayarlar, fare üstünde", state: { ...ONE, pointed: "settings", mouse: "hover" } },
+        ];
+
+        const FILES = [["folder", "Images", "—"], ["folder", "Notes", "—"], ["code", "catalog.json", "967 B"], ["file", "field-notes.txt", "1,1 KB"], ["image", "lavender.png", "124 KB"]];
+        const FOUND = [["image", "lavender.png", "~/Studio"], ["image", "lavender.png", "~/Herbarium"], ["image", "lavender.png", "~/Archive/Studio"], ["markdown", "lavender.md", "~/Notes"], ["image", "lavender-2.png", "~/Studio"]];
+        const NOTE_LINES = ["Thin leaves, silver-green on both sides. The first", "flowers opened on the south side of the garden.", "", "For the next print, keep a little space between", "the flower spikes and the caption."];
+
+        // *** SMALL PARTS
+        function write(value, props = {}) {
+            return Label({ width: "auto", height: "auto", plainText: value, textColor: THEME.soft, fontSize: 12, fontFamily: FONT.normal,
+                lineHeight: "18px", ellipsis: 1, shrink: 0, ...props });
+        }
+        function writeAt(left, top, width, value, props = {}) {
+            return write(value, { left, top, width, fontSize: 13, textColor: THEME.text, ...props });
+        }
+        function loadSvg(icon, viewBox, content) {
+            const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + viewBox + '" fill="none" stroke-linecap="round" stroke-linejoin="round">' + content + '<\/svg>';
+            icon.load("data:image/svg+xml;utf8," + encodeURIComponent(svg));
+            return icon;
+        }
+        function drawIcon(name, color, props = {}, isSolid = false) {
+            const path = '<path d="' + PATHS[name] + '" stroke="' + color + '" fill="' + (isSolid ? color : "none") + '" stroke-width="' + TODAY.line + '"/>';
+            return loadSvg(Icon({ left: 0, top: 0, width: 16, height: 16, shrink: 0, ...props }), "0 0 24 24", path);
+        }
+        function drawSign(name, color, left, top, scale) {
+            const { line, fill = "" } = SIGNS[name];
+            const content = '<path d="' + fill + '" fill="' + color + '" fill-opacity=".5"/><path d="' + line + '" stroke="' + color + '" stroke-width="' + PAPER.line + '"/>';
+            return loadSvg(Icon({ left, top, width: PAPER.width * scale, height: PAPER.height * scale }), "0 0 22 16", content);
+        }
+        function drawDivider(scale) {
+            Box({ width: scale, height: 16 * scale, color: THEME.line, shrink: 0 });
+        }
+        // Over a control of the bar, from its right edge. height: of the control (all of them stand in the middle of the bar)
+        function drawHint(name, height) {
+            HGroup({ right: 0, bottom: (height + BAR.height) / 2 + 5, width: "auto", height: 26, align: "left center", gap: 10, padding: [9, 0], color: THEME.ink, round: 4,
+                css: { width: "max-content" } });
+                write(name, { textColor: THEME.onInk });
+            endGroup();
+        }
+
+        // *** THE STATE OF A SIGN
+        const mouseOn = (name, state) => (state.pointed === name ? state.mouse : "");
+        const layoutSign = (panes, state) => panes + (state.hasPreview ? "Preview" : "");
+        const eyeSign = state => (state.hasPreview ? "eye" : "eyeClosed");
+        const signColor = (isOn, mouse) => (isOn || mouse ? THEME.ink : THEME.soft);
+        const previewHint = state => (state.hasPreview ? "Önizlemeyi kapat" : "Önizlemeyi aç");
+        // The line around a sign: what is on, or what the mouse is on
+        function ringOf(isOn, mouse, scale) {
+            if (mouse === "focus") return "inset 0 0 0 " + 2 * scale + "px " + THEME.focus;
+            if (isOn) return "inset 0 0 0 " + scale + "px " + THEME.ink;
+            if (mouse === "pressed") return "inset 0 0 0 " + scale + "px " + THEME.strongLine;
+            if (mouse === "hover") return "inset 0 0 0 " + scale + "px " + THEME.line;
+            return "none";
+        }
+
+        // *** THE SIGNS WITH A RING: A and C
+        function drawCell(sign, isOn, mouse, hintText, scale, height = CELL.height) {
+            startBox({ width: CELL.width * scale, height: height * scale, round: CELL.round * scale, color: "transparent", shrink: 0, clipContent: 0,
+                boxShadow: ringOf(isOn, mouse, scale) });
+                drawSign(sign, signColor(isOn, mouse), 6 * scale, (height - PAPER.height) / 2 * scale, scale);
+                if (mouse === "hover") drawHint(hintText, height);
+            endBox();
+        }
+        function startFrame(scale) {
+            HGroup({ width: "auto", height: CONTROL * scale, align: "left center", gap: FRAME.gap * scale, padding: [FRAME.space * scale, 0], border: scale,
+                borderColor: THEME.line, round: FRAME.round * scale, shrink: 0, clipContent: 0 });
+        }
+        function drawLayoutCells(state, scale) {
+            for (const panes of LAYOUTS) drawCell(layoutSign(panes, state), panes === state.panes, mouseOn(panes, state), SIGNS[panes].name, scale);
+        }
+        function drawSettings(state, scale) {
+            drawCell("settings", false, mouseOn("settings", state), "Ayarlar   ⌘,", scale, CONTROL);
+        }
+
+        // *** TODAY: the eye is a gray plate, its sign and the one of Settings are 14 px
+        function drawPlateButton(name, isOn, mouse, hintText, scale) {
+            const edge = mouse === "hover" ? THEME.strongLine : "transparent";
+            startBox({ width: CONTROL * scale, height: CONTROL * scale, round: 4 * scale, shrink: 0, clipContent: 0, color: isOn ? THEME.plate : "transparent",
+                boxShadow: mouse === "focus" ? ringOf(false, mouse, scale) : "inset 0 0 0 " + scale + "px " + edge });
+                drawIcon(name, THEME.text, { left: 7 * scale, top: 7 * scale, width: TODAY.icon * scale, height: TODAY.icon * scale });
+                if (mouse === "hover") drawHint(hintText, CONTROL);
+            endBox();
+        }
+        function drawToday(state, scale) {
+            startFrame(scale);
+                for (const panes of LAYOUTS) {
+                    const isOn = panes === state.panes;
+                    const mouse = mouseOn(panes, state);
+                    startBox({ width: TODAY.cell * scale, height: CELL.height * scale, round: CELL.round * scale, color: "transparent", shrink: 0, clipContent: 0,
+                        boxShadow: mouse === "hover" ? "none" : ringOf(isOn, mouse, scale) });
+                        drawSign(layoutSign(panes, state), isOn ? THEME.ink : THEME.soft, 5.33 * scale, 3 * scale, scale);
+                        if (mouse === "hover") drawHint(SIGNS[panes].name, CELL.height);
+                    endBox();
+                }
+            endGroup();
+            drawPlateButton("eye", state.hasPreview, mouseOn("preview", state), previewHint(state), scale);
+            drawDivider(scale);
+            drawPlateButton("settings", false, mouseOn("settings", state), "Ayarlar   ⌘,", scale);
+        }
+
+        // *** A: ONE FRAME. The eye is the fourth picture of the frame, after a thin line: the three before it are a choice, it is on or off
+        function drawOneFrame(state, scale) {
+            startFrame(scale);
+                drawLayoutCells(state, scale);
+                HGroup({ width: 7 * scale, height: CONTROL * scale - 2 * scale, align: "center center", shrink: 0 });
+                    Box({ width: scale, height: "100%", color: THEME.line });
+                endGroup();
+                drawCell(eyeSign(state), state.hasPreview, mouseOn("preview", state), previewHint(state), scale);
+            endGroup();
+            drawSettings(state, scale);
+        }
+
+        // *** B: ON THE LINE. No frame: what is on hangs from the line of the bar, as the open folder stands on the line of the tabs
+        function lineMarkColor(isOn, mouse) {
+            if (isOn) return THEME.ink;
+            if (mouse === "pressed") return THEME.soft;
+            return mouse === "hover" ? THEME.strongLine : "transparent";
+        }
+        function drawHangingSign(sign, isOn, mouse, hintText, scale) {
+            startBox({ width: CELL.width * scale, height: BAR.height * scale, color: "transparent", shrink: 0, clipContent: 0 });
+                Box(0, 0, CELL.width * scale, LINE_MARK * scale, { color: lineMarkColor(isOn, mouse) });
+                if (mouse === "focus") {
+                    Box(0, 4 * scale, CELL.width * scale, 27 * scale, { color: "transparent", round: CELL.round * scale, boxShadow: ringOf(false, mouse, scale) });
+                }
+                drawSign(sign, signColor(isOn, mouse), 6 * scale, 9.5 * scale, scale);
+                if (mouse === "hover") drawHint(hintText, BAR.height);
+            endBox();
+        }
+        function drawOnTheLine(state, scale) {
+            HGroup({ width: "auto", height: BAR.height * scale, align: "left center", gap: 2 * scale, shrink: 0, clipContent: 0 });
+                for (const panes of LAYOUTS) {
+                    drawHangingSign(layoutSign(panes, state), panes === state.panes, mouseOn(panes, state), SIGNS[panes].name, scale);
+                }
+            endGroup();
+            drawDivider(scale);
+            drawHangingSign(eyeSign(state), state.hasPreview, mouseOn("preview", state), previewHint(state), scale);
+            drawDivider(scale);
+            drawHangingSign("settings", false, mouseOn("settings", state), "Ayarlar   ⌘,", scale);
+        }
+
+        // *** C: WITH ITS NAME. No eye: the name of the preview and the small switch of the theme
+        function drawSwitch(isOn, mouse, scale) {
+            const isStrong = isOn || mouse;
+            const space = (SWITCH.height - SWITCH.knob) / 2;
+            const left = isOn ? SWITCH.width - SWITCH.knob - space : space;
+            const color = isStrong ? THEME.ink : THEME.strongLine;
+            startBox({ width: SWITCH.width * scale, height: SWITCH.height * scale, round: SWITCH.height / 2 * scale, color: "transparent", shrink: 0,
+                boxShadow: mouse === "focus" ? ringOf(false, mouse, scale) : "inset 0 0 0 " + scale + "px " + color });
+                Box(left * scale, space * scale, SWITCH.knob * scale, SWITCH.knob * scale, { color, round: SWITCH.knob / 2 * scale });
+            endBox();
+        }
+        function drawWithName(state, scale) {
+            const mouse = mouseOn("preview", state);
+            startFrame(scale);
+                drawLayoutCells(state, scale);
+            endGroup();
+            HGroup({ width: "auto", height: CONTROL * scale, align: "left center", gap: 7 * scale, padding: [6 * scale, 0], shrink: 0, clipContent: 0 });
+                write("Önizleme", { fontSize: 12 * scale, lineHeight: 18 * scale + "px", textColor: signColor(state.hasPreview, mouse) });
+                drawSwitch(state.hasPreview, mouse, scale);
+            endGroup();
+            drawDivider(scale);
+            drawSettings(state, scale);
+        }
+
+        const DESIGNS = {
+            today: { name: "Bugün", note: "Göz gri bir plaka, düzenin seçilisi ise çizgi. İşareti bir resmin üçte biri kadar yer kaplıyor.", draw: drawToday },
+            frame: { name: "A · Tek çerçeve", note: "Göz dördüncü resim: aynı boy, aynı çizgi, aynı halka. İnce çizgi onu seçimden ayırır.", draw: drawOneFrame },
+            line: { name: "B · Çizgide", note: "Çerçeve yok. Açık olan, çubuğun çizgisinden sarkar; üstteki klasör sekmeleri gibi.", draw: drawOnTheLine },
+            named: { name: "C · Adıyla", note: "Göz yok. Önizleme adıyla ve temanın küçük anahtarıyla durur.", draw: drawWithName },
+        };
+
+        // *** THE BAR
+        function drawTextButton(icon, name, { isPrimary = false, count = "" } = {}) {
+            const color = isPrimary ? THEME.onInk : THEME.text;
+            HGroup({ width: "auto", height: CONTROL, align: "left center", gap: 7, padding: [10, 0], round: 4, border: 1, shrink: 0,
+                borderColor: THEME.line, color: isPrimary ? THEME.ink : "transparent" });
+                drawIcon(icon, color, { width: 14, height: 14 });
+                write(name, { textColor: color });
+                if (count) write(count, { fontFamily: FONT.bold, textColor: THEME.text });
+            endGroup();
+        }
+        // The right end. isSearch: a search is seen, there is no layout to choose
+        function drawTools(design, state, scale = 1) {
+            HGroup({ width: "auto", height: BAR.height * scale, align: "right center", gap: BAR.gap * scale, padding: [BAR.space * scale, 0], shrink: 0, clipContent: 0 });
+                if (state.clipboard) drawTextButton("paste", "Yapıştır", { count: state.clipboard });
+                if (state.isSearch) {
+                    drawTextButton("folder", "Klasöründe göster");
+                    drawTextButton("open", "Aç", { isPrimary: true });
+                    drawSettings(state, scale);
+                }
+                else DESIGNS[design].draw(state, scale);
+            endGroup();
+        }
+        function drawBarPiece(design, state, width, above = 0, scale = 1) {
+            startBox({ width, height: (above + BAR.height) * scale, color: THEME.ground, round: 6, shrink: 0, clipContent: 1 });
+                Box(0, above * scale, width, scale, { color: THEME.line });
+                HGroup({ left: 0, top: above * scale, width, height: BAR.height * scale, align: "right center", clipContent: 0 });
+                    drawTools(design, state, scale);
+                endGroup();
+            endBox();
+        }
+
+        // *** THE LOWER PART OF THE WINDOW: a simple picture, to see the bar in its place
+        function drawSide(height) {
+            startBox(0, 0, WINDOW.side, height, { color: THEME.side });
+                Box(WINDOW.side - 1, 0, 1, height, { color: THEME.line });
+                [["Müzik", 12], ["Videolar", 43]].forEach(([name, top]) => {
+                    drawIcon("folder", THEME.folder, { left: 16, top: top + 1 }, true);
+                    writeAt(41, top, 120, name);
+                });
+                Box(0, height - 48, WINDOW.side - 1, 1, { color: THEME.line });
+                ["computer", "search", "star", "gear"].forEach((name, i) => drawIcon(name, THEME.text, { left: 26 + i * 37, top: height - 33, width: 18, height: 18 }));
+            endBox();
+        }
+        function drawRows(left, width, rows, chosen) {
+            rows.forEach(([icon, name, detail], i) => {
+                const top = i * WINDOW.row;
+                const isFolder = icon === "folder";
+                if (i === chosen) Box(left, top, width, WINDOW.row, { color: THEME.selected });
+                drawIcon(icon, isFolder ? THEME.folder : THEME.soft, { left: left + 11, top: top + 8 }, isFolder);
+                writeAt(left + 36, top + 7, 170, name);
+                writeAt(left + width - 160, top + 7, 140, detail, { fontSize: 12, textAlign: "right", textColor: THEME.soft });
+                Box(left, top + WINDOW.row - 1, width, 1, { color: THEME.grid });
+            });
+        }
+        function drawView(state, height) {
+            const left = WINDOW.side;
+            const width = WINDOW.width - left;
+            if (state.isSearch) {
+                drawRows(left, width, FOUND, 2);
+                return;
+            }
+            if (state.panes === "two") {
+                drawRows(left, width / 2, FILES, 4);
+                drawRows(left + width / 2, width / 2, FILES.slice(0, 3), -1);
+                Box(left + width / 2, 0, 1, height, { color: THEME.line });
+                return;
+            }
+            const previewLeft = WINDOW.width - WINDOW.preview;
+            drawRows(left, state.hasPreview ? previewLeft - left : width, FILES, 3);
+            if (!state.hasPreview) return;
+            Box(previewLeft, 0, 1, height, { color: THEME.line });
+            NOTE_LINES.forEach((value, i) => writeAt(previewLeft + 44, 12 + i * 27, WINDOW.preview - 60, value, { fontSize: 16, lineHeight: "26px" }));
+        }
+        function drawWords(state) {
+            HGroup({ width: WINDOW.side, height: BAR.height, align: "left center", gap: 8, padding: [14, 0], shrink: 0 });
+                drawIcon("drive", THEME.soft);
+                write("412 GB boş");
+                startBox({ width: 58, height: 3, round: 2, color: THEME.track });
+                    Box(0, 0, 32, 3, { color: THEME.soft, round: 2 });
+                endBox();
+            endGroup();
+            HGroup({ width: 1, grow: 1, height: BAR.height, align: "left center", gap: 6, padding: [14, 0] });
+                write(state.isSearch ? "~/Archive/Studio/lavender.png" : "1 / 8 seçili", { fontFamily: FONT.bold, textColor: THEME.ink });
+                if (!state.isSearch) write("·  1,1 KB");
+            endGroup();
+        }
+        function drawWindow(design, title, description, state) {
+            const viewHeight = WINDOW.height - BAR.height;
+            VGroup({ hug: 1, align: "left top", gap: 10, clipContent: 0 });
+                exampleTitle(title, description);
+                startBox({ width: WINDOW.width, height: WINDOW.height, color: THEME.ground, clipContent: 1, css: { borderRadius: "0 0 10px 10px", boxShadow: "0 0 0 1px " + THEME.line } });
+                    drawSide(viewHeight);
+                    drawView(state, viewHeight);
+                    Box(0, viewHeight, WINDOW.width, 1, { color: THEME.line });
+                    HGroup({ left: 0, top: viewHeight, width: WINDOW.width, height: BAR.height, align: "left center", gap: 0, clipContent: 0 });
+                        drawWords(state);
+                        drawTools(design, state);
+                    endGroup();
+                endBox();
+            endGroup();
+        }
+
+        // *** THE BOARD
+        function sectionTitle(value) {
+            Label({ plainText: value, fontSize: 18, fontFamily: FONT.bold, textColor: BOARD.text, css: { marginTop: "22px" } });
+        }
+        function exampleTitle(name, description) {
+            HGroup({ hug: 1, align: "left center", gap: 12 });
+                Label({ plainText: name, fontSize: 13, fontFamily: FONT.bold, textColor: BOARD.text });
+                Label({ plainText: description, fontSize: 12, textColor: BOARD.soft });
+            endGroup();
+        }
+        function drawCloseUps() {
+            HGroup({ width: CLOSE_UP.width * 2 + CLOSE_UP.gap, height: "auto", align: "left top", gap: CLOSE_UP.gap, wrap: 1, clipContent: 0 });
+                for (const [design, { name, note }] of Object.entries(DESIGNS)) {
+                    VGroup({ hug: 1, align: "left top", gap: 8, clipContent: 0 });
+                        exampleTitle(name, note);
+                        drawBarPiece(design, ONE, CLOSE_UP.width, 8, NEAR);
+                    endGroup();
+                }
+            endGroup();
+        }
+        function drawWindows() {
+            drawWindow("frame", "A · Tek panel, önizleme açık", "Seçili düzen ve açık göz aynı halkayla.", ONE);
+            drawWindow("frame", "A · İki panel, önizleme kapalı, yapıştırılacak 3 öğe var", "Göz kapanır, resimlerdeki dolu yer de kalkar.", { panes: "two", hasPreview: false, clipboard: "3" });
+            drawWindow("frame", "A · Bir arama görünüyor", "Seçilecek düzen yok; Ayarlar yerinde kalır.", { isSearch: true });
+            drawWindow("line", "B · Tek panel, önizleme açık", "Çubukta hiç kutu kalmaz.", ONE);
+            drawWindow("named", "C · Tek panel, önizleme açık", "En açık anlatan, en çok yer tutan.", ONE);
+        }
+        function drawStates() {
+            VGroup({ hug: 1, align: "left top", gap: 12, clipContent: 0 });
+                drawStateRows();
+            endGroup();
+        }
+        function drawStateRows() {
+            HGroup({ hug: 1, align: "left center", gap: COLUMN.gap });
+                Box({ width: COLUMN.label, height: 1, color: "transparent" });
+                for (const { name } of Object.values(DESIGNS)) Label({ width: COLUMN.piece, plainText: name, fontSize: 13, fontFamily: FONT.bold, textColor: BOARD.text });
+            endGroup();
+            for (const { name, state } of STATES) {
+                HGroup({ hug: 1, align: "left bottom", gap: COLUMN.gap, clipContent: 0 });
+                    Label({ width: COLUMN.label, height: BAR.height, lineHeight: BAR.height + "px", plainText: name, fontSize: 12, textColor: BOARD.soft });
+                    for (const design of Object.keys(DESIGNS)) drawBarPiece(design, state, COLUMN.piece, state.mouse === "hover" ? HINT_ROOM : 6);
+                endGroup();
+            }
+        }
+        // A sign seen from near, and its size as it is drawn in the bar
+        function drawSignCard(name, size, draw) {
+            VGroup({ hug: 1, align: "left top", gap: 8 });
+                startBox({ width: 142, height: 112, color: THEME.ground, round: 6 });
+                    draw();
+                endBox();
+                Label({ plainText: name, fontSize: 12, fontFamily: FONT.bold, textColor: BOARD.text });
+                Label({ plainText: size, fontSize: 12, textColor: BOARD.soft });
+            endGroup();
+        }
+        function drawSigns() {
+            const nearSign = name => () => drawSign(name, THEME.ink, 16, 16, PAPER_NEAR);
+            const nearIcon = name => () => drawIcon(name, THEME.ink, { left: 36, top: 21, width: TODAY.icon * PAPER_NEAR, height: TODAY.icon * PAPER_NEAR });
+            HGroup({ hug: 1, align: "left top", gap: 20 });
+                drawSignCard("Düzen resmi", "21,5 × 15,5 · çizgi 1,5", nearSign("onePreview"));
+                drawSignCard("Göz, bugün", "12,7 × 9,2 · çizgi 1", nearIcon("eye"));
+                drawSignCard("Göz, önizleme açık", "21,5 × 14,5 · çizgi 1,5", nearSign("eye"));
+                drawSignCard("Göz, önizleme kapalı", "21,5 × 9,8 · çizgi 1,5", nearSign("eyeClosed"));
+                drawSignCard("Ayarlar, bugün", "11,6 × 9,2 · çizgi 1", nearIcon("settings"));
+                drawSignCard("Ayarlar, yeni", "19,5 × 13,5 · çizgi 1,5", nearSign("settings"));
+            endGroup();
+        }
+
+        function start() {
+            page.color = BOARD.ground;
+            startBox(0, 0, "100%", "100%", { color: "transparent", scrollX: 1, scrollY: 1 });
+                VGroup({ width: "max-content", height: "auto", align: "left top", gap: 26, padding: 36, clipContent: 0 });
+                    Label({ plainText: "Ozden Files  ·  Sağ alt taslağı: düzen, önizleme, Ayarlar  ·  minimalDark", fontSize: 21, fontFamily: FONT.bold, textColor: BOARD.text });
+                    drawCloseUps();
+                    sectionTitle("Pencerede");
+                    drawWindows();
+                    sectionTitle("Bütün durumlar");
+                    drawStates();
+                    sectionTitle("İşaretler: beş kat yakından, çubuktaki boylarıyla");
+                    drawSigns();
+                endGroup();
+            endBox();
+        }
+    </script>
+</head>
+<body></body>
+</html>
