@@ -75,23 +75,30 @@ Backend.chooseFolder = function (startPath) {
     return window.__TAURI__.dialog.open({ directory: true, defaultPath: startPath });
 };
 
-// *** SAMPLE FOLDERS (in a browser): the same answer as Rust, made from the list below
-
-Backend.SAMPLE_HOME = "/Users/you";
 // THE THEME (src-tauri/src/theme.rs): "system", "light" or "dark". Rust keeps the choice, so the window opens in its
-// color at the next start; the page then draws itself again. This page has only a light look and does not call them:
-// they are here for a page with both looks (chapter 7 of the handbook, "Light and dark").
+// color at the next start, and the window takes the look at once. theme.js has the button and draws the page again.
 Backend.getTheme = function () {
-    if (!Backend.isInApp()) return Promise.resolve("system");
+    if (!Backend.isInApp()) return Promise.resolve(Backend.getSampleTheme());
     return window.__TAURI__.core.invoke("get_theme");
 };
 
 Backend.setTheme = function (theme) {
-    if (!Backend.isInApp()) return Promise.resolve();
+    if (!Backend.isInApp()) return Backend.setSampleTheme(theme);
     return window.__TAURI__.core.invoke("set_theme", { theme: theme });
 };
-// USAGE: Backend.setTheme("dark").then(function () { location.reload(); })
+// USAGE: Backend.setTheme("dark").then(Theme.follow)
 
+// Is the page dark now? The page follows its window, and the window follows the system or the choice.
+Backend.DARK_LOOK = window.matchMedia("(prefers-color-scheme: dark)");
+Backend.isDark = function () {
+    const sampleTheme = Backend.isInApp() ? "system" : Backend.getSampleTheme();
+    if (sampleTheme != "system") return sampleTheme == "dark";
+    return Backend.DARK_LOOK.matches;
+};
+
+// *** SAMPLE FOLDERS (in a browser): the same answer as Rust, made from the list below
+
+Backend.SAMPLE_HOME = "/Users/you";
 Backend.SAMPLE_CHOSEN_FOLDER = "/Users/you/Documents/Invoices"; // the answer of the folder dialog in a browser
 Backend.SAMPLE_TIME = new Date(2026, 10, 2, 9, 30).getTime(); // the "modified" time of the first entry
 Backend.SAMPLE_TIME_STEP = 26 * 60 * 60 * 1000; // ms: each next entry is a day and two hours older
@@ -153,6 +160,19 @@ Backend.crumbsOf = function (folderPath) {
         crumbs.push({ name: name, path: Backend.joinPath(parentPath, name) });
     });
     return crumbs;
+};
+
+// *** A SAMPLE THEME (in a browser): kept until the tab is closed
+
+Backend.SAMPLE_THEME_KEY = "sample-theme";
+
+Backend.getSampleTheme = function () {
+    return sessionStorage.getItem(Backend.SAMPLE_THEME_KEY) || "system";
+};
+
+Backend.setSampleTheme = function (theme) {
+    sessionStorage.setItem(Backend.SAMPLE_THEME_KEY, theme);
+    return Promise.resolve();
 };
 
 // *** A SAMPLE MEASURE (in a browser): the events of sizes.rs, a folder every SAMPLE_MEASURE_STEP ms

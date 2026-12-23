@@ -146,12 +146,14 @@ PASS the security policy is on (a text does not run as code)
 PASS Sizes: the status bar tells the end: Measured by Rust: 8 bytes in 3 files (0.3 ms), 1 folder could not be read
 PASS the dialog plugin is in the page (window.__TAURI__.dialog.open)
 PASS Up opens the folder above
-PASS no error in the page
+PASS a chosen theme is kept, and the page is drawn in it: dark
+PASS the folder that was open opens again
+PASS no error in the page in its other look
 WINDOW CHECK: ALL PASS
 ```
 
-- macOS'ta 24 `PASS` satırı: bir klasör, Hidden files, olmayan bir klasör, bir HTML etiketi olan bir ad, Sizes (ve
-  başarısız olunca ne dediği), eklenti, Up, tema, güvenlik politikası, sayfada hata olmaması. Windows'ta 21: orada bir
+- macOS'ta 26 `PASS` satırı: bir klasör, Hidden files, olmayan bir klasör, bir HTML etiketi olan bir ad, Sizes (ve
+  başarısız olunca ne dediği), eklenti, Up, tema, güvenlik politikası, sayfada hata olmaması. Windows'ta 23: orada bir
   ad `<` ya da `>` taşıyamaz, bu yüzden etiket gibi adlandırılmış klasörün iki adımı ve okunmasına izin verilmeyen
   klasörün adımı atlanır.
 - Her adım geçtiyse çıkış kodu 0'dır. Başarısız olan bir adım `FAIL ...` yazar, son satır
@@ -165,16 +167,17 @@ Windows dışında, adı bir HTML etiketi olan bir klasör), yolunu sayfaya `win
 `Sizes.start`, `chkHidden.setChecked`), sayfanın gösterdiğini okur (`currentFolder`, tablonun metni) ve satırlarını
 Rust'a bir olayla (`check-done`) gönderir. Rust onları yazar, klasörü siler ve uygulamayı kapatır. `check.rs`'in küçük
 bir eklentisi sayfanın hatalarını ilk satırından başlayarak tutar (`window.CHECK_PAGE_ERRORS`), sayfa yüklenirken
-olanları da: bir betikteki yanlış, olmayan bir dosya, güvenlik politikasının durdurduğu şey. Son adım,
-"no error in the page", onları yazar. Betik derlenirken programın içine konur: onda bir değişiklik uygulamayı
-yeniden derletir.
+olanları da: bir betikteki yanlış, olmayan bir dosya, güvenlik politikasının durdurduğu şey.
+"no error in the page" adımı onları yazar. Son adım, tema menüsünden öteki görünümü seçer: sayfa yeniden yüklenir ve
+betik yeni sayfada sürer (`WindowCheck.runInNewLook`). Betik derlenirken programın içine konur: onda bir değişiklik
+uygulamayı yeniden derletir.
 
 ### Kendi adımınız
 
 `checks/window-check.js` dosyasının başındaki "A CHECK OF YOUR OWN" notu nasıl olduğunu söyler: bir adım sayfanın
 göstereceğini bekler (`await WindowCheck.until(isReady, text)`) ve gördüğünü söyler
-(`WindowCheck.expect(isTrue, text)`). Ör: şablon tuşları denetlemez. `WindowCheck.run` içinde, son adımdan
-("no error in the page") önce:
+(`WindowCheck.expect(isTrue, text)`). Ör: şablon tuşları denetlemez. `WindowCheck.run` içinde,
+"no error in the page" adımından önce:
 
 ```js
     // KENDİ DENETİMİNİZ: Cmd / Ctrl + Up, Up düğmesi gibi üstteki klasörü açar

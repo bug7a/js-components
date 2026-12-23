@@ -142,12 +142,14 @@ PASS the security policy is on (a text does not run as code)
 PASS Sizes: the status bar tells the end: Measured by Rust: 8 bytes in 3 files (0.3 ms), 1 folder could not be read
 PASS the dialog plugin is in the page (window.__TAURI__.dialog.open)
 PASS Up opens the folder above
-PASS no error in the page
+PASS a chosen theme is kept, and the page is drawn in it: dark
+PASS the folder that was open opens again
+PASS no error in the page in its other look
 WINDOW CHECK: ALL PASS
 ```
 
-- 24 lines `PASS` on macOS: a folder, Hidden files, a folder that is not there, a name that is an HTML tag, Sizes (and
-  what it says when it fails), the plugin, Up, the theme, the security policy, no error in the page. 21 on Windows: a
+- 26 lines `PASS` on macOS: a folder, Hidden files, a folder that is not there, a name that is an HTML tag, Sizes (and
+  what it says when it fails), the plugin, Up, the theme, the security policy, no error in the page. 23 on Windows: a
   name can not hold `<` or `>` there, so the two steps of the folder named like a tag are left out, and the one of the
   folder that may not be read.
 - The exit code is 0 when every step passed. A step that fails prints `FAIL ...`, the last line is
@@ -161,14 +163,16 @@ the page. The script calls the functions of the page (`openFolder`, `Sizes.start
 what it shows (`currentFolder`, the text of the table), and sends its lines to Rust with an event (`check-done`).
 Rust prints them, deletes the folder and closes the app. A small plugin of `check.rs` keeps the errors of the page
 from its first line (`window.CHECK_PAGE_ERRORS`), also the ones while it loads: a mistake in a script, a file that is
-not there, what the security policy stops. The last step, "no error in the page", prints them. The script is put
-into the program when it is compiled: a change in it compiles the app again.
+not there, what the security policy stops. The step "no error in the page" prints them. The last step chooses the
+other look in the menu of the theme: the page is loaded again, and the script goes on in the new page
+(`WindowCheck.runInNewLook`). The script is put into the program when it is compiled: a change in it compiles the app
+again.
 
 ### A step of your own
 
 The note "A CHECK OF YOUR OWN" at the top of `checks/window-check.js` says how: a step waits for what the page shows
 (`await WindowCheck.until(isReady, text)`) and says what it saw (`WindowCheck.expect(isTrue, text)`). Ex: the
-template does not check the keys. In `WindowCheck.run`, before the last step ("no error in the page"):
+template does not check the keys. In `WindowCheck.run`, before the step "no error in the page":
 
 ```js
     // A CHECK OF YOUR OWN: Cmd / Ctrl + Up opens the folder above, as the Up button does

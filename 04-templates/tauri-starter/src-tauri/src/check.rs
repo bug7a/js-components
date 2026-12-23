@@ -19,7 +19,6 @@ use std::fs;
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tauri::webview::PageLoadEvent;
 use tauri::Listener;
@@ -66,8 +65,6 @@ struct Report {
 // main.rs (a menu, a tray, a state) would not run under the check. A plugin has its own, and its script runs in the
 // page before the scripts of the page, at every load.
 pub fn add_to(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
-    let is_started = AtomicBool::new(false);
-
     let check = tauri::plugin::Builder::<tauri::Wry>::new("window-check")
         .js_init_script(PAGE_ERRORS_SCRIPT)
         .setup(|app, _api| {
@@ -78,12 +75,11 @@ pub fn add_to(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry>
             std::thread::spawn(stop_at_the_time_limit);
             Ok(())
         })
-        .on_page_load(move |webview, payload| {
+        .on_page_load(|webview, payload| {
             let is_loaded = payload.event() == PageLoadEvent::Finished;
             // WHY main: a second window of the app (its own page) must not get the script of the check
             let is_main = webview.label() == "main";
-            // WHY swap: the script runs once, also when the page is loaded again
-            if !is_loaded || !is_main || is_started.swap(true, Ordering::SeqCst) {
+            if !is_loaded || !is_main {
                 return;
             }
             let folder = make_check_folder();
@@ -93,7 +89,9 @@ pub fn add_to(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry>
                 "tagName": TAG_NAME,
                 "hasLockedFolder": make_locked_folder(),
             });
-            let script = format!("window.CHECK = {facts};\n{SCRIPT}");
+            // WHY if: the script runs once in a page. The last step chooses another theme, the page is loaded again
+            // (ui/theme.js), and the script goes on there
+            let script = format!("if (!window.CHECK) {{\nwindow.CHECK = {facts};\n{SCRIPT}\n}}");
             let _ = webview.eval(&script);
         })
         .build();

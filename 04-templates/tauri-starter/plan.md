@@ -197,3 +197,17 @@ npm, ve Linux'un ilk sonucu (iş akışlarının ilk çalışması).
   - Ölçüm (winpc, sistem koyu temada, sayfası koyu yapılmış iki deneme derlemesi, pencerenin rengi ilk andan okundu): eski
     şablon 1,9 sn beyaz, yenisi ilk bakışta sayfanın renginde (sistem, açık, koyu: üçü de). Çift tıklanan derlemede kalan
     konsol 1'den 0'a indi. macOS'ta açılışın ilk anı kaydedilmedi.
+- 2026-12-23 (Buğra: "Önerilerinin hepsini yap"): şablonun artık koyu görünümü ve tema düğmesi var.
+  - **Tema.** Üst barın sağındaki düğme: System, Light, Dark (`ui/theme.js`). `"theme": "Light"` kalktı, pencere sistemi
+    izler; seçimi Rust tutar. Görünüm değişince sayfa baştan yüklenir (`Theme.drawAgain()`), açık klasör yeniden açılır:
+    bileşenlerin çoğunda sonradan stil değiştirme yok, renkler tek yerde sorulur. Yükleme bir kez istenir: iki
+    `reload()` art arda gelince ilki yarıda kesiliyor, pencere kontrolü sayfayı betikleri yüklenmeden yakalıyordu.
+  - **Pencere** sistemin görünümü uygulama açıkken değişince de rengini alır (`follow_the_look`). En küçük genişlik
+    760'tan 820'ye çıktı: düğme yolun yerini alıyordu.
+  - **Pencere kontrolü** son adımda öteki görünümü menüden seçer ve yeni sayfada sürer (`runInNewLook`): macOS'ta 26,
+    Windows'ta 23 satır. winpc'de ALL PASS.
+  - Kitin kopyaları yenilendi (Breadcrumbs `dark` 19 Aralık'ta geldi). SmartTable'da "Nothing here" yazısı ilk satırların
+    üstünde soluyordu, artık hemen gizleniyor (kitte düzeltildi).
+  - Handbook 7 "Light and dark" yeniden yazıldı, tek görünümlü uygulamanın yolu da orada; o yol ve 3 ile 6'nın değişen
+    tarifleri winpc'de kopyalarda denendi. Sitenin ve README'nin resimleri eski: macOS'ta iki sürüm derlemesi ister
+    (`make-images.sh`), Mac meşguldü.

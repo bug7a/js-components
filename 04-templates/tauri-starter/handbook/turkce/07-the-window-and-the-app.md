@@ -16,9 +16,8 @@ kapanmadan önce bir soru, ikinci bir pencere, menü, uygulamanın klasörleri, 
   "title": "Tauri Starter",
   "width": 960,
   "height": 640,
-  "minWidth": 760,
-  "minHeight": 420,
-  "theme": "Light"
+  "minWidth": 820,
+  "minHeight": 420
 }
 ```
 
@@ -242,13 +241,15 @@ const KEYS = [
 
 const start = function () {
 
-    page.color = "white";
+    const isDark = Backend.isDark();
+    const textColor = isDark ? White(0.9) : Black(0.9);
+    page.color = isDark ? "#1A1A19" : "white";
 
     // GROUP: Uygulamanın adı, sonra her tuş için bir satır
     VGroup({ align: "left top", gap: 10, padding: 24 });
-        const lblName = Label({ text: "Tauri Starter", fontSize: 18, bold: 1 });
+        const lblName = Label({ text: "Tauri Starter", fontSize: 18, bold: 1, textColor: textColor });
         KEYS.forEach(function (key) {
-            Label({ text: key, fontSize: 14 });
+            Label({ text: key, fontSize: 14, textColor: textColor });
         });
     endGroup();
 
@@ -408,45 +409,48 @@ Her sistemde bir uygulamanın verileri için, `identifier`'ından ad alan klasö
 
 ## Açık ve koyu
 
-Pencere sistemin görünümünü alır, sayfa da bunu bilir. Koyu görünümlü bir Mac'te denendi:
+Sayfanın iki görünümü var. Kişi sağ üstteki düğmeyle birini seçene kadar (System, Light, Dark) pencere sistemi izler,
+sayfa da penceresini:
 
-| Pencerenin `theme`'i | `theme()` | `matchMedia("(prefers-color-scheme: dark)").matches` |
+| Tema | Pencerenin `theme()`'i | `matchMedia("(prefers-color-scheme: dark)").matches` |
 |---|---|---|
-| yazılmamış | `"dark"` | `true` |
-| `"Light"` | `"light"` | `false` |
+| System, koyu görünümlü bir bilgisayarda | `"dark"` | `true` |
+| Light, aynı bilgisayarda | `"light"` | `false` |
 
-- Şablonun sayfasında yalnız açık renkler var, bu yüzden penceresinin `tauri.conf.json` içinde `"theme": "Light"`
-  alanı vardır: koyu bir sistemde pencere sayfanın görünümünü korur.
+- **Renkler** `ui/app.js`'in başındadır, her biri iki değeriyle; bileşenlerin stil paketlerinin adları da öyle:
+
+  ```js
+  const IS_DARK = Backend.isDark();
+  const PAGE_COLOR = IS_DARK ? "#1A1A19" : "#F4F5F2";
+  const STYLE_NAME = IS_DARK ? "dark" : "light"; // bileşenlerin stil paketi
+  ```
+
+  Sizin bir nesneniz rengini aynı yoldan alır, bir bileşen `styleName: STYLE_NAME`, bir `SmartButton`
+  `styleName: BUTTON_STYLE_NAME` alır. Düğme tarayıcıda da çalışır, böylece iki görünüm de Rust olmadan çizilir.
+- **Görünüm değişince sayfa baştan çizilir** (`ui/theme.js`'in `Theme.drawAgain()`'i): menüdeki bir seçim ya da
+  akşam koyuya dönen sistem. Böylece bir renk bir kez sorulur ve hiçbir bileşen elle değiştirilmez. Açık olan klasör
+  yeniden açılır; sayfanızın kaybetmemesi gereken başka ne varsa (kaydedilmemiş bir metin, açık sekme) orada,
+  `location.reload()`'dan önce saklanır.
 - **Pencere sayfasının renginde açılır.** Sayfa çizilmeden önce ekrandadır (bir an, soğuk açılışta birkaç saniyeye
   kadar) ve kendi rengi olmayan bir pencere beyazdır: koyu bir uygulama her açılışta parlar. Bu yüzden pencereyi
-  `src-tauri/src/theme.rs` yapar, temasıyla ve sayfanın rengiyle: `LIGHT_GROUND`, `ui/app.js`'in `PAGE_COLOR`'udur.
-  İkisini birlikte değiştirin: sayfada o renk yoksa `cargo test` başarısız olur.
-
-**İki görünümü de olan bir sayfa**, üç adımda:
-
-1. `tauri.conf.json`: `"theme": "Light"` alanını silin. Pencere artık sistemi izler.
-2. `ui/app.js`: görünüme göre renkler ve bileşenlerin koyu stil paketleri (`styleName`, her bileşenin başlığında):
-
-   ```js
-   const IS_DARK = window.matchMedia("(prefers-color-scheme: dark)").matches;
-   const PAGE_COLOR = IS_DARK ? "#1A1A19" : "#F4F5F2";
-   ```
-
-3. `src-tauri/src/theme.rs`: `DARK_GROUND`, sayfanın koyu rengidir (orada `#1A1A19`).
-
-**Kişinin seçtiği bir temayı** (bir ayarlar sayfası) sayfa değil Rust tutar: pencere yapılmadan önce onu yalnız Rust
-okuyabilir; `localStorage`'daki bir seçim geç kalır ve pencere yine parlar. `Backend.setTheme()` seçimi sonraki açılış
-için saklar ve pencereye görünümünü hemen verir, `matchMedia` onu izler, sayfa da kendini yeniden çizer:
-
-```js
-Backend.setTheme("dark").then(function () { location.reload(); }); // "system", "light" ya da "dark"
-Backend.getTheme().then(function (theme) { ... });                 // seçim, ayarlarda göstermek için
-```
-
-- Seçim, uygulamanın ayar klasöründeki (`app_config_dir()`, yukarıda) `theme` dosyasında tek bir sözcüktür.
+  `src-tauri/src/theme.rs` yapar, temasıyla ve sayfanın rengiyle: `LIGHT_GROUND` ve `DARK_GROUND`, `PAGE_COLOR`'ın iki
+  değeridir. Birlikte değiştirin: sayfada o renk yoksa `cargo test` başarısız olur.
+- **Seçimi Rust tutar**, sayfa değil: pencere yapılmadan önce onu yalnız Rust okuyabilir; `localStorage`'daki bir seçim
+  geç kalır ve pencere yine parlar. `Backend.setTheme("dark")` onu saklar (uygulamanın ayar klasöründeki, yukarıdaki
+  `app_config_dir()`, `theme` dosyasında tek bir sözcük) ve pencereye görünümünü hemen verir; `Backend.getTheme()` bir
+  menüde ya da ayarlarda göstermek için geri verir.
 - İkinci bir pencereyi (yukarıda) sizin kodunuz yapar: onun `WebviewWindowBuilder`'ına da aynı ikisini verin,
   `.theme(...)` ve `.background_color(...)`.
 - Tauri'nin kendi `setTheme()`'i, sayfadan, `"core:window:allow-set-theme"` ister ve hiçbir şey saklamaz.
+
+**Tek görünümlü bir uygulama** (Ör: koyu bir sistemde de açık):
+
+1. `tauri.conf.json`: pencerede `"theme": "Light"`. Sayfa artık her yerde açık renklerini alır.
+2. `ui/theme.js` dosyasını ve `ui/index.html` içindeki `<script>` satırını silin. `ui/app.js` içinde
+   `Theme.createButton();` ve `Theme.listen();` satırlarını silin, `openFolder(Theme.takeOpenFolder());` yerine
+   `openFolder("");`, `Theme.button` yerine (`isTopRowFull()`) `chkHidden` yazın.
+3. `checks/window-check.js`: `// The theme (theme.rs)` bloğunu ve `await WindowCheck.chooseOtherLook();` satırını
+   silin.
 
 ## Bir seferde bir kopya, çalıştırmalar arasında boyut
 

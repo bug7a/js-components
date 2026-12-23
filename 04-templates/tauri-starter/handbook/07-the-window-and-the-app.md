@@ -16,9 +16,8 @@ The template opens one window, written in `app.windows` of `src-tauri/tauri.conf
   "title": "Tauri Starter",
   "width": 960,
   "height": 640,
-  "minWidth": 760,
-  "minHeight": 420,
-  "theme": "Light"
+  "minWidth": 820,
+  "minHeight": 420
 }
 ```
 
@@ -241,13 +240,15 @@ const KEYS = [
 
 const start = function () {
 
-    page.color = "white";
+    const isDark = Backend.isDark();
+    const textColor = isDark ? White(0.9) : Black(0.9);
+    page.color = isDark ? "#1A1A19" : "white";
 
     // GROUP: The name of the app, then a line for every key
     VGroup({ align: "left top", gap: 10, padding: 24 });
-        const lblName = Label({ text: "Tauri Starter", fontSize: 18, bold: 1 });
+        const lblName = Label({ text: "Tauri Starter", fontSize: 18, bold: 1, textColor: textColor });
         KEYS.forEach(function (key) {
-            Label({ text: key, fontSize: 14 });
+            Label({ text: key, fontSize: 14, textColor: textColor });
         });
     endGroup();
 
@@ -406,46 +407,49 @@ Each system has folders for the data of an app, named after its `identifier`. Ru
 
 ## Light and dark
 
-The window takes the look of the system, and the page knows it. Tried on a Mac with the dark look:
+The page has two looks. The window follows the system until a person chooses one with the button at the top right
+(System, Light, Dark), and the page follows its window:
 
-| `theme` of the window | `theme()` | `matchMedia("(prefers-color-scheme: dark)").matches` |
+| The theme | `theme()` of the window | `matchMedia("(prefers-color-scheme: dark)").matches` |
 |---|---|---|
-| not written | `"dark"` | `true` |
-| `"Light"` | `"light"` | `false` |
+| System, on a computer with the dark look | `"dark"` | `true` |
+| Light, on the same computer | `"light"` | `false` |
 
-- The page of the template has only light colors, so its window has `"theme": "Light"` in `tauri.conf.json`: on a
-  dark system the window keeps the look of the page.
+- **The colors** are at the top of `ui/app.js`, each with its two values, and so are the names of the style packages of
+  the components:
+
+  ```js
+  const IS_DARK = Backend.isDark();
+  const PAGE_COLOR = IS_DARK ? "#1A1A19" : "#F4F5F2";
+  const STYLE_NAME = IS_DARK ? "dark" : "light"; // the style package of the components
+  ```
+
+  An object of yours gets its color the same way, a component `styleName: STYLE_NAME`, a `SmartButton`
+  `styleName: BUTTON_STYLE_NAME`. In a browser the button works too, so both looks can be drawn without Rust.
+- **When the look changes, the page is drawn again from its start** (`Theme.drawAgain()` of `ui/theme.js`): a choice in
+  the menu, or the system that turns dark in the evening. So a color is asked once, and no component is changed by
+  hand. The folder that was open opens again; what else your page must not lose (a text that is not saved, the open
+  tab) is kept there, before `location.reload()`.
 - **The window opens in the color of its page.** It is on the screen before the page is drawn (a moment, up to a few
   seconds at a cold start), and a window with no color of its own is white: a dark app flashes at every start. So
-  `src-tauri/src/theme.rs` makes the window, with its theme and with the color of the page: `LIGHT_GROUND` is the
-  `PAGE_COLOR` of `ui/app.js`. Change them together: `cargo test` fails when the page does not have the color.
-
-**A page with both looks**, in three steps:
-
-1. `tauri.conf.json`: delete `"theme": "Light"`. The window follows the system now.
-2. `ui/app.js`: the colors by the look, and the dark style packages of the components (`styleName`, in the header of
-   each component):
-
-   ```js
-   const IS_DARK = window.matchMedia("(prefers-color-scheme: dark)").matches;
-   const PAGE_COLOR = IS_DARK ? "#1A1A19" : "#F4F5F2";
-   ```
-
-3. `src-tauri/src/theme.rs`: `DARK_GROUND` is the dark color of the page (`#1A1A19` there).
-
-**A theme the person chooses** (a settings page) is kept by Rust, not by the page: only Rust can read it before the
-window is made; one in `localStorage` comes too late, and the window flashes again. `Backend.setTheme()` keeps it for
-the next start and gives the window its look at once, `matchMedia` follows it, and the page draws itself again:
-
-```js
-Backend.setTheme("dark").then(function () { location.reload(); }); // "system", "light" or "dark"
-Backend.getTheme().then(function (theme) { ... });                 // the choice, to show it in the settings
-```
-
-- The choice is one word in the file `theme` of the settings folder of the app (`app_config_dir()`, above).
+  `src-tauri/src/theme.rs` makes the window, with its theme and with the color of the page: `LIGHT_GROUND` and
+  `DARK_GROUND` are the two values of `PAGE_COLOR`. Change them together: `cargo test` fails when the page does not
+  have the color.
+- **The choice is kept by Rust**, not by the page: only Rust can read it before the window is made; one in
+  `localStorage` comes too late, and the window flashes again. `Backend.setTheme("dark")` keeps it (one word in the
+  file `theme` of the settings folder of the app, `app_config_dir()`, above) and gives the window its look at once;
+  `Backend.getTheme()` gives it back, to show it in a menu or in the settings.
 - A second window (above) is made by your own code: give it the same two, `.theme(...)` and `.background_color(...)`,
   on its `WebviewWindowBuilder`.
 - `setTheme()` of Tauri, from the page, needs `"core:window:allow-set-theme"`, and keeps nothing.
+
+**An app with one look** (Ex: light, also on a dark system):
+
+1. `tauri.conf.json`: `"theme": "Light"` in the window. The page then takes its light colors everywhere.
+2. Delete `ui/theme.js` and its `<script>` line in `ui/index.html`. In `ui/app.js`: delete `Theme.createButton();` and
+   `Theme.listen();`, write `openFolder("");` in the place of `openFolder(Theme.takeOpenFolder());`, and `chkHidden` in
+   the place of `Theme.button` (`isTopRowFull()`).
+3. `checks/window-check.js`: delete the block `// The theme (theme.rs)` and `await WindowCheck.chooseOtherLook();`.
 
 ## One copy at a time, the size between runs
 

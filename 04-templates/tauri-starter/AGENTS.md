@@ -23,9 +23,11 @@ reaches Tauri through `window.__TAURI__` (`withGlobalTauri: true`), not through 
 ## The files
 
 ```text
-ui/index.html            the page: the scripts in order (basic.js, the components, backend.js, app.js, sizes.js)
+ui/index.html            the page: the scripts in order (basic.js, the components, backend.js, app.js, sizes.js,
+                         theme.js)
 ui/backend.js            the ONLY file that calls Rust; each function has a sample answer for a browser
 ui/app.js                the page (start() runs first); ui/sizes.js the second example
+ui/theme.js              the button of the light and the dark look; it draws the page again when the look changes
 ui/basic/, ui/comp/      the library and the components (minified copies: do not edit them)
 src-tauri/src/main.rs    the plugins, the state, the list of the commands (generate_handler!)
 src-tauri/src/files.rs   example 1: a command   |  sizes.rs: example 2, a job that sends events
@@ -85,11 +87,14 @@ it).
   component (`button.setLabelText("Stop")`).
 - Events: `obj.on("click", fn)`, a component's `onClick` / `onChange` / `onSelect` param, `page.onResize(fn)`.
 - Colors and sizes are named constants at the top of the file (`PAGE_COLOR`, `ROW_HEIGHT`).
+- **Two looks:** every color has a light and a dark value (`IS_DARK ? ... : ...`, at the top of `ui/app.js`), and every
+  component gets its package: `styleName: STYLE_NAME`, a `SmartButton` `BUTTON_STYLE_NAME`, a tone ends with "Dark" on
+  the dark page (`cyanDark`). Look at both before you say it is done. When the look changes, the page loads again
+  (`Theme.drawAgain()` of `ui/theme.js`): what it must not lose (a text that is not saved) is kept there.
 - **The window opens in the color of the page**, before the page is drawn: a new `PAGE_COLOR` goes into
-  `src-tauri/src/theme.rs` too (`cargo test` compares them), else the window flashes white at every start. A dark look:
-  delete `"theme": "Light"` in `tauri.conf.json`, read `matchMedia("(prefers-color-scheme: dark)")` in the page, and
-  write its color as `DARK_GROUND`. A theme the person chooses goes through `Backend.setTheme()`, never only into
-  `localStorage`: Rust can not read that before the window is there (handbook chapter 7, "Light and dark").
+  `src-tauri/src/theme.rs` too (`cargo test` compares them), else the window flashes at every start. The chosen theme
+  goes through `Backend.setTheme()`, never only into `localStorage`: Rust can not read that before the window is there
+  (handbook chapter 7, "Light and dark": also an app with one look).
 - The components in `ui/comp/components.min.js`: `SmartButton`, `Breadcrumbs`, `CheckBox`, `SearchInput`,
   `ContextMenu`, `SmartTable`, `Toast` (their params: `ui/comp/API.md`). Another component: put its file from
   `comp/` of js-components into `ui/comp/` and add its `<script>` after `components.min.js` in `ui/index.html`.

@@ -15,6 +15,8 @@ The errors of the page are kept by check.rs from its first line (window.CHECK_PA
 A CHECK OF YOUR OWN: add a step to WindowCheck.run() below. A step waits for what the page shows
 (await WindowCheck.until(...)) and says what it saw (WindowCheck.expect(...)).
 It must not open a dialog of the system: that waits for a person.
+The last step chooses another theme, so the page is loaded again and this script runs a second time: the lines of the
+first run come with it (WindowCheck.KEPT_KEY), and WindowCheck.runInNewLook() looks at the new page.
 
 Started Date: November 2026
 Webpage: https://bug7a.github.io/ozdenui-tauri-template/
@@ -31,6 +33,8 @@ const WindowCheck = {};
 
 WindowCheck.WAIT_LIMIT = 10000; // ms: the longest wait for one step
 WindowCheck.WAIT_STEP = 50; // ms
+WindowCheck.KEPT_KEY = "window-check"; // sessionStorage: { lines, failed, theme, path } for the page in its other look
+WindowCheck.kept = {}; // what a step leaves for the second run
 WindowCheck.lines = [];
 WindowCheck.failed = 0;
 // WHY from check.rs: it keeps the errors of the page from its first line, also the ones while the page loaded
@@ -199,21 +203,51 @@ WindowCheck.run = async function () {
     await WindowCheck.until(function () { return !WindowCheck.isShown(folderPath); }, "the folder above");
     WindowCheck.expect(btnUp.enabled == 1 && currentFolder.entries.length > 0, "Up opens the folder above");
 
-    // The theme (theme.rs): the window opens with the one of tauri.conf.json, and takes a choice at once
-    const isDark = function () { return window.matchMedia("(prefers-color-scheme: dark)").matches; };
+    // The theme (theme.rs): nothing is chosen yet, so the window has the look of the system
     const firstTheme = await Backend.getTheme();
-    WindowCheck.expect(firstTheme == "light" && !isDark(), "the window opens in the light look of the page: " + firstTheme);
-    await Backend.setTheme("dark");
-    await WindowCheck.until(isDark, "the dark look of the window");
-    WindowCheck.expect(isDark() && await Backend.getTheme() == "dark", "a chosen theme is kept, and the page sees it");
+    WindowCheck.expect(firstTheme == "system" && page.color == PAGE_COLOR, "the window follows the system until a theme is chosen: " + (IS_DARK ? "dark" : "light"));
     const themeError = await Backend.setTheme("blue").then(function () { return ""; }, String);
-    WindowCheck.expect(themeError.includes("blue") && await Backend.getTheme() == "dark", "a theme that is not there is an error: " + themeError);
+    WindowCheck.expect(themeError.includes("blue") && await Backend.getTheme() == "system", "a theme that is not there is an error: " + themeError);
 
-    WindowCheck.expect(WindowCheck.pageErrors.length == 0, "no error in the page" + (WindowCheck.pageErrors.length ? ": " + WindowCheck.pageErrors.join(" | ") : ""));
+    WindowCheck.expectNoPageError("no error in the page");
+    await WindowCheck.chooseOtherLook();
 
 };
 
-WindowCheck.run()
+WindowCheck.expectNoPageError = function (text) {
+    WindowCheck.expect(WindowCheck.pageErrors.length == 0, text + (WindowCheck.pageErrors.length ? ": " + WindowCheck.pageErrors.join(" | ") : ""));
+};
+
+// The menu of the theme button: the page is loaded again in the other look, and this page ends
+WindowCheck.chooseOtherLook = async function () {
+    const theme = IS_DARK ? "light" : "dark";
+    Object.assign(WindowCheck.kept, { lines: WindowCheck.lines, failed: WindowCheck.failed, theme: theme, path: currentFolder.path });
+    sessionStorage.setItem(WindowCheck.KEPT_KEY, JSON.stringify(WindowCheck.kept));
+    Theme.openMenu();
+    await WindowCheck.until(function () { return Theme.menu.isOpen(); }, "the menu of the theme");
+    Theme.menu.clickItem(Theme.CHOICES.findIndex(function (choice) { return choice.key == theme; }));
+    // (a page that is not loaded again gets a FAIL line here)
+    await WindowCheck.until(function () { return false; }, "the page in the look " + theme);
+};
+
+// The second run: the page after a theme was chosen
+WindowCheck.runInNewLook = async function (kept) {
+    WindowCheck.lines = kept.lines;
+    WindowCheck.failed = kept.failed;
+    const isDrawn = IS_DARK == (kept.theme == "dark") && page.color == PAGE_COLOR;
+    WindowCheck.expect(isDrawn && await Backend.getTheme() == kept.theme, "a chosen theme is kept, and the page is drawn in it: " + kept.theme);
+    await WindowCheck.until(function () { return WindowCheck.isShown(kept.path); }, "the folder that was open");
+    WindowCheck.expect(WindowCheck.isShown(kept.path), "the folder that was open opens again");
+    WindowCheck.expectNoPageError("no error in the page in its other look");
+};
+
+WindowCheck.start = function () {
+    const kept = JSON.parse(sessionStorage.getItem(WindowCheck.KEPT_KEY));
+    sessionStorage.removeItem(WindowCheck.KEPT_KEY);
+    return kept ? WindowCheck.runInNewLook(kept) : WindowCheck.run();
+};
+
+WindowCheck.start()
     .catch(function (error) {
         // WHY the errors of the page too: a mistake in a script shows here first as a name that is missing
         const pageErrors = WindowCheck.pageErrors.length ? " (errors of the page: " + WindowCheck.pageErrors.join(" | ") + ")" : "";

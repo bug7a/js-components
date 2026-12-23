@@ -13,9 +13,8 @@
         "title": "Tauri Starter",
         "width": 960,
         "height": 640,
-        "minWidth": 760,
-        "minHeight": 420,
-        "theme": "Light"
+        "minWidth": 820,
+        "minHeight": 420
       }
     ],
     "security": {

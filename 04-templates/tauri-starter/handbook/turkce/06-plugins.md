@@ -164,7 +164,8 @@ Backend.saveSetting = function (key, value) {
 
 **3. Sayfa** (`ui/app.js`). `openFolder` ikinci bir argüman alır, hatası için bir fonksiyon; böylece açılış ev
 klasörüne dönebilir: `const openFolder = function (path, onError = showError) {`, ve `.catch`'i içinde
-`if (isLatest()) onError(error);`. Sonra `start()`, `openFolder("");` yerine `openLastFolder();` çağırır:
+`if (isLatest()) onError(error);`. Sonra `start()`,
+`openFolder(Theme.takeOpenFolder());` yerine `openLastFolder();` çağırır:
 
 ```js
 // Son çalıştırmanın klasörü ve "Hidden files" seçimi. Artık orada olmayan bir klasör (çıkarılmış bir disk):
@@ -176,7 +177,8 @@ const openLastFolder = function () {
         .then(function (values) {
             showHidden = values[1];
             chkHidden.setChecked(showHidden ? 1 : 0, 1);
-            openFolder(values[0], openHome);
+            // (ilki: tema değişip sayfa yeniden çizildiğinde açık olan klasör)
+            openFolder(Theme.takeOpenFolder() || values[0], openHome);
         })
         .catch(function (error) {
             Toast.error(String(error), { titleText: "The settings could not be read" });
@@ -196,20 +198,23 @@ satırından önce:
 ```js
     // Store eklentisinin ayarları (el kitabının 6. bölümü): denetim Hidden files kapalı başlar ve sonunda ayarları
     // geri koyar (bunlar bu bilgisayardaki uygulamanın ayarlarıdır)
-    const savedFolder = await Backend.loadSetting("lastFolder", "");
-    const savedShowHidden = await Backend.loadSetting("showHidden", false);
+    WindowCheck.kept.lastFolder = await Backend.loadSetting("lastFolder", "");
+    WindowCheck.kept.showHidden = await Backend.loadSetting("showHidden", false);
     chkHidden.setChecked(0);
 ```
 
-"Hidden files: the hidden file is listed too" adımından sonra store'un bir adımı, "Up opens the folder above"
-adımından sonra da iki değerin geri konması:
+"Hidden files: the hidden file is listed too" adımından sonra store'un bir adımı:
 
 ```js
     const keptShowHidden = await Backend.loadSetting("showHidden", false);
     WindowCheck.expect(keptShowHidden === true, "the store plugin keeps the Hidden files choice");
+```
 
-    await Backend.saveSetting("lastFolder", savedFolder);
-    await Backend.saveSetting("showHidden", savedShowHidden);
+ve tema değiştikten sonraki sayfaya bakan `WindowCheck.runInNewLook`'un sonunda iki değerin geri konması:
+
+```js
+    await Backend.saveSetting("lastFolder", kept.lastFolder);
+    await Backend.saveSetting("showHidden", kept.showHidden);
 ```
 
 `cargo tauri dev` ile çalıştırın, bir klasör açın, "Hidden files"ı işaretleyin, uygulamayı kapatıp yeniden

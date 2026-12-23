@@ -12,7 +12,7 @@ examples and the details are in the header of its source (`comp/<name>.js` of js
 Params:
 
 - `key: "0"`
-- `styleName: "ozden"`: the template (SmartButton.styles): "ozden" (the default) ... "ozden4", "pill", "outlined", "ozdenDark" ... "ozden4Dark", "minimal", "minimalDark", "minimalDanger", "minimalDangerDark"
+- `styleName: "ozden"`: the template (SmartButton.styles): "ozden" (the default) ... "ozden4", "pill", "outlined", "ozdenDark" ... "ozden4Dark", "light" (ozden2), "dark" (ozden2Dark), "minimal", "minimalDark", "minimalDanger", "minimalDangerDark"
 - `tone: ""`: a color of the kit (SmartButton.tones): "white", "cyan", "orange", "yellow", "green", "blue", "cyanDark"..., "ink" / "inkDark" (minimal). "": the gray of the template. setTone()
 - `width: "auto"`: an icon button (labelText: "") is a square
 - `height: 44`: "auto": as high as its padding and content (an icon on top of a text is "auto")
@@ -34,7 +34,7 @@ Params:
 
 Functions: `setLabelText(text)`, `setIcon(file)`, `setAnimated(value)`, `setRipple(value)`, `setEnabled(value)`, `cancelAsk()`, `setAsk(text)`, `press()`, `setStyle(style)`, `setTone(toneName)`, `setWaiting(value, delay = 0)`
 
-Style packages: `ozden`, `ozden2`, `ozden3`, `ozden4`, `pill`, `outlined`, `ozdenDark`, `ozden2Dark`, `ozden3Dark`, `ozden4Dark`, `minimal`, `minimalDark`, `minimalDanger`, `minimalDangerDark`
+Style packages: `ozden`, `ozden2`, `ozden3`, `ozden4`, `pill`, `outlined`, `ozdenDark`, `ozden2Dark`, `ozden3Dark`, `ozden4Dark`, `light`, `dark`, `minimal`, `minimalDark`, `minimalDanger`, `minimalDangerDark`
 
 Of the component: `SmartButton.createClockSvg(clockStyle)`
 
@@ -60,9 +60,12 @@ Params:
 - `ariaLabel: "Breadcrumb"`
 - `onClick: function (self, item, index)`: return false: Do not go to item.url
 - `onChange: function (self)`: When items change with code or trimOnClick.
+- `styleName: "light"`
 - `style: { layout, item, itemHover, current, separator, icon, focus, disabled }`
 
 Functions: `setItems(items, silent = 0)`, `getItems()`, `getCurrentItem()`, `addItem(item)`, `goTo(index)`, `back()`, `clickItem(index, event)`, `expand()`, `collapse()`, `setSeparator(separator)`, `setMaxItems(maxItems)`, `setEnabled(enabled)`, `refresh()`
+
+Style packages: `light`, `dark`, `minimal`, `minimalDark`
 
 ## CheckBox
 
@@ -121,6 +124,7 @@ Params:
 - `borderBottomStyle: "2px solid rgba(0, 0, 0, 0.06)"`
 - `focusBorderColor: ""`: the edge while typing: 2 px of this color ("": it does not change)
 - `focusBorderWidth: 2`: px of the edge while typing: 2 the edge and a 1 px line inside it, 1 only the edge
+- `keyFocusColor: "#3D7A6B"`: with no focusBorderColor: a 2 px line when the keyboard (Tab), not a click, came to the field. "": none
 - `round: 6`
 - `fontSize: 20`
 - `textOffsetY: 0`: px: the text up (-) or down (+) from the middle of the box (the ozden packages: -2)
@@ -161,7 +165,7 @@ Params:
 - `onSideKey: function (self, direction)`: ArrowRight (1) / ArrowLeft (-1) that no submenu takes (MenuBar: the next menu)
 - `parentMenu: null`: (inside) The menu of a submenu: it handles the keys and the clicks outside for it.
 - `styleName: "light"`: "light" ("classic": its old name), "dark", "minimal", "minimalDark" or a name added to ContextMenu.styles
-- `style: { menu, item, itemHover, disabled, icon, submenu, shortcut, separator }`: Light style package (default)
+- `style: { menu, item, itemHover, confirm, disabled, icon, submenu, shortcut, separator }`: Light style package (default)
 
 Functions: `setItems(items)`, `getItems()`, `getItemByKey(key)`, `setItemEnabled(key, enabled)`, `setItemChecked(key, checked)`, `openAt(x, y, source = null)`, `openWithEvent(event, source = null)`, `openBelow(obj)`, `close()`, `isOpen()`, `clickItem(index)`, `attachTo(obj, trigger)`, `detach(obj)`, `setEnabled(enabled)`, `closeSubmenu()`, `openBeside(rect)`, `hasActive()`, `activateFirst()`
 

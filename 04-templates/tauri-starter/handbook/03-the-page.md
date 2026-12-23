@@ -12,7 +12,7 @@ The page of the window is an ordinary basic.js page. This chapter shows what it 
 ```text
 basic/basic.min.css, basic/basic.min.js, basic/scroll-bar.min.js    the library (the font is in basic/ too)
 comp/components.min.js                                              the components
-backend.js, app.js, sizes.js                                        the app
+backend.js, app.js, sizes.js, theme.js                              the app
 ```
 
 basic.js makes the whole page in JavaScript: there is no HTML to write in `<body>` and no CSS file of the page. When it
@@ -78,12 +78,12 @@ every file of `ui/` goes into the app.
 
 | Component | In the template |
 |---|---|
-| `SmartButton` | the buttons of the top bar (Up, Home, Open..., Sizes / Stop) |
+| `SmartButton` | the buttons of the top bar (Up, Home, Open..., Sizes / Stop, the theme) |
 | `Breadcrumbs` | the path of the folder at the top |
 | `CheckBox` | Hidden files |
 | `SmartTable` | the table: it makes only the rows that are seen, so 100,000 rows are shown at once |
 | `SearchInput` | the Filter box under the table (`SmartTable` makes it) |
-| `ContextMenu` | the list of the columns of the filter (a click on "Name" in it) |
+| `ContextMenu` | the menu of the theme button; the list of the columns of the filter (a click on "Name" in it) |
 | `Toast` | the messages, Ex: a folder that could not be opened |
 
 The file is minified: read the params, the functions and the style packages of a component in `ui/comp/API.md`. Its
@@ -94,7 +94,7 @@ https://github.com/bug7a/js-components (Ex: `smart-button.js`). Never guess a pa
 
 | To change | Look at |
 |---|---|
-| a color, a size, a column | the constants at the top (`PAGE_COLOR`, `ROW_HEIGHT`, `COLUMNS`) |
+| a color, a size, a column | the constants at the top (`PAGE_COLOR`, `ROW_HEIGHT`, `COLUMNS`); a color has two values: light, dark |
 | an icon | `ICONS`: SVG texts, `lineIcon()` for a button, `twoToneIcon()` for a row |
 | the top bar | `createTopBar()` |
 | the table and its cells | `createTable()`, `createCellView()`, `updateCellView()`, `fitColumns()` |
@@ -102,7 +102,7 @@ https://github.com/bug7a/js-components (Ex: `smart-button.js`). Never guess a pa
 | what is done with a folder | `openFolder()`, `showFolder()`, `toRow()` |
 | a click, a key | `onRowClick()`, `onCrumbClick()`, `onHiddenChange()`, `KEY_ACTIONS`, `onKeyDown()` |
 | how a number, a size, a date is written | `formatSize()`, `formatDate()`, `countText()` |
-| Sizes; a call to Rust | `ui/sizes.js`; `ui/backend.js` |
+| Sizes; the theme; a call to Rust | `ui/sizes.js`; `ui/theme.js`; `ui/backend.js` |
 
 ## A button of your own
 
@@ -117,7 +117,8 @@ add `btnReload` to the line of `let` under it, and the button to `createTopBar()
 
 ```js
                 btnReload = SmartButton({
-                    labelText: "", iconFile: ICONS.reload, ariaLabel: "Reload", onClick: reloadFolder,
+                    labelText: "", iconFile: ICONS.reload, ariaLabel: "Reload",
+                    styleName: BUTTON_STYLE_NAME, onClick: reloadFolder,
                 });
 ```
 
@@ -132,9 +133,11 @@ const reloadFolder = function () {
 ```
 
 - `labelText: ""` makes an icon button (a square of 44 x 44 px); `ariaLabel` is the name a screen reader says.
+- `styleName` is its look on the light and on the dark page: `BUTTON_STYLE_NAME` for a `SmartButton`, `STYLE_NAME` for
+  the other components (chapter 7, "Light and dark").
 - The icon is an SVG text, as every icon of the page: no picture file is needed.
-- Each button takes room from the path. In the smallest window (760 px) the path now has room for `/` only; a
-  `minWidth` of 820 in `tauri.conf.json` gives it back.
+- Each button takes room from the path. In the smallest window (820 px) the path now has room for `/` only; a
+  `minWidth` of 880 in `tauri.conf.json` gives it back.
 
 ## A text in the status bar
 
@@ -230,7 +233,7 @@ command), and call `window.__TAURI__` only in `ui/backend.js`: the page then als
 
 ## The size of the window
 
-The window is 960 x 640 and never smaller than 760 x 420 (`tauri.conf.json`). The page is always the whole window,
+The window is 960 x 640 and never smaller than 820 x 420 (`tauri.conf.json`). The page is always the whole window,
 and the template places its parts with `"100%"` and `calc()`, so the table grows and shrinks with it. What can not
 follow by itself is fitted at every change of the size, in the function that `start()` gives to `page.onResize()`:
 `fitCrumbs()` collapses the path, `fitColumns()` gives the name column the width that is left.

@@ -13,7 +13,7 @@ kitin bir bileşenini ekler.
 ```text
 basic/basic.min.css, basic/basic.min.js, basic/scroll-bar.min.js    kütüphane (yazı tipi de basic/ içinde)
 comp/components.min.js                                              bileşenler
-backend.js, app.js, sizes.js                                        uygulama
+backend.js, app.js, sizes.js, theme.js                              uygulama
 ```
 
 basic.js bütün sayfayı JavaScript'te yapar: `<body>` içine yazılacak HTML ve sayfanın bir CSS dosyası yoktur.
@@ -81,12 +81,12 @@ const changeCount = function (step) {
 
 | Bileşen | Şablonda |
 |---|---|
-| `SmartButton` | üst çubuğun düğmeleri (Up, Home, Open..., Sizes / Stop) |
+| `SmartButton` | üst çubuğun düğmeleri (Up, Home, Open..., Sizes / Stop, tema) |
 | `Breadcrumbs` | üstteki klasör yolu |
 | `CheckBox` | Hidden files |
 | `SmartTable` | tablo: yalnız görünen satırları yapar, böylece 100.000 satır hemen gösterilir |
 | `SearchInput` | tablonun altındaki Filter kutusu (`SmartTable` yapar) |
-| `ContextMenu` | filtrenin sütun listesi (içindeki "Name"e bir tıklama) |
+| `ContextMenu` | tema düğmesinin menüsü; filtrenin sütun listesi (içindeki "Name"e bir tıklama) |
 | `Toast` | mesajlar, Ör: açılamayan bir klasör |
 
 Dosya küçültülmüştür (minified): bir bileşenin parametrelerini, fonksiyonlarını ve stil paketlerini
@@ -98,7 +98,7 @@ etmeyin.
 
 | Değiştirmek için | Bakın |
 |---|---|
-| bir renk, bir boyut, bir sütun | en üstteki sabitler (`PAGE_COLOR`, `ROW_HEIGHT`, `COLUMNS`) |
+| bir renk, bir boyut, bir sütun | en üstteki sabitler (`PAGE_COLOR`, `ROW_HEIGHT`, `COLUMNS`); bir rengin iki değeri var: açık, koyu |
 | bir simge | `ICONS`: SVG metinleri, düğme için `lineIcon()`, satır için `twoToneIcon()` |
 | üst çubuk | `createTopBar()` |
 | tablo ve hücreleri | `createTable()`, `createCellView()`, `updateCellView()`, `fitColumns()` |
@@ -106,7 +106,7 @@ etmeyin.
 | bir klasörle yapılanlar | `openFolder()`, `showFolder()`, `toRow()` |
 | bir tıklama, bir tuş | `onRowClick()`, `onCrumbClick()`, `onHiddenChange()`, `KEY_ACTIONS`, `onKeyDown()` |
 | bir sayının, boyutun, tarihin yazılışı | `formatSize()`, `formatDate()`, `countText()` |
-| Sizes; Rust'a bir çağrı | `ui/sizes.js`; `ui/backend.js` |
+| Sizes; tema; Rust'a bir çağrı | `ui/sizes.js`; `ui/theme.js`; `ui/backend.js` |
 
 ## Sizin bir düğmeniz
 
@@ -122,7 +122,8 @@ düğmeyi ekleyin:
 
 ```js
                 btnReload = SmartButton({
-                    labelText: "", iconFile: ICONS.reload, ariaLabel: "Reload", onClick: reloadFolder,
+                    labelText: "", iconFile: ICONS.reload, ariaLabel: "Reload",
+                    styleName: BUTTON_STYLE_NAME, onClick: reloadFolder,
                 });
 ```
 
@@ -137,9 +138,11 @@ const reloadFolder = function () {
 ```
 
 - `labelText: ""` bir simge düğmesi yapar (44 x 44 px'lik bir kare); `ariaLabel` ekran okuyucunun söylediği addır.
+- `styleName`, açık ve koyu sayfadaki görünümüdür: `SmartButton` için `BUTTON_STYLE_NAME`, öteki bileşenler için
+  `STYLE_NAME` (7. bölüm, "Açık ve koyu").
 - Simge, sayfanın her simgesi gibi bir SVG metnidir: resim dosyası gerekmez.
-- Her düğme yoldan yer alır. En küçük pencerede (760 px) yola artık yalnız `/` sığar; `tauri.conf.json`
-  içinde 820 değerinde bir `minWidth` yeri geri verir.
+- Her düğme yoldan yer alır. En küçük pencerede (820 px) yola artık yalnız `/` sığar; `tauri.conf.json`
+  içinde 880 değerinde bir `minWidth` yeri geri verir.
 
 ## Durum çubuğunda bir metin
 
@@ -240,7 +243,7 @@ açılır.
 
 ## Pencerenin boyutu
 
-Pencere 960 x 640'tır ve hiçbir zaman 760 x 420'den küçük olmaz (`tauri.conf.json`). Sayfa her zaman bütün
+Pencere 960 x 640'tır ve hiçbir zaman 820 x 420'den küçük olmaz (`tauri.conf.json`). Sayfa her zaman bütün
 penceredir; şablon parçalarını `"100%"` ve `calc()` ile yerleştirir, böylece tablo pencereyle büyüyüp
 küçülür. Kendiliğinden uyamayanlar, boyutun her değişiminde, `start()` fonksiyonunun `page.onResize()`'a verdiği
 fonksiyonda uydurulur: `fitCrumbs()` yolu daraltır, `fitColumns()` ad sütununa kalan genişliği verir.

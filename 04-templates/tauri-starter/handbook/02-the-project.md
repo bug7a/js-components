@@ -24,6 +24,7 @@ ui/                         THE PAGE: the files the window shows
     backend.js              every call to Rust and every event of Rust (Backend.); the sample answers of a browser
     app.js                  the view; example 1 (Folders) and 3 (Open...)
     sizes.js                example 2 (Sizes)
+    theme.js                the light and the dark look: the button at the top right and its menu
 src-tauri/                  THE RUST SIDE
     Cargo.toml, Cargo.lock  the package tauri-starter 0.1.0 (the version of the app is here), its crates
     build.rs                runs before the app is compiled: tauri_build::build()
@@ -52,9 +53,9 @@ function has a sample answer for a browser, so the page also opens without Rust 
 ```text
 src-tauri/src/main.rs     main(): tauri::Builder with the plugin, the state and the commands, then .run()
 -> the window "main"      960 x 640, from tauri.conf.json; it loads ui/index.html
--> ui/index.html          the scripts in order: basic.js, the components, backend.js, app.js, sizes.js
+-> ui/index.html          the scripts in order: basic.js, the components, backend.js, app.js, sizes.js, theme.js
 -> basic.js               makes the global page (the whole window), then calls start() of app.js
--> start()                the top bar, the table, the status bar; Sizes.listen(); openFolder("")
+-> start()                the top bar, the table, the status bar; the listeners; openFolder("")
 -> ui/backend.js          invoke("list_folder", { path: "", showHidden: false })
 -> src-tauri/src/files.rs list_folder: an empty path is the home folder; Ok(a Folder), sent as JSON
 -> showFolder(folder)     the rows of the table, the path, the counts
@@ -84,8 +85,8 @@ cut (chapter 8 reads it part by part):
   "build": { "frontendDist": "../ui" },
   "app": {
     "withGlobalTauri": true,
-    "windows": [{ "create": false, "title": "Tauri Starter", "width": 960, "height": 640, "minWidth": 760,
-      "minHeight": 420, "theme": "Light" }],
+    "windows": [{ "create": false, "title": "Tauri Starter", "width": 960, "height": 640, "minWidth": 820,
+      "minHeight": 420 }],
     "security": { "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; ..." }
   },
   "bundle": {
@@ -111,9 +112,9 @@ cut (chapter 8 reads it part by part):
   keeps its data are named after it ([7. The window and the app](07-the-window-and-the-app.md)).
 - `build.frontendDist`: the folder of the page, from `src-tauri/`: `../ui`.
 - `app.withGlobalTauri`: the page gets `window.__TAURI__`, so it reaches Tauri with no npm package and no `import`.
-- `app.windows`: the window the app opens at the start: its title, its size, its smallest size, and its theme
-  (`"Light"`: the page has only light colors, so the window stays light on a dark system). `"create": false`: Tauri
-  does not make it by itself, `src/theme.rs` does, in the color of the page. Chapter 7 has the other fields.
+- `app.windows`: the window the app opens at the start: its title, its size and its smallest size. No
+  `"theme"`: the window follows the system, or the theme a person chose. `"create": false`: Tauri does not make it by
+  itself, `src/theme.rs` does, in the color of the page. Chapter 7 has the other fields.
 - `app.security.csp`: the security policy of the page: where scripts, styles, pictures, fonts and calls may come from
   ([8. Security](08-security.md)).
 - `bundle`: what `cargo tauri build` makes. `"targets": "all"` makes every installer of the system it runs on (the
@@ -247,7 +248,8 @@ reading of it):
    comment, and the two `sizes::` commands of `generate_handler!`. Run `cargo fmt` in `src-tauri/`: the list of one
    command is written on one line.
 3. In `ui/app.js`: delete `Sizes.createButton();` (`createTopBar()`), `Sizes.listen();` (`start()`), `Sizes.stop();`
-   (`showFolder()`) and the function `setRowSize()`. In `toRow()`, a folder has no size any more:
+   (`showFolder()`; in `ui/theme.js`: `Theme.drawAgain()`) and the function `setRowSize()`. In `toRow()`, a folder has
+   no size any more:
 
    ```js
            size: entry.isFolder ? NO_SIZE : entry.size,
@@ -271,9 +273,8 @@ reading of it):
 4. In `checks/window-check.js`: the block `// THE THIRD EXAMPLE: a plugin of Tauri`.
 
 Then, in `src-tauri/`, `cargo test` and the window check tell what is left
-([9. Tests and checks](09-tests-and-checks.md)). With both examples out, `cargo test` runs 7 tests (the 2 of
-`sizes.rs` are gone) and the window check prints 14 `PASS` lines on macOS: two less without Sizes, one less without
-the dialog.
+([9. Tests and checks](09-tests-and-checks.md)). Both print fewer lines then: the tests of `sizes.rs` and the steps of
+the two examples are gone.
 
 ## Next
 

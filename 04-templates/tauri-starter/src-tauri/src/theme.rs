@@ -7,7 +7,8 @@
 // "create": false, and open_main_window() makes it with its theme and its color.
 // WHY the choice is kept here and not in the page (localStorage): only Rust can read it before the window is made.
 //
-// The page asks its look with matchMedia("(prefers-color-scheme: dark)"): it follows the theme of the window.
+// The page asks its look with matchMedia("(prefers-color-scheme: dark)"): it follows the theme of the window. Its button
+// (ui/theme.js) calls set_theme, and draws the page again when the look changed.
 //
 // Started Date: December 2026
 // Webpage: https://bug7a.github.io/ozdenui-tauri-template/
@@ -20,7 +21,7 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
 use tauri::window::Color;
-use tauri::{AppHandle, Theme, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, Theme, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
 // The colors of the page (PAGE_COLOR of ui/app.js) in its light and its dark look. Change them there and here: cargo
 // test (tests/project.rs) says when the page does not have the one its window opens in.
@@ -123,18 +124,30 @@ pub fn open_main_window(app: &AppHandle) -> tauri::Result<()> {
     let builder = WebviewWindowBuilder::from_config(app, config)?.theme(theme);
 
     if let Some(ground) = theme.and_then(ground_of) {
-        builder.background_color(ground).build()?;
+        let window = builder.background_color(ground).build()?;
+        follow_the_look(&window);
         return Ok(());
     }
 
     // WHY hidden first: only a window that is made knows the look of the system
     let window = builder.visible(false).build()?;
     window.set_background_color(ground_of(window.theme()?))?;
+    follow_the_look(&window);
     if config.visible {
         window.show()?;
         window.set_focus()?;
     }
     Ok(())
+}
+
+/// The system changes its look while the app is open: the window keeps the color of its page, which is drawn again
+fn follow_the_look(window: &WebviewWindow) {
+    let painted = window.clone();
+    window.on_window_event(move |event| {
+        if let WindowEvent::ThemeChanged(look) = event {
+            let _ = painted.set_background_color(ground_of(*look));
+        }
+    });
 }
 
 /// The choice, for a settings page: "system", "light" or "dark"

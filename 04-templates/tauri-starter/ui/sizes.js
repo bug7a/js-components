@@ -33,7 +33,7 @@ Sizes.button = null;
 
 // SMART BUTTON: "Sizes", "Stop" while Rust measures (in the top bar)
 Sizes.createButton = function () {
-    Sizes.button = SmartButton({ labelText: "Sizes", iconFile: Sizes.ICON, onClick: Sizes.onClick });
+    Sizes.button = SmartButton({ labelText: "Sizes", iconFile: Sizes.ICON, styleName: BUTTON_STYLE_NAME, onClick: Sizes.onClick });
 };
 
 // The events of Rust: listened to once, when the page starts
@@ -130,5 +130,5 @@ Sizes.showDone = function (done) {
 Sizes.showRunning = function (isRunning) {
     Sizes.button.setLabelText(isRunning ? "Stop" : "Sizes");
     Sizes.button.setIcon(isRunning ? Sizes.STOP_ICON : Sizes.ICON);
-    Sizes.button.setTone(isRunning ? "orange" : "");
+    Sizes.button.setTone(isRunning ? STOP_TONE : "");
 };

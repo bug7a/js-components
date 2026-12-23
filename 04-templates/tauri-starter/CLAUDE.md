@@ -25,7 +25,7 @@ This file is private: `_make-repo.sh` writes a one-line `CLAUDE.md` (`@AGENTS.md
 ## Layout
 
 - `ui/`: `index.html`, `backend.js` (the only file that calls Rust; sample answers for a browser), `app.js`,
-  `sizes.js`, the copies `basic/` and `comp/components.min.js` (`comp/_sources.txt`).
+  `sizes.js`, `theme.js` (the light and the dark look), the copies `basic/` and `comp/components.min.js` (`comp/_sources.txt`).
 - `src-tauri/`: `src/main.rs`, `files.rs`, `sizes.rs`, `theme.rs` (opens the window in the color of the page),
   `check.rs` (the window check), `tests/project.rs`, `examples/make-icons.rs`, `app-icon.svg` (edge to edge),
   `tauri.conf.json`, `capabilities/default.json`, `icons/`.
@@ -38,7 +38,7 @@ This file is private: `_make-repo.sh` writes a one-line `CLAUDE.md` (`@AGENTS.md
 
 ```sh
 cd src-tauri && cargo test                                  # 16 tests on macOS and Linux, 15 on Windows
-cd src-tauri && cargo run --features window-check           # the real window: 24 PASS lines on macOS, 21 on Windows
+cd src-tauri && cargo run --features window-check           # the real window: 26 PASS lines on macOS, 23 on Windows
 cd src-tauri && cargo fmt --check && cargo clippy --all-targets --features window-check -- -D warnings
 cd src-tauri && cargo run --example make-icons               # the files of icons/ from app-icon.svg
 python3 _check-release.py                                   # all of it before a release (--quick: no Rust)

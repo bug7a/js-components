@@ -8,8 +8,9 @@ THE PAGE OF THE APP: a small file browser in three examples. backend.js is the b
 1. Folders (this file): the page asks Rust for a folder (src-tauri/src/files.rs) and shows it in a SmartTable.
 2. Sizes (sizes.js): Rust measures the folders inside in a thread and tells the page how it goes, with events.
 3. Open... (this file): the folder dialog of the system, from a plugin of Tauri (no Rust code of the app).
+The light and the dark look, and the button that chooses one: theme.js.
 
-TRY: click a folder, a part of the path at the top, Up (or Cmd / Ctrl + Up), Open..., Filter, Hidden files, Sizes.
+TRY: click a folder, a part of the path at the top, Up (or Cmd / Ctrl + Up), Open..., Filter, Hidden files, Sizes, the theme.
 The keys: click a row, then ↑ ↓ Page Up / Page Down Home End, Enter opens a folder, Cmd / Ctrl + ↑ goes up,
 Cmd / Ctrl + O opens the folder dialog.
 
@@ -28,9 +29,17 @@ SPDX-License-Identifier: Apache-2.0
 
 // *** VARIABLES:
 
-const PAGE_COLOR = "#F4F5F2"; // the window opens in it, before the page is drawn: the same color is in src-tauri/src/theme.rs
-const LINE_COLOR = Black(0.08);
-const STATUS_TEXT_COLOR = Black(0.55);
+// THE TWO LOOKS. The window follows the system, or the theme chosen with the button at the top right (theme.js); when the
+// look changes, the page is drawn again from its start, so a color is asked once, here.
+const IS_DARK = Backend.isDark();
+// The window opens in it, before the page is drawn: the same two colors are in src-tauri/src/theme.rs
+const PAGE_COLOR = IS_DARK ? "#1A1A19" : "#F4F5F2";
+const BAR_COLOR = IS_DARK ? "#232322" : "white";
+const LINE_COLOR = IS_DARK ? White(0.1) : Black(0.08);
+const STATUS_TEXT_COLOR = IS_DARK ? White(0.6) : Black(0.55);
+const STYLE_NAME = IS_DARK ? "dark" : "light"; // the style package of the components
+const BUTTON_STYLE_NAME = IS_DARK ? "ozdenDark" : "ozden"; // the one of SmartButton: with a line at the bottom
+const STOP_TONE = IS_DARK ? "orangeDark" : "orange";
 const SPACE = 16;
 const BUTTON_GAP = 8;
 const TOP_BAR_HEIGHT = 72;
@@ -64,7 +73,7 @@ const COLUMNS = [ // the name takes the width that is left (fitColumns)
     { name: "Size", dataTitle: "size", dataType: "integer", width: 110, sortable: 1 },
     { name: "Modified", dataTitle: "modified", dataType: "integer", width: 170, sortable: 1 },
 ];
-// The look of the table is the light look of the kit; the page gives only its size (the box around it)
+// The look of the table is the one of the kit (STYLE_NAME); the page gives only its size (the box around it)
 const TABLE_STYLE = { width: "100%", height: "100%" };
 
 // The icons (24 x 24). The buttons: line icons, as on the model page of SmartButton.
@@ -99,7 +108,7 @@ let topRow, btnUp, crumbs, chkHidden, table, lblCount, lblSpeed;
 const start = function () {
 
     page.color = PAGE_COLOR;
-    Toast.setOptions({ theme: "light", offsetTop: TOP_BAR_HEIGHT + SPACE });
+    Toast.setOptions({ theme: STYLE_NAME, offsetTop: TOP_BAR_HEIGHT + SPACE });
 
     createTopBar();
     createTable();
@@ -111,7 +120,8 @@ const start = function () {
         fitColumns();
     });
     Sizes.listen();
-    openFolder("");
+    Theme.listen();
+    openFolder(Theme.takeOpenFolder());
 
 };
 
@@ -120,28 +130,30 @@ const start = function () {
 const createTopBar = function () {
 
     // BOX: Top bar
-    startBox(0, 0, "100%", TOP_BAR_HEIGHT, { color: "white", css: { borderBottom: "1px solid " + LINE_COLOR } });
+    startBox(0, 0, "100%", TOP_BAR_HEIGHT, { color: BAR_COLOR, css: { borderBottom: "1px solid " + LINE_COLOR } });
 
         // GROUP: The buttons, the path and the options in a row
         topRow = HGroup({ width: "100%", height: "100%", align: "left center", gap: SPACE, padding: [SPACE, 0], clipContent: 0 });
 
             // GROUP: Buttons
             HGroup({ hug: 1, gap: BUTTON_GAP, shrink: 0, clipContent: 0 });
-                btnUp = SmartButton({ labelText: "Up", iconFile: ICONS.up, onClick: openParent });
-                SmartButton({ labelText: "Home", iconFile: ICONS.home, onClick: openHome });
-                SmartButton({ labelText: "Open...", iconFile: ICONS.open, onClick: chooseFolder });
+                btnUp = SmartButton({ labelText: "Up", iconFile: ICONS.up, styleName: BUTTON_STYLE_NAME, onClick: openParent });
+                SmartButton({ labelText: "Home", iconFile: ICONS.home, styleName: BUTTON_STYLE_NAME, onClick: openHome });
+                SmartButton({ labelText: "Open...", iconFile: ICONS.open, styleName: BUTTON_STYLE_NAME, onClick: chooseFolder });
                 Sizes.createButton();
             endGroup();
 
-            crumbs = Breadcrumbs({ maxItems: MAX_CRUMBS, onClick: onCrumbClick });
+            crumbs = Breadcrumbs({ styleName: STYLE_NAME, maxItems: MAX_CRUMBS, onClick: onCrumbClick });
             crumbs.css = { minWidth: "0px" };
             crumbs.shrink = 1;
 
-            // BOX: The free room (pushes the check box to the right)
+            // BOX: The free room (pushes the check box and the theme button to the right)
             Box({ width: 1, height: 1, color: "transparent", grow: 1 });
 
-            chkHidden = CheckBox({ labelText: "Hidden files", onChange: onHiddenChange });
+            chkHidden = CheckBox({ styleName: STYLE_NAME, labelText: "Hidden files", onChange: onHiddenChange });
             chkHidden.shrink = 0;
+
+            Theme.createButton();
 
         endGroup();
 
@@ -172,6 +184,7 @@ const createTable = function () {
             createCellView: createCellView,
             updateCellView: updateCellView,
             onSelect: onRowClick,
+            styleName: STYLE_NAME,
             style: TABLE_STYLE,
         });
         fitColumns();
@@ -348,7 +361,7 @@ const toCrumbItem = function (crumb) {
     return { text: crumb.name, key: crumb.path };
 };
 
-// The path fits the top bar: the first step of CRUMB_STEPS that leaves room for the check box
+// The path fits the top bar: the first step of CRUMB_STEPS that leaves room for the check box and the theme button
 const fitCrumbs = function () {
     // WHY shrink 0: the path keeps its whole width while the top bar is measured
     crumbs.shrink = 0;
@@ -357,14 +370,14 @@ const fitCrumbs = function () {
         crumbs.setMaxItems(step.maxItems);
         return !isTopRowFull();
     });
-    // WHY shrink 1: a path that is still too long is cut with "…", and the check box stays in the window
+    // WHY shrink 1: a path that is still too long is cut with "…", and the last buttons stay in the window
     crumbs.shrink = 1;
 };
 
-// WHY the check box: it is the last object of the row; it goes over the padding of the row when the row is full
+// WHY the theme button: it is the last object of the row; it goes over the padding of the row when the row is full
 const isTopRowFull = function () {
     const rowRight = topRow.elem.getBoundingClientRect().right - SPACE;
-    return chkHidden.elem.getBoundingClientRect().right > rowRight + PIXEL_TOLERANCE;
+    return Theme.button.elem.getBoundingClientRect().right > rowRight + PIXEL_TOLERANCE;
 };
 
 const showError = function (error, titleText = "The folder could not be opened") {

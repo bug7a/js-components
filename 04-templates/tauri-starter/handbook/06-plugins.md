@@ -162,7 +162,8 @@ Backend.saveSetting = function (key, value) {
 
 **3. The page** (`ui/app.js`). `openFolder` gets a second argument, the function for its error, so the start can fall
 back to the home folder: `const openFolder = function (path, onError = showError) {`, and in its `.catch`,
-`if (isLatest()) onError(error);`. Then `start()` calls `openLastFolder();` in the place of `openFolder("");`:
+`if (isLatest()) onError(error);`. Then `start()` calls `openLastFolder();` in the place of
+`openFolder(Theme.takeOpenFolder());`:
 
 ```js
 // The folder and the "Hidden files" choice of the last run. A folder that is not there any more (a disk
@@ -174,7 +175,8 @@ const openLastFolder = function () {
         .then(function (values) {
             showHidden = values[1];
             chkHidden.setChecked(showHidden ? 1 : 0, 1);
-            openFolder(values[0], openHome);
+            // (the first one: the folder that was open when the theme changed and the page was drawn again)
+            openFolder(Theme.takeOpenFolder() || values[0], openHome);
         })
         .catch(function (error) {
             Toast.error(String(error), { titleText: "The settings could not be read" });
@@ -193,20 +195,23 @@ fails at "the hidden file is not listed". In `checks/window-check.js`, before `/
 ```js
     // The settings of the store plugin (chapter 6 of the handbook): the check starts with Hidden files off, and it
     // puts the settings back at its end (they are the settings of the app on this computer)
-    const savedFolder = await Backend.loadSetting("lastFolder", "");
-    const savedShowHidden = await Backend.loadSetting("showHidden", false);
+    WindowCheck.kept.lastFolder = await Backend.loadSetting("lastFolder", "");
+    WindowCheck.kept.showHidden = await Backend.loadSetting("showHidden", false);
     chkHidden.setChecked(0);
 ```
 
-after the step "Hidden files: the hidden file is listed too" a step of the store, and after "Up opens the folder
-above" the two values back:
+after the step "Hidden files: the hidden file is listed too" a step of the store:
 
 ```js
     const keptShowHidden = await Backend.loadSetting("showHidden", false);
     WindowCheck.expect(keptShowHidden === true, "the store plugin keeps the Hidden files choice");
+```
 
-    await Backend.saveSetting("lastFolder", savedFolder);
-    await Backend.saveSetting("showHidden", savedShowHidden);
+and the two values back at the end of `WindowCheck.runInNewLook`, which looks at the page after the theme changed:
+
+```js
+    await Backend.saveSetting("lastFolder", kept.lastFolder);
+    await Backend.saveSetting("showHidden", kept.showHidden);
 ```
 
 Run `cargo tauri dev`, open a folder, tick "Hidden files", close the app and run it again: it opens there.

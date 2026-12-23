@@ -24,6 +24,7 @@ ui/                         SAYFA: pencerenin gösterdiği dosyalar
     backend.js              Rust'a her çağrı ve Rust'ın her olayı (Backend.); tarayıcının örnek cevapları
     app.js                  görünüm; 1. örnek (Folders) ve 3. örnek (Open...)
     sizes.js                2. örnek (Sizes)
+    theme.js                açık ve koyu görünüm: sağ üstteki düğme ve menüsü
 src-tauri/                  RUST TARAFI
     Cargo.toml, Cargo.lock  tauri-starter 0.1.0 paketi (uygulamanın sürümü buradadır), crate'leri
     build.rs                uygulama derlenmeden önce çalışır: tauri_build::build()
@@ -53,9 +54,9 @@ açılır (1. bölüm).
 ```text
 src-tauri/src/main.rs     main(): eklenti, durum ve komutlarla tauri::Builder, sonra .run()
 -> "main" penceresi       960 x 640, tauri.conf.json'dan; ui/index.html'i yükler
--> ui/index.html          sırayla betikler: basic.js, bileşenler, backend.js, app.js, sizes.js
+-> ui/index.html          sırayla betikler: basic.js, bileşenler, backend.js, app.js, sizes.js, theme.js
 -> basic.js               global page'i (bütün pencere) yapar, sonra app.js'in start()'ını çağırır
--> start()                üst çubuk, tablo, durum çubuğu; Sizes.listen(); openFolder("")
+-> start()                üst çubuk, tablo, durum çubuğu; dinleyiciler; openFolder("")
 -> ui/backend.js          invoke("list_folder", { path: "", showHidden: false })
 -> src-tauri/src/files.rs list_folder: boş yol ev klasörüdür; Ok(bir Folder), JSON olarak gönderilir
 -> showFolder(folder)     tablonun satırları, yol, sayılar
@@ -86,8 +87,8 @@ uzun metni kısaltılmış hâlde (8. bölüm onu parça parça okur):
   "build": { "frontendDist": "../ui" },
   "app": {
     "withGlobalTauri": true,
-    "windows": [{ "create": false, "title": "Tauri Starter", "width": 960, "height": 640, "minWidth": 760,
-      "minHeight": 420, "theme": "Light" }],
+    "windows": [{ "create": false, "title": "Tauri Starter", "width": 960, "height": 640, "minWidth": 820,
+      "minHeight": 420 }],
     "security": { "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; ..." }
   },
   "bundle": {
@@ -114,9 +115,9 @@ uzun metni kısaltılmış hâlde (8. bölüm onu parça parça okur):
   ([7. Pencere ve uygulama](07-the-window-and-the-app.md)).
 - `build.frontendDist`: sayfanın klasörü, `src-tauri/`'den bakınca: `../ui`.
 - `app.withGlobalTauri`: sayfa `window.__TAURI__`'yi alır; böylece Tauri'ye npm paketi ve `import` olmadan ulaşır.
-- `app.windows`: uygulamanın açılışta açtığı pencere: başlığı, boyutu, en küçük boyutu ve teması (`"Light"`: sayfada
-  yalnız açık renkler var, böylece pencere koyu bir sistemde de açık kalır). `"create": false`: pencereyi Tauri
-  kendisi yapmaz, `src/theme.rs` sayfanın renginde yapar. Öteki alanlar 7. bölümde.
+- `app.windows`: uygulamanın açılışta açtığı pencere: başlığı, boyutu ve en küçük boyutu. `"theme"`
+  yok: pencere sistemi ya da kişinin seçtiği temayı izler. `"create": false`: pencereyi Tauri kendisi yapmaz,
+  `src/theme.rs` sayfanın renginde yapar. Öteki alanlar 7. bölümde.
 - `app.security.csp`: sayfanın güvenlik politikası: betiklerin, stillerin, resimlerin, yazı tiplerinin ve
   çağrıların nereden gelebileceği ([8. Güvenlik](08-security.md)).
 - `bundle`: `cargo tauri build` komutunun yaptıkları. `"targets": "all"`, üzerinde çalıştığı sistemin her
@@ -253,8 +254,8 @@ içindeki metnidir; bu onun kısa bir okumasıdır):
    açıklamasıyla birlikte `.manage(...)` satırını ve `generate_handler!` içindeki iki `sizes::` komutunu silin.
    `src-tauri/` içinde `cargo fmt` çalıştırın: tek komutluk liste tek satıra yazılır.
 3. `ui/app.js` içinde: `Sizes.createButton();` (`createTopBar()`), `Sizes.listen();` (`start()`), `Sizes.stop();`
-   (`showFolder()`) satırlarını ve `setRowSize()` fonksiyonunu silin. `toRow()` içinde bir klasörün artık boyutu
-   yoktur:
+   (`showFolder()`; `ui/theme.js` içinde: `Theme.drawAgain()`) satırlarını ve `setRowSize()` fonksiyonunu silin.
+   `toRow()` içinde bir klasörün artık boyutu yoktur:
 
    ```js
            size: entry.isFolder ? NO_SIZE : entry.size,
@@ -279,9 +280,8 @@ içindeki metnidir; bu onun kısa bir okumasıdır):
 4. `checks/window-check.js` içinde: `// THE THIRD EXAMPLE: a plugin of Tauri` bloğu.
 
 Sonra `src-tauri/` içinde `cargo test` ve pencere denetimi neyin kaldığını söyler
-([9. Testler ve denetimler](09-tests-and-checks.md)). İki örnek de çıkınca `cargo test` 7 test çalıştırır
-(`sizes.rs`'in 2 testi gitti) ve pencere denetimi macOS'ta 14 `PASS` satırı yazar: Sizes olmadan iki eksik, dialog
-olmadan bir eksik.
+([9. Testler ve denetimler](09-tests-and-checks.md)). İkisi de artık daha az satır yazar: `sizes.rs`'in testleri ve
+iki örneğin adımları gitmiştir.
 
 ## Sonraki
 

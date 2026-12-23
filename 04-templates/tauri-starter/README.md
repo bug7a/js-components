@@ -22,6 +22,9 @@ The app is a small file browser. Each of its three parts is one way the page and
 3. **Open...: a plugin of Tauri.** The folder dialog of the system, from `tauri-plugin-dialog`, with no Rust code of
    the app (Cmd / Ctrl + O).
 
+It has a light and a dark look: the window follows the system, or the choice of the button at the top right (System,
+Light, Dark), and opens in its color, with no white flash before the page is drawn.
+
 - **The site:** https://bug7a.github.io/ozdenui-tauri-template/
 - **The handbook** (11 chapters, from the first run to a release):
   [English](handbook/README.md) · [Türkçe](handbook/turkce/README.md) · or as a web page:
@@ -182,7 +185,7 @@ cargo clippy --all-targets --features window-check
   holds code or a web address, a window that opens in another color than its page.
 - **The window check** opens the real window for a few seconds, uses the page as a person would (a folder, Hidden
   files, an error, Sizes, Up, the plugin, the theme, the security policy, a file named like an HTML tag), prints a
-  `PASS` or `FAIL` line for every step and closes the app: 24 lines on macOS, 21 on Windows (a name with `<` or `>`
+  `PASS` or `FAIL` line for every step and closes the app: 26 lines on macOS, 23 on Windows (a name with `<` or `>`
   and a folder that may not be read are not made there, so their three steps are left out), then
   `WINDOW CHECK: ALL PASS`.
   Its steps are in `checks/window-check.js`; add one for a feature of yours.
@@ -209,6 +212,7 @@ ui/                         THE PAGE
     backend.js              every call to Rust and every event of Rust; the sample data of a browser
     app.js                  the page, example 1 (Folders) and 3 (Open...)
     sizes.js                example 2 (Sizes)
+    theme.js                the light and the dark look: the button and its menu
 src-tauri/                  THE RUST SIDE
     Cargo.toml              the name and the version of the app, the crates
     tauri.conf.json         the window, the security policy (CSP), the installers
@@ -238,15 +242,16 @@ AGENTS.md, CLAUDE.md        the rules for an AI assistant
    the five files of `src-tauri/icons/`, with the room that macOS wants around an icon only in the one of macOS:
    `cargo tauri icon` alone gives every system the same picture, too small on Windows or too large on macOS.
 4. The page: `ui/app.js` (`start()` runs first). Keep `ui/backend.js` as the one place that calls Rust. A new color of
-   the page (`PAGE_COLOR`) goes into `src-tauri/src/theme.rs` too: the window opens in it, so nothing flashes before
-   the page is drawn. A dark look: chapter 7 of the handbook, "Light and dark".
+   the page (`PAGE_COLOR`, one for each look) goes into `src-tauri/src/theme.rs` too: the window opens in it, so
+   nothing flashes before the page is drawn. An app with only one look: chapter 7 of the handbook, "Light and dark".
 5. Another component: put its file from the `comp/` folder of [js-components](https://github.com/bug7a/js-components)
    into `ui/comp/` and load it in `ui/index.html` after `components.min.js`
    (`<script src="comp/tooltip.js" type="text/javascript" charset="utf-8"></script>`). A component that extends
    another loads after it. A component file needs a basic.js at least as new as the one it was written for.
 6. Without an example: take out its files and its lines. Sizes: `ui/sizes.js` and its `<script>`,
-   `src-tauri/src/sizes.rs`, its lines in `main.rs`, the `Sizes.` lines of `ui/app.js` and the measure functions of
-   `ui/backend.js`, then its steps in `checks/window-check.js`. `cargo test` and the window check tell what is left.
+   `src-tauri/src/sizes.rs`, its lines in `main.rs`, the `Sizes.` lines of `ui/app.js` and `ui/theme.js`, the
+   measure functions of `ui/backend.js`, then its steps in `checks/window-check.js`. `cargo test` and the window check
+   tell what is left.
 7. The files of the template itself: this README, `images/`, `handbook/` and `docs/` (the site). Write your own
    README; keep the handbook if it helps you.
 
