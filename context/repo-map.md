@@ -119,10 +119,10 @@ The user opened the Codex CLI in the terminal as a helper. **Every picture that 
 
 ## Blender for 3D, realistic shots and video (the user, 2026-10-13)
 
-Blender is installed on this Mac (Homebrew cask, 5.2.2; `blender` on the PATH; Cycles can use the Metal GPU). **The work that needs it is done with Blender**: 3D scenes, realistic shots, the Steam trailer of Fishing Company Tycoon, video renders. A browser recording of the 2D game can not give a realistic shot.
+Blender (5.2.2) is on winpc only since 2026-12-23, not on the Mac: the `blender` on the PATH is `~/my-computer/prompt/tools/winpc-blender.py`, it runs there and brings the files back (`media.md`, "Blender"). **The work that needs it is done with Blender**: 3D scenes, realistic shots, the Steam trailer of Fishing Company Tycoon, video renders. A browser recording of the 2D game can not give a realistic shot.
 
 - Drive it from the terminal with Python: `blender -b -P script.py` (`--python-expr` for a quick check). Keep the scripts next to their output, so a shot can be made again.
-- The Mac is an Apple M1 with 8 GB RAM: EEVEE or low-sample Cycles with denoising, a small test render first, light scenes.
+- winpc: 16 threads, an RTX 5060, 8 GB RAM: a small test render first, no huge scene; Cycles on the processor for the sprites of a game, on the graphics card for a video.
 - A picture that must be DRAWN (2D art) still goes to the Codex CLI (above).
 - Free models: Poly Haven (CC0, `https://api.polyhaven.com`); write their source next to them.
 
