@@ -26,6 +26,8 @@
 # goes on). Shared: CLAUDE.md, context/repo-map.md, _designs/readme.md (a change is a line: a rule, a row) and
 # index/catalog.js, test/behavior/*.js, test/behavior-test.htm, test/components-test.htm (a change is a block).
 # WHY: committed whole, a shared file took the lines of another session with it.
+# A version that lacks lines of HEAD which the file of the folder still has stops too (exit 2): it was made before another
+# session committed them, and would take them out again. Make it again on the new HEAD.
 # A test page in the commit: run it as it is in the commit after it (node test/run-tests.js behavior --commit HEAD).
 #
 # WHY not git commit: it commits the shared index, with what others added to it.
@@ -150,6 +152,16 @@ for entry in ${ENTRIES[@]+"${ENTRIES[@]}"}; do
     if [ ! -f "$source" ]; then
         echo "Not a file: $source"
         exit 2
+    fi
+    if [ "$entry" != "$path" ] && [ -f "$path" ] && git show "$START_HEAD:$path" > "$TEMP_DIR/head" 2>/dev/null; then
+        lost="$(awk 'FILENAME == ARGV[1] { inVersion[$0] = 1; next } FILENAME == ARGV[2] { inFolder[$0] = 1; next }
+            NF && ($0 in inFolder) && !($0 in inVersion) { print "    " substr($0, 1, 90) }' "$source" "$path" "$TEMP_DIR/head")"
+        if [ -n "$lost" ]; then
+            echo "$path: the version lacks lines that HEAD and the folder have (another session committed them after it was made?):"
+            echo "$lost"
+            echo "Make the version again. Nothing was committed."
+            exit 2
+        fi
     fi
     # The mode of the file in HEAD (a new one: its own)
     mode="$(git ls-tree "$START_HEAD" -- "$path" | awk '{ print $1 }')"
