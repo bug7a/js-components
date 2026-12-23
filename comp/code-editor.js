@@ -21,9 +21,11 @@ UI COMPONENT
   lines out (a caret alone stays at its letter). Undo takes all of them back. Escape, then Tab leaves the editor (for a keyboard user).
 - changeDelay (ms): onChange waits for the typing to rest (for a big text sent to another place).
 - Code completion (v26.12): a list under the line of the caret (over it when there is no room under it).
-  completionItems: [{ text, kind, description, parent }]: text goes in place of the word; kind ("table", "column",
-  "function"...) and description are faint at its side; an item with a parent is offered only right after "parent."
-  (the columns of a table), never for a plain word. The keywords of the language come after the items
+  completionItems: [{ text, insertText, kind, description, parent }]: text goes in place of the word; kind ("table",
+  "column", "function"...) and description are faint at its side; an item with a parent is offered only right after
+  "parent." (the columns of a table; "parent". and `parent`. too), never for a plain word. insertText: written in place
+  of text, which is still what the list shows and the typed letters find (Ex: { text: "Users", insertText: '"Users"' },
+  a name that needs quotes; the quotes typed already are not doubled). The keywords of the language come after the items
   (completeKeywords: 0: not them). It opens by itself after minCompletionLetters letters of a word and right after a
   "." (completeWhileTyping: 0: only with Ctrl + Space); Ctrl + Space opens it any time (no letters: all of the place).
   The typed letters narrow it: the items that start with them first, then the ones that hold them. Up and Down choose,
@@ -119,7 +121,7 @@ const CodeEditorDefaults = {
     placeholder: "",
     changeDelay: 0, // ms: onChange waits for the typing to rest
     ariaLabel: "Code",
-    completionItems: [], // Code completion: [{ text, kind, description, parent }] (Ex: the tables and the columns of a database)
+    completionItems: [], // Code completion: [{ text, insertText, kind, description, parent }] (Ex: the tables and the columns of a database)
     completeKeywords: 1, // The keywords of the language are in the list too, after the items
     completeWhileTyping: 1, // The list opens by itself while typing. 0: only with Ctrl + Space
     minCompletionLetters: 2, // The letters of a word that open it while typing
@@ -250,7 +252,7 @@ const CodeEditor = function (params = {}) {
     const PAGE_SIDE_SPACE = 8; // px between the list and the sides of the page
     let completionEntries = []; // The items, ready to be matched
     let completionPlace = null; // The word of the open list: { wordStart, wordEnd, typed, parent }
-    let completionMatches = []; // The rows: [{ entry, insertText, matchStart }]
+    let completionMatches = []; // The rows: [{ entry, shownText, insertText, matchStart }]
     let completionRowList = [];
     let activeCompletionIndex = -1;
     let isCompletionOpen = 0;
@@ -708,6 +710,11 @@ const CodeEditor = function (params = {}) {
         while (isLetter(wordEnd)) wordEnd++;
         const place = { wordStart: wordStart, wordEnd: wordEnd, typed: value.slice(wordStart, caret), parent: null };
         if (value[wordStart - 1] !== ".") return place;
+        const quotedParent = CodeEditor.quotedNameBefore(value, wordStart - 1);
+        if (quotedParent !== null) {
+            place.parent = quotedParent;
+            return place;
+        }
         let parentStart = wordStart - 1;
         while (isLetter(parentStart - 1)) parentStart--;
         place.parent = value.slice(parentStart, wordStart - 1);
@@ -730,7 +737,9 @@ const CodeEditor = function (params = {}) {
         }
         const plain = completionEntries.filter(function (entry) { return entry.lowerParent === ""; });
         if (box.completeKeywords != 1) return plain;
-        const givenTexts = new Set(plain.map(function (entry) { return entry.lowerText; }));
+        // WHY not an item with its own insertText: `order` (a table) is not the keyword of ORDER BY, so both are offered
+        const sameAsWritten = plain.filter(function (entry) { return entry.insertText === entry.text; });
+        const givenTexts = new Set(sameAsWritten.map(function (entry) { return entry.lowerText; }));
         const keywords = CodeEditor.keywordEntriesOf(languageDefinition()).filter(function (entry) {
             return !givenTexts.has(entry.lowerText);
         });
@@ -738,28 +747,51 @@ const CodeEditor = function (params = {}) {
     };
 
     // WHY: a language that ignores case writes its keywords in small letters; "SEL" is meant as "SELECT".
-    const insertTextOf = function (entry, typed) {
+    const shownTextOf = function (entry, typed) {
         if (!entry.isKeyword || !languageDefinition().ignoreCase) return entry.text;
         const isUpperCase = (typed !== typed.toLowerCase() && typed === typed.toUpperCase());
         return (isUpperCase) ? entry.text.toUpperCase() : entry.text;
     };
 
-    // The rows of a place: the items that are the typed word, then the ones that start with it, then the ones that
-    // hold it (each in the order of the items). [{ entry, insertText, matchStart }]
+    // The part of the text a row is written over: the word, with the quotes of its insertText that stand around it
+    // ("my ta| for "my table": from the first quote)
+    const completionRangeOf = function (place, match) {
+        const range = { start: place.wordStart, end: place.wordEnd };
+        const text = match.entry.text;
+        const quoteMark = match.insertText[0];
+        if (match.insertText === text || !CodeEditor.NAME_QUOTES.includes(quoteMark)) return range;
+        const nameStart = range.start - match.matchStart;
+        const typedBefore = box.value.slice(Math.max(0, nameStart), range.start);
+        const isNameBefore = (typedBefore.toLowerCase() === text.slice(0, match.matchStart).toLowerCase());
+        if (!isNameBefore || box.value[nameStart - 1] !== quoteMark) return range;
+        range.start = nameStart - 1;
+        if (box.value[range.end] === quoteMark) range.end++;
+        return range;
+    };
+
+    // The rows of a place: the items whose quote is typed already, the ones that are the typed word, then the ones that
+    // start with it, then the ones that hold it (each in the order of the items).
+    // [{ entry, shownText, insertText, matchStart }]
     const findCompletionMatches = function (place) {
         const typed = place.typed.toLowerCase();
+        const inQuotes = [];
         const sameWord = [];
         const startsWith = [];
         const holds = [];
         findCompletionCandidates(place).forEach(function (entry) {
             const matchStart = entry.lowerText.indexOf(typed);
             if (matchStart < 0) return;
-            const match = { entry: entry, insertText: insertTextOf(entry, place.typed), matchStart: matchStart };
-            if (matchStart > 0) holds.push(match);
+            const shownText = shownTextOf(entry, place.typed);
+            const insertText = (entry.isKeyword) ? shownText : entry.insertText;
+            const match = { entry: entry, shownText: shownText, insertText: insertText, matchStart: matchStart };
+            if (completionRangeOf(place, match).start < place.wordStart) inQuotes.push(match);
+            else if (matchStart > 0) holds.push(match);
+            // WHY a whole keyword first: Enter after "ORDER" is a new line, not the name `order`
+            else if (entry.lowerText === typed && entry.isKeyword) sameWord.unshift(match);
             else if (entry.lowerText === typed) sameWord.push(match);
             else startsWith.push(match);
         });
-        return sameWord.concat(startsWith, holds).slice(0, CodeEditor.MAX_COMPLETION_ROWS);
+        return inQuotes.concat(sameWord, startsWith, holds).slice(0, CodeEditor.MAX_COMPLETION_ROWS);
     };
 
     // The list, made the first time it opens (an editor that never opens it makes nothing): on the page, over all.
@@ -1080,16 +1112,17 @@ const CodeEditor = function (params = {}) {
     const acceptCompletion = function (index) {
         const match = completionMatches[index];
         if (!match) return;
-        const place = completionPlace;
+        const range = completionRangeOf(completionPlace, match);
         closeCompletion();
-        textarea().setSelectionRange(place.wordStart, place.wordEnd);
+        textarea().setSelectionRange(range.start, range.end);
         insertAtSelection(match.insertText); // WHY: execCommand: one step of undo, as the other keys
     };
 
     const isActiveCompletionTheWord = function () {
         const match = completionMatches[activeCompletionIndex];
-        const word = box.value.slice(completionPlace.wordStart, completionPlace.wordEnd);
-        return !!(match && match.insertText === word);
+        if (!match) return false;
+        const range = completionRangeOf(completionPlace, match);
+        return match.insertText === box.value.slice(range.start, range.end);
     };
 
     // Ctrl + Space (Cmd + Space is the search of macOS)
@@ -2074,6 +2107,7 @@ CodeEditor.coloredPartHtml = function (part, kinds) {
 // *** CODE COMPLETION:
 
 CodeEditor.COMPLETION_LETTER = /[\p{L}\p{N}_$]/u; // The letters of a word that is completed
+CodeEditor.NAME_QUOTES = ['"', "`"]; // The quotes around a name of SQL (one in the name is written twice)
 CodeEditor.MAX_COMPLETION_ROWS = 200; // WHY: a list of thousands of names: the typed letters find the others
 CodeEditor.COMPLETION_LIST_LABEL = "Suggestions"; // Read by a screen reader
 CodeEditor.completionListCount = 0; // For the ids of the lists (aria-activedescendant)
@@ -2096,6 +2130,7 @@ CodeEditor.createCompletionEntry = function (item) {
     const parent = String(fields.parent ?? "");
     return {
         text: text,
+        insertText: String(fields.insertText || text),
         kind: String(fields.kind ?? ""),
         description: String(fields.description ?? ""),
         parent: parent,
@@ -2103,6 +2138,21 @@ CodeEditor.createCompletionEntry = function (item) {
         lowerParent: parent.toLowerCase(),
         isKeyword: 0,
     };
+};
+
+// The name in quotes that ends right before end ("my table" of `"my table".`), or null when there is none
+CodeEditor.quotedNameBefore = function (text, end) {
+    const quoteMark = text[end - 1];
+    if (!CodeEditor.NAME_QUOTES.includes(quoteMark)) return null;
+    const lineStart = text.lastIndexOf("\n", end - 1) + 1;
+    let start = end - 2;
+    while (start >= lineStart) {
+        const isQuote = (text[start] === quoteMark);
+        const isTwice = (isQuote && start > lineStart && text[start - 1] === quoteMark);
+        if (isQuote && !isTwice) return text.slice(start + 1, end - 1).replaceAll(quoteMark + quoteMark, quoteMark);
+        start -= (isTwice) ? 2 : 1;
+    }
+    return null;
 };
 
 // The keywords of a language as items, kind "keyword" (made once for a language).
@@ -2118,7 +2168,7 @@ CodeEditor.keywordEntriesOf = function (definition) {
 
 // One row of the list as HTML: its text (the typed letters marked), its description and its kind. Every text escaped.
 CodeEditor.completionRowHtml = function (match, typedLength) {
-    const text = match.insertText;
+    const text = match.shownText;
     const end = match.matchStart + typedLength;
     // WHY the same length: a letter that is two in small letters ("İ") would move the mark
     const canMark = (typedLength > 0 && match.entry.lowerText.length === text.length);

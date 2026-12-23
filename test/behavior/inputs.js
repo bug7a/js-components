@@ -2239,6 +2239,56 @@ test("CodeEditor completion: after \"parent.\" only its items, opened by the dot
     editor.remove();
 });
 
+test("CodeEditor completion: insertText is written in place of the text the list shows (a name that needs quotes); quotes typed already are not doubled; a parent in quotes has its items; a whole keyword comes before the name written like it", async function () {
+    const TITLE = "CodeEditor completion: insertText is written in place of the text the list shows (a name that needs quotes); quotes typed already are not doubled; a parent in quotes has its items; a whole keyword comes before the name written like it";
+    const items = [
+        { text: "Users", insertText: '"Users"', kind: "table" },
+        { text: "my table", insertText: '"my table"', kind: "table" },
+        { text: "order", insertText: "`order`", kind: "table" },
+        { text: "createdAt", insertText: '"createdAt"', kind: "column", parent: "Users" },
+        { text: "a", kind: "column", parent: 'odd "name' },
+    ];
+    const editor = makeEditor({ language: "sql", value: "", completionItems: items });
+    const area = editor.textareaElem;
+    // text: typed letter by letter (after: the text behind the caret). Returns the list, then the text after Enter
+    const complete = function (text, after = "") {
+        editor.setValue(after, 1);
+        area.focus();
+        area.setSelectionRange(0, 0);
+        typeInEditor(text);
+        const shown = completionTextsOf(editor);
+        const enter = editorKey(editor, "Enter");
+        return shown + " > " + area.value + (enter.defaultPrevented && shown ? "" : " (no list)");
+    };
+    const results = [
+        complete("us"),
+        complete('"Us'),
+        complete('"Us', '" u'),
+        complete('"my ta'),
+        complete('"Users".cr'),
+        complete('u.x, "odd ""name".'),
+        complete("ord"),
+    ];
+    const expected = [
+        'Users > "Users"',
+        'Users > "Users"',
+        'Users > "Users" u',
+        'my table,table,start > "my table"',
+        'createdAt > "Users"."createdAt"',
+        'a > u.x, "odd ""name".a',
+        "order,order > `order`",
+    ];
+    editor.setValue("", 1);
+    area.focus();
+    typeInEditor("ORDER");
+    const wholeKeyword = completionTextsOf(editor);
+    editorKey(editor, "Enter");
+    const isKeywordKept = wholeKeyword === "ORDER,order" && area.value.startsWith("ORDER") && !area.value.includes("`");
+    const isRight = JSON.stringify(results) === JSON.stringify(expected) && isKeywordKept;
+    check(TITLE, isRight, results.join(" | ") + " | " + wholeKeyword + " > " + JSON.stringify(area.value));
+    editor.remove();
+});
+
 test("CodeEditor completion: Up and Down choose, Tab and a click put the item in; Escape closes only the list (the next Tab indents); on an item that is already the word, and with the list closed, Enter and Tab do their own work", async function () {
     const editor = makeEditor({ language: "python", value: "", completionItems: ["print_all", "printer", "pr_value"] });
     const area = editor.textareaElem;
