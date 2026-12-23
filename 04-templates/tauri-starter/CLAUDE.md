@@ -26,7 +26,8 @@ This file is private: `_make-repo.sh` writes a one-line `CLAUDE.md` (`@AGENTS.md
 
 - `ui/`: `index.html`, `backend.js` (the only file that calls Rust; sample answers for a browser), `app.js`,
   `sizes.js`, the copies `basic/` and `comp/components.min.js` (`comp/_sources.txt`).
-- `src-tauri/`: `src/main.rs`, `files.rs`, `sizes.rs`, `check.rs` (the window check), `tests/project.rs`,
+- `src-tauri/`: `src/main.rs`, `files.rs`, `sizes.rs`, `theme.rs` (opens the window in the color of the page),
+  `check.rs` (the window check), `tests/project.rs`, `examples/make-icons.rs`, `app-icon.svg` (edge to edge),
   `tauri.conf.json`, `capabilities/default.json`, `icons/`.
 - `checks/window-check.js`, `.github/workflows/` (`tests.yml`, `build.yml`, `try-deb.yml`), `handbook/` (English,
   `turkce/`), `images/app.png` (the picture of the README), `README.md`, `AGENTS.md` (the rules for the AI assistant of
@@ -36,9 +37,10 @@ This file is private: `_make-repo.sh` writes a one-line `CLAUDE.md` (`@AGENTS.md
 ## Commands
 
 ```sh
-cd src-tauri && cargo test                                  # 12 tests on macOS and Linux, 11 on Windows
-cd src-tauri && cargo run --features window-check           # the real window: 21 PASS lines on macOS, 18 on Windows
+cd src-tauri && cargo test                                  # 16 tests on macOS and Linux, 15 on Windows
+cd src-tauri && cargo run --features window-check           # the real window: 24 PASS lines on macOS, 21 on Windows
 cd src-tauri && cargo fmt --check && cargo clippy --all-targets --features window-check -- -D warnings
+cd src-tauri && cargo run --example make-icons               # the files of icons/ from app-icon.svg
 python3 _check-release.py                                   # all of it before a release (--quick: no Rust)
 ./_make-repo.sh --list                                      # what the public repository would get
 ./_make-repo.sh --with-site                                 # the repository and the site (docs/) in the clone

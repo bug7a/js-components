@@ -31,7 +31,7 @@ LICENSE_LINES = [
     "SPDX-License-Identifier: Apache-2.0",
 ]
 HEADER_LINES = 40  # the header is in the first lines of a file
-CODE_FOLDERS = ["ui", "src-tauri/src", "src-tauri/tests", "checks", ".github/workflows"]
+CODE_FOLDERS = ["ui", "src-tauri/src", "src-tauri/tests", "src-tauri/examples", "checks", ".github/workflows"]
 CODE_EXTENSIONS = {".js", ".rs", ".yml", ".sh", ".py"}
 # WHY: copies made by _make-standalone.sh keep the headers of their sources
 COPIED_FOLDERS = {"ui/basic", "ui/comp"}

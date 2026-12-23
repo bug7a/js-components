@@ -30,11 +30,13 @@ src-tauri/                  RUST TARAFI
     tauri.conf.json         ad, kimlik, pencere, güvenlik politikası (CSP), kurulum dosyaları
     capabilities/default.json   sayfanın kullanabildikleri: core:default, dialog:allow-open
     app-icon.svg, icons/    simge: tek bir çizim ve sistemlerin istediği dosyalar
+    examples/make-icons.rs  o dosyaları çizimden yapar
     src/main.rs             uygulamayı başlatır: eklenti, durum, komutların listesi
     src/files.rs            1. örnek: list_folder komutu ve testleri
     src/sizes.rs            2. örnek: measure_folder ve stop_measure komutları, olaylar ve testleri
+    src/theme.rs            pencereyi sayfasının renginde açar; get_theme ve set_theme komutları
     src/check.rs            pencere denetimi (yalnız --features window-check ile derlenir)
-    tests/project.rs        sayfayı ve Rust'ı birlikte okuyan 4 test
+    tests/project.rs        sayfayı ve Rust'ı birlikte okuyan 6 test
     target/, gen/           derlemenin yaptıkları; git'te değil
 ```
 
@@ -84,8 +86,8 @@ uzun metni kısaltılmış hâlde (8. bölüm onu parça parça okur):
   "build": { "frontendDist": "../ui" },
   "app": {
     "withGlobalTauri": true,
-    "windows": [{ "title": "Tauri Starter", "width": 960, "height": 640, "minWidth": 760, "minHeight": 420,
-      "theme": "Light" }],
+    "windows": [{ "create": false, "title": "Tauri Starter", "width": 960, "height": 640, "minWidth": 760,
+      "minHeight": 420, "theme": "Light" }],
     "security": { "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; ..." }
   },
   "bundle": {
@@ -98,7 +100,7 @@ uzun metni kısaltılmış hâlde (8. bölüm onu parça parça okur):
     "category": "Utility",
     "shortDescription": "A desktop app with a Rust side and a basic.js interface",
     "macOS": { "signingIdentity": "-" },
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
+    "icon": ["icons/128x128.png", "icons/128x128@2x.png", "icons/32x32.png", "icons/icon.icns", "icons/icon.ico"]
   }
 }
 ```
@@ -113,7 +115,8 @@ uzun metni kısaltılmış hâlde (8. bölüm onu parça parça okur):
 - `build.frontendDist`: sayfanın klasörü, `src-tauri/`'den bakınca: `../ui`.
 - `app.withGlobalTauri`: sayfa `window.__TAURI__`'yi alır; böylece Tauri'ye npm paketi ve `import` olmadan ulaşır.
 - `app.windows`: uygulamanın açılışta açtığı pencere: başlığı, boyutu, en küçük boyutu ve teması (`"Light"`: sayfada
-  yalnız açık renkler var, böylece pencere koyu bir sistemde de açık kalır). Öteki alanlar 7. bölümde.
+  yalnız açık renkler var, böylece pencere koyu bir sistemde de açık kalır). `"create": false`: pencereyi Tauri
+  kendisi yapmaz, `src/theme.rs` sayfanın renginde yapar. Öteki alanlar 7. bölümde.
 - `app.security.csp`: sayfanın güvenlik politikası: betiklerin, stillerin, resimlerin, yazı tiplerinin ve
   çağrıların nereden gelebileceği ([8. Güvenlik](08-security.md)).
 - `bundle`: `cargo tauri build` komutunun yaptıkları. `"targets": "all"`, üzerinde çalıştığı sistemin her
@@ -121,7 +124,7 @@ uzun metni kısaltılmış hâlde (8. bölüm onu parça parça okur):
   `.deb`, bir `.rpm` ve bir `.AppImage`). Metinler (`publisher`, `copyright`, `license`, `homepage`, `category`,
   `shortDescription`) kurulum dosyalarına yazılır. `"signingIdentity": "-"` macOS uygulamasını sertifikasız
   imzalar; `icon`, kurulum dosyalarının kullandığı simge dosyalarını sayar
-  ([10. Derleme ve yayınlama](10-building-and-releasing.md)).
+  ([10. Derleme ve yayınlama](10-building-and-releasing.md)); listedeki ilk PNG, Linux'ta pencerenin de simgesidir.
 - `version` yoktur: Tauri sürümü `Cargo.toml`'dan alır; böylece sürüm tek yerde yazılır.
 
 ## Cargo.toml
@@ -203,7 +206,7 @@ debug = false
   (workflow) uygulamayı aynı crate'lerle derler. `cargo update` daha yenilerini alır.
 - `target/` (derlenmiş crate'ler ve uygulama, birkaç GB) ve `gen/` (`build.rs`'in yazdığı) git'te değildir.
   `src-tauri/` içinde `cargo clean`, `target/` klasörünü siler; sonraki derleme her şeyi yeniden derler.
-- `app-icon.svg` simgenin çizimidir; `icons/` ondan yapılan dosyaları tutar.
+- `app-icon.svg` simgenin çizimidir; `icons/`, `examples/make-icons.rs`'in ondan yaptığı dosyaları tutar.
 
 ## Kendinize göre yapın
 
@@ -215,9 +218,12 @@ debug = false
    uygulamayı bunlarla hatırlar.
 3. **Sürüm**, `src-tauri/Cargo.toml` içinde (`version = "0.1.0"`). Yayın iş akışı aynı sürümde bir etiket
    (tag) ister ([10. Derleme ve yayınlama](10-building-and-releasing.md)).
-4. **Simge.** Kare bir SVG ya da 1024 px'lik bir PNG çizin ve `src-tauri/` içinde `cargo tauri icon my-icon.svg`
-   çalıştırın. Her boyutu `src-tauri/icons/` içine yazar; telefonların ve Microsoft Store'un simgelerini de (52
-   dosya). `tauri.conf.json`'un saydığı beş dosyayı tutun, ötekileri silin.
+4. **Simge.** `src-tauri/app-icon.svg`'nin üzerine çizin: yuvarlak köşeli, kenardan kenara bir kare. Sonra
+   `src-tauri/` içinde `cargo run --example make-icons`, `src-tauri/icons/` içindeki beş dosyayı yazar
+   (`cargo run --example make-icons -- my-icon.png`: başka bir çizim, bir SVG ya da 1024 px'lik bir PNG). Neden yalnız
+   `cargo tauri icon` değil: o her dosyayı aynı resimden yapar, oysa sistemler iki ayrı resim ister. macOS karenin
+   çevresinde boşluk ister (her kenarda 1024 pikselin 100'ü); Windows ve Linux resmi olduğu gibi çizer, bu yüzden o
+   boşlukla simge yanındakilerden beşte bir küçük kalır. Araç boşluğu yalnız macOS simgesine ekler.
 5. **Kurulum dosyalarının metinleri:** `bundle` içindeki `publisher`, `copyright`, `license`, `homepage`, `category`
    ve `shortDescription`; `Cargo.toml` içindeki `description` ve `authors`.
 6. **Şablonun kendi dosyaları:** `README.md` dosyası (kendinizinkini yazın), `images/`, `handbook/` (işinize

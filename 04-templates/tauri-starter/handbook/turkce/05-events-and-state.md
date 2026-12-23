@@ -238,8 +238,8 @@ bunun için bir komutu yoktur): kanıt, `changed_at`'in testi ve bu denemedir.
 
 ## Sayfadan Rust'a bir olay
 
-Sayfa da bir olay gönderebilir (`ui/backend.js`), Rust da onu builder'ın `.setup()`'ı içinde dinler
-(`src-tauri/src/main.rs` içinde, `.manage(...)` satırlarından sonra; dosyanın başında `use tauri::Listener;` ile):
+Sayfa da bir olay gönderebilir (`ui/backend.js`), Rust da onu builder'ın hazır duran `.setup()`'ı içinde, pencereyi
+açan satırdan önce dinler (`src-tauri/src/main.rs`; dosyanın başında `use tauri::Listener;` ile):
 
 ```js
 // Sayfadan Rust'a bir olay (main.rs içinde app.listen()). Tarayıcıda kimse dinlemez.
@@ -250,11 +250,12 @@ Backend.emit = function (eventName, payload) {
 ```
 
 ```rust
-        // Sayfanın bir olayı (ui/backend.js içinde Backend.emit). Payload'u tırnaklarıyla bir JSON metnidir.
         .setup(|app| {
+            // Sayfanın bir olayı (ui/backend.js içinde Backend.emit). Payload'u tırnaklarıyla bir JSON metnidir.
             app.listen("folder-opened", |event| {
                 println!("the page opened {}", event.payload());
             });
+            theme::open_main_window(app.handle())?;
             Ok(())
         })
 ```
@@ -267,7 +268,8 @@ Backend.emit = function (eventName, payload) {
   (optional) olmayan bir crate için `dep:serde_json`'ı kabul etmez).
 - `.setup()` uygulama açılırken bir kez çalışır: bütün uygulamanın gerektirdiği şeylerin yeri (bir dinleyici, bir
   menü). `Ok(())` onun cevabıdır: her şey yolunda. Kendi başına bir eklenti olan pencere denetiminde de çalışır
-  (denendi).
+  (denendi). Builder yalnız birini tutar: ikinci bir `.setup()` birincinin yerine geçer ve pencere hiç açılmaz
+  (`cargo test` bunu bulur).
 - Sayfa bir cevap ya da türü belli bir argüman istiyorsa bir komut daha iyidir; yalnız bir şey bildiriyorsa bir olay.
 
 ## Olaylar ve birden çok pencere

@@ -179,3 +179,21 @@ npm, ve Linux'un ilk sonucu (iş akışlarının ilk çalışması).
   kadar yeni bir basic.js ister (`basic.min.js`, `basic.min.css`, `scroll-bar.min.js` birlikte alınır). Belgelerdeki
   "basic.js v26.11.10" yazıları kalktı (kopya v26.12.16 idi): sürüm `basic.version`'dan okunur, kit yenilenince eskimez.
 - 2026-12-16 (Buğra: "1, 2A, 3 uygula"): boş `hata-rapor-codex.md` silindi; raporun metni git'te: `b623806`.
+- 2026-12-23 (Buğra: "şablona ekle ve depoda yayınla"; Ozden Files'ın Windows simgesi küçüktü): üç uygulamada sonradan
+  tek tek düzeltilen üç sorun şablonda baştan çözülü.
+  - **Simge.** `cargo tauri icon` her dosyayı aynı resimden yapıyor; macOS boşluğuyla çizilen simge Windows'ta 48 pikselin
+    40'ını dolduruyordu. `app-icon.svg` artık kenardan kenara, `src-tauri/examples/make-icons.rs`
+    (`cargo run --example make-icons`) boşluğu yalnız `icon.icns`'e ekliyor. Python değil Rust: şablonu kullanan herkeste
+    var ve belgeler yalnız Rust ile JavaScript'ten söz ediyor. `bundle.icon`'da ilk PNG 128 px (Linux'ta pencerenin simgesi).
+  - **Koyu temada beyaz açılış.** Şablonda koyu görünüm yok, bu yüzden kendisinde görünmüyordu; ama pencereye renk veren
+    bir şey de, handbook 7'nin koyu tarifinde bunun sözü de yoktu. `src/theme.rs` pencereyi kendisi yapıyor
+    (`"create": false`), temasıyla ve sayfanın rengiyle; seçilen temayı (`Backend.setTheme`) ayar klasöründe tutuyor
+    (`localStorage`'ı Rust pencereden önce okuyamaz). İki yeni proje testi: pencerenin rengi sayfada var mı, `main.rs`'te
+    tek `.setup(...)` var mı (ikincisi birincinin yerine geçer, pencere hiç açılmaz).
+  - **Windows'ta konsol.** Derlenmiş uygulamada hiç yoktu; çift tıklanan geliştirme derlemesi kendi konsolunu açıyordu,
+    artık kapatıyor (`close_own_console`). Terminalden başlatınca yazılar yerinde.
+  - README, AGENTS.md, handbook 2, 5, 7, 9, 10, 11 (iki dil), sitenin sayıları ve dosya ağacı.
+
+  - Ölçüm (winpc, sistem koyu temada, sayfası koyu yapılmış iki deneme derlemesi, pencerenin rengi ilk andan okundu): eski
+    şablon 1,9 sn beyaz, yenisi ilk bakışta sayfanın renginde (sistem, açık, koyu: üçü de). Çift tıklanan derlemede kalan
+    konsol 1'den 0'a indi. macOS'ta açılışın ilk anı kaydedilmedi.

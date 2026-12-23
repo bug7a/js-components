@@ -199,6 +199,16 @@ WindowCheck.run = async function () {
     await WindowCheck.until(function () { return !WindowCheck.isShown(folderPath); }, "the folder above");
     WindowCheck.expect(btnUp.enabled == 1 && currentFolder.entries.length > 0, "Up opens the folder above");
 
+    // The theme (theme.rs): the window opens with the one of tauri.conf.json, and takes a choice at once
+    const isDark = function () { return window.matchMedia("(prefers-color-scheme: dark)").matches; };
+    const firstTheme = await Backend.getTheme();
+    WindowCheck.expect(firstTheme == "light" && !isDark(), "the window opens in the light look of the page: " + firstTheme);
+    await Backend.setTheme("dark");
+    await WindowCheck.until(isDark, "the dark look of the window");
+    WindowCheck.expect(isDark() && await Backend.getTheme() == "dark", "a chosen theme is kept, and the page sees it");
+    const themeError = await Backend.setTheme("blue").then(function () { return ""; }, String);
+    WindowCheck.expect(themeError.includes("blue") && await Backend.getTheme() == "dark", "a theme that is not there is an error: " + themeError);
+
     WindowCheck.expect(WindowCheck.pageErrors.length == 0, "no error in the page" + (WindowCheck.pageErrors.length ? ": " + WindowCheck.pageErrors.join(" | ") : ""));
 
 };

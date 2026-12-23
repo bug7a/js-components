@@ -20,18 +20,18 @@ right in one file and wrong in the other: the project tests and the window check
 ## cargo test
 
 ```text
-running 6 tests
+running 10 tests
 test files::tests::a_missing_folder_is_an_error ... ok
 ...
-test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
      Running tests/project.rs (...)
 ...
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 ```
 
-- 12 tests on macOS and Linux: 8 in `src/files.rs` and `src/sizes.rs`, 4 in `tests/project.rs`. Two of them are only
-  for these systems (links, a folder that may not be read); Windows has one of its own (the hidden attribute), so 11
-  run there. They run at the same time, in threads: their order changes from one run to the next.
+- 16 tests on macOS and Linux: 10 in `src/files.rs`, `src/sizes.rs` and `src/theme.rs`, 6 in `tests/project.rs`. Two of
+  them are only for these systems (links, a folder that may not be read); Windows has one of its own (the hidden
+  attribute), so 15 run there. They run at the same time, in threads: their order changes from one run to the next.
 - `cargo test the_crumbs` runs only the tests whose names contain `the_crumbs`. Cargo stops after the first group of
   tests that fails; `cargo test --no-fail-fast` runs every group.
 
@@ -50,6 +50,10 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 - `the_pages_load_scripts_only_from_the_files_of_the_app`: no `<script>` of a page of `ui/` holds code or a web
   address. The security policy does not stop these two: when the app is compiled, Tauri adds their hash or a nonce
   to it ([8. Security](08-security.md)).
+- `the_window_opens_in_a_color_of_its_page`: the color of the window in `src/theme.rs` is one of the page; with another
+  one the window flashes at every start ([7. The window and the app](07-the-window-and-the-app.md)).
+- `the_app_has_one_setup`: `src/main.rs` has one `.setup(...)`. The builder keeps only the last one, and the window is
+  opened in the one that is there.
 
 A test that fails says what to do. Ex: a command `read_note` written in `src/files.rs` but not added to
 `generate_handler!`:
@@ -142,10 +146,10 @@ PASS no error in the page
 WINDOW CHECK: ALL PASS
 ```
 
-- 21 lines `PASS` on macOS: a folder, Hidden files, a folder that is not there, a name that is an HTML tag, Sizes (and
-  what it says when it fails), the plugin, Up, the security policy, no error in the page. 18 on Windows: a name can not
-  hold `<` or `>` there, so the two steps of the folder named like a tag are left out, and the one of the folder that
-  may not be read.
+- 24 lines `PASS` on macOS: a folder, Hidden files, a folder that is not there, a name that is an HTML tag, Sizes (and
+  what it says when it fails), the plugin, Up, the theme, the security policy, no error in the page. 21 on Windows: a
+  name can not hold `<` or `>` there, so the two steps of the folder named like a tag are left out, and the one of the
+  folder that may not be read.
 - The exit code is 0 when every step passed. A step that fails prints `FAIL ...`, the last line is
   `WINDOW CHECK: N FAILED` and the exit code is 1. A page that never answers is stopped after 60 seconds.
 

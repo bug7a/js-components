@@ -12,6 +12,7 @@ kapanmadan önce bir soru, ikinci bir pencere, menü, uygulamanın klasörleri, 
 
 ```json
 {
+  "create": false,
   "title": "Tauri Starter",
   "width": 960,
   "height": 640,
@@ -34,6 +35,7 @@ En çok kullanılan alanlar (varsayılan, alan yazılmadığında geçen değerd
 | `decorations` | `true` | `false`: sistemin başlık çubuğu ve kenarı yok |
 | `theme` | sistem | `"Light"` ya da `"Dark"` (aşağıda) |
 | `label` | `"main"` | pencerenin kod ve yetenek dosyaları için adı |
+| `create` | `true` | `false`: pencereyi Tauri değil uygulama yapar (burada `src-tauri/src/theme.rs`) |
 
 - Denendi: `"center": true` pencereyi ekranın macOS menü çubuğunun altında kalan bölümünün ortasında açtı.
 - Dosya uygulamanın içine derlenir: bir değişiklik, uygulama yeniden derlendiğinde görünür.
@@ -376,8 +378,8 @@ const onMenuClick = function (itemId) {
 
 ## Menü çubuğunda bir simge
 
-Saatin yanında, menüsüyle birlikte uygulamanın bir simgesi (tray), Rust'ta oluşturucunun `.setup(...)` kısmında
-`tauri::tray::TrayIconBuilder` ile yapılır ve `src-tauri/Cargo.toml` içinde `tauri` crate'inin bir özelliğini
+Saatin yanında, menüsüyle birlikte uygulamanın bir simgesi (tray), Rust'ta oluşturucunun hazır duran `.setup(...)`
+kısmında `tauri::tray::TrayIconBuilder` ile yapılır ve `src-tauri/Cargo.toml` içinde `tauri` crate'inin bir özelliğini
 (feature) ister: `tauri = { version = "2", features = ["tray-icon"] }` (`cargo tauri build` satırı bırakır:
 denendi). Tauri, menüsündeki tıklamaları yukarıdaki menününkilerle aynı `on_menu_event`'e verir. Tauri'nin
 rehberi: https://tauri.app/learn/system-tray/
@@ -414,10 +416,37 @@ Pencere sistemin görünümünü alır, sayfa da bunu bilir. Koyu görünümlü 
 | `"Light"` | `"light"` | `false` |
 
 - Şablonun sayfasında yalnız açık renkler var, bu yüzden penceresinin `tauri.conf.json` içinde `"theme": "Light"`
-  alanı vardır: koyu bir sistemde pencere sayfanın görünümünü korur. İki görünümü de olan bir sayfa bu alanı yazmaz.
-- İki görünümü de olan bir sayfa, medya sorgusunu `start()` içinde okur ve bileşenlere koyu stil paketlerini verir
-  (`styleName`, her bileşenin başlığında).
-- Sayfadan `setTheme()`, `"core:window:allow-set-theme"` ister.
+  alanı vardır: koyu bir sistemde pencere sayfanın görünümünü korur.
+- **Pencere sayfasının renginde açılır.** Sayfa çizilmeden önce ekrandadır (bir an, soğuk açılışta birkaç saniyeye
+  kadar) ve kendi rengi olmayan bir pencere beyazdır: koyu bir uygulama her açılışta parlar. Bu yüzden pencereyi
+  `src-tauri/src/theme.rs` yapar, temasıyla ve sayfanın rengiyle: `LIGHT_GROUND`, `ui/app.js`'in `PAGE_COLOR`'udur.
+  İkisini birlikte değiştirin: sayfada o renk yoksa `cargo test` başarısız olur.
+
+**İki görünümü de olan bir sayfa**, üç adımda:
+
+1. `tauri.conf.json`: `"theme": "Light"` alanını silin. Pencere artık sistemi izler.
+2. `ui/app.js`: görünüme göre renkler ve bileşenlerin koyu stil paketleri (`styleName`, her bileşenin başlığında):
+
+   ```js
+   const IS_DARK = window.matchMedia("(prefers-color-scheme: dark)").matches;
+   const PAGE_COLOR = IS_DARK ? "#1A1A19" : "#F4F5F2";
+   ```
+
+3. `src-tauri/src/theme.rs`: `DARK_GROUND`, sayfanın koyu rengidir (orada `#1A1A19`).
+
+**Kişinin seçtiği bir temayı** (bir ayarlar sayfası) sayfa değil Rust tutar: pencere yapılmadan önce onu yalnız Rust
+okuyabilir; `localStorage`'daki bir seçim geç kalır ve pencere yine parlar. `Backend.setTheme()` seçimi sonraki açılış
+için saklar ve pencereye görünümünü hemen verir, `matchMedia` onu izler, sayfa da kendini yeniden çizer:
+
+```js
+Backend.setTheme("dark").then(function () { location.reload(); }); // "system", "light" ya da "dark"
+Backend.getTheme().then(function (theme) { ... });                 // seçim, ayarlarda göstermek için
+```
+
+- Seçim, uygulamanın ayar klasöründeki (`app_config_dir()`, yukarıda) `theme` dosyasında tek bir sözcüktür.
+- İkinci bir pencereyi (yukarıda) sizin kodunuz yapar: onun `WebviewWindowBuilder`'ına da aynı ikisini verin,
+  `.theme(...)` ve `.background_color(...)`.
+- Tauri'nin kendi `setTheme()`'i, sayfadan, `"core:window:allow-set-theme"` ister ve hiçbir şey saklamaz.
 
 ## Bir seferde bir kopya, çalıştırmalar arasında boyut
 

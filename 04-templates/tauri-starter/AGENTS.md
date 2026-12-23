@@ -29,6 +29,8 @@ ui/app.js                the page (start() runs first); ui/sizes.js the second e
 ui/basic/, ui/comp/      the library and the components (minified copies: do not edit them)
 src-tauri/src/main.rs    the plugins, the state, the list of the commands (generate_handler!)
 src-tauri/src/files.rs   example 1: a command   |  sizes.rs: example 2, a job that sends events
+src-tauri/src/theme.rs   opens the window in the color of the page (PAGE_COLOR of ui/app.js), keeps a chosen theme
+src-tauri/app-icon.svg   the icon, drawn from edge to edge; examples/make-icons.rs makes the files of icons/ from it
 src-tauri/tauri.conf.json      the window, the security policy (CSP), the bundle
 src-tauri/capabilities/default.json   what the page may use: "core:default" and the permission of each plugin
 src-tauri/tests/project.rs     the tests that read the page and the Rust side together
@@ -83,6 +85,11 @@ it).
   component (`button.setLabelText("Stop")`).
 - Events: `obj.on("click", fn)`, a component's `onClick` / `onChange` / `onSelect` param, `page.onResize(fn)`.
 - Colors and sizes are named constants at the top of the file (`PAGE_COLOR`, `ROW_HEIGHT`).
+- **The window opens in the color of the page**, before the page is drawn: a new `PAGE_COLOR` goes into
+  `src-tauri/src/theme.rs` too (`cargo test` compares them), else the window flashes white at every start. A dark look:
+  delete `"theme": "Light"` in `tauri.conf.json`, read `matchMedia("(prefers-color-scheme: dark)")` in the page, and
+  write its color as `DARK_GROUND`. A theme the person chooses goes through `Backend.setTheme()`, never only into
+  `localStorage`: Rust can not read that before the window is there (handbook chapter 7, "Light and dark").
 - The components in `ui/comp/components.min.js`: `SmartButton`, `Breadcrumbs`, `CheckBox`, `SearchInput`,
   `ContextMenu`, `SmartTable`, `Toast` (their params: `ui/comp/API.md`). Another component: put its file from
   `comp/` of js-components into `ui/comp/` and add its `<script>` after `components.min.js` in `ui/index.html`.
@@ -113,6 +120,12 @@ it).
 9. Saying the app works without running the checks below.
 10. The store of passwords (`keyring`) called right in an async command: on Linux it panics there and the command
     never answers. Call it in a thread of its own (`std::thread::spawn`; handbook chapter 11, "Commands").
+11. A second `.setup(...)` in `main.rs`: the builder keeps only the last one, and the window is opened in the one that
+    is there. Add your lines to it (`cargo test` finds a second one).
+12. `cargo tauri icon` for the icon of the app: it gives every system the same picture, and only macOS wants room
+    around it. Run `cargo run --example make-icons` in `src-tauri/`.
+13. A program started from Rust (`std::process::Command`) without `creation_flags(0x0800_0000)` (CREATE_NO_WINDOW,
+    `std::os::windows::process::CommandExt`, under `#[cfg(windows)]`): on Windows a console window opens with it.
 
 ## Running and checking
 

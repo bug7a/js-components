@@ -4,7 +4,8 @@
 // THE TESTS OF THE PROJECT: the page (ui/*.js) and the Rust side (src/) are written in two languages, so the compiler
 // can not see a name that is in one of them only. These tests read the files and tell it before the app runs:
 // a command the page calls that Rust does not have, a command that is not in generate_handler!, a plugin without
-// its permission, a script written into a page of ui/ or loaded from the web. Run them in src-tauri/:  cargo test
+// its permission, a script written into a page of ui/ or loaded from the web, a window that opens in another color than
+// its page. Run them in src-tauri/:  cargo test
 //
 // Started Date: November 2026
 // Webpage: https://bug7a.github.io/ozdenui-tauri-template/
@@ -240,4 +241,48 @@ fn the_pages_load_scripts_only_from_the_files_of_the_app() {
              save a copy of it into ui/ and load that"
         );
     }
+}
+
+/// The color of a constant of src/theme.rs: const LIGHT_GROUND: &str = "#F4F5F2";
+fn ground_of_the_window(name: &str) -> String {
+    rust_code()
+        .split(&format!("const {name}: &str = \""))
+        .nth(1)
+        .and_then(|after| after.split('"').next())
+        .unwrap_or_else(|| panic!("src/theme.rs has no const {name}"))
+        .to_string()
+}
+
+// WHY a test: with another color the window flashes at every start, for a moment nobody looks at while writing the app
+#[test]
+fn the_window_opens_in_a_color_of_its_page() {
+    let config = fs::read_to_string(project_folder().join("tauri.conf.json")).unwrap();
+    let page = page_code().to_lowercase();
+    // (no "theme" in the window: it follows the system, so the page needs both looks)
+    let grounds: &[&str] = if config.contains("\"theme\": \"Light\"") {
+        &["LIGHT_GROUND"]
+    } else if config.contains("\"theme\": \"Dark\"") {
+        &["DARK_GROUND"]
+    } else {
+        &["LIGHT_GROUND", "DARK_GROUND"]
+    };
+    for name in grounds {
+        let ground = ground_of_the_window(name);
+        assert!(
+            page.contains(&ground.to_lowercase()),
+            "the window opens in {ground} ({name} of src/theme.rs), a color that ui/*.js does not have: write the \
+             color of the page (PAGE_COLOR of ui/app.js) there"
+        );
+    }
+}
+
+// WHY a test: the builder keeps the last .setup(...) without a word, and the window is opened in the first one
+#[test]
+fn the_app_has_one_setup() {
+    let main = fs::read_to_string(project_folder().join("src/main.rs")).unwrap();
+    assert_eq!(
+        without_comments(&main).matches(".setup(").count(),
+        1,
+        "src/main.rs must have one .setup(...): put what the app does at its start into the one that opens the window"
+    );
 }

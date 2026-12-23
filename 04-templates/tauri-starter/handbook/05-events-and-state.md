@@ -229,8 +229,8 @@ of `changed_at` and this try are the proof.
 
 ## An event from the page to Rust
 
-The page can send an event too (`ui/backend.js`), and Rust listens to it in `.setup()` of the builder
-(`src-tauri/src/main.rs`, after the `.manage(...)` lines, with `use tauri::Listener;` at the top of the file):
+The page can send an event too (`ui/backend.js`), and Rust listens to it in the `.setup()` of the builder that is there
+(`src-tauri/src/main.rs`, with `use tauri::Listener;` at the top of the file), before the line that opens the window:
 
 ```js
 // An event of the page to Rust (app.listen() in main.rs). In a browser nobody listens.
@@ -241,11 +241,12 @@ Backend.emit = function (eventName, payload) {
 ```
 
 ```rust
-        // An event of the page (Backend.emit in ui/backend.js). Its payload is a JSON text, with its quotes.
         .setup(|app| {
+            // An event of the page (Backend.emit in ui/backend.js). Its payload is a JSON text, with its quotes.
             app.listen("folder-opened", |event| {
                 println!("the page opened {}", event.payload());
             });
+            theme::open_main_window(app.handle())?;
             Ok(())
         })
 ```
@@ -257,7 +258,9 @@ Backend.emit = function (eventName, payload) {
   for the app, write `serde_json = "1"` and `window-check = []` in `Cargo.toml` (cargo refuses `dep:serde_json` for
   a crate that is not optional).
 - `.setup()` runs once, when the app starts: the place for what the whole app needs (a listener, a menu). `Ok(())`
-  is its answer: all went well. It runs under the window check too (tried), which is a plugin of its own.
+  is its answer: all went well. It runs under the window check too (tried), which is a plugin of its own. The builder
+  keeps only one: a second `.setup()` takes the place of the first, and the window is never opened (`cargo test` finds
+  it).
 - A command is better when the page wants an answer or a typed argument; an event, when it only tells.
 
 ## Events and more windows

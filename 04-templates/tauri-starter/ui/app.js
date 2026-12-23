@@ -28,7 +28,7 @@ SPDX-License-Identifier: Apache-2.0
 
 // *** VARIABLES:
 
-const PAGE_COLOR = "#F4F5F2";
+const PAGE_COLOR = "#F4F5F2"; // the window opens in it, before the page is drawn: the same color is in src-tauri/src/theme.rs
 const LINE_COLOR = Black(0.08);
 const STATUS_TEXT_COLOR = Black(0.55);
 const SPACE = 16;

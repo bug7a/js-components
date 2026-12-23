@@ -105,6 +105,14 @@ fn check_folder() -> PathBuf {
     std::env::temp_dir().join(format!("tauri-starter-check-{}", std::process::id()))
 }
 
+/// The settings of the app in the check (theme.rs), empty at its start
+pub fn settings_folder() -> PathBuf {
+    std::env::temp_dir().join(format!(
+        "tauri-starter-check-{}-settings",
+        std::process::id()
+    ))
+}
+
 /// The folder the script opens: a folder with a file of 3 bytes, a file of 5 bytes, a hidden file, the tag folder
 fn make_check_folder() -> PathBuf {
     let folder = check_folder();
@@ -143,6 +151,7 @@ fn remove_check_folder() {
     #[cfg(unix)]
     let _ = fs::set_permissions(locked_folder(), fs::Permissions::from_mode(0o755));
     let _ = fs::remove_dir_all(check_folder());
+    let _ = fs::remove_dir_all(settings_folder());
 }
 
 fn end_check(app: &tauri::AppHandle, payload: &str) {

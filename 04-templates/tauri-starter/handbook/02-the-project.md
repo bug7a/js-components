@@ -30,11 +30,13 @@ src-tauri/                  THE RUST SIDE
     tauri.conf.json         the name, the identifier, the window, the security policy (CSP), the installers
     capabilities/default.json   what the page may use: core:default, dialog:allow-open
     app-icon.svg, icons/    the icon: one drawing, and the files the systems need
+    examples/make-icons.rs  makes those files from the drawing
     src/main.rs             starts the app: the plugin, the state, the list of the commands
     src/files.rs            example 1: the command list_folder, and its tests
     src/sizes.rs            example 2: the commands measure_folder and stop_measure, the events, and their tests
+    src/theme.rs            opens the window in the color of its page; the commands get_theme and set_theme
     src/check.rs            the window check (compiled only with --features window-check)
-    tests/project.rs        4 tests that read the page and Rust together
+    tests/project.rs        6 tests that read the page and Rust together
     target/, gen/           made by the build; not in git
 ```
 
@@ -82,8 +84,8 @@ cut (chapter 8 reads it part by part):
   "build": { "frontendDist": "../ui" },
   "app": {
     "withGlobalTauri": true,
-    "windows": [{ "title": "Tauri Starter", "width": 960, "height": 640, "minWidth": 760, "minHeight": 420,
-      "theme": "Light" }],
+    "windows": [{ "create": false, "title": "Tauri Starter", "width": 960, "height": 640, "minWidth": 760,
+      "minHeight": 420, "theme": "Light" }],
     "security": { "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; ..." }
   },
   "bundle": {
@@ -96,7 +98,7 @@ cut (chapter 8 reads it part by part):
     "category": "Utility",
     "shortDescription": "A desktop app with a Rust side and a basic.js interface",
     "macOS": { "signingIdentity": "-" },
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
+    "icon": ["icons/128x128.png", "icons/128x128@2x.png", "icons/32x32.png", "icons/icon.icns", "icons/icon.ico"]
   }
 }
 ```
@@ -110,15 +112,16 @@ cut (chapter 8 reads it part by part):
 - `build.frontendDist`: the folder of the page, from `src-tauri/`: `../ui`.
 - `app.withGlobalTauri`: the page gets `window.__TAURI__`, so it reaches Tauri with no npm package and no `import`.
 - `app.windows`: the window the app opens at the start: its title, its size, its smallest size, and its theme
-  (`"Light"`: the page has only light colors, so the window stays light on a dark system). Chapter 7 has the other
-  fields.
+  (`"Light"`: the page has only light colors, so the window stays light on a dark system). `"create": false`: Tauri
+  does not make it by itself, `src/theme.rs` does, in the color of the page. Chapter 7 has the other fields.
 - `app.security.csp`: the security policy of the page: where scripts, styles, pictures, fonts and calls may come from
   ([8. Security](08-security.md)).
 - `bundle`: what `cargo tauri build` makes. `"targets": "all"` makes every installer of the system it runs on (the
   `.app` and a `.dmg` on macOS; a `-setup.exe` and an `.msi` on Windows; a `.deb`, an `.rpm` and an `.AppImage` on
   Linux). The texts (`publisher`, `copyright`, `license`, `homepage`, `category`, `shortDescription`) are written
   into the installers. `"signingIdentity": "-"` signs the macOS app without a certificate, and `icon` names the
-  icon files the installers use ([10. Building and releasing](10-building-and-releasing.md)).
+  icon files the installers use ([10. Building and releasing](10-building-and-releasing.md)); the first PNG of the
+  list is also the icon of the window on Linux.
 - There is no `version`: Tauri takes the version of `Cargo.toml`, so it is written in one place.
 
 ## Cargo.toml
@@ -198,7 +201,7 @@ debug = false
   workflow builds the app with the same crates. `cargo update` takes newer ones.
 - `target/` (the compiled crates and the app, some GB) and `gen/` (written by `build.rs`) are not in git.
   `cargo clean` in `src-tauri/` deletes `target/`; the next build compiles everything again.
-- `app-icon.svg` is the drawing of the icon, and `icons/` holds the files made from it.
+- `app-icon.svg` is the drawing of the icon, and `icons/` holds the files that `examples/make-icons.rs` makes from it.
 
 ## Make it your own
 
@@ -210,9 +213,12 @@ debug = false
    remember an app by them.
 3. **The version** in `src-tauri/Cargo.toml` (`version = "0.1.0"`). The release workflow wants a tag of the same
    version ([10. Building and releasing](10-building-and-releasing.md)).
-4. **The icon.** Draw a square SVG, or a PNG of 1024 px, and run `cargo tauri icon my-icon.svg` in `src-tauri/`. It
-   writes every size into `src-tauri/icons/`, also the icons of phones and of the Microsoft Store (52 files). Keep the
-   five files that `tauri.conf.json` names and delete the others.
+4. **The icon.** Draw over `src-tauri/app-icon.svg`: a square with round corners that goes from edge to edge. Then, in
+   `src-tauri/`, `cargo run --example make-icons` writes the five files of `src-tauri/icons/`
+   (`cargo run --example make-icons -- my-icon.png`: another drawing, an SVG or a PNG of 1024 px). WHY not
+   `cargo tauri icon` alone: it makes every file from the same picture, and the systems want two. macOS wants room
+   around the square (100 px of 1024 at each side); Windows and Linux draw the picture as it is, so with that room the
+   icon is a fifth smaller than the ones beside it. The tool adds the room only to the icon of macOS.
 5. **The texts of the installers:** `publisher`, `copyright`, `license`, `homepage`, `category` and
    `shortDescription` in `bundle`; `description` and `authors` in `Cargo.toml`.
 6. **The files of the template itself:** its `README.md` (write your own), `images/`, `handbook/` (keep it if it

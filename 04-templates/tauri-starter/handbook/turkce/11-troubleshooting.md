@@ -56,6 +56,19 @@ FAIL the check stopped: ReferenceError: Can't find variable: currentFolder
 WINDOW CHECK: 1 FAILED
 ```
 
+**Pencere bir an beyaz, sonra sayfanın rengini alıyor.** Pencere, sayfasından başka bir renkte açılmış: rengi
+`src-tauri/src/theme.rs` içine yazın, seçilen temayı da `Backend.setTheme()` ile saklayın
+([7. Pencere ve uygulama](07-the-window-and-the-app.md), "Açık ve koyu").
+
+**Hiç pencere açılmıyor, hata da yazılmıyor.** `src-tauri/src/main.rs` içinde ikinci bir `.setup(...)` var: pencereyi
+açanın yerine geçmiş. İkisini birleştirin.
+
+**Windows'ta uygulamanın yanında bir konsol penceresi var.** Derlenmiş uygulamada yoktur (`src-tauri/src/main.rs`'in
+başındaki `windows_subsystem`), çift tıklamayla açılan bir geliştirme derlemesi de kendininkini kapatır (aynı dosyada
+`close_own_console`). Sonradan açılan bir konsol, kodunuzun başlattığı bir programındır: onun
+`std::process::Command`'ına CREATE_NO_WINDOW bayrağını verin, `#[cfg(windows)]` altında
+`std::os::windows::process::CommandExt`'in `creation_flags(0x0800_0000)`'ı.
+
 **Yeni bir betik ya da bileşen hiçbir şey yapmıyor.** `ui/index.html` içindeki `<script>` satırı olmayan bir dosyanın
 adını veriyor (bir yazım hatası ya da `ui/comp/` içine kopyalanmamış bir dosya). Tauri olmayan bir dosyaya
 `ui/index.html` ile cevap verir, bu yüzden sayfa HTML'yi bir betik olarak okur. Pencere denetimi şunu söyler:

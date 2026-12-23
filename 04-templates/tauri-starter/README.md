@@ -170,7 +170,7 @@ Each pattern, step by step, with a new command, a new event and a second plugin:
 In `src-tauri/`:
 
 ```sh
-cargo test                           # 12 tests (11 on Windows): the Rust functions, and 4 that read the page too
+cargo test                           # 16 tests (15 on Windows): the Rust functions, and 6 that read the page too
 cargo run --features window-check    # the page in its real window
 cargo fmt --check
 cargo clippy --all-targets --features window-check
@@ -179,11 +179,12 @@ cargo clippy --all-targets --features window-check
 - The work of the commands is in functions without Tauri (`read_folder`, `add_folder`), so `cargo test` tests them
   without a window. `src-tauri/tests/project.rs` reads the files: a command the page calls that Rust does not have, a
   command that is not in `generate_handler!`, a plugin without its permission, a `<script>` in a page of `ui/` that
-  holds code or a web address.
+  holds code or a web address, a window that opens in another color than its page.
 - **The window check** opens the real window for a few seconds, uses the page as a person would (a folder, Hidden
-  files, an error, Sizes, Up, the plugin, the security policy, a file named like an HTML tag), prints a `PASS` or
-  `FAIL` line for every step and closes the app: 21 lines on macOS, 18 on Windows (a name with `<` or `>` and a
-  folder that may not be read are not made there, so their three steps are left out), then `WINDOW CHECK: ALL PASS`.
+  files, an error, Sizes, Up, the plugin, the theme, the security policy, a file named like an HTML tag), prints a
+  `PASS` or `FAIL` line for every step and closes the app: 24 lines on macOS, 21 on Windows (a name with `<` or `>`
+  and a folder that may not be read are not made there, so their three steps are left out), then
+  `WINDOW CHECK: ALL PASS`.
   Its steps are in `checks/window-check.js`; add one for a feature of yours.
 - `.github/workflows/tests.yml` runs all four on Linux, macOS and Windows at every push.
 
@@ -215,9 +216,10 @@ src-tauri/                  THE RUST SIDE
     src/main.rs             starts the app: the plugin, the state, the commands
     src/files.rs            example 1: the command list_folder, and its tests
     src/sizes.rs            example 2: the commands measure_folder and stop_measure, the events, and their tests
+    src/theme.rs            opens the window in the color of its page, and keeps a chosen theme
     src/check.rs            the window check (only with --features window-check)
     tests/project.rs        the tests that read the page and Rust together
-    app-icon.svg, icons/    the icon
+    app-icon.svg, icons/    the icon: the drawing and its files (examples/make-icons.rs makes them)
 checks/window-check.js      the steps of the window check
 .github/workflows/          tests.yml (every push), build.yml (a tag: the release), try-deb.yml (the .deb on a
                             clean Ubuntu, by hand)
@@ -231,9 +233,13 @@ AGENTS.md, CLAUDE.md        the rules for an AI assistant
    `com.yourname.notes`), the window (`title`, `width`, `height`) and `bundle` (`publisher`, `copyright`,
    `homepage`, `shortDescription`).
 2. `src-tauri/Cargo.toml`: `name`, `version`, `description`, `authors`.
-3. The icon: `cargo tauri icon my-icon.svg` in `src-tauri/` (a square SVG, or a PNG of 1024 px) writes every size
-   into `src-tauri/icons/`; keep the five files that `tauri.conf.json` names and delete the others.
-4. The page: `ui/app.js` (`start()` runs first). Keep `ui/backend.js` as the one place that calls Rust.
+3. The icon: draw it over `src-tauri/app-icon.svg`, a square from edge to edge, and run
+   `cargo run --example make-icons` in `src-tauri/` (`-- my-icon.png`: another file, a PNG of 1024 px too). It writes
+   the five files of `src-tauri/icons/`, with the room that macOS wants around an icon only in the one of macOS:
+   `cargo tauri icon` alone gives every system the same picture, too small on Windows or too large on macOS.
+4. The page: `ui/app.js` (`start()` runs first). Keep `ui/backend.js` as the one place that calls Rust. A new color of
+   the page (`PAGE_COLOR`) goes into `src-tauri/src/theme.rs` too: the window opens in it, so nothing flashes before
+   the page is drawn. A dark look: chapter 7 of the handbook, "Light and dark".
 5. Another component: put its file from the `comp/` folder of [js-components](https://github.com/bug7a/js-components)
    into `ui/comp/` and load it in `ui/index.html` after `components.min.js`
    (`<script src="comp/tooltip.js" type="text/javascript" charset="utf-8"></script>`). A component that extends

@@ -78,6 +78,20 @@ Backend.chooseFolder = function (startPath) {
 // *** SAMPLE FOLDERS (in a browser): the same answer as Rust, made from the list below
 
 Backend.SAMPLE_HOME = "/Users/you";
+// THE THEME (src-tauri/src/theme.rs): "system", "light" or "dark". Rust keeps the choice, so the window opens in its
+// color at the next start; the page then draws itself again. This page has only a light look and does not call them:
+// they are here for a page with both looks (chapter 7 of the handbook, "Light and dark").
+Backend.getTheme = function () {
+    if (!Backend.isInApp()) return Promise.resolve("system");
+    return window.__TAURI__.core.invoke("get_theme");
+};
+
+Backend.setTheme = function (theme) {
+    if (!Backend.isInApp()) return Promise.resolve();
+    return window.__TAURI__.core.invoke("set_theme", { theme: theme });
+};
+// USAGE: Backend.setTheme("dark").then(function () { location.reload(); })
+
 Backend.SAMPLE_CHOSEN_FOLDER = "/Users/you/Documents/Invoices"; // the answer of the folder dialog in a browser
 Backend.SAMPLE_TIME = new Date(2026, 10, 2, 9, 30).getTime(); // the "modified" time of the first entry
 Backend.SAMPLE_TIME_STEP = 26 * 60 * 60 * 1000; // ms: each next entry is a day and two hours older

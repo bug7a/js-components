@@ -56,6 +56,18 @@ FAIL the check stopped: ReferenceError: Can't find variable: currentFolder
 WINDOW CHECK: 1 FAILED
 ```
 
+**The window is white for a moment, then takes the color of the page.** The window opened in another color than its
+page: write the color into `src-tauri/src/theme.rs`, and keep a chosen theme with `Backend.setTheme()`
+([7. The window and the app](07-the-window-and-the-app.md), "Light and dark").
+
+**No window opens, and no error is printed.** `src-tauri/src/main.rs` has a second `.setup(...)`: it took the place of
+the one that opens the window. Put both into one.
+
+**On Windows a console window is next to the app.** The app that is built has none (`windows_subsystem` at the top of
+`src-tauri/src/main.rs`), and a dev build opened with a double click closes its own (`close_own_console` there). One
+that opens later belongs to a program your code starts: give its `std::process::Command` the flag CREATE_NO_WINDOW,
+`creation_flags(0x0800_0000)` of `std::os::windows::process::CommandExt`, under `#[cfg(windows)]`.
+
 **A new script or component does nothing.** Its `<script>` line in `ui/index.html` names a file that is not there
 (a typo, or a file not copied into `ui/comp/`). Tauri answers a file that is not there with `ui/index.html`, so the
 page reads HTML as a script. The window check says:

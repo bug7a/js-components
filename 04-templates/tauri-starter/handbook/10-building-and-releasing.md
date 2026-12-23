@@ -80,7 +80,7 @@ The part `bundle` of `src-tauri/tauri.conf.json`, with `productName` and `identi
 | `publisher`, `copyright`, `license` | the author, `"Apache-2.0"` | who made the app, and its license |
 | `homepage`, `category`, `shortDescription` | the site, `"Utility"`, a sentence | what the installers say of the app |
 | `macOS.signingIdentity` | `"-"` | the signature of the app on macOS (below) |
-| `icon` | five files of `icons/` | the icon: `cargo tauri icon` makes them ([2. The project](02-the-project.md)) |
+| `icon` | five files of `icons/` | the icon: `examples/make-icons.rs` makes them ([2. The project](02-the-project.md)) |
 
 - On a Mac, the name, the version, the identifier, `copyright` and `category` are in the `Info.plist` of the built
   app.

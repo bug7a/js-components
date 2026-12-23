@@ -81,7 +81,7 @@ içinde bir `version` alanı yoktur, bu yüzden Tauri bunu alır. Sürüm şural
 | `publisher`, `copyright`, `license` | yazar, `"Apache-2.0"` | uygulamayı kimin yaptığı ve lisansı |
 | `homepage`, `category`, `shortDescription` | site, `"Utility"`, bir cümle | kurulum dosyalarının uygulamayı anlatışı |
 | `macOS.signingIdentity` | `"-"` | uygulamanın macOS'taki imzası (aşağıda) |
-| `icon` | `icons/` içinden beş dosya | simge: `cargo tauri icon` onları yapar ([2. Proje](02-the-project.md)) |
+| `icon` | `icons/` içinden beş dosya | simge: onları `examples/make-icons.rs` yapar ([2. Proje](02-the-project.md)) |
 
 - Bir Mac'te ad, sürüm, kimlik (identifier), `copyright` ve `category` derlenmiş uygulamanın `Info.plist`'indedir.
 - `identifier`'ı bir sürümden öbürüne aynı tutun: sistem uygulamayı onunla tanır ve uygulamanın klasörleri onun adını

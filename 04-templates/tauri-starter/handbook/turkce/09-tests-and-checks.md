@@ -20,18 +20,18 @@ dosyada doğru, öbüründe yanlış olabilir: proje testleri ve pencere denetim
 ## cargo test
 
 ```text
-running 6 tests
+running 10 tests
 test files::tests::a_missing_folder_is_an_error ... ok
 ...
-test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
      Running tests/project.rs (...)
 ...
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 ```
 
-- macOS ve Linux'ta 12 test: 8'i `src/files.rs` ve `src/sizes.rs` içinde, 4'ü `tests/project.rs` içinde. İkisi yalnızca
-  bu sistemler içindir (bağlantılar, okunmasına izin verilmeyen bir klasör); Windows'un kendine ait bir testi vardır
-  (gizli dosya özniteliği), bu yüzden orada 11 test çalışır.
+- macOS ve Linux'ta 16 test: 10'u `src/files.rs`, `src/sizes.rs` ve `src/theme.rs` içinde, 6'sı `tests/project.rs`
+  içinde. İkisi yalnızca bu sistemler içindir (bağlantılar, okunmasına izin verilmeyen bir klasör); Windows'un kendine
+  ait bir testi vardır (gizli dosya özniteliği), bu yüzden orada 15 test çalışır.
   Testler aynı anda, iş parçacıklarında çalışır: sıraları bir çalıştırmadan öbürüne değişir.
 - `cargo test the_crumbs` yalnızca adında `the_crumbs` geçen testleri çalıştırır. Cargo, başarısız olan ilk test
   grubundan sonra durur; `cargo test --no-fail-fast` her grubu çalıştırır.
@@ -52,6 +52,10 @@ içindeki sayfaları (`ui/*.html`), `src/`, `Cargo.toml` ve `capabilities/` klas
 - `the_pages_load_scripts_only_from_the_files_of_the_app`: `ui/` sayfalarının hiçbir `<script>` öğesinde kod ya da
   web adresi yoktur. Güvenlik politikası bu ikisini durdurmaz: uygulama derlenirken Tauri onların hash'ini ya da bir
   nonce'unu politikaya ekler ([8. Güvenlik](08-security.md)).
+- `the_window_opens_in_a_color_of_its_page`: `src/theme.rs` içindeki pencere rengi sayfanın renklerinden biridir; başka
+  bir renkle pencere her açılışta parlar ([7. Pencere ve uygulama](07-the-window-and-the-app.md)).
+- `the_app_has_one_setup`: `src/main.rs` içinde tek bir `.setup(...)` vardır. Builder yalnız sonuncuyu tutar; pencere de
+  hazır duranın içinde açılır.
 
 Başarısız olan bir test ne yapılacağını söyler. Ör: `src/files.rs` içinde yazılmış ama `generate_handler!` listesine
 eklenmemiş bir `read_note` komutu:
@@ -61,7 +65,7 @@ thread 'every_command_of_rust_is_in_generate_handler' (10219346) panicked at tes
 read_note is written with #[tauri::command], but it is not in generate_handler! of src/main.rs: the page can not call it
 ```
 
-Öbür iki testin mesajları [11. Sorun giderme](11-troubleshooting.md) bölümündedir.
+Öbür testlerin mesajları [11. Sorun giderme](11-troubleshooting.md) bölümündedir.
 
 ## Kendi testiniz
 
@@ -146,10 +150,10 @@ PASS no error in the page
 WINDOW CHECK: ALL PASS
 ```
 
-- macOS'ta 21 `PASS` satırı: bir klasör, Hidden files, olmayan bir klasör, bir HTML etiketi olan bir ad, Sizes (ve
-  başarısız olunca ne dediği), eklenti, Up, güvenlik politikası, sayfada hata olmaması. Windows'ta 18: orada bir ad `<`
-  ya da `>` taşıyamaz, bu yüzden etiket gibi adlandırılmış klasörün iki adımı ve okunmasına izin verilmeyen klasörün
-  adımı atlanır.
+- macOS'ta 24 `PASS` satırı: bir klasör, Hidden files, olmayan bir klasör, bir HTML etiketi olan bir ad, Sizes (ve
+  başarısız olunca ne dediği), eklenti, Up, tema, güvenlik politikası, sayfada hata olmaması. Windows'ta 21: orada bir
+  ad `<` ya da `>` taşıyamaz, bu yüzden etiket gibi adlandırılmış klasörün iki adımı ve okunmasına izin verilmeyen
+  klasörün adımı atlanır.
 - Her adım geçtiyse çıkış kodu 0'dır. Başarısız olan bir adım `FAIL ...` yazar, son satır
   `WINDOW CHECK: N FAILED` olur ve çıkış kodu 1'dir. Hiç cevap vermeyen bir sayfa 60 saniye sonra durdurulur.
 
