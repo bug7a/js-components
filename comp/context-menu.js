@@ -21,9 +21,12 @@ UI COMPONENT TEMPLATE
 - For a menu of a program (MenuBar uses them): an item with shortcut has a soft text at its end (only
   a text: the page runs it, or MenuBar), an item with checked (0 / 1) has a check mark in the icon place
   (setItemChecked), and openBelow(obj) opens the menu under an object (over it when there is no room).
+- An item that needs two clicks: confirmText ("Close 10 tabs?"). The first click only asks: the menu stays, the item shows
+  this text in the color of a warning (style.confirm). The second click is the click. A double-click counts as one, and
+  leaving the item or closing the menu takes the question back. For an action that is easy to press by mistake.
 - Style packages: "light" (default; the old name "classic" works too), "dark", "minimal", "minimalDark". Select with styleName. (ContextMenu.styles)
 
-ITEM: { text, key, iconFile, icon, items, shortcut, checked, enabled, data, onClick }
+ITEM: { text, key, iconFile, icon, items, shortcut, checked, confirmText, enabled, data, onClick }
 - A string is also accepted: "Copy" -> { text: "Copy" }
 - "-" or { type: "separator" }: Separator line
 - icon: an SVG text ("<svg ...>", your own code, not a user text). Drawn with the color of the text of the item
@@ -32,6 +35,7 @@ ITEM: { text, key, iconFile, icon, items, shortcut, checked, enabled, data, onCl
 - items: the items of its submenu (the item itself is not clicked).
 - shortcut: a soft text at the end of the row ("Ctrl+S").
 - checked: 0 or 1: the item is a choice that can be on: a check mark when 1 (its place stays empty when 0). Over an icon.
+- confirmText: the question of an item that needs a second click ("": none). The menu is wide enough for it from the start.
 - enabled: 0 -> Shown, but can not be clicked.
 - onClick: function (self, item, index) {} -> Optional, only for this item.
 
@@ -43,6 +47,7 @@ menu.attachTo(myButton, "click");     // Left click on myButton opens the menu.
 menu.openAt(event.clientX, event.clientY);
 menu.openBelow(myButton);             // Under the object, at its left edge.
 menu.setItemChecked("wrap", 1);
+const menu3 = ContextMenu({ items: [{ text: "Close all", confirmText: "Close 10 tabs?", onClick: closeAll }] }); // two clicks
 
 Started Date: September 2026
 Webpage: https://bug7a.github.io/js-components/
@@ -96,6 +101,11 @@ const ContextMenuDefaults = {
             textColor: Black(0.9),
             color: Black(0.06),
             borderColor: "", // the edge of the item under the mouse (item.border). "": its own
+        },
+        confirm: { // An item that asks for its second click (confirmText)
+            textColor: "#C24A36",
+            color: "rgba(194, 74, 54, 0.1)",
+            borderColor: "", // (item.border). "": its own
         },
         disabled: {
             textColor: Black(0.35),
@@ -166,6 +176,9 @@ const ContextMenu = function (params = {}) {
     const ARROW_WIDTH = 14;
     const CHECK_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></svg>';
     let openSubmenuIndex = -1; // The item whose submenu is open (-1: none)
+    let askingIndex = -1; // The item that waits for its second click (-1: none)
+    let askingTime = 0;
+    const SECOND_CLICK_WAIT = 400; // ms: the second click of a double-click is not an answer
 
     // *** PUBLIC VARIABLES:
     // [var] Items: [{ text, key, iconFile, enabled, data, onClick } or { type: "separator" }]
@@ -209,6 +222,27 @@ const ContextMenu = function (params = {}) {
         return (item.type == "item" && item.checked !== undefined && item.checked !== null);
     };
 
+    const isConfirmItem = function (item) {
+        return !!(item && item.type == "item" && item.confirmText && !isSubmenuItem(item));
+    };
+
+    const askSecondClick = function (index) {
+        setActive(index);
+        askingIndex = index;
+        askingTime = Date.now();
+        rows[index].label.plainText = box.items[index].confirmText;
+        setRowHover(rows[index], 1);
+    };
+
+    const takeQuestionBack = function () {
+        if (askingIndex < 0) return;
+        const row = rows[askingIndex];
+        const isActive = (askingIndex == activeIndex);
+        askingIndex = -1;
+        row.label.plainText = row.item.text;
+        setRowHover(row, isActive);
+    };
+
     const openSubmenu = function () {
         const row = rows[openSubmenuIndex];
         return (row && row.submenu && row.submenu.isOpen()) ? row.submenu : null;
@@ -238,6 +272,8 @@ const ContextMenu = function (params = {}) {
 
         if (activeIndex == index) return;
 
+        takeQuestionBack();
+
         // WHY: Another item of this menu: its open submenu goes. (Not -1: the mouse may be going into the submenu.)
         if (index >= 0 && index != openSubmenuIndex) box.closeSubmenu();
 
@@ -253,10 +289,12 @@ const ContextMenu = function (params = {}) {
     };
 
     const setRowHover = function (row, isOver) {
-        const style = (isOver) ? _s.itemHover : _s.item;
+        const isAsking = (askingIndex >= 0 && rows[askingIndex] == row);
+        const overStyle = (isAsking) ? _s.confirm : _s.itemHover;
+        const style = (isOver) ? overStyle : _s.item;
         const textColor = (row.item.enabled == 1) ? style.textColor : _s.disabled.textColor;
         row.color = style.color;
-        if (_s.item.border) row.borderColor = (isOver && _s.itemHover.borderColor) ? _s.itemHover.borderColor : _s.item.borderColor;
+        if (_s.item.border) row.borderColor = (isOver && overStyle.borderColor) ? overStyle.borderColor : _s.item.borderColor;
         row.label.textColor = textColor;
         // WHY: An SVG icon and the › are drawn with currentColor: they take the color of the text.
         if (row.icon && row.icon.isSvg) row.icon.textColor = textColor;
@@ -377,6 +415,7 @@ const ContextMenu = function (params = {}) {
             });
             row.label.css.minWidth = "0";
             row.label.grow = 1; // WHY: the › of a submenu goes to the end of the row
+            if (isConfirmItem(item)) row.label.aria = { live: "polite" }; // its question is read out
 
             // LABEL: Its shortcut
             if (item.shortcut) {
@@ -420,6 +459,7 @@ const ContextMenu = function (params = {}) {
     const render = function () {
 
         removeSubmenus();
+        askingIndex = -1;
         rows.forEach(function (obj) { obj.remove(); });
         rows = [];
         activeIndex = -1;
@@ -433,6 +473,17 @@ const ContextMenu = function (params = {}) {
             });
         });
 
+    };
+
+    // The menu is as wide as its longest question from the start. WHY: it would grow under the mouse at the first click.
+    const keepRoomForQuestions = function () {
+        const askingRows = rows.filter(function (row) { return isConfirmItem(row.item); });
+        box.css.minWidth = box.minWidth + "px";
+        if (askingRows.length == 0) return;
+        askingRows.forEach(function (row) { row.label.plainText = row.item.confirmText; });
+        const width = box.elem.offsetWidth + 1; // (1: offsetWidth is a whole number, the text is not)
+        askingRows.forEach(function (row) { row.label.plainText = row.item.text; });
+        box.css.minWidth = Math.max(box.minWidth, width) + "px";
     };
 
     // Put the menu at the point. If there is no space, open it to the left and/or up.
@@ -591,6 +642,8 @@ const ContextMenu = function (params = {}) {
         } else if (event.key === "Enter" || event.key === " ") {
             if (activeIndex < 0) return;
             event.preventDefault();
+            // WHY: a key that is held down repeats itself, that is not a second press
+            if (event.repeat && askingIndex == activeIndex) return;
             box.clickItem(activeIndex);
         } else if (event.key === "Tab") {
             rootMenu().close();
@@ -681,6 +734,7 @@ const ContextMenu = function (params = {}) {
         box.css.transform = "scale(0.97)";
         box.visible = 1;
 
+        keepRoomForQuestions();
         place();
 
         // Small open animation (none with reduced motion)
@@ -734,6 +788,7 @@ const ContextMenu = function (params = {}) {
 
         box.closeSubmenu();
         if (!box.parentMenu) setOpenEvents(0);
+        takeQuestionBack();
         setActive(-1);
         box.visible = 0;
 
@@ -745,7 +800,7 @@ const ContextMenu = function (params = {}) {
         return isOpen;
     };
 
-    // Same as a user click on the item.
+    // Same as a user click on the item. (With confirmText: the first one asks, the second one is the click.)
     box.clickItem = function (index) {
 
         if (!isClickableIndex(index)) return;
@@ -757,6 +812,12 @@ const ContextMenu = function (params = {}) {
             showSubmenu(index, 1);
             return;
         }
+
+        if (isConfirmItem(item) && askingIndex != index) {
+            askSecondClick(index);
+            return;
+        }
+        if (askingIndex == index && Date.now() - askingTime < SECOND_CLICK_WAIT) return;
 
         // WHY: Close first (every menu, with the menus before a submenu). onClick can open a dialog or another menu.
         rootMenu().close();
@@ -935,6 +996,7 @@ ContextMenu.styles = {
         menu: { color: "#232322", borderColor: "rgba(255, 255, 255, 0.12)", shadow: "0px 8px 24px rgba(0, 0, 0, 0.5)" },
         item: { textColor: "rgba(255, 255, 255, 0.85)" },
         itemHover: { textColor: "rgba(255, 255, 255, 0.95)", color: "rgba(255, 255, 255, 0.08)" },
+        confirm: { textColor: "#FF9F93", color: "rgba(255, 159, 147, 0.14)" },
         disabled: { textColor: "rgba(255, 255, 255, 0.35)" },
         separator: { color: "rgba(255, 255, 255, 0.10)" },
     },
@@ -949,13 +1011,14 @@ ContextMenu.createMinimalStyle = function (colors) {
         menu: { color: colors.ground, border: 1, borderColor: colors.line, round: 4, padding: 4, shadow: "none" },
         item: { height: 28, fontSize: 13, textColor: colors.text, color: "transparent", round: 3, padding: 8, gap: 8, border: 1, borderColor: "transparent" },
         itemHover: { textColor: colors.text, color: "transparent", borderColor: colors.lineHover },
+        confirm: { textColor: colors.danger, color: Alpha(colors.danger, 0.12), borderColor: colors.danger },
         disabled: { textColor: colors.faintText, opacity: 0.4 },
         icon: { width: 14, height: 14, opacity: 0.85 },
         shortcut: { fontSize: 12, opacity: 0.5, space: 20 },
         separator: { color: colors.line, space: 4 },
     };
 };
-ContextMenu.MINIMAL_COLORS = { ground: "#FFFFFF", text: Black(0.85), faintText: Black(0.54), line: Black(0.2), lineHover: Black(0.45) };
+ContextMenu.MINIMAL_COLORS = { ground: "#FFFFFF", text: Black(0.85), faintText: Black(0.54), line: Black(0.2), lineHover: Black(0.45), danger: "#C24A36" };
 ContextMenu.styles.minimal = ContextMenu.createMinimalStyle(ContextMenu.MINIMAL_COLORS);
-ContextMenu.MINIMAL_DARK_COLORS = { ground: "#1A1A19", text: White(0.88), faintText: White(0.48), line: White(0.18), lineHover: White(0.42) };
+ContextMenu.MINIMAL_DARK_COLORS = { ground: "#1A1A19", text: White(0.88), faintText: White(0.48), line: White(0.18), lineHover: White(0.42), danger: "#FF9F93" };
 ContextMenu.styles.minimalDark = ContextMenu.createMinimalStyle(ContextMenu.MINIMAL_DARK_COLORS);

@@ -917,6 +917,60 @@ test("HoldToConfirmButton: a right click or a cancelled touch does not confirm",
     button.remove();
 });
 
+// *** CONTEXT MENU: an item that needs two clicks (confirmText)
+
+const openConfirmTestMenu = async function (clicks) {
+    const menu = ContextMenu({
+        items: [{ text: "Copy", key: "copy" }, { text: "Close all", key: "closeAll", confirmText: "Close all of the 10 open tabs?" }],
+        onClick: function (self, item) { clicks.push(item.key); },
+    });
+    menu.openAt(100, 100);
+    await wait(30);
+    return { menu: menu, rows: Array.from(menu.elem.querySelectorAll("[role=menuitem]")) };
+};
+const SECOND_CLICK_AFTER = 450; // ms: after a double-click
+
+test("ContextMenu: an item with confirmText asks at its first click, the second one is the click, a double-click is one", async function () {
+    const clicks = [];
+    const ui = await openConfirmTestMenu(clicks);
+    const row = ui.rows[1];
+    const widthBefore = ui.menu.elem.offsetWidth;
+    row.dispatchEvent(new MouseEvent("mouseenter"));
+    row.click();
+    row.click();
+    const label = findByText("Close all of the 10 open tabs?", ui.menu.elem);
+    const isAsking = !!ui.menu.isOpen() && !clicks.length && !!label;
+    const isWhole = !!label && label.scrollWidth <= label.clientWidth + 1 && ui.menu.elem.offsetWidth === widthBefore;
+    await wait(SECOND_CLICK_AFTER);
+    row.click();
+    const isDone = clicks.join() === "closeAll" && !ui.menu.isOpen();
+    ui.menu.openAt(100, 100);
+    const isNewAgain = row.textContent === "Close all";
+    ui.rows[0].click();
+    check("ContextMenu: an item with confirmText asks at its first click, the second one is the click, a double-click is one",
+        isAsking && isWhole && isDone && isNewAgain && clicks.join() === "closeAll,copy", [isAsking, isWhole, isDone, isNewAgain, clicks.join()].join(" "));
+    ui.menu.remove();
+});
+
+test("ContextMenu: the question of an item goes when the mouse leaves it, a held Enter does not answer it", async function () {
+    const clicks = [];
+    const ui = await openConfirmTestMenu(clicks);
+    const row = ui.rows[1];
+    row.dispatchEvent(new MouseEvent("mouseenter"));
+    row.click();
+    ui.rows[0].dispatchEvent(new MouseEvent("mouseenter"));
+    const isTakenBack = row.textContent === "Close all";
+    key(document, "keydown", "ArrowDown");
+    key(document, "keydown", "Enter");
+    await wait(SECOND_CLICK_AFTER);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", repeat: true, bubbles: true, cancelable: true }));
+    const isHeldIgnored = !clicks.length && !!ui.menu.isOpen();
+    key(document, "keydown", "Enter");
+    check("ContextMenu: the question of an item goes when the mouse leaves it, a held Enter does not answer it",
+        isTakenBack && isHeldIgnored && clicks.join() === "closeAll" && !ui.menu.isOpen(), [isTakenBack, isHeldIgnored, clicks.join()].join(" "));
+    ui.menu.remove();
+});
+
 // *** CONTEXT MENU for a program (comp/context-menu.js)
 
 const openMenuRows = function (menu) {

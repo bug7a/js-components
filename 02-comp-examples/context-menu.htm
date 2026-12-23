@@ -117,7 +117,7 @@
                             { text: "Paste", key: "paste", iconFile: ICON.paste, enabled: 0 },
                             { text: "Rename", key: "rename" },
                             "-",
-                            { text: "Delete", key: "delete", iconFile: ICON.delete },
+                            { text: "Delete", key: "delete", iconFile: ICON.delete, confirmText: "Really delete it?" },
                         ],
                         onClick: function (self, item) {
                             lblIcon.text = "Clicked: <b>" + ContextMenu.escapeHtml(item.text) + "</b>";
@@ -128,7 +128,7 @@
                     });
 
                     Label({
-                        text: "\"Paste\" is disabled. Click \"Copy\" to enable it. Keyboard: ↑ ↓ Enter, Esc.",
+                        text: "\"Paste\" is disabled. Click \"Copy\" to enable it. \"Delete\" needs a second click (confirmText). Keyboard: ↑ ↓ Enter, Esc.",
                         fontSize: 13,
                         textColor: Black(0.45),
                     });
