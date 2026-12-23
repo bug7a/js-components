@@ -35,7 +35,7 @@
                     teal: ["#2C7C7D", "#BDF3EE"], green: ["#397D52", "#C3F4D1"], red: ["#AE4A40", "#FFE0DB"],
                     orange: ["#AA622A", "#FFE5C8"], pink: ["#A04C80", "#FFD9EE"], brown: ["#80664B", "#F6E3CB"],
                 },
-                folders: { "": "#EFBA62", blue: "#7DB2F2", green: "#73D3A2", amber: "#F2935C", purple: "#BD98EC", danger: "#F08B80" },
+                folders: { "": "#EFBA62", blue: "#7DB2F2", green: "#73D3A2", pink: "#F07FC0", purple: "#BD98EC", danger: "#F08B80" },
             },
             minimal: {
                 ground: "#FFFFFF", side: "#F6F7F8", ink: "#1F1F1F", onInk: "#FFFFFF", text: Black(.85), soft: Black(.58),
@@ -46,7 +46,7 @@
                     teal: ["#90D5D1", "#0A5455"], green: ["#A0D9B1", "#125734"], red: ["#F2A89E", "#8A241A"],
                     orange: ["#F7C08A", "#7C3E05"], pink: ["#F0ACD2", "#80205B"], brown: ["#D8BC9B", "#5E3C1A"],
                 },
-                folders: { "": "#EBB04A", blue: "#6FA4E6", green: "#5DBB8B", amber: "#EC8347", purple: "#AB83E0", danger: "#E5776A" },
+                folders: { "": "#EBB04A", blue: "#6FA4E6", green: "#5DBB8B", pink: "#E065AC", purple: "#AB83E0", danger: "#E5776A" },
             },
         };
         const FOLDER_BACK = .28;    // how much darker the back of a folder is than its front
@@ -483,7 +483,7 @@
         }
 
         // *** THE COLORS OF A FOLDER
-        const TINT_NAMES = { "": "Renksiz", blue: "Mavi", green: "Yeşil", amber: "Turuncu", purple: "Mor", danger: "Kırmızı" };
+        const TINT_NAMES = { "": "Renksiz", blue: "Mavi", green: "Yeşil", pink: "Pembe", purple: "Mor", danger: "Kırmızı" };
         function drawTints(theme) {
             HGroup({ width: PANEL.width, height: "auto", align: "left top", gap: 0, padding: PANEL.padding, color: theme.ground, round: 10, border: 1, borderColor: theme.line });
                 for (const [tint, name] of Object.entries(TINT_NAMES)) {

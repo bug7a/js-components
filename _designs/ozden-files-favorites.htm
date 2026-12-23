@@ -40,7 +40,7 @@
         const COLORS = {
             blue: { name: "Mavi", folder: "#7DB2F2", note: ["#426FA8", "#D3E5FF"] },
             green: { name: "Yeşil", folder: "#73D3A2", note: ["#397D52", "#C3F4D1"] },
-            amber: { name: "Kehribar", folder: "#F2935C", note: ["#AA622A", "#FFE5C8"] },
+            pink: { name: "Pembe", folder: "#F07FC0", note: ["#A04C80", "#FFD9EE"] },
             purple: { name: "Mor", folder: "#BD98EC", note: ["#6F5DB3", "#E4DAFF"] },
             danger: { name: "Kırmızı", folder: "#F08B80", note: ["#AE4A40", "#FFE0DB"] },
             "": { name: "Renksiz", folder: "#EFBA62", note: ["#696C66", "#F1F2EE"] },
@@ -70,9 +70,9 @@
             ["Studio", HOME + "Studio", "Favoriler", "blue", ["iş"], "Dün", "20:50"],
             ["Arşiv", HOME + "Archive", "Favoriler", "", ["yedek"], "Bu ay", "4 Ara"],
             ["Lavanta sergisi", HOME + "Studio/Lavanta sergisi", "Baskı işleri", "purple", ["baskı", "2026"], "Bugün", "11:05"],
-            ["Kâğıt denemeleri", HOME + "Herbarium/Lavanta/Kâğıt", "Baskı işleri", "amber", ["baskı"], "Son 7 gün", "21 Ara"],
+            ["Kâğıt denemeleri", HOME + "Herbarium/Lavanta/Kâğıt", "Baskı işleri", "pink", ["baskı"], "Son 7 gün", "21 Ara"],
             ["Kartpostallar", HOME + "Studio/Kartpostallar", "Baskı işleri", "purple", ["baskı"], "Son 7 gün", "18 Ara"],
-            ["Takvim 2027", HOME + "Studio/Takvim 2027", "Baskı işleri", "amber", ["baskı", "2027"], "Bugün", "09:40"],
+            ["Takvim 2027", HOME + "Studio/Takvim 2027", "Baskı işleri", "pink", ["baskı", "2027"], "Bugün", "09:40"],
             ["Matbaa", "/Volumes/Ortak/Matbaa", "Baskı işleri", "", ["iş"], "Bu ay", "9 Ara"],
             ["Site kaynakları", HOME + "Web/site", "Web", "blue", ["kod"], "Dün", "17:32"],
             ["basic.js örnekleri", HOME + "Web/ornekler", "Web", "blue", ["kod"], "Bu ay", "12 Ara"],
@@ -92,7 +92,7 @@
             ["Lavanta baskısı", HOME + "Herbarium/print.md", "Herbaryum", "purple", ["baskı"], "Son 7 gün", "20 Ara", "5,2 KB"],
             ["Bitki adları", HOME + "Herbarium/catalog.json", "Herbaryum", "green", ["bitki"], "Bu ay", "15 Ara", "12 KB"],
             ["Matbaa görüşmesi", HOME + "Documents/matbaa.md", "Toplantı", "", ["iş"], "Dün", "10:15", "1,9 KB"],
-            ["2027 planı", HOME + "Documents/plan-2027.md", "Toplantı", "amber", ["iş", "2027"], "Bu ay", "8 Ara", "4,6 KB"],
+            ["2027 planı", HOME + "Documents/plan-2027.md", "Toplantı", "pink", ["iş", "2027"], "Bu ay", "8 Ara", "4,6 KB"],
         ];
         // A crowd, only for the frame that scrolls
         const MORE_ROWS = {
@@ -911,7 +911,7 @@
             endGroup();
             startRow();
                 labelExample("Ad boş", "Boş ad kaydedilmez, eskisi kalır.", { item: herbarium, state: "nameEmpty" });
-                labelExample("Renk, farenin altında", "Renkler favorinin kendi resmidir: hangisine basılırsa öyle olur.", { item: herbarium, hoveredColor: "amber" }, 0,
+                labelExample("Renk, farenin altında", "Renkler favorinin kendi resmidir: hangisine basılırsa öyle olur.", { item: herbarium, hoveredColor: "pink" }, 0,
                     (left, room) => drawHint(left + 2 * COLOR_STEP - 16, room + 12, "Kehribar"));
             endGroup();
             startRow();
