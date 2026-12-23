@@ -1,7 +1,7 @@
 #!/bin/bash
 # Bismillah
 #
-# winpc-window.sh - v3
+# winpc-window.sh - v4
 # Opens a program with a real window on winpc (the Windows computer of the user, `ssh winpc`) in the session of the
 # user, and brings back a picture of only that window and a short log (the window, its place, the middle of the
 # screen, whether its browser left a window behind). WHY: a program started over SSH has no desktop, so a real window
@@ -28,6 +28,7 @@
 # keyboard from it (with --keys it must). The program gets the free screen as WINPC_SCREEN=left,top,width,height and,
 # when it must not take the keyboard, WINPC_QUIET=1: one that opens there itself is never seen on the other screen
 # (Ozden Files: main.rs); every other one is moved there as soon as its window is found.
+# Several sessions may use it at once: every run has its own folder and its own task there.
 # Before a picture of a browser window: say so to the user (a window opens on the screen of winpc for a few seconds).
 # The picture holds only the window, never the whole screen. Nothing is left on winpc: the task is removed.
 # No picture when the window is gone or another one is in front of it at that moment (the log says so): the part of
@@ -68,7 +69,11 @@ fi
 LIMIT=$(awk -v w="$WAIT" -v e="$EXIT_WAIT" 'BEGIN { printf "%d", 20 + w + e + 30 }')
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-REMOTE='claude\winpc-window'
+# WHY a name for each run: two sessions at once shared one folder and one task, and one got the picture and the texts of
+# the program of the other
+RUN="$(date +%H%M%S)-$$"
+REMOTE="claude\\winpc-window-$RUN"
+TASK="ClaudeWindow-$RUN"
 
 # The settings of this run, read by the script on winpc
 {
@@ -241,13 +246,14 @@ $action = New-ScheduledTaskAction -Execute "conhost.exe" -Argument "--headless p
 $user = (Get-CimInstance Win32_ComputerSystem).UserName
 if (-not $user) { "nobody is signed in on the screen of winpc: no window can be seen"; exit 1 }
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive
-Register-ScheduledTask -TaskName "ClaudeWindow" -Action $action -Principal $principal -Force | Out-Null
-Start-ScheduledTask -TaskName "ClaudeWindow"
+Register-ScheduledTask -TaskName "'"$TASK"'" -Action $action -Principal $principal -Force | Out-Null
+Start-ScheduledTask -TaskName "'"$TASK"'"
 for ($i = 0; $i -lt '"$LIMIT"'; $i++) { Start-Sleep 1; if ((Test-Path "$d\window.log") -and (Select-String -Path "$d\window.log" -Pattern "^done" -Quiet)) { break } }
-Unregister-ScheduledTask -TaskName "ClaudeWindow" -Confirm:$false
+Unregister-ScheduledTask -TaskName "'"$TASK"'" -Confirm:$false
 Get-Content "$d\window.log"
 if ((Test-Path "$d\out.txt") -and (Get-Item "$d\out.txt").Length -gt 0) { "--- what the program printed:"; Get-Content "$d\out.txt" -Encoding UTF8 | Select-Object -Last 60 }
 if ((Test-Path "$d\err.txt") -and (Get-Item "$d\err.txt").Length -gt 0) { "--- the errors of the program:"; Get-Content "$d\err.txt" | Select-Object -Last 15 }
 ' 2>&1 | grep -v '^\*\*' | tee "$WORK/result.txt" || true
 if grep -q "^busy:" "$WORK/result.txt"; then exit 3; fi
 if scp -q "winpc:$(echo "$REMOTE" | tr '\\' '/')/window.png" "$OUT" 2>/dev/null; then echo "picture: $OUT"; else echo "no picture"; fi
+ssh -o BatchMode=yes winpc "Remove-Item -Recurse -Force \"\$env:USERPROFILE\\$REMOTE\"" > /dev/null 2>&1 || true
