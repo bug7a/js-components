@@ -1,7 +1,7 @@
 #!/bin/bash
 # Bismillah
 #
-# winpc-window.sh - v4
+# winpc-window.sh - v5
 # Opens a program with a real window on winpc (the Windows computer of the user, `ssh winpc`) in the session of the
 # user, and brings back a picture of only that window and a short log (the window, its place, the middle of the
 # screen, whether its browser left a window behind). WHY: a program started over SSH has no desktop, so a real window
@@ -12,6 +12,9 @@
 #       --dir 'C:\Users\Gaming\claude\ozdenui-ruby' --exe 'C:\Ruby40-x64\bin\ruby.exe' --args '-Ilib examples\counter.rb'
 #   --title   a part of the title of the window to find (the program sets it)
 #   --wait    seconds after the window is found, before the picture (default 2.5)
+#   --until-drawn  seconds the window may stay empty (one color): the picture is taken --wait seconds after something is
+#             seen in it, and the log says how long the person looked at an empty window ("drawn: ..." or "NOT DRAWN").
+#             WHY: a page of WebView2 is drawn seconds after its window; a picture at a fixed time was white now and then.
 #   --exit-wait  seconds after the picture that the program has to close itself before it is stopped (default 30;
 #             a check that plays a window for a minute: --exit-wait 120). What it printed comes back at the end.
 #   --env     NAME=value for the program (more than one: --env twice)
@@ -42,7 +45,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 set -e
-TITLE=""; OUT=""; DIR=""; EXE=""; ARGS=""; WAIT="2.5"; EXIT_WAIT="30"; ENVS=""; HIDE="1"; KEYS=""; KEYS_AFTER=""; FORCE="0"
+TITLE=""; OUT=""; DIR=""; EXE=""; ARGS=""; WAIT="2.5"; EXIT_WAIT="30"; ENVS=""; HIDE="1"; KEYS=""; KEYS_AFTER=""; FORCE="0"; UNTIL_DRAWN="0"
 while [ $# -gt 0 ]; do
     case "$1" in
         --title) TITLE="$2"; shift 2 ;;
@@ -52,6 +55,7 @@ while [ $# -gt 0 ]; do
         --args) ARGS="$2"; shift 2 ;;
         --wait) WAIT="$2"; shift 2 ;;
         --exit-wait) EXIT_WAIT="$2"; shift 2 ;;
+        --until-drawn) UNTIL_DRAWN="$2"; shift 2 ;;
         --env) ENVS="$ENVS$2"$'\n'; shift 2 ;;
         --no-hide) HIDE="0"; shift ;;
         --keys) KEYS="$2"; shift 2 ;;
@@ -65,8 +69,8 @@ if [ -z "$TITLE" ] || [ -z "$OUT" ] || [ -z "$DIR" ] || [ -z "$EXE" ]; then
     exit 2
 fi
 
-# Seconds the Mac waits for the end: 20 to find the window, the two waits, a margin
-LIMIT=$(awk -v w="$WAIT" -v e="$EXIT_WAIT" 'BEGIN { printf "%d", 20 + w + e + 30 }')
+# Seconds the Mac waits for the end: 20 to find the window, the three waits, a margin
+LIMIT=$(awk -v w="$WAIT" -v e="$EXIT_WAIT" -v d="$UNTIL_DRAWN" 'BEGIN { printf "%d", 20 + d + w + e + 30 }')
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 # WHY a name for each run: two sessions at once shared one folder and one task, and one got the picture and the texts of
@@ -77,7 +81,7 @@ TASK="ClaudeWindow-$RUN"
 
 # The settings of this run, read by the script on winpc
 {
-    echo "title=$TITLE"; echo "dir=$DIR"; echo "exe=$EXE"; echo "args=$ARGS"; echo "wait=$WAIT"; echo "exitwait=$EXIT_WAIT"; echo "hide=$HIDE"; echo "keys=$KEYS"; echo "keysafter=$KEYS_AFTER"; echo "force=$FORCE"
+    echo "title=$TITLE"; echo "dir=$DIR"; echo "exe=$EXE"; echo "args=$ARGS"; echo "wait=$WAIT"; echo "exitwait=$EXIT_WAIT"; echo "untildrawn=$UNTIL_DRAWN"; echo "hide=$HIDE"; echo "keys=$KEYS"; echo "keysafter=$KEYS_AFTER"; echo "force=$FORCE"
     printf '%s' "$ENVS" | sed '/^$/d; s/^/env=/'
 } > "$WORK/settings.txt"
 
@@ -172,6 +176,7 @@ if ($settings.hide -eq "0") { $startArgs.Remove("WindowStyle"); $startArgs.NoNew
 $consoleQuery = { [WinpcWindow]::Consoles() }
 $consolesBefore = & $consoleQuery  # WHY: a console that was on the screen before (0: this script shows none)
 "consoles on the screen before the program: $consolesBefore" | Out-File $log -Append -Encoding utf8
+$sinceStart = [Diagnostics.Stopwatch]::StartNew()
 $program = Start-Process @startArgs
 $handle = [IntPtr]::Zero
 for ($i = 0; $i -lt 200 -and $handle -eq [IntPtr]::Zero; $i++) {
@@ -187,6 +192,31 @@ if ($handle -eq [IntPtr]::Zero) { "no window with the title '$($settings.title)'
     }
     if ($isQuiet -and $front -ne [IntPtr]::Zero -and [WinpcWindow]::GetForegroundWindow() -eq $handle) {
         "the keyboard was given back: $([WinpcWindow]::SetForegroundWindow($front))" | Out-File $log -Append -Encoding utf8
+    }
+    if ([double]$settings.untildrawn -gt 0) {
+        # Whether the window shows more than its ground: the colors at 400 points of it (its edge and the taskbar left out)
+        $isDrawn = {
+            $r = New-Object WinpcWindow+Box; [WinpcWindow]::GetWindowRect($handle, [ref]$r) | Out-Null
+            $w = $r.Right - $r.Left; $h = $r.Bottom - $r.Top
+            if ($w -lt 100 -or $h -lt 100 -or [WinpcWindow]::SeenAt([int]($r.Left + $w / 2), [int]($r.Top + $h / 2)) -ne $handle) { return $false }
+            $seen = New-Object System.Drawing.Bitmap $w, $h
+            $pen = [System.Drawing.Graphics]::FromImage($seen); $pen.CopyFromScreen($r.Left, $r.Top, 0, 0, $seen.Size)
+            $colors = @{}
+            for ($row = 0; $row -lt 20; $row++) { for ($column = 0; $column -lt 20; $column++) {
+                $colors[$seen.GetPixel([int]($w * (0.03 + 0.047 * $column)), [int]($h * (0.03 + 0.047 * $row))).ToArgb()] = 1
+            } }
+            $pen.Dispose(); $seen.Dispose()
+            return $colors.Count -gt 2
+        }
+        $foundAt = $sinceStart.ElapsedMilliseconds; $drawnAt = -1
+        # WHY it must stay for half a second: a window that was just made still shows what is behind it
+        while ([WinpcWindow]::IsWindow($handle)) {
+            $now = $sinceStart.ElapsedMilliseconds
+            if (-not (& $isDrawn)) { $drawnAt = -1 } elseif ($drawnAt -lt 0) { $drawnAt = $now } elseif ($now - $drawnAt -gt 500) { break }
+            if ($now - $foundAt -gt [double]$settings.untildrawn * 1000) { $drawnAt = -1; break }
+            Start-Sleep -Milliseconds 30
+        }
+        $(if ($drawnAt -ge 0) { "drawn: $drawnAt ms after the start, $($drawnAt - $foundAt) ms after its window" } else { "NOT DRAWN in $($settings.untildrawn) s (or another window was in front of it)" }) | Out-File $log -Append -Encoding utf8
     }
     Start-Sleep -Milliseconds ([int]([double]$settings.wait * 1000))
     if ($isQuiet) { [WinpcWindow]::Raise($handle) } else { [WinpcWindow]::SetForegroundWindow($handle) | Out-Null }
