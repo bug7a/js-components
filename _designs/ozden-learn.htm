@@ -712,7 +712,7 @@
             const count = codeOf("finished").length;
             sentence(theme, tx("You wrote " + count + " lines. Save them as one file: it opens in every browser, on every computer.",
                 count + " satır yazdın. Tek dosya olarak kaydet: her bilgisayarda, her tarayıcıda açılır."), { left: 0, top: 40, width: RESULT - 2 * EDGE });
-            drawFooter(theme, () => button(theme, tx("Save as a file", "Dosya olarak kaydet"), { icon: "save" }),
+            drawFooter(theme, () => button(theme, tx("Save", "Kaydet"), { icon: "save" }),
                 () => button(theme, tx("Next: ", "Sıradaki: ") + PROJECTS[OPEN_PROJECT + 1][0], { iconAfter: "right", look: "next" }));
         }
 
