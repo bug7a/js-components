@@ -73,8 +73,8 @@ A COLUMN:
     minWidth: 100,        // an "auto" column is never narrower (default 100); a narrower table scrolls to the side
     hideBelow: 0,         // px: hidden while the table is narrower than this (0: always shown)
     align: "left",        // "left" (default), "center", "right"
-    sortable: 1,          // a click on the title sorts the rows
-    resizable: 1,         // a drag of the edge at the right of the title changes the width (not under its title)
+    sortable: 1,          // a click on the title sorts the rows (default 0: a click does nothing)
+    resizable: 1,         // a drag of the edge at the right of the title changes the width, not under its title (default 0)
     iconFile: "",         // a small icon before the title
     cellColor: "",        // the color of the cells of the column ("": the color of the row)
     cellStyle: {},        // props of the labels of the column (Ex: { fontSize: 12, bold: 1 })
