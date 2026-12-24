@@ -14,7 +14,8 @@ inside a text: comp/tiny-table.js (TinyTable).
 - Samples: 02-comp-examples/data-table.htm, data-table-2.htm ... data-table-6.htm (data: assets/data-table/).
 - Sorting: a click on a sortable title (again: the other direction), the keyboard (Enter / Space on a title), sortBy().
 - Search: showSearch: 1 puts a SearchInput (comp/search-input.js, load it first) in the header; search(). Escape
-  clears it (searchParams: { clearOnEscape: 0 } turns it off).
+  clears it (searchParams: { clearOnEscape: 0 } turns it off). On a narrow table the box gets smaller by itself: at most
+  60% of the header beside a title, the whole row with no title (searchParams: { width } is its width with room).
 - A filter of the page (a scope, a status): setRowFilter(fn) shows only the rows whose data fn(data) accepts, together
   with the search. The data stays as it is (no updateRows), and only the rows near the scroll are made. null: no filter.
 - Selection: a click, the arrow keys (Home / End), Enter runs onRowClick. select(id), getSelectedData().
@@ -230,6 +231,7 @@ const DataTable = function (params = {}) {
     const RESIZE_LINE_WIDTH = 2; // px: its line under the mouse
     const MIN_TITLE_TEXT_WIDTH = 24; // px: a narrowed column keeps this much of the text of its title
     const CELL_RING_WIDTH = 2; // px: the ring of the selected cell (canSelectCell)
+    const SEARCH_PART = 0.6; // the most of the header the search box takes beside a title
     let searchText = "";
     let searchKey = "";
     let shownRowCount = 0;
@@ -239,6 +241,7 @@ const DataTable = function (params = {}) {
     let isWindowQueued = 0;
     let lastWidth = 0;
     let tableWidth = 0; // the width the hidden columns were found with (hideBelow)
+    let searchWidth = 0; // px: the width the search box has when there is room (0: no search box, or a width in percent)
     let selectedItems = new Set(); // multiple: the selected records
     let anchorItem = null; // multiple: where a selection with Shift starts
     let resizing = null; // a drag of the edge of a title: { titleCell, startX, startWidth, minWidth }
@@ -1275,8 +1278,26 @@ const DataTable = function (params = {}) {
         };
         box.searchInput = SearchInput(searchParams);
         box.searchInput.shrink = 0;
-        box.searchInput.css = { maxWidth: "60%" }; // WHY: on a narrow table (a phone) the title keeps room
+        if (typeof searchParams.width !== "number") {
+            box.searchInput.css = { maxWidth: SEARCH_PART * 100 + "%" };
+            return;
+        }
+        searchWidth = searchParams.width;
+        box.header.onResize(fitSearch);
 
+    };
+
+    // On a narrow table (a phone) the search box gets smaller, so the title keeps room; with no title it takes the row.
+    // WHY a width, not a maxWidth in css: the search box makes room for its text and icons from its own width.
+    const fitSearch = function () {
+        if (!searchWidth) return;
+        const padding = _s.header.padding;
+        const paddingX = Array.isArray(padding) ? padding[0] : (padding || 0);
+        const room = box.header.elem.offsetWidth - 2 * paddingX;
+        if (room <= 0) return; // (a table that is hidden)
+        const part = box.titleText ? SEARCH_PART : 1;
+        const width = Math.min(searchWidth, Math.floor(room * part));
+        if (box.searchInput.width !== width) box.searchInput.width = width;
     };
 
     // *** PUBLIC FUNCTIONS:
@@ -1537,6 +1558,7 @@ const DataTable = function (params = {}) {
     box.setTitleText = function (text) {
         box.titleText = text;
         if (box.lblTitle) box.lblTitle.plainText = text;
+        fitSearch();
     };
 
     // The biggest id of the rows (a new row gets the next one)

@@ -3390,6 +3390,33 @@ test("DataTable: sortRows: 0 shows the arrow of a sort and calls onSort, and the
         result === "Cem,Ann,Bob ; name asc 1 ; Cem,Ann,Bob,Ada ; Ann,Bob,Cem", result); // (the old code: Ann,Bob,Cem)
 });
 
+test("DataTable: on a narrow table the search box gets smaller with its text field inside it, takes the row with no title and grows back", async function () {
+    const table = DataTable({
+        width: 360, height: 200, showSearch: 1, titleText: "Orders", searchParams: { width: 300 },
+        columns: [{ key: "name", title: "Name" }], rows: [["Paris"], ["London"]],
+    });
+    const field = table.searchInput;
+    const spaceAfterText = () => field.elem.getBoundingClientRect().right - field.txtSearch.elem.getBoundingClientRect().right;
+    const measure = async function () {
+        await wait(60);
+        return { width: field.elem.offsetWidth, isTextInside: spaceAfterText() >= 0 };
+    };
+
+    const narrow = await measure();
+    table.setTitleText("");
+    const untitled = await measure();
+    table.setTitleText("Orders");
+    table.width = 800;
+    const wide = await measure();
+    table.remove();
+
+    const isSmaller = narrow.width > 150 && narrow.width < 220;
+    const isRight = isSmaller && untitled.width === 300 && wide.width === 300;
+    const isTextInside = narrow.isTextInside && untitled.isTextInside && wide.isTextInside;
+    check("DataTable: on a narrow table the search box gets smaller with its text field inside it, takes the row with no title and grows back",
+        isRight && isTextInside, JSON.stringify([narrow, untitled, wide]));
+});
+
 test("DataTable: bottomSpace leaves empty room under the last row, a selected row stops over it, and 0 takes it back", async function () {
     const rows = [];
     for (let i = 0; i < 400; i++) rows.push([i, "Row " + i]);
