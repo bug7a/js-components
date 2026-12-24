@@ -110,15 +110,19 @@ const folderListing = function (folderPath) {
 
 // path: /comp/tabs.js is the file in the folder, /__old__/comp/tabs.js the file in the commit.
 // pages: { "/path.htm": html } made by the tool; listFolders: a folder answers with its list, as in Live Server.
+const FONT_TYPES = [".woff2", ".woff", ".ttf"];
 const openServers = [];
 const startServer = function ({ commit = "", pages = {}, listFolders = false } = {}) {
     const oldFiles = new Map();
 
     const answer = function (response, data, extension) {
-        response.writeHead(200, {
+        const headers = {
             "Content-Type": MIME_TYPES[extension] || "application/octet-stream",
             "Cache-Control": "no-store",
-        });
+        };
+        // WHY: a page in a sandboxed frame has no origin; Live Server gives it the fonts too
+        if (FONT_TYPES.includes(extension)) headers["Access-Control-Allow-Origin"] = "*";
+        response.writeHead(200, headers);
         response.end(data);
     };
 
