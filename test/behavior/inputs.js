@@ -1666,11 +1666,15 @@ test("CodeEditor: setTextSize changes the letters, the lines and the numbers at 
     const undone = editor.getValue().slice(0, 5);
     editor.setTextSize(20);
     const ownHeight = editor.getPlaceOf(1, 5).height;
+    const small = CodeEditor({ left: 0, top: 0, width: 300, height: 100, style: { text: { fontSize: 12 }, gutter: { fontSize: 11 } } });
+    small.setTextSize(16);
+    const numberSizes = [editor.style.gutter.fontSize, small.style.gutter.fontSize].join();
     const isRight = before.height === 20 && after.height === 40 && themed.height === 40 && after.left > before.left * 1.8 && topLine === 30 &&
-        letterSize === "26px" && undone === "line0" && ownHeight === 31;
+        letterSize === "26px" && undone === "line0" && ownHeight === 31 && numberSizes === "0,15";
     check("CodeEditor: setTextSize changes the letters, the lines and the numbers at once; the undo, the line at the top and the next style package keep it",
-        isRight, [before.height, after.height, themed.height, before.left, after.left, topLine, letterSize, undone, ownHeight].join(" | "));
+        isRight, [before.height, after.height, themed.height, before.left, after.left, topLine, letterSize, undone, ownHeight, numberSizes].join(" | "));
     editor.remove();
+    small.remove();
 });
 
 test("CodeEditor: getPlaceOf and getPositionAt name the same letter, also after a scroll and in wrapped lines; createOverCode goes with the scroll", async function () {

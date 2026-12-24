@@ -1963,11 +1963,15 @@ const CodeEditor = function (params = {}) {
     // USAGE: editor.setTheme("dark")
 
     // Another size of the code while it is on the page (a setting of the person); it stays with another style package.
-    // The line at the top of the view stays there.
+    // The line at the top of the view stays there; line numbers with a size of their own change in the same proportion.
     box.setTextSize = function (fontSize, lineHeight = Math.round(fontSize * LINE_HEIGHT_OF_FONT)) {
         const topLine = box.getTopLine();
-        const text = { ...(pageStyle && pageStyle.text), fontSize: fontSize, lineHeight: lineHeight };
-        pageStyle = { ...pageStyle, text: text };
+        const numberSize = Math.round(_s.gutter.fontSize * fontSize / _s.text.fontSize);
+        pageStyle = {
+            ...pageStyle,
+            text: { ...(pageStyle && pageStyle.text), fontSize: fontSize, lineHeight: lineHeight },
+            gutter: { ...(pageStyle && pageStyle.gutter), fontSize: numberSize },
+        };
         box.setTheme(box.styleName);
         box.scrollToLine(topLine);
     };
