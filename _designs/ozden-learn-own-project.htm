@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <title>Ozden Learn · Kendi projem</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="../basic/basic.css">
+    <script src="../basic/basic.js"></script>
+    <script>
+        /* Bismillah */
+        /*
+        DRAFT DESIGN of the own projects of Ozden Learn (minimal and minimalDark): the page after the lessons, where nobody
+        tells what to do. Its window, code column and colors are the ones of ozden-learn.htm.
+        The steps of a lesson become the pieces a page is made of; the checks become the objects that are on the page.
+        The one idea goes on: a number has one color in the code, on the page and in the list of the objects.
+        Not drawn, as they are the ones of a lesson: a loop that never ends, a dragged number, the handbook, the large page.
+        Still frames for basic.js Designer, with no components; no code runs here. Turkish, ?lang=en for English;
+        ?state=objects draws only that state (it opens faster), ?look=minimal only that column.
+        http://127.0.0.1:5505/_basic-designer/index.htm?page=_designs/ozden-learn-own-project.htm
+
+        Started Date: December 2026
+        Webpage: https://bug7a.github.io/
+        Copyright 2026 Bugra Ozden <bugra.ozden@gmail.com> (https://bug7a.github.io/)
+        Licensed under the Apache License, Version 2.0
+        SPDX-License-Identifier: Apache-2.0
+        */
+
+        "use strict";
+
+        // *** STYLE PACKAGES: LOOKS of ozden-git.htm (minimal-theme.htm), the code colors of comp/code-editor.js, and the
+        // three colors of the measures: not green, amber or red, as those say how a check went
+        const LOOKS = {
+            minimal: {
+                ground: "#FFFFFF", side: "#F6F7F8", ink: "#1F1F1F", onInk: "#FFFFFF",
+                text: Black(.85), soft: Black(.58), faint: Black(.42), line: Black(.20), grid: Black(.08), edge: Black(.45),
+                focus: "#3D8BD9", selected: Black(.06), tint: "#E2EFFC",
+                green: "#187958", amber: "#925906", amberTint: "#FFF3DC", danger: "#C24A36", dangerTint: "#FCEBE8",
+                measure: { left: "#2467B8", top: "#7A45B0", size: "#B0386F" },
+                code: { keyword: "#8A2F8E", string: "#1F7A3D", number: "#A85A00", comment: "#686D75", builtin: "#00717A", function: "#2467B8" },
+            },
+            minimalDark: {
+                ground: "#1A1A19", side: "#232423", ink: "#EDEDEB", onInk: "#1A1A19",
+                text: White(.88), soft: White(.60), faint: White(.42), line: White(.18), grid: White(.08), edge: White(.42),
+                focus: "#7FB6DE", selected: White(.08), tint: "#263E54",
+                green: "#7FE3B5", amber: "#F0B56A", amberTint: "#3A2E1B", danger: "#FF9F93", dangerTint: "#402421",
+                measure: { left: "#8CC4EE", top: "#C9A8F5", size: "#F29AC4" },
+                code: { keyword: "#D7A2E8", string: "#8FD694", number: "#F0B56A", comment: "#8D939B", builtin: "#6FC6CD", function: "#8CC4EE" },
+            },
+        };
+        const BOARD = { ground: "#E7E9ED", text: "#252A32", soft: "#556070" };
+        const FONT = { normal: "opensans", bold: "opensans-bold", code: "Menlo, Consolas, monospace" };
+        const ASKING = "#C24A36";   // SmartButton.MINIMAL_DANGER: a button that asks, on both grounds
+
+        // *** SIZES: the inside of the window (ozden-learn.htm)
+        const WINDOW = { width: 1138, height: 642 };
+        const HEAD = 44;            // the title bar, on one line with the buttons of the window
+        const LEAF = { width: 94, round: 10 };
+        const PIECES = 292;         // the left column: the lesson of a project of the app
+        const RESULT = 396;
+        const CODE = WINDOW.width - PIECES - RESULT;
+        const BODY = WINDOW.height - HEAD;
+        const EDGE = 18;            // from the edge of a column to what is in it
+        const INSIDE = PIECES - 2 * EDGE;
+        const LINE = 19;            // a line of code
+        const CODE_AT = 46;         // where the code starts, after its line numbers
+        const CODE_TOP = 12;
+        const NOTE = 74;            // a message under a line of code
+        const CONTROL = 30;
+        const RAIL = 18;            // the circles of the steps
+        const PIECE_ROW = 34;
+        const OBJECT_ROW = 28;
+        const LIST = 372;           // the projects
+        const PROJECT_ROW = 48;
+        const BOARD_GAP = 28;
+
+        // The page of an own project: always this size, shown smaller beside the code
+        const PAGE = { width: 600, height: 420, color: "whitesmoke" };
+        const PAGE_SCALE = .6;
+        const DICE = "../01-basic-js-by-example/_first-coding-projects/images/";
+
+        // *** LANGUAGE
+        const ASKED = new URLSearchParams(location.search);
+        const TURKISH = ASKED.get("lang") !== "en";
+        const tx = (english, turkish) => TURKISH ? turkish : english;
+
+        // *** STATES: a row of the grid each
+        const STATES = [
+            ["last", "The last lesson is finished", "Son ders bitti"],
+            ["new", "A new project", "Yeni proje"],
+            ["empty", "An empty page · the mouse on a piece", "Boş sayfa · fare bir parçanın üstünde"],
+            ["piece", "A piece is opened", "Bir parça açıldı"],
+            ["added", "The piece is in the code · its name is written once, it changes in both places", "Parça kodda · adı bir kez yazılır, iki yerde değişir"],
+            ["picture", "The piece Picture: a picture is chosen", "Resim parçası: resim seçiliyor"],
+            ["objects", "The project works · the mouse on an object of the list", "Proje çalışıyor · fare listedeki bir nesnenin üstünde"],
+            ["many", "What a loop makes is one row", "Bir döngünün yaptıkları tek satırdır"],
+            ["error", "A mistake in the code", "Kodda hata"],
+            ["rename", "The name is changed in its place", "Ad, yerinde değiştirilir"],
+            ["saved", "Saved as a file", "Dosya olarak kaydedildi"],
+            ["list", "My projects", "Kendi projelerim"],
+            ["delete", "Delete asks first", "Silmek önce sorar"],
+        ];
+
+        // *** THE PIECES: [icon, name, the word of the code]
+        const PIECE_GROUPS = [
+            [tx("Put on the page", "Sayfaya koy"), [
+                ["box", tx("Box", "Kutu"), "Box"], ["label", tx("Text", "Yazı"), "Label"], ["button", tx("Button", "Düğme"), "Button"],
+                ["input", tx("Text box", "Metin kutusu"), "Input"], ["picture", tx("Picture", "Resim"), "Icon"],
+            ]],
+            [tx("Make it do something", "Bir iş yaptır"), [
+                ["press", tx("When it is pressed", "Basılınca"), "on"], ["clock", tx("Every second", "Her saniye"), "loop"], ["branch", tx("If", "Eğer"), "if"],
+                ["again", tx("Repeat", "Tekrarla"), "for"], ["die", tx("A random number", "Rastgele sayı"), "random"],
+            ]],
+        ];
+        const HOVERED_PIECE = "Button";
+        const NEXT_PIECE = PIECE_GROUPS[1][1][0];
+        const BUTTON_TEXT = tx("OK", "Tamam");
+        const BUTTON_PIECE = {
+            icon: "button", name: tx("Button", "Düğme"), word: "Button",
+            texts: [
+                tx("It is pressed, and it does something.", "Basılır ve bir iş yapar."),
+                tx("`text` is what is written on it, `left` and `top` are its place on the page.", "`text` üstünde yazandır, `left` ve `top` sayfadaki yeridir."),
+            ],
+            lines: ["btnName = Button({", "    left: 40,", "    top: 40,", "    text: \"" + BUTTON_TEXT + "\",", "});"],
+        };
+
+        // *** THE PROJECTS
+        const NAME = tx("Day and night", "Gece ve gündüz");
+        const FILE_NAME = tx("day-and-night.htm", "gece-ve-gunduz.htm");
+        const SQUARES = tx("Squares", "Kareler");
+        const OWN_PROJECTS = [
+            [NAME, tx("Today · 49 lines", "Bugün · 49 satır")],
+            [SQUARES, tx("Yesterday · 16 lines", "Dün · 16 satır")],
+            [tx("Dice, my way", "Benim zarım"), tx("20 December · 63 lines", "20 Aralık · 63 satır")],
+        ];
+        const nameOf = state => state === "many" ? SQUARES : NAME;
+
+        // What a new project starts with, as small drawings on the 600 x 420 page: [kind, left, top, width, height, color or text]
+        const GRAY = Black(.22);
+        const BLUE = "#689BD2";
+        const lines = (left, top, width, count, step) => Array.from({ length: count }, (none, i) => ["box", left, top + i * step, width, 16, GRAY]);
+        const grid = (left, top, size, step, columns, rows) => Array.from({ length: columns * rows }, (none, i) =>
+            ["box", left + (i % columns) * step, top + Math.floor(i / columns) * step, size, size, "#FFFFFF"]);
+        const STARTS = [
+            [tx("Empty page", "Boş sayfa"), []],
+            [tx("Hello world", "Merhaba dünya"), [["box", 150, 90, 300, 56, "#FFFFFF"], ["box", 225, 180, 150, 60, BLUE], ["box", 190, 300, 220, 24, GRAY]]],
+            [tx("Multiplication table", "Çarpım tablosu"), [...lines(110, 70, 150, 6, 50), ...lines(340, 70, 150, 6, 50)]],
+            [tx("Calculator", "Hesap makinesi"), [["box", 180, 40, 240, 60, "#FFFFFF"], ...grid(180, 120, 52, 62, 4, 4)]],
+            [tx("Dice", "Zar"), [["picture", 165, 80, 120, 120, "dice5"], ["picture", 315, 80, 120, 120, "dice2"], ["box", 225, 270, 150, 60, BLUE]]],
+            [tx("Tic-tac-toe", "XOX"), [...grid(150, 60, 92, 104, 3, 3), ["picture", 150, 60, 92, 92, "x"], ["picture", 254, 164, 92, 92, "o"], ["picture", 358, 60, 92, 92, "x"]]],
+            [tx("Counter", "Sayaç"), [["text", 0, 90, 600, 150, "12"], ["box", 225, 290, 150, 60, BLUE]]],
+            [tx("Wall clock", "Duvar saati"), [["picture", 150, 60, 300, 300, "clock"]]],
+            [tx("Stopwatch", "Kronometre"), [["picture", 185, 40, 230, 230, "watch"], ["box", 150, 310, 140, 56, BLUE], ["box", 310, 310, 140, 56, BLUE]]],
+            [tx("Math game", "Matematik oyunu"), [["text", 0, 70, 600, 110, "7 × 8"], ["box", 170, 260, 150, 60, "#FFFFFF"], ["box", 340, 260, 90, 60, BLUE]]],
+            [tx("Color dictionary", "Renk sözlüğü"), [["box", 60, 60, 180, 50, "#FFFFFF"], ["box", 256, 60, 100, 50, BLUE], ["box", 60, 210, 300, 150, "#D9573F"], ...lines(420, 66, 120, 5, 44)]],
+        ];
+
+        // *** THE CODE
+        const DAY = tx("Day", "Gündüz");
+        const NIGHT = tx("Night", "Gece");
+        const DAY_LEFT = TURKISH ? 246 : 272;
+        const WRONG_LINE = "    btnTrun.on(\"click\", turnTheSky);";
+        const RIGHT_LINE = "    btnTurn.on(\"click\", turnTheSky);";
+        const skyLines = lastLine => [
+            "let imgSky;", "let lblName;", "let btnTurn;", "let isDay = true;", "",
+            "const start = function () {", "", "    page.color = \"lightblue\";", "",
+            tx("    // The sun; at night the moon", "    // Güneş; gece olunca ay"),
+            "    imgSky = Icon({", "        left: 225,", "        top: 50,", "        width: 150,", "        height: 150,", "    });",
+            "    imgSky.load(\"images/sun.svg\");", "",
+            "    lblName = Label({", "        left: " + DAY_LEFT + ",", "        top: 230,", "        text: \"" + DAY + "\",", "        fontSize: 30,", "    });", "",
+            "    btnTurn = Button({", "        left: 235,", "        top: 305,", "        text: \"" + tx("Turn", "Çevir") + "\",", "    });",
+            lastLine, "", "};", "",
+            tx("// Turns the day into the night, and back", "// Gündüzü geceye, geceyi gündüze çevirir"), "const turnTheSky = function () {", "",
+            "    isDay = !isDay;", "    if (isDay) {", "        page.color = \"lightblue\";", "        lblName.text = \"" + DAY + "\";",
+            "        imgSky.load(\"images/sun.svg\");", "    } else {", "        page.color = \"midnightblue\";", "        lblName.text = \"" + NIGHT + "\";",
+            "        imgSky.load(\"images/moon.svg\");", "    }", "", "};",
+        ];
+        const EMPTY_LINES = ["const start = function () {", "", "    page.color = \"whitesmoke\";", "", "    ", "", "};"];
+        const EMPTY_CARET = 4;
+        const ADDED_LINES = [
+            "let btnName;", "", "const start = function () {", "", "    page.color = \"whitesmoke\";", "", tx("    // A button", "    // Düğme"),
+            ...BUTTON_PIECE.lines.map(line => "    " + line), "", "};",
+        ];
+        const ADDED = { name: 0, first: 6, last: 11 };
+        const SQUARE = { count: 9, left: 52, step: 56, top: 150, size: 48 };
+        const MANY_LINES = [
+            "const start = function () {", "", "    page.color = \"whitesmoke\";", "", tx("    // Nine squares, side by side", "    // Yan yana dokuz kare"),
+            "    for (let i = 0; i < " + SQUARE.count + "; i++) {", "        const square = Box({",
+            "            left: " + SQUARE.left + " + i * " + SQUARE.step + ",", "            top: " + SQUARE.top + ",", "            width: " + SQUARE.size + ",",
+            "            height: " + SQUARE.size + ",", "            color: \"tomato\",", "        });", "    }", "", "};",
+        ];
+        const DICTIONARY_LINES = [
+            "    lblResult = Label({", "        left: 60,", "        top: 145,", "        text: \"\",", "        fontSize: 34,", "    });", "",
+            tx("    // The color itself", "    // Rengin kendisi"),
+            "    boxColor = Box({", "        left: 60,", "        top: 220,", "        width: 300,", "        height: 140,", "        color: \"white\",", "    });", "", "};", "",
+            tx("// Looks for the word in the list", "// Kelimeyi listede arar"), "const findWord = function () {", "",
+            "    lblResult.text = \"" + tx("Not in the list", "Listede yok") + "\";", "    for (const color of colorList) {",
+            "        if (color.turkish === txtWord.text) {", "            showColor(color);", "        }", "    }", "", "};",
+        ];
+
+        // What a state shows. from: the number of the first line that is seen (a long code is scrolled)
+        const NOW = {
+            last: { code: DICTIONARY_LINES, from: 41, page: "dictionary" },
+            empty: { code: EMPTY_LINES, page: "empty" },
+            piece: { code: EMPTY_LINES, page: "empty" },
+            added: { code: ADDED_LINES, page: "button" },
+            picture: { code: EMPTY_LINES, page: "empty" },
+            objects: { code: skyLines(RIGHT_LINE), page: "sky" },
+            many: { code: MANY_LINES, page: "squares" },
+            error: { code: skyLines(WRONG_LINE).slice(9), from: 10, page: "sky" },
+            rename: { code: skyLines(RIGHT_LINE), page: "sky" },
+            saved: { code: skyLines(RIGHT_LINE), page: "sky" },
+        };
+
+        // *** THE OBJECTS ON THE PAGE: [name, left, top, width, height, how many of the sizes the code does not say]
+        const OBJECTS = {
+            empty: [],
+            button: [["btnName", 40, 40, 130, 50, "measured"]],
+            sky: [["imgSky", 225, 50, 150, 150], ["lblName", DAY_LEFT, 230, TURKISH ? 108 : 56, 41, "measured"], ["btnTurn", 235, 305, 130, 50, "measured"]],
+            squares: [["square", SQUARE.left + "…" + (SQUARE.left + (SQUARE.count - 1) * SQUARE.step), SQUARE.top, SQUARE.size, SQUARE.size]],
+        };
+        const HOVERED_OBJECT = { added: "btnName", objects: "imgSky", many: "square" };
+        const HOVERED_LINES = { objects: [10, 16], many: [6, 12] };   // the lines that make that object, from 0
+
+        // The line icons of Ozden Files on a paper of 24 x 24, and the ones a lesson needs
+        const PATHS = {
+            check: "M4 12l5 5L20 6", right: "M4 12h16m-6-6 6 6-6 6", back: "M15 5l-7 7 7 7", down: "M6 9l6 6 6-6",
+            settings: "M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z", warning: "M12 3.5L2.5 20h19zM12 10v4.5M12 17v.2",
+            book: "M12 6.5Q9 4 3 4.5v14q6-.5 9 2 3-2.500 9-2v-14q-6-.5-9 2zM12 6.500v14", again: "M20 5v5h-5M20 10a8.200 8.200 0 1 0 .5 4",
+            large: "M14 4h6v6M20 4l-6 6M10 20H4v-6M4 20l6-6", undo: "M9 14l-5-5 5-5M4 9h10q6 0 6 6t-6 6h-3",
+            hint: "M9 18h6M10 21h4M8.500 15q-2.500-2-2.500-5.500a6 6 0 0 1 12 0q0 3.500-2.500 5.500z", save: "M12 4v11m-5-5 5 5 5-5M4 20h16",
+            cursor: "M3 2l17 10-8 1 5 8-3 1-5-8-5 6z", sides: "M8 7l-5 5 5 5M16 7l5 5-5 5M3 12h18", stop: "M7 7h10v10H7z", star: "M12 4v16M4 12h16M6.500 6.500l11 11M17.500 6.500l-11 11",
+        };
+        // The pieces of the left column and the few signs this page adds
+        const PIECE_PATHS = {
+            box: "M4 6h16v12H4z", label: "M5 8V5h14v3M12 5v14M9 19h6", button: "M6.500 7h11a4 4 0 0 1 4 4v2a4 4 0 0 1-4 4h-11a4 4 0 0 1-4-4v-2a4 4 0 0 1 4-4zM8.500 12h7",
+            input: "M3 7h18v10H3zM7 10v4", picture: "M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 4M15.500 9v.1", press: "M5 4l13.500 8-6 1.500L9 19.500z",
+            clock: "M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 1 0 0-17zM12 7.500V12l3 2", branch: "M12 4v5M12 9l-6 6v5M12 9l6 6v5",
+            die: "M5 5h14v14H5zM9 9v.1M12 12v.1M15 15v.1", plus: "M12 5v14M5 12h14", trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
+        };
+        Object.assign(PATHS, PIECE_PATHS);
+        const WINDOW_MARKS = [[22, "M3.5 3.5l9 9M12.5 3.5l-9 9"], [50, "M3 13h10"], [78, "M5.5 3h5q2.5 0 2.5 2.5v5q0 2.5-2.5 2.5h-5q-2.5 0-2.5-2.5v-5q0-2.5 2.5-2.5z"]];
+
+        // *** SMALL PARTS
+        function write(left, top, width, value, props = {}) {
+            return Label(left, top, width, "auto", { plainText: value, fontSize: 13, lineHeight: "18px", fontFamily: FONT.normal, ellipsis: 1, ...props });
+        }
+
+        // A text in a group: as wide as its words
+        function word(value, props = {}) {
+            return Label({ plainText: value, width: "auto", height: "auto", fontSize: 13, lineHeight: "18px", fontFamily: FONT.normal, shrink: 0,
+                css: { whiteSpace: "pre" }, ...props });
+        }
+
+        function escapeText(value) {
+            return value.split("&").join("&amp;").split("<").join("&lt;");
+        }
+
+        // A sentence of a lesson: as wide as its column, its `code` in a soft plate
+        function sentence(theme, value, props = {}) {
+            const plate = '<span style="font-family:' + FONT.code + ";font-size:.9em;padding:1px 4px;border-radius:3px;background:" + theme.selected + '">';
+            const html = escapeText(value).replace(/`([^`]+)`/g, (whole, code) => plate + code + "</span>");
+            return Label({ text: html, width: "100%", height: "auto", fontSize: 14, lineHeight: "22px", fontFamily: FONT.normal, textColor: theme.text, ...props });
+        }
+
+        function rule(left, top, width, height, color) {
+            return Box(left, top, width, height, { color });
+        }
+
+        function loadSvg(icon, viewBox, path, color, stroke, isSolid = false) {
+            const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + viewBox + '" fill="' + (isSolid ? color : "none") + '" stroke="' + color +
+                '" stroke-width="' + stroke + '" stroke-linecap="round" stroke-linejoin="round"><path d="' + path + '"/><\/svg>';
+            icon.load("data:image/svg+xml;utf8," + encodeURIComponent(svg));
+            return icon;
+        }
+
+        function mark(left, top, name, color, size = 16, isSolid = false) {
+            return loadSvg(Icon(left, top, size, size), "0 0 24 24", PATHS[name], color, 1.8, isSolid);
+        }
+
+        // An icon in a group
+        function sign(name, color, size = 16) {
+            return loadSvg(Icon({ width: size, height: size, shrink: 0 }), "0 0 24 24", PATHS[name], color, 1.8);
+        }
+
+        // look: line, primary, next (the one green step), off
+        function button(theme, value, { icon = "", iconAfter = "", look = "line", hasFocus = false, ...props } = {}) {
+            const colors = {
+                line: { ground: "transparent", edge: theme.line, ink: theme.text },
+                primary: { ground: theme.ink, edge: theme.ink, ink: theme.onInk },
+                next: { ground: theme.green, edge: theme.green, ink: theme.onInk },
+                off: { ground: "transparent", edge: theme.grid, ink: theme.faint },
+            }[look];
+            const ring = hasFocus ? "0 0 0 2px " + theme.ground + ", 0 0 0 4px " + theme.focus : "none";
+            const box = HGroup({ width: "auto", height: CONTROL, align: "center center", gap: 7, padding: [12, 0], round: 4, shrink: 0,
+                color: colors.ground, border: 1, borderColor: colors.edge, boxShadow: ring, ...props });
+                if (icon) sign(icon, colors.ink, 14);
+                word(value, { textColor: colors.ink });
+                if (iconAfter) sign(iconAfter, colors.ink, 14);
+            endGroup();
+            return box;
+        }
+
+        // *** THE TITLE BAR
+        function drawLeaf(theme) {
+            startBox(0, 0, LEAF.width, HEAD, { color: theme.side, css: {
+                borderRight: "1px solid " + theme.line, borderBottom: "1px solid " + theme.line, borderBottomRightRadius: LEAF.round + "px",
+            } });
+                WINDOW_MARKS.forEach(([center, path]) => loadSvg(Icon(center - 8, 14, 16, 16), "0 0 16 16", path, theme.soft, 1.5));
+            endBox();
+        }
+
+        function columnTitle(theme, value, left = EDGE) {
+            write(left, 12, 200, value, { textColor: theme.text, fontSize: 15, lineHeight: "20px", fontFamily: FONT.bold });
+        }
+
+        // *** THE PICTURES: the dice of the first projects, the others drawn here
+        const drawing = (viewBox, inside) => "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + viewBox + '">' + inside + "<\/svg>");
+        const xoxDrawing = inside => drawing("0 0 100 100", '<rect x="1" y="1" width="98" height="98" rx="10" fill="#FFFFFF" stroke="#C9CED4" stroke-width="2"/>' + inside);
+        const dialDrawing = inside => drawing("0 0 100 100", '<circle cx="50" cy="50" r="46" fill="#FFFFFF" stroke="#3A3F45" stroke-width="5"/><g fill="none" stroke-linecap="round" stroke-width="5">' + inside + "</g>");
+        const PICTURES = {
+            sun: drawing("0 0 128 128", '<circle cx="64" cy="64" r="30" fill="#F5B82E"/><path d="M106 64h14M93.700 93.700l10 10M64 106v14M34.300 93.700l-10 10M22 64H8M34.300 34.300l-10-10M64 22V8M93.700 34.300l10-10" stroke="#F5B82E" stroke-width="8" stroke-linecap="round"/>'),
+            moon: drawing("0 0 128 128", '<path d="M78 14a50 50 0 1 0 36 72A42 42 0 0 1 78 14z" fill="#5B7FB8"/>'),
+            x: xoxDrawing('<path d="M28 28L72 72M72 28L28 72" fill="none" stroke="#2467B8" stroke-width="11" stroke-linecap="round"/>'),
+            o: xoxDrawing('<circle cx="50" cy="50" r="24" fill="none" stroke="#D9573F" stroke-width="11"/>'),
+            clock: dialDrawing('<path d="M50 50V24M50 50l17 10" stroke="#3A3F45"/>'),
+            watch: dialDrawing('<path d="M50 50l18-26" stroke="#D9573F"/>'),
+            cat: drawing("0 0 100 100", '<rect width="100" height="100" fill="#F3D9B8"/><path d="M26 74V26l14 13h20l14-13v48q-24 16-48 0z" fill="#6B4A35"/><path d="M40 55v.1M60 55v.1" stroke="#F3D9B8" stroke-width="8" stroke-linecap="round"/>'),
+        };
+        const pictureFile = name => PICTURES[name] || DICE + name + ".png";
+        const READY_PICTURES = ["sun", "moon", "clock", "watch", "dice1", "dice2", "dice3", "dice4", "dice5", "dice6", "x", "o"];
+
+        // *** THE LEFT COLUMN: what the page is made of
+        function drawPieces(theme, state) {
+            startBox(0, 0, PIECES, WINDOW.height, { color: theme.side });
+                drawLeaf(theme);
+                drawProjectName(theme, state);
+                if (state === "last") drawLessonSteps(theme);
+                else if (state === "piece" || state === "added") drawButtonPiece(theme, state);
+                else if (state === "picture") drawPicturePiece(theme);
+                else drawPieceList(theme, state);
+                rule(PIECES - 1, 0, 1, WINDOW.height, theme.line);
+            endBox();
+        }
+
+        function drawProjectName(theme, state) {
+            const name = state === "last" ? tx("Color dictionary", "Renk sözlüğü") : nameOf(state);
+            mark(LEAF.width + 12, 15, "back", theme.soft, 14);
+            if (state === "rename") {
+                drawNameField(theme, name);
+                return;
+            }
+            write(LEAF.width + 32, 12, PIECES - LEAF.width - 32 - EDGE - 26, name, { fontSize: 15, lineHeight: "20px", fontFamily: FONT.bold, textColor: theme.text });
+            mark(PIECES - EDGE - 17, 14, "book", theme.soft, 17);
+        }
+
+        // The whole name is selected: the first letter writes a new one
+        function drawNameField(theme, name) {
+            startBox(LEAF.width + 31, 7, PIECES - LEAF.width - 31 - 12, CONTROL, { color: theme.ground, round: 4, border: 2, borderColor: theme.focus });
+                Label(6, 3, "auto", 20, { plainText: name, fontSize: 15, lineHeight: "20px", fontFamily: FONT.bold, textColor: theme.text, color: theme.tint, css: { whiteSpace: "pre" } });
+            endBox();
+        }
+
+        function drawPieceList(theme, state) {
+            VGroup({ left: 0, top: HEAD + 14, width: PIECES - 1, height: "auto", align: "left top", gap: 0 });
+                PIECE_GROUPS.forEach(([title, pieces], index) => {
+                    word(title, { fontFamily: FONT.bold, textColor: theme.soft, css: { whiteSpace: "pre", margin: (index ? 20 : 0) + "px 0 6px " + EDGE + "px" } });
+                    pieces.forEach(piece => drawPieceRow(theme, piece, state === "empty" && piece[2] === HOVERED_PIECE));
+                });
+            endGroup();
+        }
+
+        // Under the mouse a plus takes the place of the word: it puts the piece into the code without opening it
+        function drawPieceRow(theme, [icon, name, codeWord], isHovered, width = PIECES - 1, edge = EDGE) {
+            HGroup({ width, height: PIECE_ROW, align: "left center", gap: 12, padding: [edge, 0], color: isHovered ? theme.selected : "transparent", shrink: 0 });
+                sign(icon, isHovered ? theme.text : theme.soft, 18);
+                word(name, { fontSize: 14, textColor: theme.text, grow: 1 });
+                if (!isHovered) word(codeWord, { fontFamily: FONT.code, fontSize: 12, textColor: theme.soft });
+                else drawPlus(theme);
+            endGroup();
+        }
+
+        function drawPlus(theme) {
+            startBox({ width: 24, height: 24, position: "relative", shrink: 0, round: 4, color: theme.ground, border: 1, borderColor: theme.line, css: { marginRight: "-4px" } });
+                mark(4, 4, "plus", theme.text, 14);
+            endBox();
+        }
+
+        // *** A PIECE THAT IS OPENED
+        function startPiecePage(theme, { icon, name, word: codeWord }) {
+            VGroup({ left: EDGE, top: HEAD + 14, width: INSIDE, height: "auto", align: "left top", gap: 12, clipContent: 0 });
+                HGroup({ hug: 1, align: "left center", gap: 5 });
+                    sign("back", theme.soft, 13);
+                    word(tx("Pieces", "Parçalar"), { textColor: theme.soft });
+                endGroup();
+                HGroup({ width: "100%", height: 26, align: "left center", gap: 9 });
+                    sign(icon, theme.text, 20);
+                    word(name, { fontSize: 19, lineHeight: "26px", fontFamily: FONT.bold, textColor: theme.text, grow: 1 });
+                    word(codeWord, { fontFamily: FONT.code, fontSize: 12, textColor: theme.soft });
+                endGroup();
+        }
+
+        function drawButtonPiece(theme, state) {
+            startPiecePage(theme, BUTTON_PIECE);
+                BUTTON_PIECE.texts.forEach(text => sentence(theme, text));
+                drawPieceLook(theme);
+                drawPieceCode(theme, BUTTON_PIECE.lines);
+                button(theme, tx("Put it into my code", "Koduma ekle"), { icon: "plus", look: state === "added" ? "line" : "primary" });
+                VGroup({ width: "100%", height: "auto", align: "left top", gap: 4, css: { marginTop: "10px" } });
+                    word(tx("What comes next", "Sıradaki parça"), { fontFamily: FONT.bold, textColor: theme.soft });
+                    drawPieceRow(theme, NEXT_PIECE, false, INSIDE, 0);
+                endGroup();
+            endGroup();
+        }
+
+        // As it looks on the page, in its own size
+        function drawPieceLook(theme) {
+            startBox({ width: INSIDE, height: 82, position: "relative", shrink: 0, round: 4, color: PAGE.color, border: 1, borderColor: theme.line });
+                drawPageButton((INSIDE - 130) / 2, 15, BUTTON_TEXT, 1);
+            endBox();
+        }
+
+        function drawPieceCode(theme, codeLines) {
+            startBox({ width: INSIDE, height: codeLines.length * LINE + 18, position: "relative", shrink: 0, round: 4, color: theme.ground, border: 1, borderColor: theme.grid });
+                codeLines.forEach((line, i) => drawCodeText(theme, 11, 8 + i * LINE, line));
+            endBox();
+        }
+
+        function drawPicturePiece(theme) {
+            startPiecePage(theme, { icon: "picture", name: tx("Picture", "Resim"), word: "Icon" });
+                word(tx("Ready to use", "Hazır resimler"), { fontFamily: FONT.bold, textColor: theme.soft });
+                drawPictureGrid(() => READY_PICTURES.forEach(name => drawPictureTile(theme, name, name === "sun")));
+                word(tx("Yours", "Senin resimlerin"), { fontFamily: FONT.bold, textColor: theme.soft, css: { whiteSpace: "pre", marginTop: "6px" } });
+                drawPictureGrid(() => {
+                    drawPictureTile(theme, "cat", false);
+                    drawAddTile(theme);
+                });
+                drawPieceCode(theme, ["imgName.load(\"images/sun.svg\");"]);
+                button(theme, tx("Put it into my code", "Koduma ekle"), { icon: "plus", look: "primary" });
+            endGroup();
+        }
+
+        const TILE = 55;
+        function drawPictureGrid(drawTiles) {
+            HGroup({ width: INSIDE, height: "auto", align: "left top", gap: (INSIDE - 4 * TILE) / 3, wrap: 1, clipContent: 0 });
+                drawTiles();
+            endGroup();
+        }
+
+        // The pictures are made for a light page, so their ground is light in the dark window too
+        function drawPictureTile(theme, name, isChosen) {
+            const ring = isChosen ? "0 0 0 2px " + theme.side + ", 0 0 0 4px " + theme.focus : "none";
+            startBox({ width: TILE, height: TILE, position: "relative", shrink: 0, round: 4, color: PAGE.color, border: 1, borderColor: theme.line, boxShadow: ring });
+                Icon(7, 7, TILE - 16, TILE - 16).load(pictureFile(name));
+            endBox();
+        }
+
+        function drawAddTile(theme) {
+            HGroup({ width: 2 * TILE + 12, height: TILE, align: "center center", gap: 7, round: 4, shrink: 0, css: { border: "1px dashed " + theme.edge } });
+                sign("plus", theme.text, 14);
+                word(tx("Add yours", "Resim ekle"), { textColor: theme.text });
+            endGroup();
+        }
+
+        // *** THE LAST LESSON: the steps of ozden-learn.htm, all of them done
+        const LAST_STEPS = [tx("A list", "Bir liste"), tx("Search", "Aramak"), tx("Not in the list", "Listede yok"), tx("The color itself", "Rengin kendisi"), tx("In both languages", "İki dilde de")];
+        const LAST_IDEAS = [
+            tx("Add colors to the list", "Listeye renk ekle"),
+            tx("Find \"Red\" too, with a large letter", "Büyük harfle yazılan \"Mavi\" de bulunsun"),
+            tx("Make a dictionary of your own: animals, fruits, cities", "Kendi sözlüğünü yap: hayvanlar, meyveler, şehirler"),
+        ];
+
+        function drawLessonSteps(theme) {
+            VGroup({ left: EDGE, top: HEAD + 14, width: INSIDE, height: "auto", align: "left top", gap: 0, clipContent: 0 });
+                LAST_STEPS.forEach((title, index) => drawStep(theme, title, { index, isDone: true }));
+                drawStep(theme, tx("Make it your own", "Kendin geliştir"), { index: LAST_STEPS.length, isOpen: true, isLast: true });
+            endGroup();
+        }
+
+        function drawStep(theme, title, { index, isDone = false, isOpen = false, isLast = false }) {
+            HGroup({ width: "100%", height: "auto", align: "left top", gap: 12, clipContent: 0 });
+                drawStepMark(theme, { index, isDone, isOpen, isLast });
+                VGroup({ width: INSIDE - RAIL - 12, height: "auto", align: "left top", gap: 10, css: { paddingBottom: isOpen ? "18px" : "12px" } });
+                    word(title, { fontSize: 14, textColor: isOpen ? theme.text : theme.soft, fontFamily: isOpen ? FONT.bold : FONT.normal });
+                    if (isOpen) LAST_IDEAS.forEach(text => drawIdea(theme, text));
+                endGroup();
+            endGroup();
+        }
+
+        function drawIdea(theme, text) {
+            HGroup({ width: "100%", height: "auto", align: "left top", gap: 9 });
+                Box({ width: 5, height: 5, round: 3, color: theme.soft, position: "relative", shrink: 0, css: { marginTop: "9px" } });
+                sentence(theme, text, { width: 190 });
+            endGroup();
+        }
+
+        function drawStepMark(theme, { index, isDone, isOpen, isLast }) {
+            const edge = isOpen ? theme.text : theme.line;
+            startBox({ width: RAIL, height: "auto", color: "transparent", position: "relative", shrink: 0, clipContent: 0, css: { alignSelf: "stretch" } });
+                if (!isLast) Box({ left: RAIL / 2 - 1, top: 0, width: 1, color: theme.line, css: { top: RAIL + 4 + "px", bottom: "3px", height: "auto" } });
+                startBox(0, 0, RAIL, RAIL, { round: RAIL / 2, color: isDone ? theme.ink : "transparent", border: 1, borderColor: isDone ? theme.ink : edge });
+                    if (isDone) mark(2, 2, "check", theme.onInk, RAIL - 6);
+                    else if (isLast) mark(2, 2, "star", isOpen ? theme.text : theme.faint, RAIL - 6);
+                    else write(0, 0, RAIL - 2, String(index + 1), { fontSize: 11, lineHeight: RAIL - 2 + "px", textAlign: "center", textColor: isOpen ? theme.text : theme.faint });
+                endBox();
+            endBox();
+        }
+
+        // *** THE CODE
+        const CODE_PARTS = /(\/\/.*)|("[^"]*")|\b(const|let|function|while|if|return)\b|\b(\d+)\b|\b(Icon|Button|random|page)\b|([A-Za-z]\w*)(?=\()/g;
+        const CODE_KINDS = ["comment", "string", "keyword", "number", "builtin", "function"];
+
+        function codeHtml(theme, line) {
+            const colored = [];
+            let at = 0;
+            for (const match of line.matchAll(CODE_PARTS)) {
+                const kind = CODE_KINDS[match.slice(1).findIndex(part => part !== undefined)];
+                colored.push(escapeText(line.slice(at, match.index)));
+                colored.push('<span style="color:' + theme.code[kind] + '">' + escapeText(match[0]) + "</span>");
+                at = match.index + match[0].length;
+            }
+            colored.push(escapeText(line.slice(at)));
+            return colored.join("");
+        }
+
+        function drawCodeText(theme, left, top, line, props = {}) {
+            return Label(left, top, "auto", LINE, { text: codeHtml(theme, line), fontFamily: FONT.code, fontSize: 12, lineHeight: LINE + "px",
+                textColor: theme.text, css: { whiteSpace: "pre" }, ...props });
+        }
+
+        function drawCode(theme, state) {
+            const { code, from = 1 } = NOW[state];
+            startBox(PIECES, 0, CODE, WINDOW.height, { color: theme.ground, clipContent: 1 });
+                columnTitle(theme, tx("Code", "Kod"));
+                HGroup({ left: CODE - 200 - EDGE, top: 0, width: 200, height: HEAD, align: "right center", gap: 16 });
+                    word(tx("Saved", "Kaydedildi"), { fontSize: 12, textColor: theme.faint });
+                    sign("undo", theme.soft);
+                endGroup();
+                startBox(0, HEAD, CODE, BODY, { color: "transparent", clipContent: 1 });
+                    let top = CODE_TOP;
+                    code.forEach((line, index) => {
+                        drawCodeLine(theme, state, top, line, index, from + index);
+                        top += LINE + drawNoteUnder(theme, state, top + LINE, line);
+                    });
+                    if (state === "added") drawNameBubble(theme);
+                endBox();
+            endBox();
+        }
+
+        function drawCodeLine(theme, state, top, line, index, number) {
+            const isActive = index === EMPTY_CARET && NOW[state].code === EMPTY_LINES;
+            const isAdded = state === "added" && (index === ADDED.name || (index >= ADDED.first && index <= ADDED.last));
+            const [first, last] = HOVERED_LINES[state] || [];
+            const isLinked = index >= first && index <= last;
+            if (isActive) rule(0, top, CODE, LINE, theme.selected);
+            if (isAdded) rule(0, top, CODE, LINE, theme.tint);
+            if (isLinked || isAdded) rule(0, top, 3, LINE, theme.focus);
+            write(0, top, CODE_AT - 14, String(number), { fontFamily: FONT.code, fontSize: 11, lineHeight: LINE + "px", textAlign: "right",
+                textColor: isActive || isAdded || isLinked ? theme.text : theme.faint });
+            drawCodeText(theme, CODE_AT, top, line);
+            if (isActive) drawOverCode(top + 2, line.length, 0, { height: LINE - 4, css: { borderLeft: "2px solid " + theme.ink } });
+            if (isLinked) drawMeasuredNumber(theme, top, line);
+            if (isAdded && line.includes("btnName")) drawNewName(theme, top, line);
+            if (line === WRONG_LINE) drawOverCode(top, line.indexOf("btnTrun"), 7, { height: LINE - 1, css: { borderBottom: "2px solid " + theme.danger } });
+        }
+
+        // WHY ch: the letters of a code font have one width, so a place in the line needs no measuring
+        function placeInLine(column) {
+            return "calc(" + CODE_AT + "px + " + column + "ch)";
+        }
+
+        function drawOverCode(top, column, length, props) {
+            return Label({ left: 0, top, width: 10, height: LINE, fontFamily: FONT.code, fontSize: 12, lineHeight: LINE + "px", clipContent: 0, ...props,
+                css: { left: placeInLine(column), width: length + "ch", whiteSpace: "pre", ...props.css } });
+        }
+
+        // The number of a line in the color of its measure on the page
+        function drawMeasuredNumber(theme, top, line) {
+            const match = line.match(/(left|top|width|height): ([^,]+),/);
+            if (!match) return;
+            const color = theme.measure[match[1]] || theme.measure.size;
+            drawPlateOverCode(theme, top, line, match[2], color);
+        }
+
+        function drawPlateOverCode(theme, top, line, text, color) {
+            drawOverCode(top + 2, line.indexOf(text), text.length, { height: LINE - 4, lineHeight: LINE - 4 + "px", plainText: text, color, textColor: theme.onInk, round: 2,
+                css: { boxShadow: "-2px 0 0 " + color + ", 2px 0 0 " + color } });
+        }
+
+        // The name of a new piece is selected in both places: what is written goes to both
+        function drawNewName(theme, top, line) {
+            drawPlateOverCode(theme, top, line, "btnName", theme.focus);
+        }
+
+        function drawNameBubble(theme) {
+            VGroup({ left: 0, top: CODE_TOP + (ADDED.first + 2) * LINE + 6, width: "auto", height: "auto", align: "left top", gap: 1, padding: [11, 8], round: 4, color: theme.ground,
+                border: 1, borderColor: theme.line, boxShadow: "0 4px 12px rgba(0,0,0,.14)", fontFamily: FONT.code, fontSize: 12, css: { left: placeInLine(27) } });
+                word(tx("Write its name: it", "Adını yaz: iki yerde"), { textColor: theme.text });
+                word(tx("changes in both places", "birden değişir"), { textColor: theme.text });
+                word(tx("Enter: done", "Enter: tamam"), { fontSize: 12, textColor: theme.soft });
+            endGroup();
+        }
+
+        // What went wrong, under its line. Answers its height
+        function drawNoteUnder(theme, state, top, line) {
+            if (state !== "error" || line !== WRONG_LINE) return 0;
+            drawNote(theme, top, "danger", tx("There is nothing with the name `btnTrun`. Is it `btnTurn`?", "`btnTrun` adında bir şey yok. `btnTurn` olabilir mi?"),
+                "ReferenceError: btnTrun is not defined");
+            return NOTE;
+        }
+
+        function drawNote(theme, top, tone, text, detail) {
+            startBox(CODE_AT, top + 5, CODE - CODE_AT - EDGE, NOTE - 12, { color: theme[tone + "Tint"], round: 4 });
+                mark(12, 12, "warning", theme[tone], 16);
+                sentence(theme, text, { left: 38, top: 9, width: CODE - CODE_AT - EDGE - 50, fontSize: 13, lineHeight: "21px" });
+                write(38, 34, CODE - CODE_AT - EDGE - 50, detail, { fontFamily: FONT.code, fontSize: 11, textColor: theme.soft });
+            endBox();
+        }
+
+        // *** THE RESULT: the page of the learner, and what is on it
+        function drawResult(theme, state) {
+            const top = HEAD + 2 * EDGE + PAGE.height * PAGE_SCALE;
+            startBox(WINDOW.width - RESULT, 0, RESULT, WINDOW.height, { color: theme.ground });
+                rule(0, 0, 1, WINDOW.height, theme.line);
+                columnTitle(theme, tx("Result", "Sonuç"));
+                HGroup({ left: RESULT - 160 - EDGE, top: 0, width: 160, height: HEAD, align: "right center", gap: 18 });
+                    sign("again", theme.soft);
+                    sign("large", theme.soft);
+                    sign("settings", theme.soft);
+                endGroup();
+                drawPage(theme, state, EDGE, HEAD + EDGE, PAGE_SCALE);
+                startBox(EDGE, top, RESULT - 2 * EDGE, WINDOW.height - EDGE - top, { color: "transparent", clipContent: 0 });
+                    if (state === "last") drawLastFinished(theme);
+                    else if (state === "error") drawStopped(theme);
+                    else drawObjects(theme, state);
+                endBox();
+            endBox();
+        }
+
+        // The page as it runs, made smaller. Its colors are its own, also in the dark window
+        const PAGE_COLORS = { sky: "lightblue" };
+        const PAGE_PARTS = {
+            empty() {},
+            button: scale => drawPageButton(40 * scale, 40 * scale, BUTTON_TEXT, scale),
+            sky: drawSky,
+            squares: drawSquares,
+            dictionary: drawDictionary,
+        };
+
+        function drawPage(theme, state, left, top, scale) {
+            const { page: name } = NOW[state];
+            const isOld = state === "error";
+            startBox(left, top, PAGE.width * scale, PAGE.height * scale, { color: PAGE_COLORS[name] || PAGE.color, border: 1, borderColor: theme.line, round: 4, clipContent: 1 });
+                startBox(0, 0, "100%", "100%", { color: "transparent", opacity: isOld ? .4 : 1 });
+                    PAGE_PARTS[name](scale);
+                endBox();
+                if (state === "added") drawOutline(40 * scale, 40 * scale, 130 * scale, 50 * scale);
+                if (state === "objects") drawSunMeasures(scale);
+                if (state === "many") drawSquareMeasures(scale);
+                if (isOld) write(0, PAGE.height * scale - 32, "100%", tx("As it last ran", "Son çalışan hâli"), { textAlign: "center", fontSize: 12, textColor: Black(.6) });
+            endBox();
+        }
+
+        // The look of the Button of basic.js
+        function drawPageButton(left, top, text, scale, width = 130) {
+            startBox(left, top, width * scale, 50 * scale, { color: BLUE, round: 3, border: 1, borderColor: "#3F6B9B", css: { borderBottomWidth: "2px" } });
+                write(0, 0, "100%", text, { textAlign: "center", fontSize: 20 * scale, lineHeight: 50 * scale - 3 + "px", textColor: Black(.75) });
+            endBox();
+        }
+
+        function drawPageText(left, top, text, size, scale) {
+            Label(left * scale, top * scale, "auto", "auto", { plainText: text, fontSize: size * scale, lineHeight: size * 1.36 * scale + "px", fontFamily: FONT.normal,
+                textColor: Black(.85), css: { whiteSpace: "pre" } });
+        }
+
+        function drawSky(scale) {
+            Icon(225 * scale, 50 * scale, 150 * scale, 150 * scale).load(PICTURES.sun);
+            drawPageText(DAY_LEFT, 230, DAY, 30, scale);
+            drawPageButton(235 * scale, 305 * scale, tx("Turn", "Çevir"), scale);
+        }
+
+        function drawSquares(scale) {
+            for (let i = 0; i < SQUARE.count; i++) {
+                Box((SQUARE.left + i * SQUARE.step) * scale, SQUARE.top * scale, SQUARE.size * scale, SQUARE.size * scale, { color: "tomato" });
+            }
+        }
+
+        function drawDictionary(scale) {
+            drawPageText(60, 38, tx("A color:", "Bir renk:"), 18, scale);
+            startBox(60 * scale, 70 * scale, 180 * scale, 50 * scale, { color: "#FFFFFF", border: 1, borderColor: Black(.35), round: 2 });
+                write(6, 0, 160 * scale, "mavi", { fontSize: 20 * scale, lineHeight: 50 * scale - 2 + "px", textColor: Black(.8) });
+            endBox();
+            drawPageButton(250 * scale, 70 * scale, tx("Find", "Bul"), scale, 110);
+            drawPageText(60, 145, "mavi = blue", 34, scale);
+            Box(60 * scale, 220 * scale, 300 * scale, 140 * scale, { color: "blue" });
+            ["kırmızı = red", "mavi = blue", "sarı = yellow", "yeşil = green", "siyah = black"].forEach((text, i) => drawPageText(420, 60 + i * 28, text, 20, scale));
+        }
+
+        // *** THE MEASURES: the numbers of the code on the page. The page is light, so are they
+        const INK = LOOKS.minimal.measure;
+
+        function drawOutline(left, top, width, height) {
+            Box(left - 2, top - 2, width + 4, height + 4, { color: "transparent", border: 2, borderColor: LOOKS.minimal.focus, round: 4 });
+        }
+
+        function drawSunMeasures(scale) {
+            const left = 225 * scale;
+            const top = 50 * scale;
+            const size = 150 * scale;
+            drawOutline(left, top, size, size);
+            drawAcross(0, left, top + size / 2, "225", INK.left);
+            drawDown(left + size / 2, 0, top - 3, "50", INK.top);
+            drawAcross(left, left + size, top + size + 10, "150", INK.size);
+            drawDown(left + size + 12, top, top + size, "150", INK.size);
+        }
+
+        // Every square of the loop, with the number the loop gave to its left
+        function drawSquareMeasures(scale) {
+            const top = SQUARE.top * scale;
+            const size = SQUARE.size * scale;
+            for (let i = 0; i < SQUARE.count; i++) {
+                const left = SQUARE.left + i * SQUARE.step;
+                drawOutline(left * scale, top, size, size);
+                drawMeasureText(left * scale + size / 2, top + size + 16, String(left), INK.left, 2);
+            }
+            drawDown(SQUARE.left * scale + size / 2, 0, top - 3, String(SQUARE.top), INK.top);
+        }
+
+        function drawAcross(from, to, top, text, color) {
+            rule(from, top, to - from, 1, color);
+            rule(from, top - 4, 1, 9, color);
+            rule(to - 1, top - 4, 1, 9, color);
+            drawMeasureText((from + to) / 2, top, text, color);
+        }
+
+        function drawDown(left, from, to, text, color) {
+            rule(left, from, 1, to - from, color);
+            rule(left - 4, from, 9, 1, color);
+            rule(left - 4, to - 1, 9, 1, color);
+            drawMeasureText(left, (from + to) / 2, text, color);
+        }
+
+        function drawMeasureText(centerX, centerY, text, color, edge = 5) {
+            Label({ left: centerX, top: centerY, width: "auto", height: 16, plainText: text, fontFamily: FONT.code, fontSize: 11, lineHeight: "16px",
+                textColor: "#FFFFFF", color, round: 3, css: { transform: "translate(-50%, -50%)", padding: "0 " + edge + "px", whiteSpace: "pre" } });
+        }
+
+        // *** THE OBJECTS ON THE PAGE: a row each, their numbers under the words of the code
+        const NUMBERS = [["left", 64], ["top", 50], ["width", 56], ["height", 58]];
+        const OBJECT_EDGE = 8;
+
+        function drawObjects(theme, state) {
+            const objects = OBJECTS[NOW[state].page];
+            VGroup({ left: 0, top: 0, width: RESULT - 2 * EDGE, height: "auto", align: "left top", gap: 0, clipContent: 0 });
+                HGroup({ width: "100%", height: 22, align: "left center" });
+                    word(tx("On the page", "Sayfadaki nesneler"), { fontSize: 15, lineHeight: "20px", fontFamily: FONT.bold, textColor: theme.text, grow: 1 });
+                    word(tx("page ", "sayfa ") + PAGE.width + " × " + PAGE.height, { fontSize: 12, textColor: theme.soft });
+                endGroup();
+                if (objects.length) drawObjectTable(theme, state, objects);
+                else sentence(theme, tx("Nothing yet. Take a piece from the left, or write your own code.", "Henüz bir şey yok. Soldan bir parça al ya da kodunu kendin yaz."),
+                    { textColor: theme.soft, css: { marginTop: "8px" } });
+            endGroup();
+            if (state === "saved") drawSavedNote(theme);
+            drawFooter(theme, () => {
+                button(theme, tx("Save as a file", "Dosya olarak kaydet"), { icon: "save", look: objects.length ? "line" : "off" });
+                if (state === "saved") button(theme, tx("Show in the folder", "Klasörde göster"));
+            });
+        }
+
+        function drawObjectTable(theme, state, objects) {
+            HGroup({ width: "100%", height: 26, align: "left center", padding: [OBJECT_EDGE, 0], css: { borderBottom: "1px solid " + theme.grid, marginTop: "6px" } });
+                word("", { grow: 1 });
+                NUMBERS.forEach(([name, width]) => word(name, { width, textAlign: "right", fontFamily: FONT.code, fontSize: 11, textColor: theme.measure[name] || theme.measure.size }));
+            endGroup();
+            objects.forEach(object => drawObjectRow(theme, object, HOVERED_OBJECT[state] === object[0], state === "many"));
+        }
+
+        function drawObjectRow(theme, [name, ...numbers], isHovered, isOfLoop) {
+            const isMeasured = numbers[4] === "measured";
+            HGroup({ width: "100%", height: OBJECT_ROW, align: "left center", padding: [OBJECT_EDGE, 0], color: isHovered ? theme.selected : "transparent", round: 4 });
+                word(name, { fontFamily: FONT.code, fontSize: 12, textColor: theme.text });
+                word(isOfLoop ? "  × " + SQUARE.count : "", { fontSize: 12, textColor: theme.soft, grow: 1 });
+                NUMBERS.forEach(([number, width], i) => {
+                    const isInCode = !(isMeasured && i > 1);
+                    const plate = isHovered && isInCode ? theme.measure[number] || theme.measure.size : "";
+                    drawObjectNumber(theme, String(numbers[i]), { width, plate, isInCode });
+                });
+            endGroup();
+        }
+
+        // A number the code does not say (the size of a text) is soft: basic.js measured it
+        function drawObjectNumber(theme, text, { width, plate, isInCode }) {
+            HGroup({ width, height: 18, align: "right center", shrink: 0, clipContent: 0 });
+                word(text, { fontFamily: FONT.code, fontSize: 12, lineHeight: "16px", round: 2, color: plate || "transparent", textColor: plate ? theme.onInk : isInCode ? theme.text : theme.faint,
+                    css: { whiteSpace: "pre", padding: "0 3px", marginRight: "-3px" } });
+            endGroup();
+        }
+
+        function drawSavedNote(theme) {
+            HGroup({ left: 0, top: underPageHeight() - CONTROL - 34, width: RESULT - 2 * EDGE, height: 20, align: "left center", gap: 8 });
+                sign("check", theme.green, 15);
+                word(FILE_NAME, { fontFamily: FONT.code, fontSize: 12, textColor: theme.text });
+                word(tx("is saved: it opens in every browser", "kaydedildi, her tarayıcıda açılır"), { fontSize: 12, textColor: theme.soft });
+            endGroup();
+        }
+
+        const underPageHeight = () => BODY - 3 * EDGE - PAGE.height * PAGE_SCALE;
+
+        function drawFooter(theme, drawLeft, drawRight = () => {}) {
+            HGroup({ left: 0, top: underPageHeight() - CONTROL, width: RESULT - 2 * EDGE, height: CONTROL, align: "left center", justify: "space-between", clipContent: 0 });
+                HGroup({ hug: 1, gap: 8, align: "left center", clipContent: 0 });
+                    drawLeft();
+                endGroup();
+                drawRight();
+            endGroup();
+        }
+
+        function drawStopped(theme) {
+            const { code, from } = NOW.error;
+            const line = from + code.indexOf(WRONG_LINE);
+            write(0, 0, "100%", tx("The code stopped at line " + line, "Kod " + line + ". satırda durdu"), { fontSize: 15, lineHeight: "20px", fontFamily: FONT.bold, textColor: theme.danger });
+            sentence(theme, tx("The lines before it ran, the ones after it did not. Mend the name and it runs again by itself.",
+                "Önceki satırlar çalıştı, sonrakiler çalışmadı. Adı düzeltince kendiliğinden yeniden çalışır."), { left: 0, top: 30, width: RESULT - 2 * EDGE });
+            drawFooter(theme, () => button(theme, tx("Go to the line", "Satıra git")));
+        }
+
+        function drawLastFinished(theme) {
+            write(0, 0, "100%", tx("All ten projects are finished", "On projenin onu da bitti"), { fontSize: 21, lineHeight: "28px", fontFamily: FONT.bold, textColor: theme.text });
+            sentence(theme, tx("Now make one of your own. Start with an empty page, or with a copy of a project you finished.",
+                "Şimdi kendi projeni yap. Boş bir sayfayla ya da bitirdiğin bir projenin kopyasıyla başla."), { left: 0, top: 40, width: RESULT - 2 * EDGE });
+            drawFooter(theme, () => button(theme, tx("Save as a file", "Dosya olarak kaydet"), { icon: "save" }),
+                () => button(theme, tx("My own project", "Kendi projeme başla"), { iconAfter: "right", look: "next" }));
+        }
+
+        // *** MY PROJECTS: the second list of the projects screen
+        function drawProjects(theme, state) {
+            const isNew = state === "new";
+            startBox(0, 0, LIST, WINDOW.height, { color: theme.side });
+                drawLeaf(theme);
+                drawListNames(theme);
+                drawNewRow(theme, isNew);
+                if (isNew) sentence(theme, tx("Your own projects will stand here.", "Kendi projelerin burada duracak."), { left: EDGE + 30, top: HEAD + 64, width: LIST - 2 * EDGE - 30, fontSize: 13, textColor: theme.soft });
+                else OWN_PROJECTS.forEach((project, index) => drawOwnRow(theme, HEAD + 10 + (index + 1) * PROJECT_ROW, project, index === 0));
+                rule(LIST - 1, 0, 1, WINDOW.height, theme.line);
+            endBox();
+            startBox(LIST, 0, WINDOW.width - LIST, WINDOW.height, { color: theme.ground });
+                if (isNew) drawNewProject(theme);
+                else drawOwnProject(theme, state);
+                mark(WINDOW.width - LIST - EDGE - 16, 14, "settings", theme.soft);
+            endBox();
+        }
+
+        // The two lists stand in the title bar: the lessons, and the projects of the person
+        function drawListNames(theme) {
+            HGroup({ left: LEAF.width + 14, top: 0, width: LIST - LEAF.width - 14 - EDGE, height: HEAD, align: "left center", gap: 20 });
+                word(tx("Lessons", "Dersler"), { fontSize: 15, lineHeight: "20px", textColor: theme.soft });
+                word(tx("My projects", "Kendi projelerim"), { fontSize: 15, lineHeight: HEAD - 2 + "px", fontFamily: FONT.bold, textColor: theme.text, css: { whiteSpace: "pre", borderBottom: "2px solid " + theme.ink } });
+            endGroup();
+        }
+
+        function drawNewRow(theme, isOpen) {
+            if (isOpen) rule(0, HEAD + 10, LIST, PROJECT_ROW, theme.selected);
+            mark(EDGE + 2, HEAD + 10 + 16, "plus", theme.text, 16);
+            write(EDGE + 30, HEAD + 10 + 14, 220, tx("New project", "Yeni proje"), { fontSize: 14, lineHeight: "20px", textColor: theme.text, fontFamily: isOpen ? FONT.bold : FONT.normal });
+        }
+
+        function drawOwnRow(theme, top, [name, about], isOpen) {
+            if (isOpen) rule(0, top, LIST, PROJECT_ROW, theme.selected);
+            write(EDGE + 30, top + 5, LIST - 2 * EDGE - 30, name, { fontSize: 14, lineHeight: "20px", textColor: theme.text, fontFamily: isOpen ? FONT.bold : FONT.normal });
+            write(EDGE + 30, top + 25, LIST - 2 * EDGE - 30, about, { fontSize: 12, lineHeight: "16px", textColor: theme.soft });
+        }
+
+        const OWN_EDGE = 34;
+        const OWN_SCALE = 1;
+
+        function drawOwnProject(theme, state) {
+            const [name, about] = OWN_PROJECTS[0];
+            const pageTop = HEAD + 78;
+            write(OWN_EDGE, HEAD + 8, 500, name, { fontSize: 26, lineHeight: "34px", fontFamily: FONT.bold, textColor: theme.text });
+            write(OWN_EDGE, HEAD + 44, 500, about, { fontSize: 14, lineHeight: "22px", textColor: theme.soft });
+            drawPage(theme, "saved", OWN_EDGE, pageTop, OWN_SCALE);
+            HGroup({ left: OWN_EDGE, top: pageTop + PAGE.height * OWN_SCALE + 26, width: WINDOW.width - LIST - 2 * OWN_EDGE, height: 36, align: "left center", gap: 10, clipContent: 0 });
+                button(theme, tx("Open", "Aç"), { look: "primary", iconAfter: "right", height: 36 });
+                button(theme, tx("Make a copy", "Kopyasını çıkar"), { height: 36 });
+                button(theme, tx("Save as a file", "Dosya olarak kaydet"), { icon: "save", height: 36 });
+                drawDelete(theme, state === "delete");
+            endGroup();
+        }
+
+        // The ask of SmartButton: the first press asks, the second one deletes
+        function drawDelete(theme, isAsking) {
+            startBox({ width: "max-content", height: 36, position: "relative", color: "transparent", shrink: 0, clipContent: 0, css: { marginLeft: "auto" } });
+                HGroup({ width: "max-content", height: 36, position: "relative", align: "center center", gap: 7, padding: [12, 0], round: 4, color: isAsking ? ASKING : "transparent",
+                    border: 1, borderColor: isAsking ? ASKING : theme.line });
+                    sign("trash", isAsking ? "#FFFFFF" : theme.danger, 15);
+                    word(tx("Delete", "Sil"), { textColor: isAsking ? "#FFFFFF" : theme.danger });
+                endGroup();
+                if (isAsking) drawAskBubble();
+            endBox();
+        }
+
+        function drawAskBubble() {
+            Label({ left: 0, top: -34, width: "auto", height: 26, plainText: tx("The project is deleted. Click again.", "Proje silinir. Yeniden bas."), fontSize: 12, lineHeight: "26px", fontFamily: FONT.normal,
+                textColor: "#FFFFFF", color: ASKING, round: 4, css: { left: "auto", right: "0px", padding: "0 8px", whiteSpace: "pre" } });
+        }
+
+        // *** A NEW PROJECT: its name, and what it starts with
+        const START_SIZE = { width: 104, height: 73 };
+        const START_NAME = 118;     // a long name goes into the space after its drawing
+
+        function drawNewProject(theme) {
+            const width = WINDOW.width - LIST - 2 * OWN_EDGE;
+            VGroup({ left: OWN_EDGE, top: HEAD + 8, width, height: "auto", align: "left top", gap: 0, clipContent: 0 });
+                word(tx("New project", "Yeni proje"), { fontSize: 26, lineHeight: "34px", fontFamily: FONT.bold, textColor: theme.text });
+                word(tx("Its name", "Adı"), { fontFamily: FONT.bold, textColor: theme.text, css: { marginTop: "18px" } });
+                startBox({ width: 320, height: 36, position: "relative", round: 4, color: theme.ground, border: 2, borderColor: theme.focus, css: { marginTop: "6px" } });
+                    HGroup({ left: 9, top: 0, width: 290, height: 32, align: "left center", gap: 1 });
+                        word(NAME, { fontSize: 14, textColor: theme.text });
+                        Box({ width: 2, height: 18, position: "relative", color: theme.ink });
+                    endGroup();
+                endBox();
+                word(tx("What does it start with?", "Neyle başlasın?"), { fontFamily: FONT.bold, textColor: theme.text, css: { marginTop: "22px" } });
+                word(tx("A copy of a project you finished: the project itself does not change.", "Bitirdiğin bir projeyi seçersen kopyası gelir, kendisi değişmez."), { textColor: theme.soft, css: { marginTop: "2px" } });
+                HGroup({ width, height: "auto", align: "left top", gap: [16, Math.floor((width - 6 * START_SIZE.width) / 5)].join("px ") + "px", wrap: 1, clipContent: 0, css: { marginTop: "14px" } });
+                    STARTS.forEach((start, index) => drawStart(theme, start, index === 0));
+                endGroup();
+                button(theme, tx("Start", "Başla"), { look: "primary", iconAfter: "right", height: 36, css: { marginTop: "28px" } });
+            endGroup();
+        }
+
+        function drawStart(theme, [name, parts], isChosen) {
+            const scale = START_SIZE.width / PAGE.width;
+            const ring = isChosen ? "0 0 0 2px " + theme.ground + ", 0 0 0 4px " + theme.focus : "none";
+            VGroup({ width: START_SIZE.width, height: "auto", align: "left top", gap: 7, shrink: 0, clipContent: 0 });
+                startBox({ width: START_SIZE.width, height: START_SIZE.height, position: "relative", round: 4, color: PAGE.color, border: 1, borderColor: theme.line, boxShadow: ring });
+                    parts.forEach(part => drawStartPart(part, scale));
+                endBox();
+                word(name, { width: START_NAME, fontSize: 12, lineHeight: "16px", textColor: theme.text, fontFamily: isChosen ? FONT.bold : FONT.normal });
+            endGroup();
+        }
+
+        function drawStartPart([kind, ...part], scale) {
+            const [left, top, width, height] = part.slice(0, 4).map(number => number * scale);
+            const value = part[4];
+            if (kind === "picture") Icon(left, top, width, height).load(pictureFile(value));
+            else if (kind === "text") write(left, top, width, value, { textAlign: "center", fontSize: height * .72, lineHeight: height + "px", textColor: Black(.75) });
+            else Box(left, top, width, height, { color: value, round: 1 });
+        }
+
+        // *** THE WINDOW
+        function drawWindow(theme, state, name) {
+            const box = startBox({ width: WINDOW.width + 2, height: WINDOW.height + 2, position: "relative", round: 10, color: theme.ground,
+                border: 1, borderColor: Black(.23), boxShadow: "0 5px 15px rgba(0,0,0,.10)", clipContent: 1 });
+                box.elem.id = state + "-" + name;
+                if (!NOW[state]) drawProjects(theme, state);
+                else {
+                    drawCode(theme, state);
+                    drawResult(theme, state);
+                    drawPieces(theme, state);
+                    rule(LEAF.width, HEAD - 1, WINDOW.width - LEAF.width, 1, theme.line);
+                }
+            endBox();
+        }
+
+        // *** OBJECT VIEW: a row for each state, a column for each package
+        function drawState([key, english, turkish], index) {
+            if (ASKED.has("state") && ASKED.get("state") !== key) return;
+            HGroup({ hug: 1, align: "left top", gap: BOARD_GAP, clipContent: 0 });
+                for (const [name, theme] of Object.entries(LOOKS)) {
+                    if (ASKED.has("look") && ASKED.get("look") !== name) continue;
+                    VGroup({ hug: 1, align: "left top", gap: 10, clipContent: 0 });
+                        HGroup({ width: WINDOW.width + 2, height: 26, align: "left center", gap: 11 });
+                            word(String(index + 1).padStart(2, "0"), { fontFamily: FONT.code, textColor: BOARD.soft });
+                            word(tx(english, turkish), { fontFamily: FONT.bold, fontSize: 15, lineHeight: "20px", textColor: BOARD.text, grow: 1 });
+                            word(name, { fontFamily: FONT.code, textColor: BOARD.soft });
+                        endGroup();
+                        drawWindow(theme, key, name);
+                    endGroup();
+                }
+            endGroup();
+        }
+
+        function start() {
+            document.documentElement.lang = TURKISH ? "tr" : "en";
+            page.color = BOARD.ground;
+            startBox(0, 0, "100%", "100%", { color: "transparent", scrollX: 1, scrollY: 1 });
+                VGroup({ width: "max-content", height: "auto", align: "left top", gap: BOARD_GAP, padding: 30, clipContent: 0 });
+                    word(tx("Ozden Learn  ·  Own project draft", "Ozden Learn  ·  Kendi projem taslağı"), { fontFamily: FONT.bold, fontSize: 21, lineHeight: "28px", textColor: BOARD.text });
+                    STATES.forEach(drawState);
+                endGroup();
+            endBox();
+        }
+    </script>
+</head>
+<body></body>
+</html>
