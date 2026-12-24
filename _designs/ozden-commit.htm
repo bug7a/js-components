@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-    <title>Ozden Git · Minimal</title>
+    <title>Ozden Commit · Minimal</title>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="../basic/basic.css">
@@ -9,11 +9,11 @@
     <script>
         /* Bismillah */
         /*
-        DRAFT DESIGN of the window of Ozden Git (minimal and minimalDark).
+        DRAFT DESIGN of the window of Ozden Commit, a desktop client for Git (minimal and minimalDark).
         Every repository in one list, the changed files of one of them, and a commit made of chosen lines.
         One rule for the whole window: what goes into the commit is full (a checked box, a colored ground), what stays is empty.
         Still frames for basic.js Designer, with no components and no Git. Turkish, ?lang=en for English.
-        http://127.0.0.1:5505/_basic-designer/index.htm?page=_designs/ozden-git.htm
+        http://127.0.0.1:5505/_basic-designer/index.htm?page=_designs/ozden-commit.htm
 
         Started Date: December 2026
         Webpage: https://bug7a.github.io/
@@ -985,7 +985,7 @@
                 return;
             }
             if (state === "first" || state === "missing") {
-                const title = state === "first" ? "Ozden Git" : "studio-shop";
+                const title = state === "first" ? "Ozden Commit" : "studio-shop";
                 write(16, 12, 300, title, { textColor: theme.text, fontSize: 15, lineHeight: "20px", fontFamily: FONT.bold });
                 rule(0, HEAD - 1, MAIN, 1, theme.line);
                 drawEmptyView(theme, EMPTY_VIEWS[state]);
@@ -1049,7 +1049,7 @@
             page.color = BOARD.ground;
             startBox(0, 0, "100%", "100%", { color: "transparent", scrollX: 1, scrollY: 1 });
                 VGroup({ width: "max-content", height: "auto", align: "left top", gap: BOARD_GAP, padding: 30, clipContent: 0 });
-                    word(tx("Ozden Git  ·  Window draft", "Ozden Git  ·  Pencere taslağı"), { fontFamily: FONT.bold, fontSize: 21, lineHeight: "28px", textColor: BOARD.text });
+                    word(tx("Ozden Commit  ·  Window draft", "Ozden Commit  ·  Pencere taslağı"), { fontFamily: FONT.bold, fontSize: 21, lineHeight: "28px", textColor: BOARD.text });
                     STATES.forEach(drawState);
                 endGroup();
             endBox();
