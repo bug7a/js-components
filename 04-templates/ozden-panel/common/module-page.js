@@ -27,7 +27,7 @@ const ModulePage = function(params = {}) {
 
         // BOX: The page of the module in an iframe (WebView)
         // WHY no surface, edge, round and loading cover: the module fills the view; a white cover flashed on the
-        //     dark themes (UIWebView had none of them)
+        //     dark themes
         box.htmPage = WebView({
             left: 0,
             top: 0,

@@ -13,14 +13,14 @@ Orders Page (Template) - v26.09
   Changes are kept while the panel is open. Replace the "ORDER SERVICE" functions with your service.
 
 COMPONENTS:
-- Tabs (comp-m4): Status tabs
-- SparkLineBox (comp-m4): Summary graphs
-- SearchInput, TinySelect (comp-m2): Filters
-- SmartTable (comp-m3): Order list
-- TinyTable (comp-m4): Order items
-- TextField (comp-m2): Tracking number, note
-- SmartButton (comp-m4), HoldToConfirmButton (comp-m3): Actions
-- Dialog, LoadingScreen (comp-m4; Theme.confirm, waiting): Cancel confirm, saving
+- Tabs: Status tabs
+- SparkLineBox: Summary graphs
+- SearchInput, SelectBox: Filters
+- SmartTable: Order list
+- TinyTable: Order items
+- TextField: Tracking number, note
+- SmartButton, HoldToConfirmButton: Actions
+- Dialog, LoadingScreen (Theme.confirm, waiting): Cancel confirm, saving
 
 */
 

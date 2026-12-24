@@ -14,9 +14,9 @@ Notifications Page (Right View Template) - v26.09
   (polling, SSE, WebSocket or push notifications).
 
 COMPONENTS:
-- Tabs (comp-m4): Filters
-- SmartButton (comp-m4): Actions
-- ContextMenu (comp-m4): Actions of a notification
+- Tabs: Filters
+- SmartButton: Actions
+- ContextMenu: Actions of a notification
 
 */
 

@@ -8,13 +8,13 @@ Home Page (Dashboard Template) - v26.09
 - Replace the DATA functions with your service (Supabase, etc.) calls.
 
 COMPONENTS:
-- Tabs (comp-m4): Period select
-- SmartButton (comp-m4): Header and quick action buttons
-- MiniGraphBox / SparkLineBox (comp-m4): KPI boxes (bars for counts, a line for money and live values)
+- Tabs: Period select
+- SmartButton: Header and quick action buttons
+- MiniGraphBox / SparkLineBox: KPI boxes (bars for counts, a line for money and live values)
 - GraphBox: Line, doughnut and bar charts
-- TinyTable (comp-m4): Recent orders
-- LineProgressBar (comp-m3): Monthly goals
-- Badge (comp-m2): Notification count
+- TinyTable: Recent orders
+- LineProgressBar: Monthly goals
+- Badge: Notification count
 
 */
 

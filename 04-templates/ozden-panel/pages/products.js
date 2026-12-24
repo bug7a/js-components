@@ -13,14 +13,14 @@ Products Page (Template) - v26.09
   Changes are kept while the panel is open. Replace the "PRODUCT SERVICE" functions with your service.
 
 COMPONENTS:
-- MiniGraphBox (comp-m4): Summary (bars: one value per category, not a time series)
-- Tabs (comp-m4), SearchInput, TinySelect (comp-m2): Filters
-- SmartTable (comp-m3): Product list (custom thumbnail cell)
-- TextField, NumberField (comp-m2): Editor fields
-- RadioButton, CheckBox (comp-m3): Status, stock settings
-- FilePicker (comp-m4): Images
-- SmartButton (comp-m4), HoldToConfirmButton (comp-m3): Actions
-- LoadingScreen (comp-m4; waiting): Saving
+- MiniGraphBox: Summary (bars: one value per category, not a time series)
+- Tabs, SearchInput, SelectBox: Filters
+- SmartTable: Product list (custom thumbnail cell)
+- TextField, NumberField: Editor fields
+- RadioButton, CheckBox: Status, stock settings
+- FilePicker: Images
+- SmartButton, HoldToConfirmButton: Actions
+- LoadingScreen (waiting): Saving
 
 */
 
@@ -261,7 +261,6 @@ const ProductsPage = function(params = {}) {
                         text: { padding: 14 },
                         title: { fontSize: 13, textColor: Ink(0.5) },
                         valueText: { fontSize: 24, textColor: Ink(0.95) },
-                        trend: { flatColor: Ink(0.45) }, // WHY: The default flat color is made for light cards.
                         bars: { height: 30, barWidth: 10, gap: 4, padding: 14, round: 2 },
                     },
                 });

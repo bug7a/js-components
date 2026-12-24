@@ -10,14 +10,14 @@ Reports Page (Sales Report Template) - v26.09
 - Replace ReportsPage.getTestData() and buildReport() with your service (Supabase, SQL view, API...) calls.
 
 COMPONENTS:
-- Tabs (comp-m4): Quick date ranges
-- DatePicker (comp-m4): Date range
-- TinySelect (comp-m2): Region and group by
-- CheckBox (comp-m3): Compare with the previous period
-- SmartButton (comp-m4) + ContextMenu (comp-m4): Export menu
-- MiniGraphBox / SparkLineBox (comp-m4): Summary boxes (bars for counts, a line for money and rates)
+- Tabs: Quick date ranges
+- DatePicker: Date range
+- SelectBox: Region and group by
+- CheckBox: Compare with the previous period
+- SmartButton + ContextMenu: Export menu
+- MiniGraphBox / SparkLineBox: Summary boxes (bars for counts, a line for money and rates)
 - GraphBox: Revenue, regions, orders by category, refund rates
-- SmartTable (comp-m3): Report details (sort, filter)
+- SmartTable: Report details (sort, filter)
 
 */
 

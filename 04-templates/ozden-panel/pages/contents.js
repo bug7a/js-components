@@ -18,13 +18,13 @@ Contents Page (Template) - v26.09
   Replace the "CONTENT SERVICE" functions with your service.
 
 COMPONENTS:
-- Tabs (comp-m4), SearchInput, TinySelect (comp-m2): Filters
-- SmartTable (comp-m3): Content list
-- TextField (comp-m2): Editor fields
-- RadioButton, CheckBox (comp-m3): Status, options
-- DatePicker, TimePicker (comp-m4): Schedule
-- SmartButton (comp-m4), HoldToConfirmButton (comp-m3): Actions
-- Dialog, LoadingScreen (comp-m4; Theme.confirm, waiting): Confirm, saving
+- Tabs, SearchInput, SelectBox: Filters
+- SmartTable: Content list
+- TextField: Editor fields
+- RadioButton, CheckBox: Status, options
+- DatePicker, TimePicker: Schedule
+- SmartButton, HoldToConfirmButton: Actions
+- Dialog, LoadingScreen (Theme.confirm, waiting): Confirm, saving
 
 */
 

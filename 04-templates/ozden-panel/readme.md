@@ -13,7 +13,7 @@ Open `index.htm` with a web server. The login is a test: any e-mail and password
 | File | What is in it |
 |---|---|
 | `index.htm` | Loads the library, the components and the pages; the menu (`menuItems`), `openPageByKey(key)`, the login. |
-| `common/theme.js` | The colors of the panel in one place (`T`): the themes `dark`, `light` and `slate` (Settings > Appearance). |
+| `common/theme.js` | The look of the panel in one place: the colors (`T`) of the themes `dark`, `light` and `slate` (Settings > Appearance), and the shared looks of the components (`Theme`). |
 | `common/main-view.js`, `right-view.js`, `full-view.js` | The three places a page opens in: the middle, a panel at the right, the whole window. |
 | `common/top-bar.js` | The top bar: the name of the panel, the search, the notifications, the user. |
 | `common/start-page.js`, `common/module-page.js` | What every page is made with; a page in an iframe. |
@@ -29,6 +29,18 @@ Open `index.htm` with a web server. The login is a test: any e-mail and password
    and to `openPageByKey()` (`case MyPage.KEY: MyPage(); break;`).
 
 Read the colors from `T` and `Ink(alpha)` (`common/theme.js`), so the page follows the theme.
+
+Take the components from the shared looks, so they are the same on every page and in every theme:
+
+| Component | How |
+|---|---|
+| A button | `SmartButton({ styleName: T.styleName, style: Theme.buttonStyle({ primary: 1 }), labelText: "Save" })` |
+| A select | `Theme.createSelect(options, function(value) {}, { value: "a" })` (a `SelectBox`) |
+| A text field, a search box | `TextField({ ...Theme.fieldParams(), titleText: "NAME" })`, `SearchInput({ ...Theme.searchParams(LIB_PATH) })` |
+| A table | `SmartTable({ ...Theme.smartTableParams(LIB_PATH), ... })` |
+| A dialog | `Theme.confirm({ ... })` |
+
+Another component: `styleName: T.styleName` (its `light` or `dark` package).
 
 ## A module
 

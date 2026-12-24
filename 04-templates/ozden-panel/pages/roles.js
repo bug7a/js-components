@@ -15,14 +15,14 @@ Roles & Permissions Page (Template) - v26.09
   with your service calls. NOTE: Always check the permissions on the server too.
 
 COMPONENTS:
-- SmartButton (comp-m4): Role list, actions
-- TextField (comp-m2): Role name and description
-- Tabs (comp-m4): Permissions / Members
-- CheckBox (comp-m3): Permission matrix
-- TinySelect (comp-m2): Add a member
-- SearchInput (comp-m2): Filter members
-- ContextMenu (comp-m4): Role actions
-- Dialog, LoadingScreen (comp-m4; Theme.confirm, waiting): Confirm, save
+- SmartButton: Role list, actions
+- TextField: Role name and description
+- Tabs: Permissions / Members
+- CheckBox: Permission matrix
+- SelectBox: Add a member
+- SearchInput: Filter members
+- ContextMenu: Role actions
+- Dialog, LoadingScreen (Theme.confirm, waiting): Confirm, save
 
 */
 

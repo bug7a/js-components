@@ -42,7 +42,7 @@
           (free RAM, loop frequency, Wi-Fi signal, sensors), the pins, the serial monitor, the
           libraries of the sketch and the outputs of the board.
         - Everything is built from the components of the kit: Gauge, SparkLineBox, GraphBox, Tabs,
-          TinyTable, ProgressBar, Stepper, Slider, Toggle, RadioButton, TinySelect, ContextMenu,
+          TinyTable, ProgressBar, Stepper, Slider, Toggle, RadioButton, SelectBox, ContextMenu,
           SmartButton, HoldToConfirmButton, Dialog and ScrollBar.
         - Runs inside the admin panel (iframe), but it can work alone too.
         - Simulation: 1 second = 1 second of the board. Replace the "BOARD SERVICE" functions with
@@ -1025,7 +1025,7 @@
         };
 
         // A place for a table. The table itself is made again on every render.
-        // NOTE: Like the other panel modules, the table is removed and made again. (comp-m4 TinyTable also has setRows().)
+        // NOTE: Like the other panel modules, the table is removed and made again. (TinyTable also has setRows().)
         const createTableHost = function (headers, widths, minWidth) {
             const host = VGroup({ width: "100%", height: "auto", align: "left top", gap: 0, color: "transparent", scrollX: 1 });
             endGroup();
@@ -1060,7 +1060,6 @@
             hoverMark: { borderColor: Ink(0.7) },
             dot: { color: ACCENT_COLOR },
             label: { fontSize: 14, textColor: Ink(0.9) },
-            description: { fontSize: 12, textColor: Ink(0.45) },
         };
 
         // *** FORMAT:

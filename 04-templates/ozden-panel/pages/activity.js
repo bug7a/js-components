@@ -13,14 +13,14 @@ Activity Log Page (Template) - v26.09
 - Replace ActivityPage.getEvents() with your service (API with paging and filters for big logs).
 
 COMPONENTS:
-- Tabs (comp-m4): Time range
-- SearchInput (comp-m2): Search
-- TinySelect (comp-m2): User, action and module filters
-- Toggle (comp-m2): Live updates
-- SparkLineBox (comp-m4): Summary graphs
-- SmartTable (comp-m3): Event list
-- TinyTable (comp-m4): Changes (details panel)
-- SmartButton (comp-m4): Actions
+- Tabs: Time range
+- SearchInput: Search
+- SelectBox: User, action and module filters
+- Toggle: Live updates
+- SparkLineBox: Summary graphs
+- SmartTable: Event list
+- TinyTable: Changes (details panel)
+- SmartButton: Actions
 
 */
 

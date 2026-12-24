@@ -15,8 +15,8 @@ User Actions Page (Right View Template) - v26.09
 - Replace UserActionsPage.getCurrentUser(), getStatus() and setStatus() with your service.
 
 COMPONENTS:
-- SmartButton (comp-m4): Sign out
-- UIEffects (comp-m4): Click effect of the menu items
+- SmartButton: Sign out
+- UIEffects: Click effect of the menu items
 
 */
 

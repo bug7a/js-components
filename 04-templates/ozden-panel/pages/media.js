@@ -11,17 +11,17 @@ Media Library Page (Template) - v26.09
 - Replace the "MEDIA SERVICE" functions with your service (Supabase Storage, S3, API...) calls.
 
 COMPONENTS:
-- Breadcrumbs (comp-m4): Folder path
-- SearchInput (comp-m2): Search by name
-- TinySelect (comp-m2): Type filter, sort, move to folder
-- Tabs (comp-m4): Grid / list view
-- FilePicker (comp-m4): Upload
-- CheckBox (comp-m3): Select files
-- ContextMenu (comp-m4): File actions (right click or "•••")
-- SmartTable (comp-m3): List view
-- SmartButton (comp-m4), HoldToConfirmButton (comp-m3): Actions
-- LineProgressBar (comp-m3): Storage usage
-- TextField (comp-m2), Dialog, LoadingScreen (comp-m4; Theme.confirm, waiting): Details panel, delete confirm, upload
+- Breadcrumbs: Folder path
+- SearchInput: Search by name
+- SelectBox: Type filter, sort, move to folder
+- Tabs: Grid / list view
+- FilePicker: Upload
+- CheckBox: Select files
+- ContextMenu: File actions (right click or "•••")
+- SmartTable: List view
+- SmartButton, HoldToConfirmButton: Actions
+- LineProgressBar: Storage usage
+- TextField, Dialog, LoadingScreen (Theme.confirm, waiting): Details panel, delete confirm, upload
 
 */
 

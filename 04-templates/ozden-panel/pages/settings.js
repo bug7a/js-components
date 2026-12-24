@@ -11,18 +11,18 @@ Settings Page (Template) - v26.09
 - Panel name, panel color and the start page are used by the panel (index.htm: SettingsPage.applyToPanel).
 
 COMPONENTS:
-- Tabs (comp-m4): Sections
-- TextField, EmailField, PasswordField (comp-m2): Text fields
-- TinySelect (comp-m2): Language, time zone, start page, report day
-- RadioButton (comp-m3): Date format, panel color
-- CheckBox (comp-m3): Notification channels
-- Toggle (comp-m2): Two-factor, quiet hours, maintenance mode
-- TimePicker (comp-m4): Quiet hours
-- Slider (comp-m2): Session timeout
-- FilePicker (comp-m4): Logo, settings import
-- TinyTable (comp-m4): Active sessions
-- SmartButton (comp-m4), HoldToConfirmButton (comp-m3): Actions
-- Dialog, LoadingScreen (comp-m4; Theme.confirm, waiting): Confirm, save
+- Tabs: Sections
+- TextField, EmailField, PasswordField: Text fields
+- SelectBox: Language, time zone, start page, report day
+- RadioButton: Date format, panel color
+- CheckBox: Notification channels
+- Toggle: Two-factor, quiet hours, maintenance mode
+- TimePicker: Quiet hours
+- Slider: Session timeout
+- FilePicker: Logo, settings import
+- TinyTable: Active sessions
+- SmartButton, HoldToConfirmButton: Actions
+- Dialog, LoadingScreen (Theme.confirm, waiting): Confirm, save
 
 */
 
@@ -653,7 +653,7 @@ const SettingsPage = function(params = {}) {
                     mustUseLetter: 1,
                     showPasswordIconFile: LIB_PATH + "comp/password-field/show-btn.png",
                     hidePasswordIconFile: LIB_PATH + "comp/password-field/hide-btn.png",
-                    invertIconColor: 1,
+                    invertIconColor: T.invertIcon,
                     rightPadding: 50,
                 };
 

@@ -16,12 +16,12 @@ User List Page (Template) - v26.09
 - NOTE: The old "Users" page (pages/users.js) is kept.
 
 COMPONENTS:
-- Tabs (comp-m4): Status tabs
-- SearchInput, TinySelect (comp-m2): Filters, role select
-- SmartTable (comp-m3): User list
-- TextField (comp-m2): Name, e-mail
-- SmartButton (comp-m4): Actions
-- Dialog, LoadingScreen (comp-m4; Theme.confirm, waiting): Confirm, saving
+- Tabs: Status tabs
+- SearchInput, SelectBox: Filters, role select
+- SmartTable: User list
+- TextField: Name, e-mail
+- SmartButton: Actions
+- Dialog, LoadingScreen (Theme.confirm, waiting): Confirm, saving
 
 */
 

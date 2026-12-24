@@ -6,7 +6,7 @@ const FullView = function() {
     });
 
     // Close button:
-    let btnClose = AutoLayout({
+    let btnClose = HGroup({
         right: 20,
         top: 20,
         width: 40,
@@ -35,23 +35,8 @@ const FullView = function() {
         });
         that.load("assets/close.png");
 
-    endAutoLayout();
+    endGroup();
     
-    /*
-    Label({
-        right: 20,
-        top: 20,
-        text: "CLOSE",
-        padding: [12, 4],
-        round: 3,
-        color: Black(0.8),
-        textColor: White(0.65),
-        clickable: 1,
-        visible: 0,
-    });
-    that.elem.style.cursor = "pointer";
-    */
-
     box.show = function() {
         box.visible = 1;
         btnClose.visible = 1;

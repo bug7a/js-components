@@ -15,13 +15,13 @@ Customers Page (Template) - v26.09
   functions with your service.
 
 COMPONENTS:
-- Tabs (comp-m4), SearchInput, TinySelect (comp-m2): Filters
-- SmartTable (comp-m3): Customer list
-- TextField (comp-m2): Contact details, tag and note inputs
-- Toggle (comp-m2): Marketing consent
-- TinyTable (comp-m4): Order history
-- SmartButton (comp-m4), HoldToConfirmButton (comp-m3): Actions
-- Dialog, LoadingScreen (comp-m4; Theme.confirm, waiting): Confirm, saving
+- Tabs, SearchInput, SelectBox: Filters
+- SmartTable: Customer list
+- TextField: Contact details, tag and note inputs
+- Toggle: Marketing consent
+- TinyTable: Order history
+- SmartButton, HoldToConfirmButton: Actions
+- Dialog, LoadingScreen (Theme.confirm, waiting): Confirm, saving
 
 */
 
