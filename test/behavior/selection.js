@@ -695,13 +695,15 @@ test("CheckBox, RadioButton: every package shows the keyboard focus on the mark,
             [0, 1].forEach(function (checked) {
                 const item = Comp({ left: 0, top: 0, styleName: styleName, group: "focusTest" + styleName + checked, checked: checked, labelText: "Paid" });
                 item.mark.dontMotion();
-                const lookOf = () => [getComputedStyle(item.mark.elem).borderTopColor, getComputedStyle(item.mark.elem).boxShadow].join(" ");
+                const markLook = () => getComputedStyle(item.mark.elem);
+                const hasRing = () => (markLook().boxShadow.includes("inset") || markLook().outlineStyle === "solid"); // CheckBox: a shadow, RadioButton: an outline
+                const lookOf = () => [markLook().borderTopColor, markLook().boxShadow, markLook().outline].join(" ");
                 const rest = lookOf();
                 item.elem.focus();
                 const isKeyboard = item.elem.matches(":focus-visible");
-                const isShown = (lookOf() !== rest && getComputedStyle(item.mark.elem).boxShadow.includes("inset"));
+                const isShown = (lookOf() !== rest && hasRing());
                 item.elem.blur();
-                const isGone = (getComputedStyle(item.mark.elem).boxShadow === "none");
+                const isGone = !hasRing();
                 const name = ["CheckBox", "RadioButton"][compIndex] + " " + styleName + " " + checked;
                 if (!item.style.focus.ringColor) faults.push(name + ": no color");
                 if (isShown !== isKeyboard || !isGone) faults.push(name + ": " + [isKeyboard, isShown, isGone].join(" "));
@@ -710,6 +712,29 @@ test("CheckBox, RadioButton: every package shows the keyboard focus on the mark,
         });
     });
     check("CheckBox, RadioButton: every package shows the keyboard focus on the mark, checked too, only for :focus-visible", faults.length === 0, faults.join(" | "));
+});
+
+test("RadioButton: with the keyboard focus a checked mark is told from an empty one: its dot keeps its color, apart from the ring", async function () {
+    const DOT_TO_RING = 2; // px, at least
+    const faults = [];
+    Object.keys(RadioButton.styles).forEach(function (styleName) {
+        const item = RadioButton({ left: 0, top: 0, styleName: styleName, group: "focusDot" + styleName, checked: 1, labelText: "Paid" });
+        [item.mark, item.dot].forEach(function (obj) { obj.elem.style.transition = "none"; });
+        const lookOf = () => [getComputedStyle(item.mark.elem).backgroundColor, getComputedStyle(item.dot.elem).backgroundColor, getComputedStyle(item.dot.elem).opacity].join(" ");
+        const restLook = lookOf();
+        const restDot = item.dot.elem.getBoundingClientRect().width;
+        item.elem.focus();
+        const isKeyboard = item.elem.matches(":focus-visible");
+        const dot = item.dot.elem.getBoundingClientRect();
+        const ringWidth = parseFloat(getComputedStyle(item.mark.elem).outlineWidth);
+        const room = dot.left - item.mark.elem.getBoundingClientRect().left - ringWidth;
+        if (lookOf() !== restLook) faults.push(styleName + ": " + restLook + " -> " + lookOf());
+        if (isKeyboard && (ringWidth < 2 || room < DOT_TO_RING - 0.1 || dot.width < 3.9)) faults.push(styleName + ": ring " + ringWidth + ", room " + room.toFixed(1) + ", dot " + dot.width.toFixed(1));
+        item.elem.blur();
+        if (item.dot.elem.getBoundingClientRect().width !== restDot) faults.push(styleName + ": the dot is not back in its size");
+        item.remove();
+    });
+    check("RadioButton: with the keyboard focus a checked mark is told from an empty one: its dot keeps its color, apart from the ring", faults.length === 0, faults.join(" | "));
 });
 
 test("DatePicker, TimePicker: the field (inline: the panel) shows the keyboard focus, not while it is disabled, gone at blur", async function () {

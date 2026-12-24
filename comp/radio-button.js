@@ -12,8 +12,8 @@ UI COMPONENT TEMPLATE
   keyboard (Space/Enter to select, Arrow keys to move in the group).
 - Whole object background can change on hover and checked states (style.hoverBox, style.checkedBox).
 - The empty circle under the mouse: style.hoverMark (its borderColor, and its color when given; v26.11).
-- style.focus.ringColor: the keyboard focus shows on the mark (its edge in this color, 1 px thicker), in every
-  package; a click does not show it. "": none.
+- style.focus.ringColor: the keyboard focus shows on the mark in every package: a thick edge in this color; the dot of a
+  checked mark keeps its color (a little smaller in a small mark). A click does not show it. "": none.
 - Style packages: "light" (default; the old name "classic" works too), "modern", "dark", "minimal", "minimalDark". Select with styleName. (RadioButton.styles)
   NEW PROJECTS: use "light" on a light page and "dark" on a dark page, unless the user
   asks for another one ("modern" only when asked).
@@ -90,7 +90,7 @@ const RadioButtonDefaults = {
         disabled: {
             opacity: 0.4,
         },
-        focus: { // The keyboard focus: the edge of the mark in this color, 1 px thicker. "": no ring
+        focus: { // The keyboard focus: the edge of the mark in this color, thicker. "": none
             ringColor: "#3D7A6B", // the accent of the kit
             ringWidth: 1, // px inside the edge
         },
@@ -116,6 +116,8 @@ const RadioButton = function (params = {}) {
     let isMouseOver = 0;
     const MOTION_DURATION = "0.15s";
     const DOT_HIDDEN_SCALE = 0.3; // The dot grows from this size when checked.
+    const DOT_TO_RING = 2; // px: the room between the dot and the ring of the keyboard focus
+    const DOT_SMALLEST_SCALE = 0.6; // The dot gives that room up to this size: it says that the mark is checked.
 
     // *** PUBLIC VARIABLES:
     // NOTE: Default values are also public variables. (box.checked, box.value, box.group)
@@ -129,16 +131,23 @@ const RadioButton = function (params = {}) {
     };
 
     // The keyboard focus (style.focus) on the mark: its edge in the ring color and ringWidth px more inside it.
+    // WHY the dot keeps its color: a checked mark filled with the ring color looked like an empty one with a ring.
+    // WHY it may get smaller: in a mark of 14 px it stood 1 px from the ring, and in the same color the two were one disc.
     // WHY on the mark, inside it: a ring around the whole object hid its text, and an outer ring was cut by the groups.
     // WHY a CSS rule: only :focus-visible knows a focus of the keyboard (not of a click).
     const showFocusOnMark = function () {
-        const ringColor = box.style.focus.ringColor;
-        if (!ringColor) return;
+        const _f = box.style.focus;
+        if (!_f.ringColor) return;
         RadioButton.addFocusCss();
         box.elem.classList.add("radio-button-focus");
         box.mark.elem.classList.add("radio-button-mark");
-        box.elem.style.setProperty("--radio-button-focus", ringColor);
-        box.elem.style.setProperty("--radio-button-focus-width", box.style.focus.ringWidth + "px");
+        box.elem.style.setProperty("--radio-button-focus", _f.ringColor);
+        const ringWidth = box.style.mark.border + _f.ringWidth;
+        const largestDot = box.style.mark.width - ((ringWidth + DOT_TO_RING) * 2);
+        const dotScale = Math.min(1, Math.max(DOT_SMALLEST_SCALE, largestDot / box.dot.width));
+        box.dot.elem.classList.add("radio-button-dot");
+        box.elem.style.setProperty("--radio-button-focus-width", ringWidth + "px");
+        box.elem.style.setProperty("--radio-button-focus-dot", dotScale.toFixed(2));
     };
 
     const getGroupList = function () {
@@ -305,7 +314,6 @@ const RadioButton = function (params = {}) {
     });
     box.mark.setMotion("background-color " + MOTION_DURATION + ", border-color " + MOTION_DURATION);
     box.mark.css.boxSizing = "border-box";
-    showFocusOnMark();
 
     // BOX: dot (inner circle)
     const innerWidth = box.style.mark.width - (box.style.mark.border * 2);
@@ -324,6 +332,7 @@ const RadioButton = function (params = {}) {
         round: box.style.dot.round,
     });
     box.dot.setMotion("transform " + MOTION_DURATION + ", opacity " + MOTION_DURATION);
+    showFocusOnMark();
 
     endBox();
 
@@ -528,8 +537,10 @@ RadioButton.styles.minimal = RadioButton.createMinimalStyle(RadioButton.MINIMAL_
 RadioButton.MINIMAL_DARK_COLORS = { line: White(0.42), lineHover: White(0.62), ink: "#EDEDEB", text: White(0.88), focus: "#7FB6DE" };
 RadioButton.styles.minimalDark = RadioButton.createMinimalStyle(RadioButton.MINIMAL_DARK_COLORS);
 
-// The rule of the keyboard focus (style.focus.ringColor). WHY !important: the edge of the mark is an inline style.
+// The rules of the keyboard focus (style.focus). WHY !important: the size of the dot is an inline style.
+// WHY an outline over the edge: an edge and a line inside it left a blurred line between them.
 RadioButton.addFocusCss = function () {
     basic.addCss("radio-button-focus", ".radio-button-focus:focus { outline: none; }" +
-        ".radio-button-focus:focus-visible .radio-button-mark { border-color: var(--radio-button-focus) !important; box-shadow: inset 0 0 0 var(--radio-button-focus-width) var(--radio-button-focus); }");
+        ".radio-button-focus:focus-visible .radio-button-mark { outline: var(--radio-button-focus-width) solid var(--radio-button-focus); outline-offset: calc(-1 * var(--radio-button-focus-width)); }" +
+        ".radio-button-focus[aria-checked='true']:focus-visible .radio-button-dot { transform: scale(var(--radio-button-focus-dot)) !important; }");
 };
