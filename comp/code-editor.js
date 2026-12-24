@@ -19,6 +19,9 @@ UI COMPONENT
 - Keys: Tab and Shift + Tab indent (also many lines), Enter keeps the indent of its line (one more after ":" in Python,
   after "{", "[" or "(" in the others), Backspace in the indent goes back one level, Ctrl (or Cmd) + / comments the
   lines out (a caret alone stays at its letter). Undo takes all of them back. Escape, then Tab leaves the editor (for a keyboard user).
+- ownUndo: 1: the editor keeps its own undo, not the browser. For a page that opens or closes an <iframe> while the person
+  writes (a page that runs beside its code): Safari and the windows of macOS apps (WebKit) forget the undo of the whole page
+  then. Typed letters go back word by word. undo() and redo() are for the buttons of a page, with ownUndo or without it.
 - changeDelay (ms): onChange waits for the typing to rest (for a big text sent to another place).
 - Code completion (v26.12): a list under the line of the caret (over it when there is no room under it).
   completionItems: [{ text, insertText, kind, description, parent }]: text goes in place of the word; kind ("table",
@@ -65,6 +68,7 @@ const editor = CodeEditor({
 editor.setValue("x = 1\n");        // onChange is called; setValue(text, 1): silent. Undo starts again.
 editor.getValue();                 // the text now (self.value too)
 editor.insertText("print(x)");     // at the cursor; undo takes it back
+editor.undo();                     // as Ctrl + Z. editor.redo()
 editor.getSelectedText();
 editor.setLanguage("javascript");
 editor.setReadOnly(1);
@@ -127,6 +131,7 @@ const CodeEditorDefaults = {
     showLineNumbers: 1,
     wrapLines: 0, // 1: a long line goes on in the next row (0: the view scrolls sideways)
     placeholder: "",
+    ownUndo: 0, // 1: the editor keeps its own undo (for a page that opens and closes iframes: WebKit forgets the undo then)
     changeDelay: 0, // ms: onChange waits for the typing to rest
     ariaLabel: "Code",
     completionItems: [], // Code completion: [{ text, insertText, kind, description, parent }] (Ex: the tables and the columns of a database)
@@ -282,6 +287,13 @@ const CodeEditor = function (params = {}) {
     let cancelFindRefresh = null;
     let wholeChanges = []; // The changes of the whole text (replace all): [{ before, after, cursor }]
     let undoneChange = null; // The last one of them that was taken back
+    // The undo of the editor itself (ownUndo: 1)
+    const MAX_OWN_CHANGES = 500;
+    const TYPING_REST = 1500; // ms without a letter: the next one is another step
+    let ownChanges = []; // [{ place, removed, added, kind, time }]: only the part that changed
+    let undoneOwnChanges = [];
+    let isTakingBack = 0;
+    let textBeforeComposing = null; // An input method writes a letter in more than one change: they are one step
 
     // *** PUBLIC VARIABLES:
     box.cursorLine = 1; // Read only (from 1)
@@ -584,7 +596,8 @@ const CodeEditor = function (params = {}) {
         });
     };
 
-    const onInput = function () {
+    const onInput = function (self, event) {
+        if (box.ownUndo == 1) keepChange(box.value, event);
         readValue();
         refreshGutterWidth();
         drawVisibleLines(1);
@@ -1346,13 +1359,91 @@ const CodeEditor = function (params = {}) {
         if (foundPlaces.length > 0) showFound(firstFoundFrom(textarea().selectionStart) % foundPlaces.length);
     };
 
+    // *** THE UNDO OF THE EDITOR ITSELF (ownUndo: 1):
+
+    // before: the text before this change
+    const keepChange = function (before, event) {
+        if (isTakingBack) return;
+        if (event && event.isComposing) {
+            if (textBeforeComposing === null) textBeforeComposing = before;
+            return;
+        }
+        const change = CodeEditor.findChange((textBeforeComposing === null) ? before : textBeforeComposing, textarea().value);
+        textBeforeComposing = null;
+        if (!change) return;
+        change.kind = kindOfChange(change);
+        change.time = Date.now();
+        undoneOwnChanges = [];
+        if (joinLastChange(change)) return;
+        ownChanges.push(change);
+        if (ownChanges.length > MAX_OWN_CHANGES) ownChanges.shift();
+    };
+
+    // "typed" and "erased": one letter at a time, which can go on in the same step
+    const kindOfChange = function (change) {
+        if (isCodeEdit) return "";
+        if (change.removed === "" && change.added.length === 1) return "typed";
+        return (change.added === "" && change.removed.length === 1) ? "erased" : "";
+    };
+
+    const joinLastChange = function (change) {
+        const last = ownChanges[ownChanges.length - 1];
+        if (!last || change.kind === "" || last.kind !== change.kind || change.time - last.time > TYPING_REST) return false;
+        if (change.kind === "typed") {
+            const isNewWord = /\s$/.test(last.added) && /\S/.test(change.added);
+            if (isNewWord || change.place !== last.place + last.added.length) return false;
+            last.added += change.added;
+        } else {
+            const isBackspace = (change.place === last.place - 1);
+            if (!isBackspace && change.place !== last.place) return false; // (the same place: the Delete key)
+            last.removed = isBackspace ? change.removed + last.removed : last.removed + change.removed;
+            last.place = change.place;
+        }
+        last.time = change.time;
+        return true;
+    };
+
+    // isBack: 1: undo, 0: redo
+    const stepOwnChange = function (isBack) {
+        const change = (isBack ? ownChanges : undoneOwnChanges).pop();
+        if (!change) return;
+        (isBack ? undoneOwnChanges : ownChanges).push(change);
+        change.kind = ""; // WHY: the next letter begins a step of its own
+        const old = isBack ? change.added : change.removed;
+        const text = isBack ? change.removed : change.added;
+        const cursor = change.place + text.length;
+        closeCompletion();
+        isTakingBack = 1;
+        writeWholeText(box.value.slice(0, change.place) + text + box.value.slice(change.place + old.length), cursor);
+        isTakingBack = 0;
+        showPlace(cursor);
+    };
+
+    // The letter at a place of the whole text comes into the view
+    const showPlace = function (place) {
+        const line = lineOfPlace(place);
+        const at = positionInLine(line, place - line.start);
+        showRowAt(at.top);
+        if (!isWrapped()) showColumns(at.left, at.left);
+        drawVisibleLines(0);
+    };
+
+    // A menu of the browser or of the system asks for it
+    const onBeforeInput = function (self, event) {
+        const isBack = (event.inputType === "historyUndo");
+        if (box.ownUndo != 1 || (!isBack && event.inputType !== "historyRedo")) return;
+        event.preventDefault();
+        stepOwnChange(isBack);
+    };
+
     // A text as a change that has its own step of undo.
     // WHY not insertText: a browser needs seconds to insert many lines (WebKit about 10 ms for each line).
     const changeWholeText = function (text, cursor) {
-        const elem = textarea();
-        wholeChanges.push({ before: box.value, after: text, cursor: elem.selectionStart });
-        if (wholeChanges.length > MAX_WHOLE_CHANGES) wholeChanges.shift();
-        undoneChange = null;
+        if (box.ownUndo != 1) {
+            wholeChanges.push({ before: box.value, after: text, cursor: textarea().selectionStart });
+            if (wholeChanges.length > MAX_WHOLE_CHANGES) wholeChanges.shift();
+            undoneChange = null;
+        }
         writeWholeText(text, cursor);
     };
 
@@ -1373,18 +1464,27 @@ const CodeEditor = function (params = {}) {
     const onUndoKey = function (event) {
         if (!(event.ctrlKey || event.metaKey) || event.altKey) return 0;
         const key = event.key.toLowerCase();
-        const isRedo = (key === "y" || (key === "z" && event.shiftKey));
-        if (isRedo && undoneChange && box.value === undoneChange.before) {
-            const change = undoneChange;
-            wholeChanges.push(change);
-            undoneChange = null;
-            writeWholeText(change.after, Math.min(change.cursor, change.after.length));
-            return 1;
-        }
+        if (key !== "z" && key !== "y") return 0;
+        const isBack = (key === "z" && !event.shiftKey);
+        if (box.ownUndo != 1) return isBack ? undoWholeChange() : redoWholeChange();
+        stepOwnChange(isBack);
+        return 1;
+    };
+
+    const undoWholeChange = function () {
         const last = wholeChanges[wholeChanges.length - 1];
-        if (key !== "z" || isRedo || !last || box.value !== last.after) return 0;
+        if (!last || box.value !== last.after) return 0;
         undoneChange = wholeChanges.pop();
         writeWholeText(last.before, last.cursor);
+        return 1;
+    };
+
+    const redoWholeChange = function () {
+        const change = undoneChange;
+        if (!change || box.value !== change.before) return 0;
+        wholeChanges.push(change);
+        undoneChange = null;
+        writeWholeText(change.after, Math.min(change.cursor, change.after.length));
         return 1;
     };
 
@@ -1780,6 +1880,9 @@ const CodeEditor = function (params = {}) {
         drawVisibleLines(1);
         wholeChanges = [];
         undoneChange = null;
+        ownChanges = [];
+        undoneOwnChanges = [];
+        textBeforeComposing = null;
         if (isFindOpen) refreshFound();
     };
 
@@ -1870,6 +1973,22 @@ const CodeEditor = function (params = {}) {
         insertAtSelection(String(text));
     };
     // USAGE: editor.insertText("print(x)")
+
+    // The focus goes to the code. NOTE: without ownUndo a WebKit window of an app does it a moment later.
+    box.undo = function () {
+        textarea().focus({ preventScroll: true });
+        if (box.readOnly == 1) return;
+        if (box.ownUndo == 1) stepOwnChange(1);
+        else if (!undoWholeChange()) document.execCommand("undo");
+    };
+    // USAGE: SmartButton({ labelText: "Undo", onClick: function () { editor.undo(); } })
+
+    box.redo = function () {
+        textarea().focus({ preventScroll: true });
+        if (box.readOnly == 1) return;
+        if (box.ownUndo == 1) stepOwnChange(0);
+        else if (!redoWholeChange()) document.execCommand("redo");
+    };
 
     box.getSelectedText = function () {
         const elem = textarea();
@@ -2120,6 +2239,10 @@ const CodeEditor = function (params = {}) {
     // *** OBJECT INIT CODE:
 
     box.listenTo(textarea(), "input", onInput);
+    box.listenTo(textarea(), "beforeinput", onBeforeInput);
+    box.listenTo(textarea(), "compositionend", function () {
+        if (textBeforeComposing !== null) keepChange(textBeforeComposing);
+    });
     box.listenTo(textarea(), "input", function (self, event) { onCompletionInput(event); }); // after onInput: it reads the new text
     box.listenTo(textarea(), "scroll", function () {
         drawVisibleLines(0);
@@ -2310,6 +2433,17 @@ CodeEditor.findIcon = function (name, size) {
 // "{index} / {count}" with its values
 CodeEditor.fillText = function (text, values) {
     return Object.keys(values).reduce(function (filled, name) { return filled.split("{" + name + "}").join(values[name]); }, text);
+};
+
+// The part that differs: { place, removed, added }, or null: the same text
+CodeEditor.findChange = function (before, after) {
+    if (before === after) return null;
+    const shorter = Math.min(before.length, after.length);
+    let place = 0;
+    while (place < shorter && before[place] === after[place]) place++;
+    let same = 0; // the letters that are alike at the end
+    while (same < shorter - place && before[before.length - 1 - same] === after[after.length - 1 - same]) same++;
+    return { place: place, removed: before.slice(place, before.length - same), added: after.slice(place, after.length - same) };
 };
 
 CodeEditor.escapeRegExp = function (text) {

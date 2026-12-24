@@ -1677,6 +1677,80 @@ test("CodeEditor: setTextSize changes the letters, the lines and the numbers at 
     small.remove();
 });
 
+test("CodeEditor ownUndo: the editor keeps its undo by itself: words, erased letters, its own keys, an input method; redo, a menu of the system and a closed iframe", async function () {
+    let changes = 0;
+    const editor = makeEditor({ value: "one\n", ownUndo: 1, onChange: function () { changes++; } });
+    const area = editor.textareaElem;
+    const type = function (text) { for (const letter of text) document.execCommand("insertText", false, letter); };
+    const undoKey = function (extra) { return editorKey(editor, "z", Object.assign({ ctrlKey: true }, extra)); };
+    area.focus();
+    area.setSelectionRange(4, 4);
+    type("two words");
+    const frame = document.createElement("iframe"); // WebKit forgets the undo of the browser with it
+    document.body.append(frame);
+    frame.remove();
+    const wasStopped = undoKey().defaultPrevented;
+    const steps = [editor.getValue()];
+    undoKey();
+    steps.push(editor.getValue(), area.selectionStart);
+    editor.undo(); // nothing is left: the text stays
+    steps.push(editor.getValue());
+    undoKey({ shiftKey: true });
+    editor.redo();
+    steps.push(editor.getValue(), area.selectionStart);
+    const isWordByWord = steps.join("|") === "one\ntwo |one\n|4|one\n|one\ntwo words|13";
+
+    document.execCommand("delete");
+    document.execCommand("delete");
+    editorKey(editor, "Enter");
+    editor.insertText("x = 1");
+    const written = editor.getValue();
+    undoKey();
+    undoKey();
+    const isErased = editor.getValue() === "one\ntwo wor";
+    undoKey();
+    const isBack = written === "one\ntwo wor\nx = 1" && isErased && editor.getValue() === "one\ntwo words";
+
+    // The menu of the browser asks with an event; a change after an undo ends the redo
+    const menu = new InputEvent("beforeinput", { inputType: "historyUndo", bubbles: true, cancelable: true });
+    area.dispatchEvent(menu);
+    const isOfMenu = menu.defaultPrevented && editor.getValue() === "one\ntwo ";
+    type("!");
+    editor.redo();
+    const isNewWay = editor.getValue() === "one\ntwo !";
+
+    // An input method writes a letter in more than one change
+    for (const text of ["one\ntwo !k", "one\ntwo !ka"]) {
+        area.value = text;
+        area.dispatchEvent(new InputEvent("input", { isComposing: true, bubbles: true }));
+    }
+    area.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+    editor.undo();
+    const isOneLetter = editor.getValue() === "one\ntwo !";
+
+    const changesBefore = changes;
+    editor.undo();
+    const tellsChange = changes === changesBefore + 1 && editor.value === editor.getValue();
+    editor.setValue("new");
+    editor.undo();
+    const startsAgain = editor.getValue() === "new";
+
+    // Without ownUndo the same function is the undo of the browser
+    const plain = makeEditor({ value: "a" });
+    plain.focusEditor();
+    plain.insertText("b");
+    plain.undo();
+    const isOfBrowser = plain.getValue() === "a";
+    plain.redo();
+    const isAgain = plain.getValue().length === 2;
+
+    const facts = [wasStopped, isWordByWord, isBack, isOfMenu, isNewWay, isOneLetter, tellsChange, startsAgain, isOfBrowser, isAgain];
+    check("CodeEditor ownUndo: the editor keeps its undo by itself: words, erased letters, its own keys, an input method; redo, a menu of the system and a closed iframe",
+        facts.every(Boolean), facts.join(" ") + " " + JSON.stringify(steps));
+    editor.remove();
+    plain.remove();
+});
+
 test("CodeEditor: getPlaceOf and getPositionAt name the same letter, also after a scroll and in wrapped lines; createOverCode goes with the scroll", async function () {
     const text = Array.from({ length: 40 }, function (_, i) { return "left: " + (100 + i) + ", // " + "word ".repeat(30); }).join("\n");
     const results = [0, 1].map(function (wrapLines) {
