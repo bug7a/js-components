@@ -181,6 +181,25 @@ const loadPuppeteer = function () {
 //      its bar of 0 px (basic.css), as in WebKit.
 const SCROLL_BAR_ARGS = ["--disable-features=OverlayScrollbar"];
 
+// WHY: on a busy computer Chrome sometimes never answered browser.close(), and a tool that had printed its result did
+//     not end. Then its process is ended, and node does not wait for it (on Windows it can stay for many seconds more).
+const LONGEST_CLOSE = 5000; // ms
+const endInTime = function (browser) {
+    const close = browser.close.bind(browser);
+    browser.close = async function () {
+        let timer = 0;
+        const isLate = new Promise(function (resolve) { timer = setTimeout(resolve, LONGEST_CLOSE, true); });
+        const hasNoEnd = await Promise.race([close(), isLate]);
+        clearTimeout(timer);
+        const program = browser.process();
+        if (!hasNoEnd || !program) return;
+        program.kill("SIGKILL");
+        program.unref();
+        program.stdio.forEach(function (stream) { stream?.destroy(); });
+    };
+    return browser;
+};
+
 const launchChrome = async function ({ scrollBars = false } = {}) {
     // WHY the language: without it Chrome takes the one of the computer, and on a Turkish Windows "25%" was "%25"
     const options = { headless: "new", executablePath: CHROME_FILE, args: ["--no-sandbox", "--lang=en-US"] };
@@ -189,7 +208,7 @@ const launchChrome = async function ({ scrollBars = false } = {}) {
         options.ignoreDefaultArgs = ["--hide-scrollbars"];
     }
     try {
-        return await loadPuppeteer().launch(options);
+        return endInTime(await loadPuppeteer().launch(options));
     } catch (error) {
         // WHY: an open server keeps node running: the tool wrote its error and never ended
         openServers.forEach(function (server) { server.close(); });
