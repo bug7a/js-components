@@ -276,6 +276,31 @@ test("SmartButton: the ring of the keyboard is seen on every tone of every templ
     check("SmartButton: the ring the page gives wins", own.ring === "rgb(255, 99, 71)", own.ring);
 });
 
+// The main action of the colored dark themes had a green ring at its edge: 2.4 to 2.9 : 1 on gold and light blue
+test("SmartButton: a ring that no color shows at the edge is drawn inside the button", async function () {
+    const readRing = function (ground, params) {
+        const card = Box(0, 0, 300, 80, { color: ground });
+        const button = createIn(card, function () { return SmartButton(Object.assign({ left: 10, top: 10, labelText: "Go" }, params)); });
+        button.elem.dispatchEvent(new FocusEvent("focus"));
+        const color = button.elem.style.getPropertyValue("--basic-focus-ring");
+        const ring = { contrast: contrastOnGround(color, getComputedStyle(button.elem).backgroundColor), offset: button.elem.style.outlineOffset };
+        card.remove();
+        return ring;
+    };
+    const mainRings = [];
+    const lineOffsets = [];
+    Object.keys(MinimalThemes.THEMES).forEach(function (name) {
+        const theme = MinimalThemes.use(name);
+        const ring = readRing(theme.colors.ground, { styleName: theme.styleName, tone: theme.styleName });
+        if (ring.offset !== "-4px" || !(ring.contrast >= 3)) mainRings.push(name + " " + ring.offset + " " + ring.contrast.toFixed(2));
+        lineOffsets.push(readRing(theme.colors.ground, { styleName: theme.styleName }).offset);
+    });
+    check("SmartButton: the main action of every colored theme has a ring inside, 3 : 1 on the button", mainRings.length === 0, mainRings.join(", "));
+    check("SmartButton: the other buttons of the themes keep the ring at the edge", lineOffsets.every((offset) => offset === "-2px"), lineOffsets.join(" "));
+    const others = [readRing("#FFFFFF", {}), readRing("#1A1A19", { styleName: "minimalDark", tone: "inkDark" }), readRing("#0D2A35", { style: { box: { color: "#D9B656" }, focus: { ringColor: "#FFFFFF" } } })];
+    check("SmartButton: a ring that is seen at the edge, or the one the page gives, stays there", others.every((ring) => ring.offset === "-2px"), others.map((ring) => ring.offset).join(" "));
+});
+
 test("LightButton: the ring of the keyboard (around the button) is seen on its page", async function () {
     const GROUNDS = { light: "#FFFFFF", ozden: "#FFFFFF", dark: "#1A1A19", ozdenDark: "#1A1A19", minimal: "#FFFFFF", minimalDark: "#1A1A19" };
     const weakRings = [];

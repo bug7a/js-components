@@ -42,7 +42,8 @@ The other samples: smart-button-alternatif.htm (pill and outlined with the color
   ring only for the keyboard; a click of the mouse does not take the focus (as the buttons of macOS: Enter and Space
   stay with the page or the field that had them); ariaLabel for a button with only an icon (else labelText is read).
   The ring takes the first one of style.focus.ringColors that is well seen on the button and on what is behind it (dark
-  on a light button, white on a dark one), so it fits a color of your own too. Your own ring: style.focus.ringColor.
+  on a light button, white on a dark one), so it fits a color of your own too. When none of them is seen on both (Ex: a
+  gold button on a deep teal page), the ring is a little inside the button. Your own ring: style.focus.ringColor.
 - setEnabled(0): no click, no hover, out of the Tab order (aria-disabled): a flat light gray button, a faint edge, no
   bottom line, the text and the icon faint gray (the same for every color; chosen on
   experimental/smart-button-bench.htm).
@@ -326,7 +327,9 @@ const SmartButton = function (params = {}) {
     // WHY when the focus comes: only then the button is in its place, with its own color and the page behind it
     const paintFocusRing = function () {
         const _f = box.style.focus;
-        box.setFocusRing(_f.ringColor || SmartButton.findRingColor(box.elem, _f));
+        const ring = _f.ringColor ? { color: _f.ringColor, offset: SmartButton.RING_AT_EDGE } : SmartButton.findRing(box.elem, _f);
+        box.setFocusRing(ring.color);
+        box.css = { outlineOffset: ring.offset + "px" }; // WHY: setFocusRing() draws every ring at the edge
     };
 
     // The style on the objects (box, layout, icon, label); render() gives the colors of the state.
@@ -764,21 +767,29 @@ SmartButton.readSeenColor = function (elem) {
     return [255, 255, 255]; // the page of the browser
 };
 
-// The first one of focus.ringColors that is well seen on the button and on what is behind it, else the best one.
-// WHY both: the ring is at the edge of the button, so a dark ring on a white button of a dark page only looked like a
-//     smaller button.
+// The ring { color, offset }: at the edge, in the first one of focus.ringColors that is well seen on the button and on
+// what is behind it. When there is none, inside the button, in the color that is seen best on it.
+// WHY both: a ring at the edge touches what is behind the button too, so a dark ring on a white button of a dark page
+//     only looked like a smaller button.
+// WHY inside and not around the button: a group cuts what is out of its objects.
 SmartButton.RING_CONTRAST = 3; // enough for a line (WCAG)
-SmartButton.findRingColor = function (elem, focus) {
+SmartButton.RING_AT_EDGE = -2; // px: outline-offset, the width of the ring
+SmartButton.RING_INSIDE = -4; // px: the color of the button is seen on both sides of the ring
+SmartButton.findRing = function (elem, focus) {
     const ground = SmartButton.readRgb(focus.groundColor) || SmartButton.readSeenColor(elem.parentElement);
     const face = SmartButton.readRgb(getComputedStyle(elem).backgroundColor) || ground;
-    const weakerContrast = function (color) {
-        const rgb = SmartButton.readRgb(color) || face; // WHY face: a color that is not read is never the best one
-        return Math.min(SmartButton.contrast(rgb, face), SmartButton.contrast(rgb, ground));
+    const contrastWith = function (color, behind) {
+        const rgb = SmartButton.readRgb(color) || behind; // WHY behind: a color that is not read is never the best one
+        return SmartButton.contrast(rgb, behind);
     };
-    const wellSeenColor = focus.ringColors.find(function (color) { return weakerContrast(color) >= SmartButton.RING_CONTRAST; });
-    return wellSeenColor || focus.ringColors.reduce(function (best, color) {
-        return (weakerContrast(color) > weakerContrast(best)) ? color : best;
+    const edgeColor = focus.ringColors.find(function (color) {
+        return Math.min(contrastWith(color, face), contrastWith(color, ground)) >= SmartButton.RING_CONTRAST;
     });
+    if (edgeColor) return { color: edgeColor, offset: SmartButton.RING_AT_EDGE };
+    const insideColor = focus.ringColors.reduce(function (best, color) {
+        return (contrastWith(color, face) > contrastWith(best, face)) ? color : best;
+    });
+    return { color: insideColor, offset: SmartButton.RING_INSIDE };
 };
 
 // The turns of the clock and the dots (once for the page). Nothing moves with reduced motion.
