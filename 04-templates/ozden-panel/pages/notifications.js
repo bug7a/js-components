@@ -36,6 +36,8 @@ const NotificationsPage = function(params = {}) {
 
     const S = NotificationsPage.STYLE;
     const PAGE_SIZE = 15;
+    const HEADER_HEIGHT = 118; // px: the title row (40), the tabs (36), the gap and the padding (a lower one cuts the tabs)
+    const FOOTER_HEIGHT = 52; // px
 
     const TABS = [
         { id: "all", text: "All" },
@@ -256,7 +258,7 @@ const NotificationsPage = function(params = {}) {
     Box(0, 0, 1, "100%", { color: Ink(0.12) });
 
     // GROUP: Header
-    VGroup({ left: 0, top: 0, width: "100%", height: 112, align: "left top", gap: 12, padding: [20, 14] });
+    VGroup({ left: 0, top: 0, width: "100%", height: HEADER_HEIGHT, align: "left top", gap: 12, padding: [20, 14] });
     that.elem.style.borderBottom = "1px solid " + Ink(0.08);
 
         HGroup({ width: "100%", height: "auto", align: "left center", gap: 8 });
@@ -298,7 +300,7 @@ const NotificationsPage = function(params = {}) {
     endGroup();
 
     // SCROLL AREA: The list between the tabs and the footer (comp/scroll-area.js)
-    listArea = ScrollArea({ top: 112, height: "calc(100% - 112px - 52px)", style: Theme.scrollAreaStyle() });
+    listArea = ScrollArea({ top: HEADER_HEIGHT, height: "calc(100% - " + (HEADER_HEIGHT + FOOTER_HEIGHT) + "px)", style: Theme.scrollAreaStyle() });
 
         grpListHost = VGroup({ width: "100%", height: "auto", align: "left top" });
         endGroup();
@@ -306,7 +308,7 @@ const NotificationsPage = function(params = {}) {
     endGroup(); // END SCROLL AREA
 
     // GROUP: Footer
-    HGroup({ left: 0, bottom: 0, width: "100%", height: 52, align: "center center" });
+    HGroup({ left: 0, bottom: 0, width: "100%", height: FOOTER_HEIGHT, align: "center center" });
     that.elem.style.borderTop = "1px solid " + Ink(0.08);
 
         Label({ text: "Notification settings", fontSize: 13, textColor: S.ACCENT_COLOR, clickable: 1 });
