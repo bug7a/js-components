@@ -291,7 +291,7 @@ const RolesPage = function(params = {}) {
                 const countsText = memberCount + " member" + ((memberCount == 1) ? "" : "s") + " · " + role.permissions.length + " permissions";
 
                 SmartButton({
-                    styleName: "ozden4",
+                    styleName: T.styleName,
                     width: "100%",
                     height: "auto", // WHY: two lines (the name of the role and its counts)
                     // WHY the bold name: the new templates have a regular text; the name leads, its counts under it
@@ -303,12 +303,7 @@ const RolesPage = function(params = {}) {
                         if (role.id == selectedRoleId) return;
                         confirmDiscard(function() { selectRole(role.id); });
                     },
-                    style: {
-                        layout: { gap: 8, padding: [12, 8], align: "left center" },
-                        label: { fontSize: 15, textColor: Ink(0.92) },
-                        box: { color: (isSelected) ? SELECTED_COLOR : "transparent", border: 0, round: 8 },
-                        hover: { color: (isSelected) ? SELECTED_COLOR : Ink(0.06) },
-                    },
+                    style: Theme.rowButtonStyle({ color: (isSelected) ? SELECTED_COLOR : "transparent", hoverColor: (isSelected) ? SELECTED_COLOR : Ink(0.06), fontSize: 15, textColor: Ink(0.92), padding: [12, 8] }),
                 });
                 that.label.elem.style.whiteSpace = "normal";
                 that.label.elem.style.lineHeight = "20px";
@@ -629,52 +624,21 @@ const RolesPage = function(params = {}) {
 
     const createButton = function(text, iconFile, onClick, params = {}) {
         const btn = SmartButton({
-            styleName: "ozden2",
+            styleName: T.styleName,
             width: params.width || "auto",
             height: 40, // WHY: the height of the fields and the selects of the panel (SmartButton: 44)
             labelText: text,
             ariaLabel: params.ariaLabel || "", // "": the text is read
             iconFile: (iconFile) ? ASSETS + iconFile : "",
             onClick: onClick,
-            style: {
-                layout: { gap: 8, padding: [14, 8] },
-                icon: { width: 18, height: 18, filter: T.iconFilter }, // WHY: Panel icons are black (the theme turns them white)
-                label: { fontSize: 14, textColor: Ink(0.92) },
-                box: { color: (params.primary) ? PRIMARY_COLOR : FIELD_COLOR, border: 1, borderColor: CARD_BORDER_COLOR, round: 8 },
-                hover: { color: (params.primary) ? T.primaryHover : T.surface3 },
-            },
+            style: Theme.buttonStyle({ primary: params.primary }),
         });
         return btn;
     };
 
     // Dark style for TextField
     const createInput = function(params) {
-        const input = TextField({
-            styleName: "modern", // the first look of TextField: the colors below are for it
-            width: "100%",
-            leftPadding: 14,
-            rightPadding: 36,
-            backgroundColor: FIELD_COLOR,
-            focusBackgroundColor: T.surface3,
-            lineColor: "transparent",
-            focusLineColor: "transparent",
-            backBorderColor: CARD_BORDER_COLOR,
-            focusBackBorderColor: ACCENT_COLOR,
-            backBorderTopRound: 8,
-            backBorderBottomRound: 8,
-            requiredColor: ERROR_COLOR,
-            warningColor: ERROR_COLOR,
-            ...params,
-        });
-        // WHY: TextField has fixed text colors for light backgrounds.
-        input.title.textColor = Ink(0.45);
-        input.title.fontSize = 11;
-        input.title.elem.style.letterSpacing = "1px";
-        input.input.textColor = Ink(0.9);
-        input.input.fontSize = 16;
-        input.input.height = 34;
-        input.warningBall.borderColor = CARD_COLOR;
-        return input;
+        return TextField({ ...Theme.fieldParams({ inputFontSize: 16, inputHeight: 34 }), ...params });
     };
 
     // *** PUBLIC FUNCTIONS:
@@ -806,7 +770,7 @@ const RolesPage = function(params = {}) {
 
         tabs = Tabs({
             variant: "pill",
-            styleName: T.compStyle,
+            styleName: T.styleName,
             tabs: Theme.indexTabs(["Permissions", "Members (0)"]), // (the key of a tab is its index: self.value)
             onChange: function(self) {
                 grpPermissionsCard.visible = (self.value == 0) ? 1 : 0;
@@ -857,21 +821,9 @@ const RolesPage = function(params = {}) {
             that.elem.style.flexWrap = "wrap";
 
                 SearchInput({
-                    styleName: "original", // the first look of SearchInput
+                    ...Theme.searchParams(LIB_PATH),
                     width: 260,
-                    height: 40,
-                    border: 1,
-                    borderColor: CARD_BORDER_COLOR,
-                    borderBottomStyle: "1px solid " + CARD_BORDER_COLOR,
-                    round: 8,
-                    color: FIELD_COLOR,
-                    textColor: Ink(0.9),
-                    fontSize: 14,
-                    searchIconSize: 16,
                     placeholder: "Search members",
-                    invertIconColor: T.invertIcon,
-                    searchIconFile: LIB_PATH + "comp/search-input/search.svg",
-                    clearIconFile: LIB_PATH + "comp/search-input/clear.svg",
                     onChange: function(self) {
                         const text = self.getSearchText();
                         memberSearch = text;

@@ -542,17 +542,11 @@ const ReportsPage = function(params = {}) {
             HGroup({ width: "auto", height: "auto", align: "right center", gap: 10 });
 
                 const btnExport = SmartButton({
-                    styleName: "ozden2",
+                    styleName: T.styleName,
                     height: 40, // WHY: the height of the fields and the selects of the panel (SmartButton: 44)
                     labelText: "Export",
                     iconFile: ASSETS + "arrow_down.png",
-                    style: {
-                        layout: { gap: 10, padding: [14, 8] },
-                        icon: { width: 20, height: 20, filter: T.iconFilter }, // WHY: Panel icons are black (the theme turns them white)
-                        label: { fontSize: 14, textColor: Ink(0.95) },
-                        box: { color: PRIMARY_COLOR, border: 1, borderColor: CARD_BORDER_COLOR, round: 8 },
-                        hover: { color: T.primaryHover },
-                    },
+                    style: Theme.buttonStyle({ primary: 1, gap: 10, iconSize: 20, textColor: Ink(0.95) }),
                 });
 
                 // MENU: Export
@@ -608,7 +602,7 @@ const ReportsPage = function(params = {}) {
 
                     quickTabs = Tabs({
                         variant: "pill",
-                        styleName: T.compStyle,
+                        styleName: T.styleName,
                         tabs: Theme.indexTabs(QUICK_RANGES.map(function(range) { return range.text; })), // (the key of a tab is its index: self.value)
                         onChange: function(self) {
                             selectQuickRange(self.value);
@@ -869,7 +863,6 @@ const ReportsPage = function(params = {}) {
             HGroup({ width: "100%", height: 520, align: "left top" });
 
                 smartTable = SmartTable({
-                    styleName: "green", // WHY: the colors of the panel are made over this look (the keys it does not give come from it, not from "classic")
                     titleDataList: titleDataList,
                     itemDataList: [],
                     titleHeight: 44,
@@ -895,74 +888,7 @@ const ReportsPage = function(params = {}) {
                                 break;
                         }
                     },
-                    scrollBarParams: Theme.scrollBarParams(),
-                    // WHY: Filtre kutusu ile alt bar aynı renkti, kutu görünmüyordu. Bar kart rengine, kutu ise alan rengine (FIELD_COLOR) alındı.
-                    searchInputParams: {
-                        width: "50%",
-                        height: 34,
-                        border: 1,
-                        round: 8,
-                        color: FIELD_COLOR,
-                        borderColor: CARD_BORDER_COLOR,
-                        borderBottomStyle: "1px solid " + CARD_BORDER_COLOR,
-                        textColor: Ink(0.9),
-                        placeholderColor: Ink(0.4),
-                        searchIconSize: 15,
-                        searchIconOpacity: 0.55,
-                        placeholder: "Filter (Ex: Books, 2026-09)",
-                        fontSize: 14,
-                        invertIconColor: T.invertIcon,
-                        searchIconFile: LIB_PATH + "comp/search-input/filter.png",
-                        clearIconFile: LIB_PATH + "comp/search-input/clear.svg",
-                    },
-                    // Filtre kutusundaki sütun seçim listesi (ALL) de koyu tema ile açılsın.
-                    searchTitleMenuParams: {
-                        minWidth: 170,
-                        style: {
-                            menu: { color: FIELD_COLOR, border: 1, borderColor: Ink(0.12), round: 8, padding: 4, shadow: "0 8px 24px " + Black(0.5) },
-                            item: { height: 30, fontSize: 13, textColor: Ink(0.75), color: "transparent", round: 6, padding: 10, gap: 10 },
-                            itemHover: { textColor: "white", color: Ink(0.08) },
-                            disabled: { textColor: Ink(0.3), opacity: 0.4 },
-                            icon: { width: 14, height: 14 },
-                            separator: { color: Ink(0.1), space: 4 },
-                        },
-                    },
-                    style: {
-                        width: "100%",
-                        height: "100%",
-                        round: 8,
-                        line1Color: CARD_COLOR,
-                        line2Color: T.tableRow2,
-                        highlightItemCellColor: T.tableHighlight,
-                        highlightTitleCellColor: Ink(0.08),
-                        verticalScrollWidth: 20,
-                        verticalScrollMargin: 2,
-                        btnScrollDownIconFile: LIB_PATH + "comp/smart-table/down.png",
-                        btnScrollUpIconFile: LIB_PATH + "comp/smart-table/up.png",
-                        btnScrollCenterIconFile: LIB_PATH + "comp/smart-table/scroll.png",
-                        sortIconFile: LIB_PATH + "comp/smart-table/sort.png",
-                        // WHY: Varsayılan tik ikonu koyu renkli; koyu menüde görünmüyordu.
-                        searchTitleCheckIconFile: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="' + ACCENT_COLOR + '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg>'),
-                        loadingIconFile: LIB_PATH + "comp/smart-table/clock.png",
-                        invertIconColor: T.invertIcon,
-
-                        box: { color: CARD_COLOR },
-                        boxBorder: { border: 1, borderColor: CARD_BORDER_COLOR },
-                        boxTitleLine: { color: FIELD_COLOR },
-                        boxTitleCell: { padding: [10, 0], borderRight: "1px solid " + Ink(0.06), borderBottom: "1px solid " + Ink(0.12) },
-                        lblTitleCell: { fontSize: 13, fontFamily: "opensans", textColor: Ink(0.6) },
-                        boxItemCell: { borderBottom: "1px solid " + Ink(0.05), borderRight: "1px solid " + Ink(0.03), padding: [10, 0] },
-                        lblItemCell: { fontSize: 14, textColor: Ink(0.75), fontFamily: "opensans" },
-                        boxInfoLine: { color: CARD_COLOR, borderTop: "1px solid " + Ink(0.08) },
-                        lblBoxInfoLine: { fontSize: 13, textColor: Ink(0.55) },
-                        lblNoDataFound: { color: T.surface3, textColor: Ink(0.6), padding: [8, 2], fontSize: 13, round: 8, border: 1, borderColor: Ink(0.15) },
-                        // Filtre kutusunun içindeki sütun etiketi: Kutunun içinde durduğu için daha hafif bir chip.
-                        lblSearchTitle: { color: Ink(0.08), textColor: Ink(0.6), padding: [8, 1], fontSize: 12, round: 6, border: 1, borderColor: Ink(0.14) },
-                        btnScrollCenter: { color: T.surface3, round: 100, borderColor: Ink(0.2), border: 1 },
-                        btnScrollUp: { color: T.surface4, round: 100, border: 1, borderColor: Ink(0.3) },
-                        btnScrollDown: { color: T.surface4, round: 100, border: 1, borderColor: Ink(0.3) },
-                        boxSort: { color: PRIMARY_COLOR },
-                    },
+                    ...Theme.smartTableParams(LIB_PATH, { searchInputParams: { placeholder: "Filter (Ex: Books, 2026-09)" } }),
                 });
 
             endGroup();

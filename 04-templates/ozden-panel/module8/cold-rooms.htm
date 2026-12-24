@@ -498,19 +498,13 @@
         const createButton = function (text, iconFile, onClick, params = {}) {
 
             const btn = SmartButton({
-                styleName: "ozden2",
+                styleName: T.styleName,
                 width: params.width || "auto",
                 height: 40, // WHY: the height of the fields and the selects of the panel (SmartButton: 44)
                 labelText: text,
                 iconFile: (iconFile) ? ASSETS + iconFile : "",
                 onClick: onClick,
-                style: {
-                    layout: { gap: 10, padding: [14, 8], align: params.align || "center center" },
-                    icon: { width: 20, height: 20, filter: T.iconFilter }, // WHY: Panel icons are black (the theme turns them white)
-                    label: { fontSize: 14, textColor: Ink(0.9) },
-                    box: { color: params.color || FIELD_COLOR, border: 1, borderColor: CARD_BORDER_COLOR, round: 8 },
-                    hover: { color: params.hoverColor || T.surface3 },
-                },
+                style: Theme.buttonStyle({ color: params.color, hoverColor: params.hoverColor, gap: 10, align: params.align, iconSize: 20, textColor: Ink(0.9) }),
             });
 
             return btn;

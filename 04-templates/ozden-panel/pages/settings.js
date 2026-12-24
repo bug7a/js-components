@@ -418,35 +418,7 @@ const SettingsPage = function(params = {}) {
         Box({ width: "100%", height: 1, color: Ink(0.06) });
     };
 
-    // Dark style for the TextField family
-    const INPUT_PARAMS = {
-        styleName: "modern", // the first look of TextField: the colors below are for it
-        width: "100%",
-        leftPadding: 14,
-        rightPadding: 36,
-        backgroundColor: FIELD_COLOR,
-        focusBackgroundColor: T.surface3,
-        lineColor: "transparent",
-        focusLineColor: "transparent",
-        backBorderColor: CARD_BORDER_COLOR,
-        focusBackBorderColor: ACCENT_COLOR,
-        backBorderTopRound: 8,
-        backBorderBottomRound: 8,
-        requiredColor: ERROR_COLOR,
-        warningColor: ERROR_COLOR,
-    };
-
-    // WHY: TextField has fixed text colors for light backgrounds.
-    const styleInput = function(input) {
-        input.title.textColor = Ink(0.45);
-        input.title.fontSize = 11;
-        input.title.elem.style.letterSpacing = "1px";
-        input.input.textColor = Ink(0.9);
-        input.input.fontSize = 16;
-        input.input.height = 34;
-        input.warningBall.borderColor = CARD_COLOR;
-        return input;
-    };
+    const INPUT_PARAMS = Theme.fieldParams({ inputFontSize: 16, inputHeight: 34 });
 
     const createTinySelect = function(list, onSelect) {
         return TinySelect({
@@ -518,18 +490,12 @@ const SettingsPage = function(params = {}) {
 
     const createButton = function(text, iconFile, onClick, params = {}) {
         const btn = SmartButton({
-            styleName: "ozden2",
+            styleName: T.styleName,
             height: 40, // WHY: the height of the fields and the selects of the panel (SmartButton: 44)
             labelText: text,
             iconFile: (iconFile) ? ASSETS + iconFile : "",
             onClick: onClick,
-            style: {
-                layout: { gap: 8, padding: [14, 8] },
-                icon: { width: 18, height: 18, filter: T.iconFilter }, // WHY: Panel icons are black (the theme turns them white)
-                label: { fontSize: 14, textColor: Ink(0.9) },
-                box: { color: params.color || FIELD_COLOR, border: 1, borderColor: CARD_BORDER_COLOR, round: 8 },
-                hover: { color: params.hoverColor || T.surface3 },
-            },
+            style: Theme.buttonStyle({ color: params.color, hoverColor: params.hoverColor, textColor: Ink(0.9) }),
         });
         return btn;
     };
@@ -569,7 +535,7 @@ const SettingsPage = function(params = {}) {
 
                 startFieldRow();
 
-                    fields.panelName = styleInput(TextField({
+                    fields.panelName = TextField({
                         ...INPUT_PARAMS,
                         titleText: "PANEL NAME",
                         value: draft.panelName, // WHY: An empty required field shows a warning ball with a delayed motion; filling it later does not hide it.
@@ -581,17 +547,17 @@ const SettingsPage = function(params = {}) {
                             setDraft("panelName", fields.panelName.getValue());
                             topBar.setPanelName(draft.panelName); // Preview
                         },
-                    }));
+                    });
                     setFlex(fields.panelName, "1 1 260px");
 
-                    fields.supportEmail = styleInput(EmailField({
+                    fields.supportEmail = EmailField({
                         ...INPUT_PARAMS,
                         titleText: "SUPPORT E-MAIL",
                         value: draft.supportEmail,
                         onChange: function() {
                             setDraft("supportEmail", fields.supportEmail.getValue());
                         },
-                    }));
+                    });
                     setFlex(fields.supportEmail, "1 1 260px");
 
                 endGroup();
@@ -665,7 +631,7 @@ const SettingsPage = function(params = {}) {
 
                 startFieldRow();
 
-                    fields.fullName = styleInput(TextField({
+                    fields.fullName = TextField({
                         ...INPUT_PARAMS,
                         titleText: "FULL NAME",
                         value: draft.fullName,
@@ -676,17 +642,17 @@ const SettingsPage = function(params = {}) {
                         onChange: function() {
                             setDraft("fullName", fields.fullName.getValue());
                         },
-                    }));
+                    });
                     setFlex(fields.fullName, "1 1 260px");
 
-                    fields.email = styleInput(EmailField({
+                    fields.email = EmailField({
                         ...INPUT_PARAMS,
                         titleText: "E-MAIL",
                         value: draft.email,
                         onChange: function() {
                             setDraft("email", fields.email.getValue());
                         },
-                    }));
+                    });
                     setFlex(fields.email, "1 1 260px");
 
                 endGroup();
@@ -711,13 +677,13 @@ const SettingsPage = function(params = {}) {
 
                 startFieldRow();
 
-                    const inputCurrent = styleInput(PasswordField({ ...passwordParams, titleText: "CURRENT PASSWORD", placeholder: "" }));
+                    const inputCurrent = PasswordField({ ...passwordParams, titleText: "CURRENT PASSWORD", placeholder: "" });
                     setFlex(inputCurrent, "1 1 200px");
 
-                    const inputNew = styleInput(PasswordField({ ...passwordParams, titleText: "NEW PASSWORD", placeholder: "" }));
+                    const inputNew = PasswordField({ ...passwordParams, titleText: "NEW PASSWORD", placeholder: "" });
                     setFlex(inputNew, "1 1 200px");
 
-                    const inputConfirm = styleInput(PasswordField({ ...passwordParams, titleText: "CONFIRM PASSWORD", placeholder: "" }));
+                    const inputConfirm = PasswordField({ ...passwordParams, titleText: "CONFIRM PASSWORD", placeholder: "" });
                     setFlex(inputConfirm, "1 1 200px");
 
                 endGroup();
@@ -1285,7 +1251,7 @@ const SettingsPage = function(params = {}) {
 
             sectionTabs = Tabs({
                 variant: "pill",
-                styleName: T.compStyle,
+                styleName: T.styleName,
                 tabs: Theme.indexTabs(SECTIONS), // (the key of a tab is its index: self.value)
                 onChange: function(self) {
                     showSection(self.value);

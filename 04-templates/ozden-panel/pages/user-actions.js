@@ -306,7 +306,7 @@ const UserActionsPage = function(params = {}) {
     that.elem.style.borderTop = "1px solid " + Ink(0.08);
 
         const btnSignOut = SmartButton({
-            styleName: "ozden2",
+            styleName: T.styleName,
             width: "auto",
             height: 40, // WHY: the height of the fields and the selects of the panel (SmartButton: 44)
             labelText: "Sign Out",
@@ -316,13 +316,7 @@ const UserActionsPage = function(params = {}) {
                 if (typeof waiting !== "undefined") waiting.open();
                 logout();
             },
-            style: {
-                layout: { gap: 8, padding: [16, 8] },
-                icon: { width: 18, height: 18 },
-                label: { fontSize: 14, textColor: "#F08A8A" },
-                box: { color: S.FIELD_COLOR, border: 1, borderColor: UserActionsPage.alpha(S.ERROR_COLOR, 0.35), round: 8 },
-                hover: { color: UserActionsPage.alpha(S.ERROR_COLOR, 0.15) },
-            },
+            style: Theme.buttonStyle({ hoverColor: UserActionsPage.alpha(S.ERROR_COLOR, 0.15), borderColor: UserActionsPage.alpha(S.ERROR_COLOR, 0.35), padding: [16, 8], textColor: "#F08A8A" }),
         });
         if (btnSignOut.icon) btnSignOut.icon.visible = 0;
 

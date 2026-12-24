@@ -58,40 +58,32 @@ const EditUser = function(params = {}) {
 
     const initEditForm = function () {
 
-        const inputStyle = {
-            styleName: "modern", // the first look of TextField: the colors below are for it
-            width: "100%",
-            height: "auto",
-            leftPadding: 20,
-            rightPadding: 20,
+        // WHY: The fields are light in every theme (this view has a white background).
+        const inputStyle = Theme.fieldParams({
+            position: "relative",
             border: 1,
             borderColor: Black(0.05),
             round: 4,
-            showDescription: 0,
+            leftPadding: 20,
+            rightPadding: 20,
+            titleFontSize: 16,
+            titleTextColor: "#555555",
+            titleLetterSpacing: "",
+            inputFontSize: 20,
+            inputHeight: 40,
+            inputTextColor: "#373836",
             backgroundColor: "#F6F6F6",
             focusBackgroundColor: "#FFFFFF",
-            lineColor: "transparent",
             focusLineColor: T.accent,
-            //backgroundColor: "transparent",
-            //focusBackgroundColor: "transparent", // "#F1E2C4", "#F4FAFF",
-            //lineColor: "transparent",
-            //focusLineColor: "transparent", // "#F1E2C4", "#588ABE",
-            showLeftBox: 0,
-            showRightBox: 0,
-            showUnit: 0,
-            value: "",
+            backBorderColor: "transparent",
+            focusBackBorderColor: "transparent",
+            backBorderTopRound: 2,
+            backBorderBottomRound: 0,
+            requiredColor: "white",
+            warningColor: "#E5885E",
+            warningBallBorderColor: "#373836",
             maxLength: 100,
-            position: "relative",
-        };
-
-        const styleInput = function(self) {
-
-            //self.input.color = "whitesmoke";
-            //self.input.border = 1;
-            //self.input.borderColor = "lightgray";
-            //self.input.inputElement.style.padding = "0px 12px";
-
-        };
+        });
 
         // ID (read-only)
         inputId = TextField({
@@ -101,7 +93,6 @@ const EditUser = function(params = {}) {
             placeholder: "Auto",
         });
         box.grpContent.add(that);
-        styleInput(that);
         // Read-only
         inputId.input.enabled = 0;
 
@@ -112,7 +103,6 @@ const EditUser = function(params = {}) {
             titleText: "NAME",
             placeholder: "Enter name",
         });
-        styleInput(that);
         box.grpContent.add(that);
 
         // Email
@@ -125,7 +115,6 @@ const EditUser = function(params = {}) {
             warningText: "Invalid email format",
             warningColor: Theme.readable("#E5885E"), // "#F1BF3C"
         });
-        styleInput(that);
         box.grpContent.add(that);
 
         // Active
@@ -138,7 +127,6 @@ const EditUser = function(params = {}) {
             allowNegative: 0,
             allowDecimal: 0,
         });
-        styleInput(that);
         box.grpContent.add(that);
         that.visible = 0;
 

@@ -537,15 +537,17 @@ const TopBar = function(params = {}) {
         // EXAMPLE: How to add a SearchInput on topBar
         // Search: pages, users, orders, products
         box.searchInput = SearchInput({
-            styleName: "original", // the first look of SearchInput
+            ...Theme.searchParams("../../"),
+            styleName: "dark", // WHY: The top bar is dark in every theme
             top: 0,
             left: 0,
             width: 260,
             height: 30,
             color: "#141414DD", // rgba(255,255,255,0.8), rgba(0,0,0,0.1)
+            border: 0,
+            borderBottomStyle: "2px solid " + Black(0.06),
             textColor: "#EBEBEB",
             round: 30,
-            fontSize: 14,
             searchIconSize: 18,
             placeholder: "Search  (Ctrl K)",
             position: "relative",
@@ -653,7 +655,8 @@ const TopBar = function(params = {}) {
         anchor: box.searchInput,
         anchorAlign: "right",
         maxWidth: 380,
-        styleName: T.compStyle,
+        styleName: T.styleName,
+        style: Theme.searchResultsStyle(),
         onSelect: function(self, item) {
             // Clean the search input and open what was found.
             box.searchInput.setValue("", 1);

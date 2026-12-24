@@ -14,9 +14,10 @@ USAGE (in a page or a component):
     Label({ text: "Title", textColor: Ink(0.95) });                     // Text on the page / a card
     Label({ text: "Saved", textColor: Theme.textOn(T.primary) });       // Text on a colored box
     icon.elem.style.filter = T.iconFilter;                              // Panel icons are black files
-    Tabs({ styleName: T.compStyle });                                   // Style package of a component
+    Badge({ styleName: T.styleName });                                  // Style package of a component: light / dark
     Slider({ styleName: T.sliderStyle });                               // round, or roundDark on a dark theme
-    Theme.confirm({ titleText: "Delete?", onAnswer: fn });            // Dialog, also Theme.tabsStyle(), tableStyle(), createWaiting()
+    Theme.confirm({ titleText: "Delete?", onAnswer: fn });            // Dialog
+    SmartButton({ styleName: T.styleName, style: Theme.buttonStyle({ primary: 1 }) }); // The looks of the panel, also fieldParams(), searchParams(), smartTableParams(), tabsStyle()...
     ScrollArea({ gap: 16, padding: 24, style: Theme.scrollAreaStyle() }); // A page that scrolls (comp/scroll-area.js)
 
 NOTE: Ink(alpha) is white on the dark themes and black on the light one. It is the ink of texts,
@@ -83,8 +84,9 @@ Theme.list = {
         success: "#5DB182",
 
         scrollBar: "#A0A0A0",
+        focusColor: "#A9D3C7", // The line of the keyboard focus (Tabs, Stepper)
         chartTheme: "dark", // GraphBox
-        compStyle: "dark", // Tabs, Stepper, Gauge... style packages
+        styleName: "dark", // The style package of the components: light, dark
         sliderStyle: "roundDark", // Slider (the slider of new pages: round, roundDark on a dark page)
         iconFilter: "invert(100%)", // The icon files of the panel are black
         invertIcon: 1, // invertIconColor / invertColor parameters
@@ -133,8 +135,9 @@ Theme.list = {
         success: "#2F7D53",
 
         scrollBar: "#8A8F92",
+        focusColor: "#2F5F61",
         chartTheme: "light",
-        compStyle: "modern",
+        styleName: "light",
         sliderStyle: "round",
         iconFilter: "none",
         invertIcon: 0,
@@ -179,8 +182,9 @@ Theme.list = {
         success: "#5DB182",
 
         scrollBar: "#8FA2BC",
+        focusColor: "#A9D3C7",
         chartTheme: "dark",
-        compStyle: "dark",
+        styleName: "dark",
         sliderStyle: "roundDark",
         iconFilter: "invert(100%)",
         invertIcon: 1,
@@ -337,13 +341,288 @@ Theme.getList = function() {
     return list;
 };
 
-// *** THE LOOKS OF THE COMPONENTS: comp-m4 Tabs, TinyTable, Dialog and LoadingScreen in the colors of T
+// *** THE LOOKS OF THE COMPONENTS: the light and dark packages of the kit (T.styleName) in the shapes and the colors of the panel
 // NOTE: They are functions: they read T when a page creates its objects. (The components are loaded after this file.)
 
-// The pill Tabs of the panel (the look of the old comp-m2 TextTabs): a bar with an edge, the active tab
-// in the primary color, a count after the text in a softer ink.
+// The button of the panel: as high as its fields and selects (height: 40), in the color of a field.
+// look: { primary: 1 (the main action), color, hoverColor, borderColor, textColor, fontSize, iconSize, gap, padding: [x, y], align }
+// USAGE: SmartButton({ styleName: T.styleName, height: 40, labelText: "Save", style: Theme.buttonStyle({ primary: 1 }) })
+Theme.buttonStyle = function(look = {}) {
+
+    const iconSize = look.iconSize || 18;
+
+    return {
+        layout: { gap: look.gap || 8, padding: look.padding || [14, 8], align: look.align || "center center" },
+        icon: { width: iconSize, height: iconSize, opacity: 0.8, filter: T.iconFilter }, // WHY: Panel icons are black (the theme turns them white)
+        label: { fontSize: look.fontSize || 14, textColor: look.textColor || Ink(0.92) },
+        box: { color: look.color || ((look.primary) ? T.primary : T.surface2), border: 1, borderColor: look.borderColor || Ink(0.1), round: 8 },
+        hover: { color: look.hoverColor || ((look.primary) ? T.primaryHover : T.surface3) },
+        press: { brightness: 0.92 },
+        focus: { groundColor: "" }, // WHY: The ring is chosen by what is behind the button (three themes, cards and pages)
+    };
+
+};
+
+// A row of a list that is a button (a role, a folder): no edge, a soft ground under the mouse.
+// look: { color, hoverColor, fontSize, textColor, padding: [x, y] }
+// USAGE: SmartButton({ styleName: T.styleName, width: "100%", labelText: "Folder", style: Theme.rowButtonStyle() })
+Theme.rowButtonStyle = function(look = {}) {
+    return {
+        layout: { gap: 8, padding: look.padding || [10, 8], align: "left center" },
+        label: { fontSize: look.fontSize || 14, textColor: look.textColor || Ink(0.9) },
+        box: { color: look.color || "transparent", border: 0, borderColor: "transparent", round: 8 },
+        hover: { color: look.hoverColor || Ink(0.06) },
+        press: { brightness: 0.92 },
+        focus: { groundColor: "" },
+    };
+};
+
+// The text fields of the panel (TextField, EmailField, PasswordField, NumberField...): the title is in the field, the
+// edge takes the accent while it is selected.
+// look: the params that are different. (They win.)
+// USAGE: TextField({ ...Theme.fieldParams(), titleText: "NAME" })
+Theme.fieldParams = function(look = {}) {
+    return {
+        styleName: T.styleName,
+        width: "100%",
+        leftPadding: 14,
+        rightPadding: 36,
+        // Title
+        titlePosition: "inside",
+        titleFontSize: 11,
+        titleTextColor: Ink(0.45),
+        titleBold: 0,
+        titleLetterSpacing: "1px",
+        // Text
+        inputFontSize: 15,
+        inputHeight: 32,
+        inputTextColor: Ink(0.9),
+        inputColorScheme: "",
+        placeholderColor: "",
+        descriptionFontSize: 14,
+        descriptionTextColor: "#999999",
+        // Ground and edge
+        backgroundColor: T.surface2,
+        focusBackgroundColor: T.surface3,
+        lineColor: "transparent",
+        focusLineColor: "transparent",
+        backBorderColor: Ink(0.1),
+        hoverBackBorderColor: "",
+        focusBackBorderColor: T.accent,
+        backBorderTopRound: 8,
+        backBorderBottomRound: 8,
+        // Required and warning
+        requiredColor: T.danger,
+        warningColor: T.danger,
+        warningBallType: "color",
+        warningBallBorderColor: T.surface,
+        warningBorderColor: "",
+        tooltipStyle: { color: "", hintColor: "white", textColor: "#141414", borderColor: "#141414", round: 4, fontSize: 14 },
+        eyeIconSize: 32, // PasswordField
+        ...look,
+    };
+};
+
+// The search box of the panel, over a table or a list.
+// USAGE: SearchInput({ ...Theme.searchParams(LIB_PATH), width: 240, placeholder: "Search orders", onChange: fn })
+Theme.searchParams = function(libPath) {
+    return {
+        styleName: T.styleName,
+        height: 40,
+        color: T.surface2,
+        border: 1,
+        borderColor: Ink(0.1),
+        borderBottomStyle: "1px solid " + Ink(0.1),
+        round: 8,
+        fontSize: 14,
+        textColor: Ink(0.9),
+        textOffsetY: 0,
+        textEndSpace: null,
+        placeholderColor: "",
+        searchIconFile: libPath + "comp/search-input/search.svg",
+        searchIconSize: 16,
+        searchIconLeft: 16,
+        searchIconOffsetY: 0,
+        searchIconOpacity: 1,
+        clearIconFile: libPath + "comp/search-input/clear.svg",
+        clearIconRight: 16,
+        clearIconOffsetY: 0,
+        clearIconOpacity: 0.6,
+        invertIconColor: T.invertIcon,
+        hoverRingColor: Black(0.08),
+        focusRingColor: Black(0.16),
+        focusBorderColor: "",
+    };
+};
+
+// The SmartTable of the panel: the ground of a card, a filter box in its bottom line.
+// look: the params that are different, also inside style, searchInputParams and searchTitleMenuParams. (They win.)
+// USAGE: SmartTable({ ...Theme.smartTableParams(LIB_PATH), titleDataList: [...], itemDataList: [...] })
+Theme.smartTableParams = function(libPath, look = {}) {
+
+    const iconPath = libPath + "comp/smart-table/";
+    const checkIcon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="' + T.accent + '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg>';
+    const scrollButtonStyle = { color: T.surface4, round: 100, border: 1, borderColor: Ink(0.3) };
+
+    const params = {
+        styleName: T.styleName,
+        scrollBarParams: Theme.scrollBarParams(),
+        // The filter box
+        // WHY: The bottom line is in the color of the card and the box in the color of a field: in one color the box was not seen.
+        searchInputParams: {
+            ...Theme.searchParams(libPath),
+            width: "50%",
+            height: 34,
+            placeholder: "Filter the table",
+            placeholderColor: Ink(0.4),
+            searchIconFile: libPath + "comp/search-input/filter.png",
+            searchIconSize: 15,
+            searchIconOpacity: 0.55,
+        },
+        // The menu of the filter box: in which column
+        searchTitleMenuParams: {
+            styleName: T.styleName,
+            minWidth: 170,
+            style: {
+                menu: { color: T.surface2, border: 1, borderColor: Ink(0.12), round: 8, padding: 4, shadow: "0 8px 24px " + Black(0.5) },
+                item: { height: 30, fontSize: 13, textColor: Ink(0.75), color: "transparent", round: 6, padding: 10, gap: 10 },
+                itemHover: { textColor: "white", color: Ink(0.08) },
+                disabled: { textColor: Ink(0.3), opacity: 0.4 },
+                icon: { width: 14, height: 14 },
+                separator: { color: Ink(0.1), space: 4 },
+            },
+        },
+        style: {
+            width: "100%",
+            height: "100%",
+            round: 8,
+            line1Color: T.surface,
+            line2Color: T.tableRow2,
+            highlightItemCellColor: T.tableHighlight,
+            highlightTitleCellColor: Ink(0.08),
+            selectedItemCellColor: null,
+            selectedBar: { width: 3 },
+            focusRingColor: "#3D7A6B",
+            verticalScrollWidth: 20,
+            verticalScrollMargin: 2,
+            titleUppercase: 0,
+            // Icons
+            btnScrollDownIconFile: iconPath + "down.png",
+            btnScrollUpIconFile: iconPath + "up.png",
+            btnScrollCenterIconFile: iconPath + "scroll.png",
+            sortIconFile: iconPath + "sort.png",
+            sortIcon: { size: 22, opacity: 0.5 },
+            loadingIconFile: iconPath + "clock.png",
+            searchTitleCheckIconFile: "data:image/svg+xml," + encodeURIComponent(checkIcon),
+            invertIconColor: T.invertIcon,
+            // Box and cells
+            box: { color: T.surface },
+            boxBorder: { border: 1, borderColor: Ink(0.1) },
+            boxTitleLine: { color: T.surface2 },
+            boxTitleCell: { padding: [10, 0], borderRight: "1px solid " + Ink(0.06), borderBottom: "1px solid " + Ink(0.12) },
+            lblTitleCell: { fontSize: 13, fontFamily: "opensans", textColor: Ink(0.6) },
+            boxItemCell: { borderBottom: "1px solid " + Ink(0.05), borderRight: "1px solid " + Ink(0.03), padding: [10, 0] },
+            lblItemCell: { fontSize: 14, textColor: Ink(0.75), fontFamily: "opensans" },
+            boxInfoLine: { color: T.surface, borderTop: "1px solid " + Ink(0.08) },
+            lblBoxInfoLine: { fontSize: 13, textColor: Ink(0.55) },
+            lblNoDataFound: { color: T.surface3, textColor: Ink(0.6), padding: [8, 2], fontSize: 13, round: 8, border: 1, borderColor: Ink(0.15) },
+            lblSearchTitle: { color: Ink(0.08), textColor: Ink(0.6), padding: [8, 1], fontSize: 12, round: 6, border: 1, borderColor: Ink(0.14) },
+            btnScrollCenter: { color: T.surface3, round: 100, border: 1, borderColor: Ink(0.2) },
+            btnScrollUp: scrollButtonStyle,
+            btnScrollDown: scrollButtonStyle,
+            boxSort: { color: T.primary },
+            cellTooltip: { color: "white", textColor: Black(0.8), borderColor: Black(0.15), shadow: "0 6px 16px " + Black(0.12) },
+        },
+    };
+
+    mergeIntoIfMissing(look, params);
+    return look;
+
+};
+
+// Some components have teal numbers and buttons on the light theme; the dark themes use the dark package as it is.
+const TEAL = "cadetblue";
+const TEAL_DARK = "#2F5F61"; // Texts and icons
+const TEAL_SOFT = "#6E9A9B"; // Second texts
+const TEAL_GROUND = "#DFECEC";
+
+// look: the keys of the style that are different. (They win.)
+const withLightLook = function(look, lightLook) {
+    if (!T.isDark) mergeIntoIfMissing(look, lightLook);
+    return look;
+};
+
+// USAGE: Gauge({ styleName: T.styleName, style: Theme.gaugeStyle({ bar: { color: T.accent } }) })
+Theme.gaugeStyle = function(look = {}) {
+    return withLightLook(look, {
+        track: { color: TEAL_GROUND, width: 10 },
+        bar: { width: 10 },
+        marker: { color: TEAL_DARK, length: 16 },
+        value: { fontSize: 36, textColor: TEAL_DARK },
+        sub: { textColor: TEAL_SOFT },
+    });
+};
+
+// USAGE: Stepper({ styleName: T.styleName, style: Theme.stepperStyle() })
+Theme.stepperStyle = function(look = {}) {
+    return withLightLook(look, {
+        box: { borderColor: "#D9DADB", round: 100, padding: 4 },
+        boxFocus: { borderColor: TEAL },
+        focus: { ringColor: T.focusColor },
+        button: { color: TEAL_GROUND, hoverColor: "#CFE2E2", activeColor: TEAL, round: 100, iconColor: TEAL_DARK },
+        value: { textColor: TEAL_DARK, fontFamily: "opensans-bold" },
+        input: { color: "#EEF5F5", textColor: TEAL_DARK, round: 100 },
+    });
+};
+
+// USAGE: SearchResults({ styleName: T.styleName, style: Theme.searchResultsStyle() })
+Theme.searchResultsStyle = function(look = {}) {
+    return withLightLook(look, {
+        box: { border: 0, borderColor: "transparent", round: 14, padding: 8, boxShadow: "0px 14px 40px rgba(47, 95, 97, 0.22)" },
+        group: { textColor: TEAL_SOFT },
+        item: { padding: [12, 8], round: 10, activeColor: "#EEF5F5" },
+        itemText: { textColor: TEAL_DARK },
+        itemDesc: { textColor: TEAL_SOFT },
+        empty: { textColor: TEAL_SOFT },
+        hint: { textColor: TEAL_SOFT, dividerColor: "#E3ECEC" },
+        scrollBar: { bar_color: "#CFE2E2", bar_mouseOverColor: TEAL, bar_opacity: 0.6, bar_mouseOverOpacity: 1 },
+    });
+};
+
+// The Tabs with a line under them (not the pill ones).
+// USAGE: Tabs({ styleName: T.styleName, panels: 1, tabs: [...], style: Theme.lineTabsStyle({ panel: { padding: [0, 12] } }) })
+Theme.lineTabsStyle = function(look = {}) {
+    return withLightLook(look, {
+        bar: { gap: 6, dividerColor: "#D9DADB" },
+        tab: { fontSize: 15, textColor: Black(0.5), padding: [16, 10], round: 100, minHeight: 42 },
+        tabHover: { color: "#EEF5F5", textColor: TEAL_DARK },
+        tabActive: { textColor: TEAL },
+        indicator: { color: TEAL, thickness: 3, round: 3 },
+        count: { color: TEAL_GROUND, textColor: TEAL_DARK, activeColor: TEAL, activeTextColor: "white", padding: [7, 1] },
+        arrow: { color: TEAL },
+        focus: { outlineColor: T.focusColor },
+    });
+};
+
+// The ProgressBar of the panel: a track in the ink of the page.
+// look: { color, height, titleFontSize, titleTextColor, valueFontSize, valueTextColor, successColor, errorColor }
+// USAGE: ProgressBar({ styleName: T.styleName, style: Theme.progressStyle({ color: T.accent }) })
+Theme.progressStyle = function(look = {}) {
+    return {
+        layout: { gap: 8 },
+        track: { height: look.height || 10, color: Ink(0.08) },
+        bar: { color: look.color || T.accent },
+        successBar: { color: look.successColor || "#6FCF97" },
+        errorBar: { color: look.errorColor || "tomato" },
+        title: { fontSize: look.titleFontSize || 14, textColor: look.titleTextColor || Ink(0.85) },
+        valueText: { fontSize: look.valueFontSize || 13, textColor: look.valueTextColor || Ink(0.6) },
+    };
+};
+
+// The pill Tabs of the panel: a bar with an edge, the active tab in the primary color, a count after the text in a
+// softer ink.
 // look: { barColor, borderColor, barPadding, barRound, tabRound, fontSize, padding: [x, y], height (0: by the text) }
-// USAGE: Tabs({ variant: "pill", styleName: T.compStyle, tabs: [...], style: Theme.tabsStyle({ height: 40 }) })
+// USAGE: Tabs({ variant: "pill", styleName: T.styleName, tabs: [...], style: Theme.tabsStyle({ height: 40 }) })
 Theme.tabsStyle = function(look = {}) {
 
     const barPadding = (look.barPadding !== undefined) ? look.barPadding : 3;
@@ -363,6 +642,7 @@ Theme.tabsStyle = function(look = {}) {
         pillIndicator: { color: activeColor, round: look.tabRound || 6, shadow: "none", motion: 0.2 },
         count: { fontSize: fontSize, color: "transparent", textColor: Ink(0.45), activeColor: "transparent", activeTextColor: Theme.textOn(activeColor, 0.6), round: 0, padding: [0, 0] },
         arrow: { color: Ink(0.6), background: barColor },
+        focus: { outlineColor: T.focusColor },
     };
 
 };
@@ -414,7 +694,7 @@ Theme.tableColumns = function(titles, widths = [], aligns = []) {
     });
 };
 
-// comp-m4 TinyTable is as wide as its columns. In the panel it fills its card, its columns are in % of it.
+// TinyTable is as wide as its columns. In the panel it fills its card, its columns are in % of it.
 // USAGE: Theme.fillTableWidth(table)
 Theme.fillTableWidth = function(table) {
     table.width = "100%";
@@ -422,22 +702,24 @@ Theme.fillTableWidth = function(table) {
     table.header.css = { width: "100%" };
 };
 
-// The Dialog of the panel: a card in the surface color; the main button is a SmartButton ozden with only its
-// color changed: the same orange in every dialog and theme.
+// The Dialog of the panel: a card in the surface color; the main button is the same orange in every dialog and theme.
 const DIALOG_ACTION_COLOR = "#DE815B";
 const DIALOG_ACTION_HOVER_COLOR = "#D0724D"; // a little darker under the mouse
 
 Theme.dialogStyle = function() {
 
-    const BUTTON_FONT_SIZE = 16;
-    const createButtonLook = function(color, textColor) {
+    // A button with a dark line at its bottom
+    const createButtonLook = function(color, hoverColor, textColor, borderColor, bottomLineOpacity) {
         return {
-            styleName: "ozden",
+            styleName: T.styleName,
+            tone: "", // WHY: The colors are the ones of the panel, not a tone of SmartButton
             style: {
-                box: { color: color, borderColor: Ink(0.2), boxShadow: "inset 0 -2px 0 rgba(0, 0, 0, 0.2)" },
-                hover: { color: "color-mix(in srgb, " + color + " 85%, white)" },
-                active: { color: "color-mix(in srgb, " + color + " 85%, white)" },
-                label: { textColor: textColor, fontSize: BUTTON_FONT_SIZE },
+                box: { color: color, borderColor: borderColor, boxShadow: "inset 0 -2px 0 " + Black(bottomLineOpacity) },
+                hover: { color: hoverColor },
+                active: { color: hoverColor },
+                label: { textColor: textColor, fontSize: 16 },
+                press: { brightness: 0.92 },
+                focus: { groundColor: "" },
             },
         };
     };
@@ -450,22 +732,14 @@ Theme.dialogStyle = function() {
         status: { errorColor: T.danger, infoColor: Ink(0.55) },
         footer: { color: T.surface2, lineColor: Ink(0.1) },
         buttons: {
-            primary: {
-                styleName: "ozden",
-                style: {
-                    box: { color: DIALOG_ACTION_COLOR },
-                    hover: { color: DIALOG_ACTION_HOVER_COLOR },
-                    active: { color: DIALOG_ACTION_HOVER_COLOR },
-                    label: { textColor: SmartButton.styles.ozden.label.textColor, fontSize: BUTTON_FONT_SIZE },
-                },
-            },
-            secondary: createButtonLook(T.surface3, Ink(0.85)),
+            primary: createButtonLook(DIALOG_ACTION_COLOR, DIALOG_ACTION_HOVER_COLOR, Black(0.7), Black(0.35), 0.25),
+            secondary: createButtonLook(T.surface3, "color-mix(in srgb, " + T.surface3 + " 85%, white)", Ink(0.85), Ink(0.2), 0.2),
         },
     };
 
 };
 
-// Asks before an action: a Dialog (comp-m4) with a cancel and a confirm button.
+// Asks before an action: a Dialog with a cancel and a confirm button.
 // onAnswer(isConfirmed): 1 (the confirm button) or 0 (cancel, Escape, a click on the cover).
 // messageText can be HTML: only the texts of the panel (escape a name of a user).
 // USAGE: Theme.confirm({ titleText: "Delete Role", messageText: "...", confirmText: "Delete", onAnswer: function(isConfirmed) {} })
@@ -477,6 +751,7 @@ Theme.confirm = function(params = {}) {
         titleText: params.titleText || "",
         messageText: params.messageText || "",
         allowHtml: 1,
+        styleName: T.styleName,
         style: Theme.dialogStyle(),
         buttons: [
             { key: "cancel", text: params.cancelText || "Cancel", type: "secondary" },
@@ -491,7 +766,7 @@ Theme.confirm = function(params = {}) {
 
 };
 
-// The waiting cover of the panel: a LoadingScreen (comp-m4) over a dark cover, with the moving clock.
+// The waiting cover of the panel: a LoadingScreen over a dark cover, with the moving clock.
 // USAGE: waiting.setMessageText("Saving..."); waiting.open(); ... waiting.close();
 Theme.createWaiting = function() {
 

@@ -284,7 +284,7 @@ const NotificationsPage = function(params = {}) {
 
         tabs = Tabs({
             variant: "pill",
-            styleName: T.compStyle,
+            styleName: T.styleName,
             tabs: Theme.indexTabs(TABS.map(function(tab) { return tab.text; })), // (the key of a tab is its index: self.value)
             onChange: function(self) {
                 tabId = TABS[self.value].id;
@@ -373,19 +373,13 @@ NotificationsPage.CONTEXT_MENU_STYLE = {
 };
 
 NotificationsPage.createButton = function(text, onClick) {
-    const S = NotificationsPage.STYLE;
     return SmartButton({
-        styleName: "ozden2",
+        styleName: T.styleName,
         height: 40, // WHY: the height of the fields and the selects of the panel (SmartButton: 44)
         labelText: text,
         iconFile: "",
         onClick: onClick,
-        style: {
-            layout: { gap: 6, padding: [12, 6] },
-            label: { fontSize: 13, textColor: Ink(0.9) },
-            box: { color: S.FIELD_COLOR, border: 1, borderColor: S.CARD_BORDER_COLOR, round: 8 },
-            hover: { color: T.surface3 },
-        },
+        style: Theme.buttonStyle({ gap: 6, padding: [12, 6], fontSize: 13, textColor: Ink(0.9) }),
     });
 };
 

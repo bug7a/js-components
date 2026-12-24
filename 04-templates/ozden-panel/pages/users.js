@@ -224,7 +224,6 @@ const UsersPage = function(params = {}) {
     });
 
         window.smartTable1 = SmartTable({
-            styleName: "green", // WHY: the colors of the panel are made over this look (the keys it does not give come from it, not from "classic")
             fillTestData: 0,
             titleDataList: titleDataList,
             itemDataList: itemDataList,
@@ -233,76 +232,26 @@ const UsersPage = function(params = {}) {
             sortByTitleIndex: 0,
             sortDirection: "Z-A", // "A-Z" or "Z-A"
             invertColor: 0,
-            scrollBarParams: Theme.scrollBarParams(),
-            // WHY: Kutunun çerçevesi yoktu, alt çizgisi de koyu geliyordu; filtre kutusu alt barda belli olmuyordu.
-            searchInputParams: {
-                width: "50%",
-                height: 34,
-                border: 1,
-                round: 8,
-                color: T.surfaceDeep, // rgba(255,255,255,0.8), rgba(0,0,0,0.1)
-                borderColor: Ink(0.12),
-                borderBottomStyle: "1px solid " + Ink(0.12),
-                textColor: Ink(0.9),
-                placeholderColor: Ink(0.4),
-                searchIconSize: 15,
-                searchIconOpacity: 0.55,
-                placeholder: "Filter the table",
-                fontSize: 15,
-                invertIconColor: T.invertIcon,
-                searchIconFile: "../../comp/search-input/filter.png",
-                clearIconFile: "../../comp/search-input/clear.svg",
-
-            },
-            // Filtre kutusundaki sütun seçim listesi (ALL) de koyu tema ile açılsın.
-            searchTitleMenuParams: {
-                minWidth: 170,
+            ...Theme.smartTableParams("../../", {
+                searchInputParams: { color: T.surfaceDeep, borderColor: Ink(0.12), borderBottomStyle: "1px solid " + Ink(0.12), fontSize: 15 },
+                searchTitleMenuParams: { style: { menu: { color: T.tableFooter }, item: { fontSize: 14 } } },
                 style: {
-                    menu: { color: T.tableFooter, border: 1, borderColor: Ink(0.12), round: 8, padding: 4, shadow: "0 8px 24px " + Black(0.5) },
-                    item: { height: 30, fontSize: 14, textColor: Ink(0.75), color: "transparent", round: 6, padding: 10, gap: 10 },
-                    itemHover: { textColor: "white", color: Ink(0.08) },
-                    disabled: { textColor: Ink(0.3), opacity: 0.4 },
-                    icon: { width: 14, height: 14 },
-                    separator: { color: Ink(0.1), space: 4 },
+                    round: 6,
+                    line1Color: T.tableRow1,
+                    highlightItemCellColor: "#583432",
+                    box: { color: T.tableRow1 },
+                    boxBorder: { border: 2, borderColor: Ink(0.15) },
+                    boxTitleLine: { color: T.primary },
+                    boxTitleCell: { padding: [8, 0], borderRight: "1px solid " + Ink(0.08), borderBottom: "2px solid #FFFFFF44" },
+                    lblTitleCell: { fontSize: 20, textColor: Ink(0.95) },
+                    boxItemCell: { borderBottom: "1px solid " + Ink(0.08), borderRight: "1px solid " + Ink(0.04), padding: [8, 0] },
+                    lblItemCell: { fontSize: 20 },
+                    boxInfoLine: { color: T.tableFooter },
+                    lblBoxInfoLine: { fontSize: 14, textColor: Ink(0.6) },
+                    lblNoDataFound: { color: "#707070", textColor: Black(0.8), fontSize: 14, borderColor: Ink(0.2) },
+                    btnScrollCenter: { color: "#2C2C2C" },
                 },
-            },
-            style: {
-                width: "100%",
-                height: "100%",
-                round: 6,
-                line1Color: T.tableRow1,
-                line2Color: T.tableRow2,
-                highlightItemCellColor: "#583432", // "#3A3010",
-                highlightTitleCellColor: Ink(0.08),
-                verticalScrollWidth: 20,
-                verticalScrollMargin: 2,
-                btnScrollDownIconFile: "../../comp/smart-table/down.png",
-                btnScrollUpIconFile: "../../comp/smart-table/up.png",
-                btnScrollCenterIconFile: "../../comp/smart-table/scroll.png",
-                sortIconFile: "../../comp/smart-table/sort.png",
-                // WHY: Varsayılan tik ikonu koyu renkli; koyu menüde görünmüyordu.
-                searchTitleCheckIconFile: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke=T.accent stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg>'),
-                loadingIconFile: "../../comp/smart-table/clock.png",
-                invertIconColor: T.invertIcon,
-
-                box: { color: T.tableRow1 },
-                boxBorder: { border: 2, borderColor: Ink(0.15) },
-                boxTitleLine: { color: T.primary },
-                boxTitleCell: { padding: [8, 0], borderRight: "1px solid " + Ink(0.08), borderBottom: "2px solid #FFFFFF44" },
-                lblTitleCell: { fontSize: 20, fontFamily: "opensans", textColor: Ink(0.95), },
-                boxItemCell: { borderBottom: "1px solid " + Ink(0.08), borderRight: "1px solid " + Ink(0.04), padding: [8, 0] },
-                lblItemCell: { fontSize: 20, textColor: Ink(0.75), fontFamily: "opensans" },
-                boxInfoLine: { color: T.tableFooter, borderTop: "1px solid " + Ink(0.08) },
-                lblBoxInfoLine: { fontSize: 14, textColor: Ink(0.6), },
-                lblNoDataFound: { color: "#707070", padding: [8, 2], fontSize: 14, round: 8, border: 1, borderColor: Ink(0.2) },
-                // Filtre kutusunun içindeki sütun etiketi: Kutunun içinde durduğu için daha hafif bir chip.
-                lblSearchTitle: { color: Ink(0.08), textColor: Ink(0.6), padding: [8, 1], fontSize: 12, round: 6, border: 1, borderColor: Ink(0.14) },
-                btnScrollCenter: { color: "#2C2C2C", round: 100, borderColor: Ink(0.2), border: 1 },
-                btnScrollUp: { color: T.surface4, round: 100, border: 1, borderColor: Ink(0.3), },
-                btnScrollDown: { color: T.surface4, round: 100, border: 1, borderColor: Ink(0.3), },
-                boxSort: { color: T.primary },
-
-            },
+            }),
         });
         smartTable1.onSelect = function (self, itemData) {
             box.editUser(itemData);

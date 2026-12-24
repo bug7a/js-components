@@ -217,19 +217,13 @@ const HomePage = function(params = {}) {
         const color = params.color || BUTTON_COLOR;
 
         const btn = SmartButton({
-            styleName: "ozden2",
+            styleName: T.styleName,
             width: params.width || "auto",
             height: 40, // WHY: the height of the fields and the selects of the panel (SmartButton: 44)
             labelText: text,
             iconFile: ASSETS + iconFile,
             onClick: onClick,
-            style: {
-                layout: { gap: 10, padding: [14, 8], align: params.align || "center center" },
-                icon: { width: 20, height: 20, filter: T.iconFilter }, // WHY: Panel icons are black (the theme turns them white)
-                label: { fontSize: 14, textColor: Ink(0.9) },
-                box: { color: color, border: 1, borderColor: CARD_BORDER_COLOR, round: 8 },
-                hover: { color: params.hoverColor || T.surface3 },
-            },
+            style: Theme.buttonStyle({ color: color, hoverColor: params.hoverColor, gap: 10, align: params.align, iconSize: 20, textColor: Ink(0.9) }),
         });
 
         return btn;
@@ -308,7 +302,7 @@ const HomePage = function(params = {}) {
 
                 box.periodTabs = Tabs({
                     variant: "pill",
-                    styleName: T.compStyle,
+                    styleName: T.styleName,
                     tabs: Theme.indexTabs(PERIODS.map(function(period) { return period.name; })), // (the key of a tab is its index: self.value)
                     onChange: function(self) {
                         box.setPeriod(self.value);

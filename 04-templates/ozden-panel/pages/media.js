@@ -647,19 +647,14 @@ const MediaPage = function(params = {}) {
 
                 [""].concat(MediaPage.FOLDERS).forEach(function(folder) {
                     folderButtons[folder] = SmartButton({
-                        styleName: "ozden4",
+                        styleName: T.styleName,
                         width: "100%",
                         height: 40, // WHY: the height of the fields and the selects of the panel (SmartButton: 44)
                         labelText: folder || "All files",
                         allowHtml: 1, // WHY: the count is HTML of the page (setLabelText in renderFolders)
                         iconFile: "",
                         onClick: function() { openFolder(folder); },
-                        style: {
-                            layout: { gap: 8, padding: [10, 8], align: "left center" },
-                            label: { fontSize: 14, textColor: Ink(0.9) },
-                            box: { color: "transparent", border: 0, round: 8 },
-                            hover: { color: Ink(0.06) },
-                        },
+                        style: Theme.rowButtonStyle(),
                     });
                 });
 
@@ -714,21 +709,9 @@ const MediaPage = function(params = {}) {
             that.elem.style.flexWrap = "wrap";
 
                 searchInput = SearchInput({
-                    styleName: "original", // the first look of SearchInput
+                    ...Theme.searchParams(LIB_PATH),
                     width: 260,
-                    height: 40,
-                    border: 1,
-                    borderColor: S.CARD_BORDER_COLOR,
-                    borderBottomStyle: "1px solid " + S.CARD_BORDER_COLOR,
-                    round: 8,
-                    color: S.FIELD_COLOR,
-                    textColor: Ink(0.9),
-                    fontSize: 14,
-                    searchIconSize: 16,
                     placeholder: "Search files",
-                    invertIconColor: T.invertIcon,
-                    searchIconFile: LIB_PATH + "comp/search-input/search.svg",
-                    clearIconFile: LIB_PATH + "comp/search-input/clear.svg",
                     onChange: function(self) {
                         const text = self.getSearchText();
                         view.search = text;
@@ -758,7 +741,7 @@ const MediaPage = function(params = {}) {
 
                 viewTabs = Tabs({
                     variant: "pill",
-                    styleName: T.compStyle,
+                    styleName: T.styleName,
                     tabs: Theme.indexTabs(["Grid", "List"]), // (the key of a tab is its index: self.value)
                     onChange: function(self) {
                         view.mode = (self.value == 0) ? "grid" : "list";
@@ -843,7 +826,6 @@ const MediaPage = function(params = {}) {
         grpList = HGroup({ width: "100%", height: 600, align: "left top" });
 
             smartTable = SmartTable({
-                styleName: "green", // WHY: the colors of the panel are made over this look (the keys it does not give come from it, not from "classic")
                 titleDataList: [
                     { name: "NAME", dataTitle: "name", dataType: "string", width: 280, sortable: 1 },
                     { name: "FOLDER", dataTitle: "folder", dataType: "string", width: 130, sortable: 1 },
@@ -866,7 +848,7 @@ const MediaPage = function(params = {}) {
                 updateCellView: function(cell, titleDataIndex, data) {
                     if (titleDataIndex == 3 && data !== "") cell.label.text = MediaPage.formatSize(data);
                 },
-                ...MediaPage.getSmartTableStyle(LIB_PATH, "Filter the list"),
+                ...Theme.smartTableParams(LIB_PATH, { searchInputParams: { placeholder: "Filter the list" } }),
             });
 
         endGroup();
@@ -991,34 +973,7 @@ const MediaDetails = function(params = {}) {
 
     // *** VIEW:
 
-    const INPUT_PARAMS = {
-        styleName: "modern", // the first look of TextField: the colors below are for it
-        width: "100%",
-        leftPadding: 14,
-        rightPadding: 36,
-        backgroundColor: S.FIELD_COLOR,
-        focusBackgroundColor: T.surface3,
-        lineColor: "transparent",
-        focusLineColor: "transparent",
-        backBorderColor: S.CARD_BORDER_COLOR,
-        focusBackBorderColor: S.ACCENT_COLOR,
-        backBorderTopRound: 8,
-        backBorderBottomRound: 8,
-        requiredColor: S.ERROR_COLOR,
-        warningColor: S.ERROR_COLOR,
-    };
-
-    // WHY: TextField has fixed text colors for light backgrounds.
-    const styleInput = function(input) {
-        input.title.textColor = Ink(0.45);
-        input.title.fontSize = 11;
-        input.title.elem.style.letterSpacing = "1px";
-        input.input.textColor = Ink(0.9);
-        input.input.fontSize = 15;
-        input.input.height = 32;
-        input.warningBall.borderColor = S.CARD_COLOR;
-        return input;
-    };
+    const INPUT_PARAMS = Theme.fieldParams();
 
     // Left line
     Box(0, 0, 1, "100%", { color: Ink(0.12) });
@@ -1061,23 +1016,23 @@ const MediaDetails = function(params = {}) {
         endGroup();
 
         // Fields
-        inputName = styleInput(TextField({
+        inputName = TextField({
             ...INPUT_PARAMS,
             titleText: "FILE NAME",
             value: item.name, // WHY: Created with the value, so the required warning ball is not shown.
             required: 1,
             requiredText: "File name is required",
             maxLength: 80,
-        }));
+        });
 
         if (item.type == "image") {
-            inputAlt = styleInput(TextField({
+            inputAlt = TextField({
                 ...INPUT_PARAMS,
                 titleText: "ALT TEXT",
                 value: item.alt,
                 placeholder: "Describe the image (for accessibility and SEO)",
                 maxLength: 140,
-            }));
+            });
         }
 
         VGroup({ width: "100%", height: "auto", align: "left top", gap: 8 });
@@ -1233,21 +1188,14 @@ MediaPage.SELECT_FILE_STYLE = {
 
 // params: { primary: 1, width }
 MediaPage.createButton = function(text, iconFile, onClick, params = {}) {
-    const S = MediaPage.STYLE;
     const btn = SmartButton({
-        styleName: "ozden2",
+        styleName: T.styleName,
         width: params.width || "auto",
         height: 40, // WHY: the height of the fields and the selects of the panel (SmartButton: 44)
         labelText: text,
         iconFile: iconFile || "",
         onClick: onClick,
-        style: {
-            layout: { gap: 8, padding: [14, 8] },
-            icon: { width: 18, height: 18, filter: T.iconFilter }, // WHY: Panel icons are black (the theme turns them white)
-            label: { fontSize: 14, textColor: Ink(0.92) },
-            box: { color: (params.primary) ? S.PRIMARY_COLOR : S.FIELD_COLOR, border: 1, borderColor: S.CARD_BORDER_COLOR, round: 8 },
-            hover: { color: (params.primary) ? T.primaryHover : T.surface3 },
-        },
+        style: Theme.buttonStyle({ primary: params.primary }),
     });
     return btn;
 };
@@ -1300,70 +1248,6 @@ MediaPage.createHoldToDelete = function(onConfirm) {
     });
     btn.icon.elem.style.filter = T.iconFilter; // WHY: Only the normal icon is on a dark background.
     return btn;
-};
-
-MediaPage.getSmartTableStyle = function(libPath, placeholder) {
-    const S = MediaPage.STYLE;
-    return {
-        scrollBarParams: Theme.scrollBarParams(),
-        // WHY: Filtre kutusu ile alt bar aynı renkti, kutu görünmüyordu. Bar kart rengine, kutu ise alan rengine (FIELD_COLOR) alındı.
-        searchInputParams: {
-            width: "50%", height: 34, border: 1, round: 8, color: S.FIELD_COLOR, borderColor: S.CARD_BORDER_COLOR,
-            borderBottomStyle: "1px solid " + S.CARD_BORDER_COLOR,
-            textColor: Ink(0.9), placeholderColor: Ink(0.4), fontSize: 14,
-            placeholder: placeholder,
-            searchIconSize: 15, searchIconOpacity: 0.55, invertIconColor: T.invertIcon,
-            searchIconFile: libPath + "comp/search-input/filter.png",
-            clearIconFile: libPath + "comp/search-input/clear.svg",
-        },
-        // Filtre kutusundaki sütun seçim listesi (ALL) de koyu tema ile açılsın.
-        searchTitleMenuParams: {
-            minWidth: 170,
-            style: {
-                menu: { color: S.FIELD_COLOR, border: 1, borderColor: Ink(0.12), round: 8, padding: 4, shadow: "0 8px 24px " + Black(0.5) },
-                item: { height: 30, fontSize: 13, textColor: Ink(0.75), color: "transparent", round: 6, padding: 10, gap: 10 },
-                itemHover: { textColor: "white", color: Ink(0.08) },
-                disabled: { textColor: Ink(0.3), opacity: 0.4 },
-                icon: { width: 14, height: 14 },
-                separator: { color: Ink(0.1), space: 4 },
-            },
-        },
-        style: {
-            width: "100%",
-            height: "100%",
-            round: 8,
-            line1Color: S.CARD_COLOR,
-            line2Color: T.tableRow2,
-            highlightItemCellColor: T.tableHighlight,
-            highlightTitleCellColor: Ink(0.08),
-            verticalScrollWidth: 20,
-            verticalScrollMargin: 2,
-            btnScrollDownIconFile: libPath + "comp/smart-table/down.png",
-            btnScrollUpIconFile: libPath + "comp/smart-table/up.png",
-            btnScrollCenterIconFile: libPath + "comp/smart-table/scroll.png",
-            sortIconFile: libPath + "comp/smart-table/sort.png",
-            // WHY: Varsayılan tik ikonu koyu renkli; koyu menüde görünmüyordu.
-            searchTitleCheckIconFile: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="' + S.ACCENT_COLOR + '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg>'),
-            loadingIconFile: libPath + "comp/smart-table/clock.png",
-            invertIconColor: T.invertIcon,
-            box: { color: S.CARD_COLOR },
-            boxBorder: { border: 1, borderColor: S.CARD_BORDER_COLOR },
-            boxTitleLine: { color: S.FIELD_COLOR },
-            boxTitleCell: { padding: [10, 0], borderRight: "1px solid " + Ink(0.06), borderBottom: "1px solid " + Ink(0.12) },
-            lblTitleCell: { fontSize: 13, fontFamily: "opensans", textColor: Ink(0.6) },
-            boxItemCell: { borderBottom: "1px solid " + Ink(0.05), borderRight: "1px solid " + Ink(0.03), padding: [10, 0] },
-            lblItemCell: { fontSize: 14, textColor: Ink(0.75), fontFamily: "opensans" },
-            boxInfoLine: { color: S.CARD_COLOR, borderTop: "1px solid " + Ink(0.08) },
-            lblBoxInfoLine: { fontSize: 13, textColor: Ink(0.55) },
-            lblNoDataFound: { color: T.surface3, textColor: Ink(0.6), padding: [8, 2], fontSize: 13, round: 8, border: 1, borderColor: Ink(0.15) },
-            // Filtre kutusunun içindeki sütun etiketi: Kutunun içinde durduğu için daha hafif bir chip.
-            lblSearchTitle: { color: Ink(0.08), textColor: Ink(0.6), padding: [8, 1], fontSize: 12, round: 6, border: 1, borderColor: Ink(0.14) },
-            btnScrollCenter: { color: T.surface3, round: 100, borderColor: Ink(0.2), border: 1 },
-            btnScrollUp: { color: T.surface4, round: 100, border: 1, borderColor: Ink(0.3) },
-            btnScrollDown: { color: T.surface4, round: 100, border: 1, borderColor: Ink(0.3) },
-            boxSort: { color: S.PRIMARY_COLOR },
-        },
-    };
 };
 
 // *** STATIC: HELPERS

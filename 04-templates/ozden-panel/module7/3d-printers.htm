@@ -402,19 +402,13 @@
 
         const createButton = function (text, onClick, params = {}) {
             return SmartButton({
-                styleName: "ozden2",
+                styleName: T.styleName,
                 width: params.width || "auto",
                 height: 40, // WHY: the height of the fields and the selects of the panel (SmartButton: 44)
                 labelText: text,
                 iconFile: "",
                 onClick: onClick,
-                style: {
-                    layout: { gap: 0, padding: [14, 8], align: "center center" },
-                    icon: { width: 0, height: 0 },
-                    label: { fontSize: 14, textColor: Ink(0.92) },
-                    box: { color: (params.primary) ? PRIMARY_COLOR : FIELD_COLOR, border: 1, borderColor: CARD_BORDER_COLOR, round: 8 },
-                    hover: { color: (params.primary) ? T.primaryHover : T.surface3 },
-                },
+                style: Theme.buttonStyle({ primary: params.primary }),
             });
         };
 
@@ -511,14 +505,8 @@
                 jobProgress = ProgressBar({
                     width: "100%",
                     valuePosition: "right",
-                    styleName: "modern",
-                    style: {
-                        track: { height: 10, color: Ink(0.08) },
-                        bar: { color: ACCENT_COLOR },
-                        successBar: { color: "#9085E9" },
-                        errorBar: { color: WARNING_COLOR },
-                        valueText: { fontSize: 14, textColor: Ink(0.9) },
-                    },
+                    styleName: T.styleName,
+                    style: Theme.progressStyle({ successColor: "#9085E9", errorColor: WARNING_COLOR, valueFontSize: 14, valueTextColor: Ink(0.9) }),
                 });
 
                 lblJobEmpty = Label({ text: "", fontSize: 13, textColor: Ink(0.5), width: "100%" });
@@ -888,7 +876,7 @@
             const gauge = Gauge({
                 width: 190,
                 height: 125,
-                styleName: T.compStyle,
+                styleName: T.styleName,
                 startAngle: -90, // The arc opens upwards.
                 sweepAngle: 180,
                 radius: 58,
@@ -898,12 +886,12 @@
                 markerValue: 0, // The target.
                 valueSuffix: "°",
                 titleText: titleText,
-                style: {
+                style: Theme.gaugeStyle({
                     bar: { color: color, width: 10 },
                     track: { width: 10 },
                     value: { fontSize: 26 },
                     sub: { fontSize: 12 },
-                },
+                }),
             });
             // WHY: A fixed width keeps the two gauges next to each other, as they were in the
             //      single SVG before. The group centers them and wraps on a narrow card.

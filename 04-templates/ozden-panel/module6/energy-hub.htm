@@ -493,19 +493,13 @@
 
         const createButton = function (text, iconFile, onClick) {
             const btn = SmartButton({
-                styleName: "ozden2",
+                styleName: T.styleName,
                 width: "auto",
                 height: 40, // WHY: the height of the fields and the selects of the panel (SmartButton: 44)
                 labelText: text,
                 iconFile: (iconFile) ? ASSETS + iconFile : "",
                 onClick: onClick,
-                style: {
-                    layout: { gap: 10, padding: [14, 8], align: "center center" },
-                    icon: { width: 20, height: 20, filter: T.iconFilter }, // WHY: Panel icons are black (the theme turns them white)
-                    label: { fontSize: 14, textColor: Ink(0.9) },
-                    box: { color: FIELD_COLOR, border: 1, borderColor: CARD_BORDER_COLOR, round: 8 },
-                    hover: { color: T.surface3 },
-                },
+                style: Theme.buttonStyle({ gap: 10, iconSize: 20, textColor: Ink(0.9) }),
             });
             return btn;
         };
@@ -646,16 +640,16 @@
                         gaugeBattery = Gauge({
                             width: 180,
                             height: 180,
-                            styleName: T.compStyle,
+                            styleName: T.styleName,
                             radius: 74,
                             value: system.battery.soc,
                             markerValue: system.reserve,
                             ariaLabel: "Battery charge",
-                            style: {
+                            style: Theme.gaugeStyle({
                                 bar: { color: BATTERY_COLOR },
                                 marker: { color: WARNING_COLOR, width: 3, length: 18 },
                                 value: { fontSize: 38 },
-                            },
+                            }),
                         });
                     endGroup();
 
@@ -908,14 +902,8 @@
                             width: "100%",
                             titleText: "Car battery",
                             valueFormat: function (self) { return Math.round(self.value) + "% of " + system.ev.targetSoc + "% target"; },
-                            styleName: "modern",
-                            style: {
-                                track: { height: 12, color: Ink(0.08) },
-                                bar: { color: EV_COLOR },
-                                successBar: { color: ACCENT_COLOR },
-                                title: { fontSize: 14, textColor: Ink(0.85) },
-                                valueText: { fontSize: 13, textColor: Ink(0.6) },
-                            },
+                            styleName: T.styleName,
+                            style: Theme.progressStyle({ color: EV_COLOR, successColor: ACCENT_COLOR, height: 12 }),
                         });
 
                         lblEvSession = Label({ text: "", fontSize: 12, textColor: Ink(0.45), width: "100%" });
