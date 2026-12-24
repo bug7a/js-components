@@ -82,14 +82,23 @@
             ["committed", "Committed · what was left out stays", "Commit'lendi · seçilmeyenler yerinde"],
             ["pushing", "Pushing", "Push sürüyor"],
             ["behind", "The push was refused", "Push kabul edilmedi"],
+            ["pullBlocked", "The pull was refused · a file is changed on both sides", "Pull kabul edilmedi · dosya iki tarafta da değişmiş"],
             ["conflict", "A conflict", "Çakışma"],
+            ["noLogin", "No access to the remote repository", "Uzak depoya giriş yok"],
             ["branches", "Branches", "Dallar"],
             ["history", "History", "Geçmiş"],
+            ["otherHost", "History · a server of one's own", "Geçmiş · kendi sunucusu"],
             ["clean", "Nothing to commit", "Commit'lenecek bir şey yok"],
             ["first", "The first start", "İlk açılış"],
             ["missing", "The folder is gone", "Klasör yerinde yok"],
+            ["noGit", "No Git on this computer", "Bilgisayarda Git yok"],
+            ["oldGit", "Git is too old to commit", "Git, commit için çok eski"],
         ];
-        const AFTER_COMMIT = ["committed", "pushing", "behind"];
+        const AFTER_COMMIT = ["committed", "pushing", "behind", "pullBlocked", "noLogin"];
+        const HISTORY = ["history", "otherHost"];
+        const WITHOUT_REPOS = ["first", "noGit"];
+        const EMPTY = ["first", "missing", "noGit"];    // a message in the place of the columns
+        const OLDEST_GIT = "2.36";
 
         // *** REPOSITORIES. files: changed files. push, pull: commits that wait
         const REPO = "herbarium-site";
@@ -113,7 +122,10 @@
             pushing: { files: 2, push: 1 },
             behind: { files: 2, push: 1, pull: 3 },
             conflict: { files: 3, push: 1, pull: 3, hasConflict: true },
+            pullBlocked: { files: 2, push: 1, pull: 3 },
+            noLogin: { files: 2, push: 1 },
             history: { files: 2, push: 1 },
+            otherHost: { files: 2, push: 1 },
             clean: { files: 0 },
         };
 
@@ -319,7 +331,7 @@
         }
 
         function drawSide(theme, state) {
-            const repos = state === "first" ? [] : reposOf(state);
+            const repos = WITHOUT_REPOS.includes(state) ? [] : reposOf(state);
             const waiting = repos.filter(isWaiting);
             const quiet = repos.filter(repo => !isWaiting(repo));
             startBox(0, 0, SIDE, WINDOW.height - BAR, { color: theme.side });
@@ -436,8 +448,8 @@
                 drawBranchButton(theme, state === "branches");
                 Box({ width: 6, height: 1, color: "transparent", position: "relative" });
                 HGroup({ hug: 1, gap: 20 });
-                    drawViewTab(theme, tx("Changes", "Değişiklikler"), countOf(state), state !== "history");
-                    drawViewTab(theme, tx("History", "Geçmiş"), "", state === "history");
+                    drawViewTab(theme, tx("Changes", "Değişiklikler"), countOf(state), !HISTORY.includes(state));
+                    drawViewTab(theme, tx("History", "Geçmiş"), "", HISTORY.includes(state));
                 endGroup();
             endGroup();
             HGroup({ left: MAIN - 356, top: 0, width: 340, height: HEAD - 1, align: "right center", gap: 10 });
@@ -469,7 +481,7 @@
         }
 
         function drawSync(theme, state) {
-            if (state === "committed" || state === "history") {
+            if (["committed", "noLogin", ...HISTORY].includes(state)) {
                 button(theme, "Push  ↑1", { look: "primary" });
                 return;
             }
@@ -483,13 +495,35 @@
                 button(theme, "Pull  ↓3", { look: "primary" });
                 return;
             }
+            if (state === "pullBlocked") {
+                button(theme, "Push  ↑1", { look: "off" });
+                button(theme, "Pull  ↓3");
+                return;
+            }
             if (state === "conflict") return;
             word(tx("Fetched 2 min ago", "2 dk önce bakıldı"), { fontSize: 12, textColor: theme.faint });
             button(theme, "Fetch", { icon: "fetch" });
         }
 
-        // tone: amber, danger
-        function drawStrip(theme, tone, title, message, actions) {
+        // tone: amber (a step is needed first), danger (something stopped half way or was refused)
+        const STRIPS = {
+            behind: { tone: "amber", title: tx("The push was refused.", "Push kabul edilmedi."),
+                message: tx("GitHub has 3 commits you do not have. Pull first: your 2 uncommitted files are not touched.", "GitHub'da sende olmayan 3 commit var. Önce pull yap; commit'lenmemiş 2 dosyana dokunulmaz."),
+                actions: [tx("See the 3 commits", "3 commit'i gör")] },
+            pullBlocked: { tone: "amber", title: tx("The pull was refused.", "Pull kabul edilmedi."),
+                message: tx("ui/catalog.js is changed in the 3 commits too. Commit or discard yours first.", "ui/catalog.js gelen 3 commit'te de değişmiş. Önce seninkini commit'le ya da at."),
+                actions: [tx("See the 3 commits", "3 commit'i gör")] },
+            conflict: { tone: "danger", title: tx("The pull stopped half way.", "Pull yarıda kaldı."),
+                message: tx("One file was changed on both sides.", "Bir dosya iki tarafta da değişmiş."), actions: [tx("Cancel the pull", "Pull'u iptal et")] },
+            noLogin: { tone: "danger", title: tx("GitHub did not let you in.", "GitHub girişi kabul etmedi."),
+                message: tx("Nothing was sent, your commit is safe here.", "Hiçbir şey gönderilmedi, commit'in burada duruyor."),
+                actions: [tx("How to log in", "Nasıl giriş yapılır?"), tx("Open the terminal", "Terminali aç")] },
+            oldGit: { tone: "amber", title: tx("Git 2.34 is too old.", "Git 2.34 çok eski."),
+                message: tx("You can look at everything. A commit needs ", "Her şeye bakabilirsin. Commit için en az ") + OLDEST_GIT + tx(" or newer.", " gerekir."),
+                actions: [tx("Update Git…", "Git'i güncelle…")] },
+        };
+
+        function drawStrip(theme, { tone, title, message, actions }) {
             const ink = theme[tone];
             startBox(0, HEAD, MAIN, STRIP, { color: theme[tone + "Tint"] });
                 HGroup({ left: 16, top: 0, width: MAIN - 32, height: STRIP - 1, align: "left center", gap: 8 });
@@ -509,6 +543,7 @@
             if (state === "meanwhile") return changeOne("catalog", { added: 7, isLate: true });
             if (state === "image") return changeOne("cover", { taken: 1 });
             if (state === "conflict") return conflictChanges();
+            if (state === "pullBlocked") return leftChanges().map(file => ({ ...file, stopsPull: file.key === "catalog" }));
             if (AFTER_COMMIT.includes(state)) return leftChanges();
             return CHANGES;
         }
@@ -582,6 +617,7 @@
                 word(tx("conflict", "çakışma"), { fontSize: 12, textColor: theme.danger });
                 return;
             }
+            if (file.stopsPull) sign("warning", theme.amber, 14);
             if (file.added) word("+" + file.added, { fontSize: 12, textColor: theme.green });
             if (file.removed) word("−" + file.removed, { fontSize: 12, textColor: theme.danger });
         }
@@ -590,7 +626,7 @@
         function drawCommit(theme, state, files, top) {
             const isEmpty = state === "none" || AFTER_COMMIT.includes(state);
             const isMerge = state === "conflict";
-            const canCommit = !isEmpty && !isMerge;
+            const canCommit = !isEmpty && !isMerge && state !== "oldGit";
             const message = isMerge ? tx("Merge main of GitHub", "GitHub'daki main'i birleştir") : MESSAGE;
             const hasDetails = !isEmpty && !isMerge;
             const width = FILES - 29;
@@ -608,6 +644,7 @@
 
         function commitSummary(state, files) {
             if (state === "conflict") return tx("1 conflict is left to solve", "Çözülecek 1 çakışma kaldı");
+            if (state === "oldGit") return tx("A commit needs Git ", "Commit için Git ") + OLDEST_GIT + tx(" or newer", " ya da yenisi gerekir");
             const taken = files.filter(file => file.taken);
             if (!taken.length) return tx("Choose a file or a line", "Bir dosya ya da satır seç");
             const lines = taken.reduce((sum, file) => sum + (file.isImage ? 0 : file.taken), 0);
@@ -832,12 +869,19 @@
         }
 
         // *** HISTORY
-        function drawHistory(theme) {
+        // A server that is not known has no name of its own: "the remote repository", with its address
+        function placeOf(state) {
+            if (state === "otherHost") return { title: tx("On the remote repository", "Uzak depoda"), address: "git.example.org" };
+            return { title: tx("On GitHub", "GitHub'da"), address: "" };
+        }
+
+        function drawHistory(theme, state) {
+            const place = placeOf(state);
             const height = WINDOW.height - BAR - HEAD;
             startBox(0, HEAD, FILES, height, { color: "transparent" });
                 let top = drawHistoryTitle(theme, 0, "up", tx("Not pushed yet", "Push bekliyor"));
                 COMMITS.forEach((commit, i) => {
-                    if (i === 1) top = drawHistoryTitle(theme, top, "cloud", tx("On GitHub", "GitHub'da"));
+                    if (i === 1) top = drawHistoryTitle(theme, top, "cloud", place.title, place.address);
                     drawCommitRow(theme, top, commit, i === 0);
                     top += 52;
                 });
@@ -848,10 +892,11 @@
             endBox();
         }
 
-        function drawHistoryTitle(theme, top, icon, title) {
+        function drawHistoryTitle(theme, top, icon, title, address = "") {
             rule(0, top, FILES - 1, 28, theme.side);
             mark(14, top + 7, icon, theme.soft, 14);
-            write(36, top + 5, 200, title, { fontSize: 12, textColor: theme.soft, fontFamily: FONT.bold });
+            write(36, top + 5, 170, title, { fontSize: 12, textColor: theme.soft, fontFamily: FONT.bold });
+            if (address) write(FILES - 130, top + 5, 116, address, { fontSize: 12, textColor: theme.faint, textAlign: "right" });
             return top + 28;
         }
 
@@ -901,6 +946,9 @@
             missing: { icon: "folder", ink: "danger", title: tx("The folder is gone", "Klasör yerinde yok"),
                 lines: ["~/Projects/studio-shop", tx("It may have been moved, deleted, or on a disk that is not here.", "Taşınmış, silinmiş ya da takılı olmayan bir diskte olabilir.")],
                 actions: [[tx("Show where it is…", "Yerini göster…"), "primary"], [tx("Take it off the list", "Listeden çıkar"), "line"]] },
+            noGit: { icon: "terminal", ink: "soft", title: tx("There is no Git on this computer", "Bu bilgisayarda Git yok"),
+                lines: [tx("Ozden Commit works with the Git of your computer.", "Ozden Commit, bilgisayarındaki Git ile çalışır."), tx("When it is installed, this window goes on by itself.", "Kurulunca bu pencere kendiliğinden devam eder.")],
+                actions: [[tx("Install Git…", "Git'i kur…"), "primary"], [tx("Show where it is…", "Yerini göster…"), "line"]] },
         };
 
         function drawEmptyView(theme, { icon, ink, title, lines, actions }) {
@@ -945,13 +993,16 @@
             drag: tx("Shift+click takes everything between two lines", "Shift+tık iki satırın arasını da alır"),
             none: tx("Space takes the file  ·  → goes to its lines", "Boşluk dosyayı alır  ·  → satırlarına geçer"),
             behind: tx("Nothing was sent", "Hiçbir şey gönderilmedi"),
+            pullBlocked: tx("Your files were not touched", "Dosyalarına dokunulmadı"),
+            noLogin: "git: Authentication failed for 'https://github.com/studio/herbarium-site.git/'",
             first: " ",
+            noGit: " ",
             missing: tx("The other repositories go on working", "Öbür depolar çalışmaya devam eder"),
         };
 
         function drawStatus(theme, state) {
             const top = WINDOW.height - BAR;
-            const waiting = state === "first" ? 0 : reposOf(state).filter(isWaiting).length;
+            const waiting = WITHOUT_REPOS.includes(state) ? 0 : reposOf(state).filter(isWaiting).length;
             startBox(0, top, WINDOW.width, BAR, { color: theme.side });
                 rule(0, 0, WINDOW.width, 1, theme.line);
                 if (waiting) write(16, 8, 180, waiting + tx(" repositories wait", " depo iş bekliyor"), { fontSize: 12, textColor: theme.soft });
@@ -959,7 +1010,7 @@
                     drawStatusWords(theme, state);
                 endGroup();
                 HGroup({ left: WINDOW.width - 196, top: 1, width: 180, height: BAR - 1, align: "right center", gap: 18 });
-                    if (!["overview", "first", "missing"].includes(state)) {
+                    if (state !== "overview" && !EMPTY.includes(state)) {
                         sign("terminal", theme.soft, 16);
                         sign("folder", theme.soft, 16);
                     }
@@ -984,8 +1035,8 @@
                 drawOverview(theme, state);
                 return;
             }
-            if (state === "first" || state === "missing") {
-                const title = state === "first" ? "Ozden Commit" : "studio-shop";
+            if (EMPTY.includes(state)) {
+                const title = state === "missing" ? "studio-shop" : "Ozden Commit";
                 write(16, 12, 300, title, { textColor: theme.text, fontSize: 15, lineHeight: "20px", fontFamily: FONT.bold });
                 rule(0, HEAD - 1, MAIN, 1, theme.line);
                 drawEmptyView(theme, EMPTY_VIEWS[state]);
@@ -993,24 +1044,15 @@
             }
             drawHead(theme, state);
             if (state === "clean") drawEmptyView(theme, EMPTY_VIEWS.clean);
-            else if (state === "history") drawHistory(theme);
+            else if (HISTORY.includes(state)) drawHistory(theme, state);
             else drawChanges(theme, state);
             if (state === "branches") drawBranches(theme);
         }
 
         function drawChanges(theme, state) {
-            let top = HEAD;
-            if (state === "behind") {
-                drawStrip(theme, "amber", tx("The push was refused.", "Push kabul edilmedi."),
-                    tx("GitHub has 3 commits you do not have. Pull first: your 2 uncommitted files are not touched.", "GitHub'da sende olmayan 3 commit var. Önce pull yap; commit'lenmemiş 2 dosyana dokunulmaz."),
-                    [tx("See the 3 commits", "3 commit'i gör")]);
-                top += STRIP;
-            }
-            if (state === "conflict") {
-                drawStrip(theme, "danger", tx("The pull stopped half way.", "Pull yarıda kaldı."),
-                    tx("One file was changed on both sides.", "Bir dosya iki tarafta da değişmiş."), [tx("Cancel the pull", "Pull'u iptal et")]);
-                top += STRIP;
-            }
+            const strip = STRIPS[state];
+            if (strip) drawStrip(theme, strip);
+            const top = strip ? HEAD + STRIP : HEAD;
             drawFiles(theme, state, top, openFileOf(state));
             if (state === "conflict") drawConflict(theme, top);
             else drawDiff(theme, state, top);
