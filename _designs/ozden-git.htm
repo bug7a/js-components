@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <title>Ozden Git · Minimal</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="../basic/basic.css">
+    <script src="../basic/basic.js"></script>
+    <script>
+        /* Bismillah */
+        /*
+        DRAFT DESIGN of the window of Ozden Git (minimal and minimalDark).
+        Every repository in one list, the changed files of one of them, and a commit made of chosen lines.
+        One rule for the whole window: what goes into the commit is full (a checked box, a colored ground), what stays is empty.
+        Still frames for basic.js Designer, with no components and no Git. Turkish, ?lang=en for English.
+        http://127.0.0.1:5505/_basic-designer/index.htm?page=_designs/ozden-git.htm
+
+        Started Date: December 2026
+        Webpage: https://bug7a.github.io/
+        Copyright 2026 Bugra Ozden <bugra.ozden@gmail.com> (https://bug7a.github.io/)
+        Licensed under the Apache License, Version 2.0
+        SPDX-License-Identifier: Apache-2.0
+        */
+
+        "use strict";
+
+        // *** STYLE PACKAGES: LOOKS of ozden-files.htm (minimal-theme.htm), with the grounds of the lines of a difference
+        const LOOKS = {
+            minimal: {
+                ground: "#FFFFFF", side: "#F6F7F8", ink: "#1F1F1F", onInk: "#FFFFFF",
+                text: Black(.85), soft: Black(.58), faint: Black(.42), line: Black(.20), grid: Black(.08), edge: Black(.45),
+                focus: "#3D8BD9", selected: Black(.06), tint: "#E2EFFC", blue: "#386AA7",
+                green: "#187958", amber: "#925906", amberTint: "#FFF3DC", danger: "#C24A36", dangerTint: "#FCEBE8", changed: "#E0A800",
+                added: "#E4F5EB", addedPart: "#B4E3C8", removed: "#FCECE9", removedPart: "#F5C6BE",
+            },
+            minimalDark: {
+                ground: "#1A1A19", side: "#232423", ink: "#EDEDEB", onInk: "#1A1A19",
+                text: White(.88), soft: White(.60), faint: White(.42), line: White(.18), grid: White(.08), edge: White(.42),
+                focus: "#7FB6DE", selected: White(.08), tint: "#263E54", blue: "#93BFFF",
+                green: "#7FE3B5", amber: "#F0B56A", amberTint: "#3A2E1B", danger: "#FF9F93", dangerTint: "#402421", changed: "#F1C74A",
+                added: "#1C3329", addedPart: "#2C5F47", removed: "#3B2422", removedPart: "#703830",
+            },
+        };
+        const BOARD = { ground: "#E7E9ED", text: "#252A32", soft: "#556070" };
+        const FONT = { normal: "opensans", bold: "opensans-bold", code: "Menlo, Consolas, monospace" };
+
+        // *** SIZES: the inside of the window. HEAD, BAR and LEAF are the ones of Ozden Files
+        const WINDOW = { width: 1138, height: 642 };
+        const HEAD = 44;            // the title bar, on one line with the buttons of the window
+        const BAR = 34;             // the status bar
+        const LEAF = { width: 94, round: 10 };
+        const SIDE = 212;           // the repositories
+        const FILES = 300;          // the changed files and the message
+        const MAIN = WINDOW.width - SIDE;
+        const DIFF = MAIN - FILES;
+        const COLUMN_HEAD = 40;     // the row over the files and over the lines
+        const STRIP = 44;           // a message of the repository, under the title bar
+        const NOTE = 36;            // a message of the file, over its lines
+        const COMMIT = 190;         // the message and the Commit button
+        const CONTROL = 28;
+        const REPO_ROW = 30;
+        const FILE_ROW = 32;
+        const BLOCK_HEAD = 30;
+        const LINE = 21;
+        const LINE_AT = { check: 10, oldNumber: 28, newNumber: 60, sign: 98, code: 116 };
+        const BOARD_GAP = 28;
+
+        // *** LANGUAGE
+        const TURKISH = new URLSearchParams(location.search).get("lang") !== "en";
+        const tx = (english, turkish) => TURKISH ? turkish : english;
+
+        // *** STATES: a row of the grid each
+        const STATES = [
+            ["overview", "All repositories", "Bütün depolar"],
+            ["lines", "Commit chosen lines · the mouse on a line that stays", "Satır seçerek commit · fare kalan satırda"],
+            ["drag", "Choose lines with a drag over their numbers", "Numaraların üstünde sürükleyerek satır seçme"],
+            ["meanwhile", "The file changed while its lines were being chosen", "Satırlar seçilirken dosya değişti"],
+            ["none", "Nothing is chosen · the keyboard is on a file", "Hiçbir şey seçili değil · klavye bir dosyada"],
+            ["newFile", "A new file", "Yeni dosya"],
+            ["image", "A picture", "Resim"],
+            ["discard", "Discard a line", "Satırı atma sorusu"],
+            ["committed", "Committed · what was left out stays", "Commit'lendi · seçilmeyenler yerinde"],
+            ["pushing", "Pushing", "Push sürüyor"],
+            ["behind", "The push was refused", "Push kabul edilmedi"],
+            ["conflict", "A conflict", "Çakışma"],
+            ["branches", "Branches", "Dallar"],
+            ["history", "History", "Geçmiş"],
+            ["clean", "Nothing to commit", "Commit'lenecek bir şey yok"],
+            ["first", "The first start", "İlk açılış"],
+            ["missing", "The folder is gone", "Klasör yerinde yok"],
+        ];
+        const AFTER_COMMIT = ["committed", "pushing", "behind"];
+
+        // *** REPOSITORIES. files: changed files. push, pull: commits that wait
+        const REPO = "herbarium-site";
+        const REPOS = [
+            { name: "garden-sounds", branch: "main", files: 0, push: 3, last: tx("Trim the silence at the start", "Baştaki sessizliği kes"), when: tx("yesterday", "dün") },
+            { name: REPO, branch: "main", files: 6, added: 33, removed: 69, last: tx("Search: ignore the case", "Arama: büyük küçük harf ayırma"), when: tx("2 hours ago", "2 saat önce") },
+            { name: "press-kit", branch: "main", files: 1, added: 4, removed: 2, pull: 2, last: tx("New cover for the spring", "Bahar için yeni kapak"), when: tx("3 days ago", "3 gün önce") },
+            { name: "print-tools", branch: "a3-poster", files: 12, added: 118, removed: 40, push: 1, last: tx("A3: wider margins", "A3: daha geniş kenar boşluğu"), when: tx("today 09:12", "bugün 09:12") },
+            { name: "seed-catalog", branch: "main", files: 2, added: 9, removed: 0, last: tx("Add twelve seeds", "On iki tohum ekle"), when: tx("5 days ago", "5 gün önce") },
+            { name: "field-notes", branch: "main", last: tx("Notes of the north slope", "Kuzey yamacının notları"), when: tx("yesterday", "dün") },
+            { name: "plant-labels", branch: "main", last: tx("Larger Latin names", "Latince adlar daha büyük"), when: tx("4 days ago", "4 gün önce") },
+            { name: "poster-maker", branch: "main", last: tx("Fix the export of a PDF", "PDF çıktısını düzelt"), when: tx("6 days ago", "6 gün önce") },
+            { name: "spring-edition", branch: "main", last: tx("First pages", "İlk sayfalar"), when: tx("9 days ago", "9 gün önce") },
+            { name: "studio-shop", branch: "main", last: tx("Shipping costs", "Kargo ücretleri"), when: tx("2 weeks ago", "2 hafta önce") },
+            { name: "weather-station", branch: "sensor-v2", last: tx("Read the soil every hour", "Toprağı saatte bir oku"), when: tx("3 weeks ago", "3 hafta önce") },
+            { name: "winter-garden", branch: "main", last: tx("Close the season", "Sezonu kapat"), when: tx("11 months ago", "11 ay önce") },
+        ];
+        // What a state changes in the open repository
+        const REPO_NOW = {
+            committed: { files: 2, push: 1 },
+            pushing: { files: 2, push: 1 },
+            behind: { files: 2, push: 1, pull: 3 },
+            conflict: { files: 3, push: 1, pull: 3, hasConflict: true },
+            history: { files: 2, push: 1 },
+            clean: { files: 0 },
+        };
+
+        // *** CHANGED FILES. taken: how many of its changed lines go into the commit
+        const CHANGES = [
+            { key: "guide", folder: "docs/", name: "field-guide.md", kind: "renamed", added: 2, removed: 1, taken: 3 },
+            { key: "cover", folder: "assets/pictures/spring/", name: "cover.png", kind: "changed", isImage: true, taken: 0 },
+            { key: "card", folder: "ui/", name: "card.js", kind: "changed", added: 12, removed: 4, taken: 16 },
+            { key: "catalog", folder: "ui/", name: "catalog.js", kind: "changed", added: 5, removed: 3, taken: 7 },
+            { key: "months", folder: "ui/", name: "months.js", kind: "new", added: 14, removed: 0, taken: 14 },
+            { key: "old", folder: "ui/", name: "old-list.js", kind: "deleted", added: 0, removed: 61, taken: 61 },
+        ];
+        const KINDS = {
+            changed: { icon: "dot", ink: "amber" },
+            new: { icon: "plus", ink: "green" },
+            deleted: { icon: "minus", ink: "danger" },
+            renamed: { icon: "right", ink: "blue" },
+            conflict: { icon: "warning", ink: "danger" },
+            solved: { icon: "check", ink: "green" },
+        };
+
+        // *** LINES: [sign, old number, new number, text]. «» holds the part that changed. stays: not chosen
+        const CARD_BLOCK = {
+            name: "plantCard(plant)",
+            lines: [
+                [" ", 12, 12, "function plantCard(plant) {"],
+                ["-", 13, 0, "    const name = plant.name;"],
+                ["+", 0, 13, "    const name = «plant.latin || »plant.name;"],
+                ["+", 0, 14, "    const months = plant.months.map(monthName);"],
+                [" ", 14, 15, "    const card = Card({ titleText: name });"],
+                [" ", 15, 16, "    card.setPicture(plant.picture);"],
+                ["-", 16, 0, "    card.setNote(«plant.months»);"],
+                ["+", 0, 17, "    card.setNote(«months.join(\", \")»);"],
+                [" ", 17, 18, "    return card;"],
+                [" ", 18, 19, "}"],
+            ],
+        };
+        const LIST_BLOCK = {
+            name: "showCatalog()",
+            lines: [
+                [" ", 41, 42, "    const found = plants.filter(inBloom);"],
+                ["+", 0, 43, "    console.log(\"found\", found.length);", "stays"],
+                [" ", 42, 44, "    list.setItems(found.map(plantCard));"],
+                ["-", 43, 0, "    list.scrollTo(0);"],
+                ["+", 0, 45, "    list.scrollTo(0«, { smooth: true }»);"],
+                [" ", 44, 46, "}"],
+            ],
+        };
+        // LIST_BLOCK as it went into the commit, without the line that stayed
+        const COMMITTED_BLOCK = {
+            name: LIST_BLOCK.name,
+            lines: [
+                [" ", 41, 42, "    const found = plants.filter(inBloom);"],
+                [" ", 42, 43, "    list.setItems(found.map(plantCard));"],
+                ["-", 43, 0, "    list.scrollTo(0);"],
+                ["+", 0, 44, "    list.scrollTo(0«, { smooth: true }»);"],
+                [" ", 44, 45, "}"],
+            ],
+        };
+        const LATE_BLOCK = {
+            name: "monthName(month)", isLate: true,
+            lines: [
+                [" ", 4, 4, "function monthName(month) {"],
+                ["+", 0, 5, "    const isKnown = month >= 1 && month <= 12;", "stays"],
+                ["+", 0, 6, "    if (!isKnown) return \"\";", "stays"],
+                [" ", 5, 7, "    return MONTHS[month - 1];"],
+            ],
+        };
+        const LEFT_BLOCK = {
+            name: "showCatalog()",
+            lines: [
+                [" ", 40, 40, "function showCatalog() {"],
+                [" ", 41, 41, "    // Only the plants of this month"],
+                [" ", 42, 42, "    const found = plants.filter(inBloom);"],
+                ["+", 0, 43, "    console.log(\"found\", found.length);", "stays"],
+                [" ", 43, 44, "    list.setItems(found.map(plantCard));"],
+                [" ", 44, 45, "    list.scrollTo(0, { smooth: true });"],
+                [" ", 45, 46, "}"],
+            ],
+        };
+        const MONTHS_TEXT = [
+            "\"use strict\";", "", "// The names of the months, as they stand on a card", "const MONTHS = [",
+            "    \"January\", \"February\", \"March\", \"April\",", "    \"May\", \"June\", \"July\", \"August\",",
+            "    \"September\", \"October\", \"November\", \"December\",", "];", "",
+            "function monthName(month) {", "    return MONTHS[month - 1];", "}", "", "const inBloom = plant => plant.months.includes(thisMonth());",
+        ];
+        const MONTHS_BLOCK = { name: tx("The whole file", "Bütün dosya"), lines: MONTHS_TEXT.map((text, i) => ["+", 0, i + 1, text]) };
+        const DRAGGED = { first: 1, last: 3 };      // the lines of CARD_BLOCK under the drag
+
+        // *** HISTORY. isLocal: not pushed yet
+        const COMMITS = [
+            { title: tx("Card: Latin names and months", "Kart: Latince ad ve ay adları"), who: tx("You", "Sen"), when: tx("now", "şimdi"), isLocal: true },
+            { title: tx("Search: ignore the case", "Arama: büyük küçük harf ayırma"), who: tx("You", "Sen"), when: tx("2 hours ago", "2 saat önce") },
+            { title: tx("Smaller pictures on the phone", "Telefonda daha küçük resimler"), who: "Elif", when: tx("yesterday", "dün") },
+            { title: tx("Merge spring-edition", "spring-edition dalını birleştir"), who: tx("You", "Sen"), when: tx("yesterday", "dün"), isMerge: true },
+            { title: tx("The page of the lavender", "Lavanta sayfası"), who: "Elif", when: tx("2 days ago", "2 gün önce") },
+            { title: tx("Fix: the menu stayed open", "Düzeltme: menü açık kalıyordu"), who: tx("You", "Sen"), when: tx("3 days ago", "3 gün önce") },
+            { title: tx("Seeds and their dates", "Tohumlar ve tarihleri"), who: tx("You", "Sen"), when: tx("5 days ago", "5 gün önce") },
+            { title: tx("First sketch of the catalog", "Kataloğun ilk hâli"), who: tx("You", "Sen"), when: tx("8 days ago", "8 gün önce") },
+        ];
+        const MESSAGE = COMMITS[0].title;
+        const DETAILS = tx("The months stand as names, and the list goes back to its top softly.", "Aylar adıyla yazılıyor, liste başa yumuşak dönüyor.");
+
+        // The line icons of Ozden Files on a paper of 24 x 24, and the ones Git needs
+        const PATHS = {
+            plus: "M5 12h14M12 5v14", minus: "M5 12h14", check: "M4 12l5 5L20 6", close: "M6 6l12 12M6 18L18 6", dot: "M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
+            right: "M4 12h16m-6-6 6 6-6 6", down: "M6 9l6 6 6-6", up: "M12 20V4m-6 6 6-6 6 6", pull: "M12 4v16m-6-6 6 6 6-6",
+            search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6", more: "M4 12h1M12 12h1M20 12h1",
+            branch: "M9 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M6 8v8M18 10q0 4-6 4-6 0-6 2",
+            repos: "M4 9h16v11H4zM6 5.5h12M8 2h8", folder: "M2 6q0-2 2-2h6l2 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2z",
+            fetch: "M20 5v5h-5M4 19v-5h5M19 10a8 8 0 0 0-14-3M5 14a8 8 0 0 0 14 3", open: "M14 4h6v6M20 4L10 14M10 5H4v15h15v-6",
+            terminal: "M3 4h18v16H3zM7 9l3 3-3 3M13 15h4", settings: "M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z",
+            trash: "M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6", copy: "M9 9h12v12H9zM5 15H3V3h12v2", revert: "M9 14l-5-5 5-5M4 9h10q6 0 6 6t-6 6h-3",
+            warning: "M12 3.5L2.5 20h19zM12 10v4.5M12 17v.2", cloud: "M7 19h10a4.5 4.5 0 0 0 .6-9A6 6 0 0 0 6 10.6 4.3 4.3 0 0 0 7 19z",
+            cursor: "M3 2l17 10-8 1 5 8-3 1-5-8-5 6z",
+        };
+        const WINDOW_MARKS = [[22, "M3.5 3.5l9 9M12.5 3.5l-9 9"], [50, "M3 13h10"], [78, "M5.5 3h5q2.5 0 2.5 2.5v5q0 2.5-2.5 2.5h-5q-2.5 0-2.5-2.5v-5q0-2.5 2.5-2.5z"]];
+
+        // *** SMALL PARTS
+        function write(left, top, width, value, props = {}) {
+            return Label(left, top, width, "auto", { plainText: value, fontSize: 13, lineHeight: "18px", fontFamily: FONT.normal, ellipsis: 1, ...props });
+        }
+
+        // A text in a group: as wide as its words
+        function word(value, props = {}) {
+            return Label({ plainText: value, width: "auto", height: "auto", fontSize: 13, lineHeight: "18px", fontFamily: FONT.normal, shrink: 0,
+                css: { whiteSpace: "pre" }, ...props });
+        }
+
+        function rule(left, top, width, height, color) {
+            return Box(left, top, width, height, { color });
+        }
+
+        function loadSvg(icon, viewBox, path, color, stroke, isSolid = false) {
+            const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + viewBox + '" fill="' + (isSolid ? color : "none") + '" stroke="' + color +
+                '" stroke-width="' + stroke + '" stroke-linecap="round" stroke-linejoin="round"><path d="' + path + '"/><\/svg>';
+            icon.load("data:image/svg+xml;utf8," + encodeURIComponent(svg));
+            return icon;
+        }
+
+        function mark(left, top, name, color, size = 16, isSolid = false) {
+            return loadSvg(Icon(left, top, size, size), "0 0 24 24", PATHS[name], color, 1.8, isSolid);
+        }
+
+        // An icon in a group
+        function sign(name, color, size = 14, isSolid = false) {
+            return loadSvg(Icon({ width: size, height: size, shrink: 0 }), "0 0 24 24", PATHS[name], color, 2, isSolid);
+        }
+
+        // look: line, primary, danger, off
+        function buttonColors(theme, look) {
+            const looks = {
+                line: { ground: "transparent", edge: theme.line, ink: theme.text },
+                primary: { ground: theme.ink, edge: theme.ink, ink: theme.onInk },
+                danger: { ground: theme.danger, edge: theme.danger, ink: theme.onInk },
+                off: { ground: "transparent", edge: theme.grid, ink: theme.faint },
+            };
+            return looks[look];
+        }
+
+        function button(theme, value, { icon = "", look = "line", ...props } = {}) {
+            const colors = buttonColors(theme, look);
+            const box = HGroup({ width: "auto", height: CONTROL, align: "center center", gap: 6, padding: [10, 0], round: 4, shrink: 0,
+                color: colors.ground, border: 1, borderColor: colors.edge, ...props });
+                if (icon) sign(icon, colors.ink, 13);
+                if (value) word(value, { fontSize: 12, textColor: colors.ink });
+            endGroup();
+            return box;
+        }
+
+        // taken: all, some, none
+        function checkBox(theme, left, top, taken, size = 14) {
+            const isFull = taken === "all";
+            const edge = taken === "none" ? theme.edge : theme.ink;
+            startBox(left, top, size, size, { round: 3, color: isFull ? theme.ink : "transparent", border: 1, borderColor: edge });
+                if (isFull) mark(0, 0, "check", theme.onInk, size - 2);
+                if (taken === "some") rule(3, size / 2 - 2, size - 8, 2, theme.ink);
+            endBox();
+        }
+
+        function howMuch(taken, total) {
+            if (!taken) return "none";
+            return taken === total ? "all" : "some";
+        }
+
+        // *** THE REPOSITORIES
+        function reposOf(state) {
+            const repos = REPOS.map(repo => repo.name === REPO ? { ...repo, ...REPO_NOW[state] } : { ...repo });
+            if (state === "missing") repos.find(repo => repo.name === "studio-shop").isMissing = true;
+            return repos;
+        }
+
+        function isWaiting(repo) {
+            return Boolean(repo.files || repo.push || repo.pull || repo.hasConflict || repo.isMissing);
+        }
+
+        function drawLeaf(theme) {
+            startBox(0, 0, LEAF.width, HEAD, { color: theme.side, css: {
+                borderRight: "1px solid " + theme.line, borderBottom: "1px solid " + theme.line, borderBottomRightRadius: LEAF.round + "px",
+            } });
+                WINDOW_MARKS.forEach(([center, path]) => loadSvg(Icon(center - 8, 14, 16, 16), "0 0 16 16", path, theme.soft, 1.5));
+            endBox();
+        }
+
+        function drawSide(theme, state) {
+            const repos = state === "first" ? [] : reposOf(state);
+            const waiting = repos.filter(isWaiting);
+            const quiet = repos.filter(repo => !isWaiting(repo));
+            startBox(0, 0, SIDE, WINDOW.height - BAR, { color: theme.side });
+                drawLeaf(theme);
+                mark(148, 14, "search", theme.soft);
+                mark(181, 14, "plus", theme.soft);
+                let top = 54;
+                drawAllRow(theme, top, state === "overview", repos.length);
+                top += 44;
+                if (waiting.length) top = drawRepoGroup(theme, top, tx("Waiting", "İş bekleyen"), waiting, state);
+                if (quiet.length) drawRepoGroup(theme, top, tx("Clean", "Temiz"), quiet, state);
+                if (!repos.length) write(16, top, SIDE - 32, tx("No repositories yet", "Henüz depo yok"), { textColor: theme.faint, fontSize: 12 });
+                rule(SIDE - 1, 0, 1, WINDOW.height - BAR, theme.line);
+            endBox();
+        }
+
+        function drawAllRow(theme, top, isOpen, count) {
+            if (isOpen) rule(0, top, SIDE, 32, theme.selected);
+            mark(16, top + 8, "repos", theme.soft);
+            write(41, top + 7, 120, tx("All repositories", "Bütün depolar"), { textColor: theme.text, fontFamily: isOpen ? FONT.bold : FONT.normal });
+            if (count) write(SIDE - 56, top + 7, 40, String(count), { textColor: theme.faint, fontSize: 12, textAlign: "right" });
+        }
+
+        function drawRepoGroup(theme, top, title, repos, state) {
+            write(16, top + 5, 140, title, { textColor: theme.soft, fontSize: 12, fontFamily: FONT.bold });
+            const openName = state === "missing" ? "studio-shop" : REPO;
+            repos.forEach((repo, i) => {
+                const isOpen = repo.name === openName && state !== "overview";
+                drawRepoRow(theme, top + 28 + i * REPO_ROW, repo, isOpen);
+            });
+            return top + 28 + repos.length * REPO_ROW + 10;
+        }
+
+        function drawRepoRow(theme, top, repo, isOpen) {
+            const waits = isWaiting(repo);
+            if (isOpen) rule(0, top, SIDE, REPO_ROW, theme.selected);
+            write(16, top + 6, waits ? 120 : 180, repo.name, { textColor: waits || isOpen ? theme.text : theme.soft, fontFamily: isOpen ? FONT.bold : FONT.normal });
+            HGroup({ left: SIDE - 96, top, width: 80, height: REPO_ROW, align: "right center", gap: 8 });
+                drawRepoSigns(theme, repo);
+            endGroup();
+        }
+
+        function drawRepoSigns(theme, repo) {
+            if (repo.hasConflict || repo.isMissing) {
+                sign("warning", theme.danger, 15);
+                return;
+            }
+            if (repo.pull) word("↓" + repo.pull, { fontSize: 12, textColor: theme.blue });
+            if (repo.push) word("↑" + repo.push, { fontSize: 12, textColor: theme.blue });
+            if (!repo.files) return;
+            HGroup({ hug: 1, align: "left center", gap: 5 });
+                Box({ width: 6, height: 6, round: 3, color: theme.changed, position: "relative", shrink: 0 });
+                word(String(repo.files), { fontSize: 12, textColor: theme.text });
+            endGroup();
+        }
+
+        // *** ALL REPOSITORIES
+        const COLUMNS = { name: 16, branch: 186, files: 306, push: 464, pull: 520, last: 580 };
+
+        function drawOverview(theme, state) {
+            write(16, 12, 300, tx("All repositories", "Bütün depolar"), { textColor: theme.text, fontSize: 15, fontFamily: FONT.bold, lineHeight: "20px" });
+            HGroup({ left: MAIN - 456, top: 0, width: 440, height: HEAD, align: "right center", gap: 8 });
+                HGroup({ width: 210, height: CONTROL, align: "left center", gap: 7, padding: [10, 0], round: 14, border: 1, borderColor: theme.edge });
+                    sign("search", theme.soft, 13);
+                    word(tx("Filter the repositories", "Depoları süz"), { fontSize: 12, textColor: theme.faint });
+                endGroup();
+                button(theme, tx("Fetch all", "Hepsini fetch et"), { icon: "fetch" });
+            endGroup();
+            rule(0, HEAD - 1, MAIN, 1, theme.line);
+            drawOverviewHead(theme);
+            const repos = reposOf(state);
+            const sorted = [...repos.filter(isWaiting), ...repos.filter(repo => !isWaiting(repo))];
+            sorted.forEach((repo, i) => drawOverviewRow(theme, HEAD + 32 + i * 38, repo));
+        }
+
+        function drawOverviewHead(theme) {
+            const titles = { name: tx("Repository", "Depo"), branch: tx("Branch", "Dal"), files: tx("Changes", "Değişiklik"), push: "Push", pull: "Pull", last: tx("Last commit", "Son commit") };
+            rule(0, HEAD, MAIN, 32, theme.side);
+            for (const [key, left] of Object.entries(COLUMNS)) {
+                write(left, HEAD + 7, 110, titles[key], { fontSize: 12, textColor: theme.soft, fontFamily: FONT.bold });
+            }
+            rule(0, HEAD + 31, MAIN, 1, theme.line);
+        }
+
+        function drawOverviewRow(theme, top, repo) {
+            const waits = isWaiting(repo);
+            const ink = waits ? theme.text : theme.soft;
+            const textTop = top + 10;
+            write(COLUMNS.name, textTop, 164, repo.name, { textColor: ink, fontFamily: waits ? FONT.bold : FONT.normal });
+            write(COLUMNS.branch, textTop, 112, repo.branch, { textColor: theme.soft });
+            if (repo.files) drawAmount(theme, COLUMNS.files, textTop, repo);
+            if (repo.push) write(COLUMNS.push, textTop, 48, "↑ " + repo.push, { textColor: theme.blue });
+            if (repo.pull) write(COLUMNS.pull, textTop, 48, "↓ " + repo.pull, { textColor: theme.blue });
+            write(COLUMNS.last, textTop, 232, repo.last, { textColor: ink });
+            write(MAIN - 116, textTop, 100, repo.when, { textColor: theme.faint, fontSize: 12, textAlign: "right" });
+            rule(0, top + 37, MAIN, 1, theme.grid);
+        }
+
+        // The number of the files, and a stroke as long as what was added and removed
+        function drawAmount(theme, left, top, repo) {
+            const longest = 70;
+            const linesOfAll = 158;
+            const added = Math.max(repo.added ? 3 : 0, Math.round(longest * repo.added / linesOfAll));
+            const removed = Math.max(repo.removed ? 3 : 0, Math.round(longest * repo.removed / linesOfAll));
+            write(left, top, 62, repo.files + tx(repo.files === 1 ? " file" : " files", " dosya"), { textColor: theme.text });
+            rule(left + 66, top + 7, added, 4, theme.green);
+            rule(left + 67 + added, top + 7, removed, 4, theme.danger);
+        }
+
+        // *** THE TITLE BAR OF A REPOSITORY
+        function drawHead(theme, state) {
+            HGroup({ left: 16, top: 0, width: 560, height: HEAD, align: "left center", gap: 12 });
+                word(REPO, { textColor: theme.text, fontSize: 15, lineHeight: "20px", fontFamily: FONT.bold });
+                drawBranchButton(theme, state === "branches");
+                Box({ width: 6, height: 1, color: "transparent", position: "relative" });
+                HGroup({ hug: 1, gap: 20 });
+                    drawViewTab(theme, tx("Changes", "Değişiklikler"), countOf(state), state !== "history");
+                    drawViewTab(theme, tx("History", "Geçmiş"), "", state === "history");
+                endGroup();
+            endGroup();
+            HGroup({ left: MAIN - 356, top: 0, width: 340, height: HEAD - 1, align: "right center", gap: 10 });
+                drawSync(theme, state);
+            endGroup();
+            rule(0, HEAD - 1, MAIN, 1, theme.line);
+            if (state === "pushing") rule(0, HEAD - 2, MAIN * .64, 2, theme.focus);
+        }
+
+        function countOf(state) {
+            const repo = reposOf(state).find(item => item.name === REPO);
+            return repo.files ? String(repo.files) : "";
+        }
+
+        function drawBranchButton(theme, isOpen) {
+            HGroup({ width: "auto", height: CONTROL, align: "left center", gap: 6, padding: [9, 0], round: 4, shrink: 0,
+                color: isOpen ? theme.selected : "transparent", border: 1, borderColor: isOpen ? theme.ink : theme.line });
+                sign("branch", theme.soft, 13);
+                word("main", { fontSize: 12, textColor: theme.text });
+                sign("down", theme.soft, 11);
+            endGroup();
+        }
+
+        function drawViewTab(theme, name, count, isOn) {
+            HGroup({ width: "auto", height: HEAD, align: "left center", gap: 6, shrink: 0, css: { borderBottom: "2px solid " + (isOn ? theme.ink : "transparent") } });
+                word(name, { textColor: isOn ? theme.ink : theme.soft });
+                if (count) word(count, { fontSize: 12, textColor: theme.faint });
+            endGroup();
+        }
+
+        function drawSync(theme, state) {
+            if (state === "committed" || state === "history") {
+                button(theme, "Push  ↑1", { look: "primary" });
+                return;
+            }
+            if (state === "pushing") {
+                word(tx("Pushing · 64% · 3 s", "Push ediliyor · %64 · 3 sn"), { fontSize: 12, textColor: theme.soft });
+                button(theme, tx("Stop", "Durdur"));
+                return;
+            }
+            if (state === "behind") {
+                button(theme, "Push  ↑1", { look: "off" });
+                button(theme, "Pull  ↓3", { look: "primary" });
+                return;
+            }
+            if (state === "conflict") return;
+            word(tx("Fetched 2 min ago", "2 dk önce bakıldı"), { fontSize: 12, textColor: theme.faint });
+            button(theme, "Fetch", { icon: "fetch" });
+        }
+
+        // tone: amber, danger
+        function drawStrip(theme, tone, title, message, actions) {
+            const ink = theme[tone];
+            startBox(0, HEAD, MAIN, STRIP, { color: theme[tone + "Tint"] });
+                HGroup({ left: 16, top: 0, width: MAIN - 32, height: STRIP - 1, align: "left center", gap: 8 });
+                    sign("warning", ink, 15);
+                    word(title, { textColor: ink, fontFamily: FONT.bold });
+                    word(message, { textColor: theme.text, grow: 1, shrink: 1, ellipsis: 1 });
+                    actions.forEach(action => button(theme, action));
+                endGroup();
+                rule(0, STRIP - 1, MAIN, 1, theme.line);
+            endBox();
+        }
+
+        // *** THE CHANGED FILES
+        function changesOf(state) {
+            if (state === "none") return CHANGES.map(file => ({ ...file, taken: 0 }));
+            if (state === "drag") return changeOne("catalog", { taken: 3 });
+            if (state === "meanwhile") return changeOne("catalog", { added: 7, isLate: true });
+            if (state === "image") return changeOne("cover", { taken: 1 });
+            if (state === "conflict") return conflictChanges();
+            if (AFTER_COMMIT.includes(state)) return leftChanges();
+            return CHANGES;
+        }
+
+        function changeOne(key, values) {
+            return CHANGES.map(file => file.key === key ? { ...file, ...values } : file);
+        }
+
+        // What was not chosen is still there after the commit, and still not chosen
+        function leftChanges() {
+            return changeOne("catalog", { added: 1, removed: 0, taken: 0 }).filter(file => file.key === "cover" || file.key === "catalog");
+        }
+
+        function conflictChanges() {
+            const kinds = { catalog: "conflict", guide: "solved", months: "new" };
+            return CHANGES.filter(file => kinds[file.key]).map(file => {
+                const kind = kinds[file.key];
+                return { ...file, kind, taken: kind === "conflict" ? 0 : totalOf(file) };
+            });
+        }
+
+        function totalOf(file) {
+            return file.isImage ? 1 : file.added + file.removed;
+        }
+
+        function drawFiles(theme, state, top, selectedKey) {
+            const files = changesOf(state);
+            const takenFiles = files.filter(file => file.taken).length;
+            const isWhole = files.every(file => file.taken === totalOf(file));
+            const height = WINDOW.height - BAR - top;
+            startBox(0, top, FILES, height, { color: "transparent" });
+                checkBox(theme, 14, 13, isWhole ? "all" : howMuch(takenFiles, files.length + 1));
+                write(38, 11, 160, filesTitle(files.length, takenFiles), { textColor: theme.soft, fontSize: 12, fontFamily: FONT.bold });
+                mark(FILES - 32, 12, "more", theme.soft);
+                rule(0, COLUMN_HEAD - 1, FILES, 1, theme.line);
+                files.forEach((file, i) => drawFileRow(theme, COLUMN_HEAD + i * FILE_ROW, file, file.key === selectedKey, state));
+                drawCommit(theme, state, files, height - COMMIT);
+                rule(FILES - 1, 0, 1, height, theme.line);
+            endBox();
+        }
+
+        function filesTitle(count, taken) {
+            const all = count + tx(count === 1 ? " file" : " files", " dosya");
+            if (!taken) return all;
+            return all + "  ·  " + taken + tx(" chosen", " seçili");
+        }
+
+        function drawFileRow(theme, top, file, isOpen, state) {
+            const isTaken = file.taken > 0;
+            const kind = KINDS[file.kind];
+            if (isOpen) rule(0, top, FILES - 1, FILE_ROW, theme.selected);
+            checkBox(theme, 14, top + 9, howMuch(file.taken, totalOf(file)));
+            mark(38, top + 9, kind.icon, theme[kind.ink], 14, kind.icon === "dot");
+            HGroup({ left: 60, top, width: FILES - 60 - 78, height: FILE_ROW, align: "left center", gap: 0 });
+                word(file.folder, { textColor: theme.faint, shrink: 1, ellipsis: 1 });
+                word(file.name, { textColor: isTaken || isOpen ? theme.text : theme.soft, fontFamily: isOpen ? FONT.bold : FONT.normal });
+            endGroup();
+            HGroup({ left: FILES - 86, top, width: 72, height: FILE_ROW, align: "right center", gap: 6 });
+                drawFileNumbers(theme, file);
+            endGroup();
+            if (state === "none" && isOpen) Box(3, top + 1, FILES - 7, FILE_ROW - 2, { color: "transparent", border: 2, borderColor: theme.focus, round: 4 });
+        }
+
+        function drawFileNumbers(theme, file) {
+            if (file.isLate) Box({ width: 6, height: 6, round: 3, color: theme.focus, position: "relative", shrink: 0 });
+            if (file.kind === "solved") {
+                word(tx("solved", "çözüldü"), { fontSize: 12, textColor: theme.green });
+                return;
+            }
+            if (file.kind === "conflict") {
+                word(tx("conflict", "çakışma"), { fontSize: 12, textColor: theme.danger });
+                return;
+            }
+            if (file.added) word("+" + file.added, { fontSize: 12, textColor: theme.green });
+            if (file.removed) word("−" + file.removed, { fontSize: 12, textColor: theme.danger });
+        }
+
+        // *** THE MESSAGE AND THE COMMIT: always at the bottom of the files
+        function drawCommit(theme, state, files, top) {
+            const isEmpty = state === "none" || AFTER_COMMIT.includes(state);
+            const isMerge = state === "conflict";
+            const canCommit = !isEmpty && !isMerge;
+            const message = isMerge ? tx("Merge main of GitHub", "GitHub'daki main'i birleştir") : MESSAGE;
+            const hasDetails = !isEmpty && !isMerge;
+            const width = FILES - 29;
+            startBox(0, top, FILES - 1, COMMIT, { color: theme.ground });
+                rule(0, 0, FILES, 1, theme.line);
+                Box(14, 12, width, 86, { color: "transparent", border: 1, borderColor: theme.edge, round: 4 });
+                write(24, 18, width - 20, isEmpty ? tx("What changed?", "Ne değişti?") : message, { textColor: isEmpty ? theme.faint : theme.text, fontFamily: isEmpty ? FONT.normal : FONT.bold });
+                rule(24, 41, width - 20, 1, theme.grid);
+                const details = hasDetails ? DETAILS : tx("Details, if there are any", "Varsa ayrıntısı");
+                write(24, 47, width - 20, details, { textColor: hasDetails ? theme.text : theme.faint, fontSize: 12, ellipsis: 0, css: { whiteSpace: "normal" } });
+                write(14, 107, width, commitSummary(state, files), { textColor: theme.soft, fontSize: 12 });
+                button(theme, tx("Commit to main", "main dalına commit'le") + (canCommit ? "   ⌘↵" : ""), { left: 14, top: 136, width, height: 34, look: canCommit ? "primary" : "off" });
+            endBox();
+        }
+
+        function commitSummary(state, files) {
+            if (state === "conflict") return tx("1 conflict is left to solve", "Çözülecek 1 çakışma kaldı");
+            const taken = files.filter(file => file.taken);
+            if (!taken.length) return tx("Choose a file or a line", "Bir dosya ya da satır seç");
+            const lines = taken.reduce((sum, file) => sum + (file.isImage ? 0 : file.taken), 0);
+            const left = files.filter(file => file.taken < totalOf(file)).length;
+            const goes = taken.length + tx(" files, ", " dosya, ") + lines + tx(" lines go", " satır gidiyor");
+            if (!left) return goes;
+            return goes + "  ·  " + left + tx(left === 1 ? " file stays" : " files keep some", " dosyada kalan var");
+        }
+
+        // *** THE LINES
+        function isLineTaken(state, block, line, index) {
+            if (state === "none") return false;
+            if (state === "drag") return block === CARD_BLOCK && index >= DRAGGED.first && index <= DRAGGED.last;
+            return line[4] !== "stays";
+        }
+
+        function blocksOf(state) {
+            if (state === "newFile") return [MONTHS_BLOCK];
+            if (AFTER_COMMIT.includes(state)) return [LEFT_BLOCK];
+            if (state === "meanwhile") return [LATE_BLOCK, movedDown(CARD_BLOCK, 2), movedDown(LIST_BLOCK, 2)];
+            return [CARD_BLOCK, LIST_BLOCK];
+        }
+
+        // Two new lines over a block move its new numbers
+        function movedDown(block, count) {
+            const lines = block.lines.map(([mark, oldNumber, newNumber, ...rest]) => [mark, oldNumber, newNumber ? newNumber + count : 0, ...rest]);
+            return { ...block, lines };
+        }
+
+        function drawDiff(theme, state, top) {
+            const height = WINDOW.height - BAR - top;
+            const file = changesOf(state).find(item => item.key === openFileOf(state));
+            startBox(FILES, top, DIFF, height, { color: "transparent" });
+                drawFileHead(theme, file, true);
+                let blockTop = COLUMN_HEAD;
+                if (state === "meanwhile") {
+                    drawLateNote(theme);
+                    blockTop += NOTE;
+                }
+                if (file.isImage) drawPictures(theme, file);
+                else blocksOf(state).forEach(block => blockTop = drawBlock(theme, state, block, blockTop));
+                if (state === "drag") drawDrag(theme);
+            endBox();
+        }
+
+        function openFileOf(state) {
+            return { newFile: "months", image: "cover" }[state] || "catalog";
+        }
+
+        function drawFileHead(theme, file, isEditable) {
+            HGroup({ left: 14, top: 0, width: 300, height: COLUMN_HEAD - 1, align: "left center", gap: 0 });
+                word(file.folder, { textColor: theme.soft });
+                word(file.name, { textColor: theme.text, fontFamily: FONT.bold });
+                if (file.kind === "new") word("    " + tx("new file", "yeni dosya"), { fontSize: 12, textColor: theme.green });
+            endGroup();
+            HGroup({ left: DIFF - 294, top: 0, width: 280, height: COLUMN_HEAD - 1, align: "right center", gap: 14 });
+                if (isEditable && !file.isImage) word(file.taken + " / " + totalOf(file) + tx(" lines", " satır"), { fontSize: 12, textColor: theme.soft });
+                sign("open", theme.soft, 15);
+                sign("more", theme.soft, 15);
+            endGroup();
+            rule(0, COLUMN_HEAD - 1, DIFF, 1, theme.line);
+        }
+
+        function drawLateNote(theme) {
+            startBox(0, COLUMN_HEAD, DIFF, NOTE, { color: theme.tint });
+                HGroup({ left: 14, top: 0, width: DIFF - 24, height: NOTE, align: "left center", gap: 8 });
+                    word(tx("Changed 4 s ago. Your choice stays, 2 new lines are not in it.", "4 sn önce değişti. Seçtiklerin duruyor, 2 yeni satır seçili değil."),
+                        { fontSize: 12, textColor: theme.text, grow: 1, shrink: 1, ellipsis: 1 });
+                    button(theme, tx("Take them too", "Onları da al"), { height: 24 });
+                endGroup();
+            endBox();
+        }
+
+        // Returns where the next block begins
+        function drawBlock(theme, state, block, top, isReadOnly = false) {
+            const changed = block.lines.filter(line => line[0] !== " ");
+            const taken = block.lines.filter((line, i) => line[0] !== " " && isLineTaken(state, block, line, i)).length;
+            rule(0, top, DIFF, BLOCK_HEAD, theme.side);
+            if (!isReadOnly) checkBox(theme, LINE_AT.check, top + 8, howMuch(taken, changed.length));
+            write(isReadOnly ? 14 : 34, top + 6, 380, block.name, { fontSize: 12, textColor: theme.soft, fontFamily: FONT.code });
+            if (!isReadOnly) write(DIFF - 134, top + 6, 120, taken + " / " + changed.length, { fontSize: 12, textColor: theme.faint, textAlign: "right" });
+            block.lines.forEach((line, i) => {
+                const isTaken = isReadOnly || isLineTaken(state, block, line, i);
+                drawLine(theme, top + BLOCK_HEAD + i * LINE, line, { isTaken, isReadOnly, isLate: block.isLate, isHovered: state === "lines" && line[4] === "stays" });
+            });
+            return top + BLOCK_HEAD + block.lines.length * LINE;
+        }
+
+        function lineGround(theme, kind, isTaken, isHovered) {
+            if (kind === " ") return "";
+            if (isTaken) return kind === "+" ? theme.added : theme.removed;
+            return isHovered ? theme.selected : "";
+        }
+
+        function drawLine(theme, top, [kind, oldNumber, newNumber, text], { isTaken, isReadOnly, isLate, isHovered }) {
+            const isChange = kind !== " ";
+            const ground = lineGround(theme, kind, isTaken, isHovered);
+            if (ground) rule(0, top, DIFF, LINE, ground);
+            if (isChange && !isReadOnly) checkBox(theme, LINE_AT.check, top + 4, isTaken ? "all" : "none", 13);
+            const numberProps = { fontSize: 11, lineHeight: LINE + "px", fontFamily: FONT.code, textColor: theme.faint, textAlign: "right" };
+            if (oldNumber) write(LINE_AT.oldNumber, top, 28, String(oldNumber), numberProps);
+            if (newNumber) write(LINE_AT.newNumber, top, 28, String(newNumber), numberProps);
+            const signInk = kind === "+" ? theme.green : theme.danger;
+            if (isChange) write(LINE_AT.sign, top, 12, kind === "+" ? "+" : "−", { fontSize: 12, lineHeight: LINE + "px", fontFamily: FONT.code, textColor: signInk });
+            drawCode(theme, top, kind, text, isTaken);
+            if (isLate && isChange) write(DIFF - 64, top + 1, 50, tx("new", "yeni"), { fontSize: 11, textColor: theme.blue, textAlign: "right" });
+            if (isHovered) drawLineTools(theme, top);
+        }
+
+        // The part between « and » is what changed in the line. The lines around a change are soft: the change is read first
+        function drawCode(theme, top, kind, text, isTaken) {
+            const partGround = kind === "+" ? theme.addedPart : theme.removedPart;
+            HGroup({ left: LINE_AT.code, top, width: DIFF - LINE_AT.code - 10, height: LINE, align: "left center", gap: 0 });
+                text.split(/[«»]/).forEach((part, i) => {
+                    if (!part) return;
+                    const isChanged = i % 2 === 1 && isTaken;
+                    word(part, { fontSize: 12, lineHeight: "17px", fontFamily: FONT.code, textColor: kind === " " ? theme.soft : theme.text,
+                        color: isChanged ? partGround : "transparent", round: isChanged ? 2 : 0 });
+                });
+            endGroup();
+        }
+
+        function drawLineTools(theme, top) {
+            HGroup({ left: DIFF - 130, top, width: 116, height: LINE, align: "right center", gap: 5 });
+                sign("trash", theme.danger, 13);
+                word(tx("Discard line", "Satırı at"), { fontSize: 12, textColor: theme.danger });
+            endGroup();
+        }
+
+        function drawDrag(theme) {
+            const top = COLUMN_HEAD + BLOCK_HEAD + DRAGGED.first * LINE;
+            const height = (DRAGGED.last - DRAGGED.first + 1) * LINE;
+            Box(2, top - 1, DIFF - 5, height + 2, { color: "transparent", border: 2, borderColor: theme.focus, round: 3 });
+            mark(74, top + height - 10, "cursor", theme.ink, 18, true);
+            HGroup({ left: 98, top: top + height + 6, width: "auto", height: 24, align: "center center", padding: [9, 0], round: 4, color: theme.ink });
+                word(tx("3 lines", "3 satır"), { fontSize: 12, textColor: theme.onInk });
+            endGroup();
+        }
+
+        // *** A PICTURE: the old and the new one, taken as a whole
+        function drawPictures(theme, file) {
+            const size = 276;
+            const pictures = [
+                [tx("Before", "Önce"), "../assets/cards/lavender.png", "512 × 512  ·  124 KB"],
+                [tx("After", "Sonra"), "../assets/cards/poppy.png", "512 × 512  ·  131 KB"],
+            ];
+            pictures.forEach(([title, address, facts], i) => {
+                const left = 28 + i * (size + 18);
+                write(left, 64, 100, title, { textColor: theme.text, fontFamily: FONT.bold });
+                write(left + 100, 64, size - 100, facts, { textColor: theme.soft, fontSize: 12, textAlign: "right" });
+                startBox(left, 90, size, size, { color: theme.side, border: 1, borderColor: theme.line, round: 6 });
+                    Icon(18, 18, size - 38, size - 38).load(address);
+                endBox();
+            });
+            HGroup({ left: 28, top: 384, width: 570, height: 28, align: "left center", gap: 10 });
+                startBox({ width: 14, height: 14, position: "relative", color: "transparent", shrink: 0 });
+                    checkBox(theme, 0, 0, howMuch(file.taken, 1));
+                endBox();
+                word(tx("Take this picture into the commit", "Bu resmi commit'e al"), { textColor: theme.text });
+            endGroup();
+        }
+
+        // *** A CONFLICT: only shown; it is solved in the editor
+        function drawConflict(theme, top) {
+            const height = WINDOW.height - BAR - top;
+            const half = (DIFF - 42) / 2;
+            const yours = ["function plantCard(plant) {", "  const name = «plant.latin»;", "  const months = names(plant);", "  return Card({ name, months });", "}"];
+            const theirs = ["function plantCard(plant) {", "  const name = «plant.title»;", "  return Card({ name });", "}"];
+            startBox(FILES, top, DIFF, height, { color: "transparent" });
+                drawFileHead(theme, { folder: "ui/", name: "catalog.js" }, false);
+                drawVersion(theme, 14, half, tx("Yours", "Seninki"), tx("main, now", "main, şimdi"), yours, theme.added, theme.addedPart);
+                drawVersion(theme, 28 + half, half, tx("From GitHub", "GitHub'dan gelen"), "Elif, " + tx("yesterday", "dün"), theirs, theme.tint, theme.selected);
+                write(14, 266, DIFF - 28, tx("Lines 12 to 16 were changed on both sides.", "12-16. satırlar iki tarafta da değişmiş."), { textColor: theme.text, fontFamily: FONT.bold });
+                write(14, 288, 500, tx("Solve it in your editor. When no conflict marks are left, the file counts as solved here by itself.",
+                    "Çakışmayı editöründe çöz. Çakışma işaretleri kalmayınca dosya burada kendiliğinden çözülmüş sayılır."), { textColor: theme.soft, ellipsis: 0, css: { whiteSpace: "normal" } });
+                HGroup({ left: 14, top: 340, width: 500, height: CONTROL, align: "left center", gap: 8 });
+                    button(theme, tx("Open in the editor", "Editörde aç"), { icon: "open", look: "primary" });
+                    button(theme, tx("Show in its folder", "Klasöründe göster"), { icon: "folder" });
+                endGroup();
+            endBox();
+        }
+
+        function drawVersion(theme, left, width, title, facts, lines, ground, partGround) {
+            write(left, 56, 150, title, { textColor: theme.text, fontFamily: FONT.bold });
+            write(left + 150, 56, width - 150, facts, { textColor: theme.soft, fontSize: 12, textAlign: "right" });
+            startBox(left, 82, width, 164, { color: "transparent", border: 1, borderColor: theme.line, round: 4, clipContent: 1 });
+                lines.forEach((text, i) => {
+                    const top = 10 + i * LINE;
+                    if (i > 0 && i < lines.length - 1) rule(0, top, width, LINE, ground);
+                    HGroup({ left: 10, top, width: width - 20, height: LINE, align: "left center", gap: 0 });
+                        text.split(/[«»]/).forEach((part, partIndex) => {
+                            if (part) word(part, { fontSize: 12, lineHeight: "17px", fontFamily: FONT.code, textColor: theme.text, color: partIndex % 2 ? partGround : "transparent", round: 2 });
+                        });
+                    endGroup();
+                });
+            endBox();
+        }
+
+        // *** BRANCHES: hangs from its button
+        function drawBranches(theme) {
+            const branches = [["main", tx("open", "açık"), "check"], ["label-print", tx("5 days ago", "5 gün önce"), ""], ["spring-edition", "↑2", ""],
+                ["translations-for-the-spring-edition", tx("on GitHub", "GitHub'da"), "cloud"]];
+            const width = 300;
+            startBox(134, HEAD - 4, width, 268, { color: theme.ground, border: 1, borderColor: theme.line, round: 6, boxShadow: "0 8px 24px rgba(0,0,0,.18)" });
+                HGroup({ left: 10, top: 10, width: width - 22, height: CONTROL, align: "left center", gap: 7, padding: [9, 0], round: 4, border: 1, borderColor: theme.focus });
+                    sign("search", theme.soft, 13);
+                    word(tx("Find a branch or name a new one", "Dal ara ya da yenisini adlandır"), { fontSize: 12, textColor: theme.faint });
+                endGroup();
+                branches.forEach(([name, facts, icon], i) => {
+                    const top = 46 + i * 32;
+                    if (i === 2) rule(0, top, width - 2, 32, theme.selected);
+                    if (icon) mark(14, top + 9, icon, icon === "check" ? theme.ink : theme.soft, 14);
+                    write(38, top + 7, 160, name, { textColor: theme.text, fontFamily: i ? FONT.normal : FONT.bold });
+                    write(202, top + 7, 82, facts, { textColor: theme.soft, fontSize: 12, textAlign: "right" });
+                });
+                rule(0, 180, width - 2, 1, theme.line);
+                mark(14, 194, "plus", theme.text, 14);
+                write(38, 192, 220, tx("New branch from main…", "main'den yeni dal…"), { textColor: theme.text });
+                write(38, 218, 246, tx("The 6 files you have not committed come with you.", "Commit'lenmemiş 6 dosya yeni dala seninle gelir."),
+                    { textColor: theme.soft, fontSize: 12, ellipsis: 0, css: { whiteSpace: "normal" } });
+            endBox();
+        }
+
+        // *** HISTORY
+        function drawHistory(theme) {
+            const height = WINDOW.height - BAR - HEAD;
+            startBox(0, HEAD, FILES, height, { color: "transparent" });
+                let top = drawHistoryTitle(theme, 0, "up", tx("Not pushed yet", "Push bekliyor"));
+                COMMITS.forEach((commit, i) => {
+                    if (i === 1) top = drawHistoryTitle(theme, top, "cloud", tx("On GitHub", "GitHub'da"));
+                    drawCommitRow(theme, top, commit, i === 0);
+                    top += 52;
+                });
+                rule(FILES - 1, 0, 1, height, theme.line);
+            endBox();
+            startBox(FILES, HEAD, DIFF, height, { color: "transparent" });
+                drawCommitView(theme);
+            endBox();
+        }
+
+        function drawHistoryTitle(theme, top, icon, title) {
+            rule(0, top, FILES - 1, 28, theme.side);
+            mark(14, top + 7, icon, theme.soft, 14);
+            write(36, top + 5, 200, title, { fontSize: 12, textColor: theme.soft, fontFamily: FONT.bold });
+            return top + 28;
+        }
+
+        function drawCommitRow(theme, top, commit, isOpen) {
+            if (isOpen) rule(0, top, FILES - 1, 52, theme.selected);
+            write(14, top + 8, FILES - 28, commit.title, { textColor: commit.isMerge ? theme.soft : theme.text, fontFamily: isOpen ? FONT.bold : FONT.normal });
+            write(14, top + 27, FILES - 28, commit.who + "  ·  " + commit.when, { textColor: theme.faint, fontSize: 12 });
+            rule(0, top + 51, FILES - 1, 1, theme.grid);
+        }
+
+        function drawCommitView(theme) {
+            write(14, 14, DIFF - 28, MESSAGE, { textColor: theme.text, fontSize: 15, lineHeight: "20px", fontFamily: FONT.bold });
+            write(14, 38, DIFF - 28, DETAILS, { textColor: theme.soft });
+            HGroup({ left: 14, top: 66, width: DIFF - 28, height: CONTROL, align: "left center", gap: 8 });
+                word("3f9c2a1", { fontSize: 12, textColor: theme.text, fontFamily: FONT.code });
+                word(tx("You · now · 5 files", "Sen · şimdi · 5 dosya"), { fontSize: 12, textColor: theme.soft, grow: 1 });
+                button(theme, tx("Copy the number", "Numarasını kopyala"), { icon: "copy" });
+                button(theme, tx("Take the commit back", "Commit'i geri al"), { icon: "revert" });
+            endGroup();
+            rule(0, 105, DIFF, 1, theme.line);
+            const files = [CHANGES[3], CHANGES[2], CHANGES[4]];
+            files.forEach((file, i) => drawCommitFile(theme, 106 + i * 30, file, i === 0));
+            write(38, 201, 200, tx("and 2 more files", "ve 2 dosya daha"), { fontSize: 12, textColor: theme.soft });
+            rule(0, 226, DIFF, 1, theme.line);
+            const next = drawBlock(theme, "history", CARD_BLOCK, 227, true);
+            drawBlock(theme, "history", COMMITTED_BLOCK, next, true);
+        }
+
+        function drawCommitFile(theme, top, file, isOpen) {
+            const kind = KINDS[file.kind];
+            if (isOpen) rule(0, top, DIFF, 30, theme.selected);
+            mark(14, top + 8, kind.icon, theme[kind.ink], 14, kind.icon === "dot");
+            write(38, top + 6, 300, file.folder + file.name, { textColor: theme.text, fontFamily: isOpen ? FONT.bold : FONT.normal });
+            HGroup({ left: DIFF - 114, top, width: 100, height: 30, align: "right center", gap: 6 });
+                drawFileNumbers(theme, file.key === "catalog" ? { ...file, added: 4 } : file);
+            endGroup();
+        }
+
+        // *** A MESSAGE IN THE PLACE OF THE COLUMNS
+        const EMPTY_VIEWS = {
+            clean: { icon: "check", ink: "green", title: tx("Nothing to commit", "Commit'lenecek bir şey yok"),
+                lines: [tx("Everything here is on GitHub too.", "Buradaki her şey GitHub'da da var."), tx("Last commit: ", "Son commit: ") + MESSAGE + tx(", now", ", şimdi")],
+                actions: [[tx("Look at the history", "Geçmişe bak"), "line"]] },
+            first: { icon: "repos", ink: "soft", title: tx("Where are your repositories?", "Depoların hangi klasörde?"),
+                lines: [tx("Choose a folder: every Git repository in it comes to the list.", "Bir klasör seç: içindeki bütün Git depoları listeye gelir."), tx("Nothing in them is changed.", "İçlerinde hiçbir şey değişmez.")],
+                actions: [[tx("Choose a folder…", "Klasör seç…"), "primary"], [tx("Clone from an address…", "Adresten klonla…"), "line"]] },
+            missing: { icon: "folder", ink: "danger", title: tx("The folder is gone", "Klasör yerinde yok"),
+                lines: ["~/Projects/studio-shop", tx("It may have been moved, deleted, or on a disk that is not here.", "Taşınmış, silinmiş ya da takılı olmayan bir diskte olabilir.")],
+                actions: [[tx("Show where it is…", "Yerini göster…"), "primary"], [tx("Take it off the list", "Listeden çıkar"), "line"]] },
+        };
+
+        function drawEmptyView(theme, { icon, ink, title, lines, actions }) {
+            const width = 520;
+            const height = 232;
+            const left = (MAIN - width) / 2;
+            const top = HEAD + (WINDOW.height - HEAD - BAR - height) / 2;
+            Box(left, top, width, height, { color: "transparent", round: 8, css: { border: "1px dashed " + theme.line } });
+            VGroup({ left, top, width, height, align: "center center", gap: 6 });
+                sign(icon, theme[ink], 30);
+                Box({ width: 1, height: 4, color: "transparent", position: "relative" });
+                word(title, { textColor: theme.text, fontSize: 15, lineHeight: "22px", fontFamily: FONT.bold });
+                lines.forEach(line => word(line, { textColor: theme.soft }));
+                Box({ width: 1, height: 6, color: "transparent", position: "relative" });
+                HGroup({ hug: 1, gap: 8 });
+                    actions.forEach(([name, look]) => button(theme, name, { look }));
+                endGroup();
+            endGroup();
+        }
+
+        // *** THE QUESTION BEFORE A LINE GOES
+        function drawDiscard(theme) {
+            const width = 460;
+            const height = 206;
+            rule(0, 0, WINDOW.width, WINDOW.height, Black(.33));
+            startBox((WINDOW.width - width) / 2, (WINDOW.height - height) / 2, width, height, { color: theme.ground, round: 8, border: 1, borderColor: theme.line, boxShadow: "0 12px 40px rgba(0,0,0,.25)" });
+                write(20, 18, 400, tx("Discard this line?", "Bu satır atılsın mı?"), { textColor: theme.text, fontSize: 15, lineHeight: "22px", fontFamily: FONT.bold });
+                write(20, 46, 420, tx("It is taken out of the file ui/catalog.js:", "ui/catalog.js dosyasından silinecek:"), { textColor: theme.text });
+                Box(20, 74, width - 42, 30, { color: theme.added, round: 4 });
+                write(32, 80, width - 66, "43  +  console.log(\"found\", found.length);", { textColor: theme.text, fontSize: 12, fontFamily: FONT.code });
+                write(20, 114, 420, tx("⌘Z brings it back while the window is open.", "Pencere açıkken ⌘Z geri getirir."), { textColor: theme.soft, fontSize: 12 });
+                HGroup({ left: 20, top: 156, width: width - 42, height: CONTROL, align: "right center", gap: 8 });
+                    button(theme, tx("Cancel", "Vazgeç"));
+                    button(theme, tx("Discard line", "Satırı at"), { look: "danger" });
+                endGroup();
+            endBox();
+        }
+
+        // *** THE STATUS BAR
+        const STATUS_WORDS = {
+            overview: tx("21 files wait for a commit, 4 commits for a push", "21 dosya commit, 4 commit push bekliyor"),
+            drag: tx("Shift+click takes everything between two lines", "Shift+tık iki satırın arasını da alır"),
+            none: tx("Space takes the file  ·  → goes to its lines", "Boşluk dosyayı alır  ·  → satırlarına geçer"),
+            behind: tx("Nothing was sent", "Hiçbir şey gönderilmedi"),
+            first: " ",
+            missing: tx("The other repositories go on working", "Öbür depolar çalışmaya devam eder"),
+        };
+
+        function drawStatus(theme, state) {
+            const top = WINDOW.height - BAR;
+            const waiting = state === "first" ? 0 : reposOf(state).filter(isWaiting).length;
+            startBox(0, top, WINDOW.width, BAR, { color: theme.side });
+                rule(0, 0, WINDOW.width, 1, theme.line);
+                if (waiting) write(16, 8, 180, waiting + tx(" repositories wait", " depo iş bekliyor"), { fontSize: 12, textColor: theme.soft });
+                HGroup({ left: SIDE + 14, top: 1, width: 700, height: BAR - 1, align: "left center", gap: 8 });
+                    drawStatusWords(theme, state);
+                endGroup();
+                HGroup({ left: WINDOW.width - 196, top: 1, width: 180, height: BAR - 1, align: "right center", gap: 18 });
+                    if (!["overview", "first", "missing"].includes(state)) {
+                        sign("terminal", theme.soft, 16);
+                        sign("folder", theme.soft, 16);
+                    }
+                    sign("settings", theme.soft, 16);
+                endGroup();
+            endBox();
+        }
+
+        function drawStatusWords(theme, state) {
+            if (state === "committed") {
+                sign("check", theme.green, 14);
+                word(tx("Committed: ", "Commit'lendi: ") + MESSAGE, { fontSize: 12, textColor: theme.text });
+                button(theme, tx("Undo", "Geri al"), { height: 22 });
+                return;
+            }
+            word(STATUS_WORDS[state] || "~/Projects/" + REPO, { fontSize: 12, textColor: theme.soft });
+        }
+
+        // *** THE WINDOW
+        function drawMain(theme, state) {
+            if (state === "overview") {
+                drawOverview(theme, state);
+                return;
+            }
+            if (state === "first" || state === "missing") {
+                const title = state === "first" ? "Ozden Git" : "studio-shop";
+                write(16, 12, 300, title, { textColor: theme.text, fontSize: 15, lineHeight: "20px", fontFamily: FONT.bold });
+                rule(0, HEAD - 1, MAIN, 1, theme.line);
+                drawEmptyView(theme, EMPTY_VIEWS[state]);
+                return;
+            }
+            drawHead(theme, state);
+            if (state === "clean") drawEmptyView(theme, EMPTY_VIEWS.clean);
+            else if (state === "history") drawHistory(theme);
+            else drawChanges(theme, state);
+            if (state === "branches") drawBranches(theme);
+        }
+
+        function drawChanges(theme, state) {
+            let top = HEAD;
+            if (state === "behind") {
+                drawStrip(theme, "amber", tx("The push was refused.", "Push kabul edilmedi."),
+                    tx("GitHub has 3 commits you do not have. Pull first: your 2 uncommitted files are not touched.", "GitHub'da sende olmayan 3 commit var. Önce pull yap; commit'lenmemiş 2 dosyana dokunulmaz."),
+                    [tx("See the 3 commits", "3 commit'i gör")]);
+                top += STRIP;
+            }
+            if (state === "conflict") {
+                drawStrip(theme, "danger", tx("The pull stopped half way.", "Pull yarıda kaldı."),
+                    tx("One file was changed on both sides.", "Bir dosya iki tarafta da değişmiş."), [tx("Cancel the pull", "Pull'u iptal et")]);
+                top += STRIP;
+            }
+            drawFiles(theme, state, top, openFileOf(state));
+            if (state === "conflict") drawConflict(theme, top);
+            else drawDiff(theme, state, top);
+        }
+
+        function drawWindow(theme, state) {
+            startBox({ width: WINDOW.width + 2, height: WINDOW.height + 2, position: "relative", round: 10, color: theme.ground,
+                border: 1, borderColor: Black(.23), boxShadow: "0 5px 15px rgba(0,0,0,.10)", clipContent: 1 });
+                startBox(SIDE, 0, MAIN, WINDOW.height - BAR, { color: "transparent", clipContent: 1 });
+                    drawMain(theme, state);
+                endBox();
+                drawSide(theme, state);
+                drawStatus(theme, state);
+                if (state === "discard") drawDiscard(theme);
+            endBox();
+        }
+
+        // *** OBJECT VIEW: a row for each state, a column for each package
+        function drawState([key, english, turkish], index) {
+            HGroup({ hug: 1, align: "left top", gap: BOARD_GAP, clipContent: 0 });
+                for (const [name, theme] of Object.entries(LOOKS)) {
+                    VGroup({ hug: 1, align: "left top", gap: 10, clipContent: 0 });
+                        HGroup({ width: WINDOW.width + 2, height: 26, align: "left center", gap: 11 });
+                            word(String(index + 1).padStart(2, "0"), { fontFamily: FONT.code, textColor: BOARD.soft });
+                            word(tx(english, turkish), { fontFamily: FONT.bold, fontSize: 15, lineHeight: "20px", textColor: BOARD.text, grow: 1 });
+                            word(name, { fontFamily: FONT.code, textColor: BOARD.soft });
+                        endGroup();
+                        drawWindow(theme, key);
+                    endGroup();
+                }
+            endGroup();
+        }
+
+        function start() {
+            document.documentElement.lang = TURKISH ? "tr" : "en";
+            page.color = BOARD.ground;
+            startBox(0, 0, "100%", "100%", { color: "transparent", scrollX: 1, scrollY: 1 });
+                VGroup({ width: "max-content", height: "auto", align: "left top", gap: BOARD_GAP, padding: 30, clipContent: 0 });
+                    word(tx("Ozden Git  ·  Window draft", "Ozden Git  ·  Pencere taslağı"), { fontFamily: FONT.bold, fontSize: 21, lineHeight: "28px", textColor: BOARD.text });
+                    STATES.forEach(drawState);
+                endGroup();
+            endBox();
+        }
+    </script>
+</head>
+<body></body>
+</html>
