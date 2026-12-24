@@ -1751,6 +1751,75 @@ test("CodeEditor ownUndo: the editor keeps its undo by itself: words, erased let
     plain.remove();
 });
 
+test("CodeEditor startRename: a name is written once for all its places, as one step of undo; its keys, a sign that is no letter, an empty name, a click and a change outside", async function () {
+    const code = "let btnName;\n\nbtnName = Button({});\nbtnName.on(1, btnName);\n";
+    const places = [{ line: 3, column: 1 }, { line: 1, column: 5 }, { line: 4, column: 1 }, { line: 4, column: 15 }];
+    let ends = 0;
+    const editor = makeEditor({ value: code, ownUndo: 1 });
+    const area = editor.textareaElem;
+    const named = function (name) { return code.replaceAll("btnName", name); };
+    const begin = function () { return editor.startRename(places, 7, function () { ends++; }); };
+    const type = function (text) { for (const letter of text) document.execCommand("insertText", false, letter); };
+
+    const hasBegun = begin() === 1 && editor.isRenaming() && editor.getSelectedText() === "btnName" && editor.overLayer.children.length === 4;
+    type("gün");
+    const isWritten = editor.getValue() === named("gün") && area.selectionStart === named("gün").indexOf("gün = ") + 3 && editor.cursorLine === 3;
+    const space = new InputEvent("beforeinput", { inputType: "insertText", data: " ", bubbles: true, cancelable: true });
+    area.dispatchEvent(space);
+    const enter = editorKey(editor, "Enter");
+    const isEnded = space.defaultPrevented && enter.defaultPrevented && !editor.isRenaming() && ends === 1 && editor.overLayer.children.length === 0 && editor.getValue() === named("gün");
+    editor.undo();
+    const isOneStep = editor.getValue() === code;
+    editor.redo();
+    const isAgain = editor.getValue() === named("gün");
+    editor.undo();
+
+    // An empty name gets its old word back, and leaves no step of undo
+    begin();
+    document.execCommand("delete");
+    const isEmpty = editor.getValue() === named("");
+    editorKey(editor, "Escape");
+    const isOldBack = isEmpty && editor.getValue() === code && ends === 2;
+    editor.undo();
+    const hasNoStep = editor.getValue() === code;
+
+    // Undo while it goes on; the caret outside the name; a change outside it
+    begin();
+    type("a");
+    editorKey(editor, "z", { ctrlKey: true });
+    const isTakenBack = editor.getValue() === code && !editor.isRenaming();
+    begin();
+    type("b");
+    area.setSelectionRange(0, 0);
+    document.dispatchEvent(new Event("selectionchange"));
+    type("// ");
+    const isOutside = !editor.isRenaming() && editor.getValue() === "// " + named("b");
+    editor.setValue(code);
+    begin();
+    area.setSelectionRange(code.length, code.length);
+    type("x");
+    const isEndedByChange = !editor.isRenaming() && editor.getValue() === code + "x";
+
+    // An input method, and what can not begin
+    editor.setValue(code);
+    begin();
+    area.setRangeText("か", area.selectionStart, area.selectionEnd, "end");
+    area.dispatchEvent(new InputEvent("input", { isComposing: true, bubbles: true }));
+    area.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+    const isComposed = editor.getValue() === named("か");
+    editor.endRename();
+    editor.undo();
+    const isComposedBack = editor.getValue() === code;
+    const plain = makeEditor({ value: code });
+    const isRefused = editor.startRename([{ line: 3, column: 1 }, { line: 3, column: 2 }], 7) === 0 && plain.startRename(places, 7) === 0;
+
+    const facts = [hasBegun, isWritten, isEnded, isOneStep, isAgain, isOldBack, hasNoStep, isTakenBack, isOutside, isEndedByChange, isComposed, isComposedBack, isRefused];
+    check("CodeEditor startRename: a name is written once for all its places, as one step of undo; its keys, a sign that is no letter, an empty name, a click and a change outside",
+        facts.every(Boolean), facts.join(" ") + " " + JSON.stringify(editor.getValue()));
+    editor.remove();
+    plain.remove();
+});
+
 test("CodeEditor: getPlaceOf and getPositionAt name the same letter, also after a scroll and in wrapped lines; createOverCode goes with the scroll", async function () {
     const text = Array.from({ length: 40 }, function (_, i) { return "left: " + (100 + i) + ", // " + "word ".repeat(30); }).join("\n");
     const results = [0, 1].map(function (wrapLines) {

@@ -22,6 +22,10 @@ UI COMPONENT
 - ownUndo: 1: the editor keeps its own undo, not the browser. For a page that opens or closes an <iframe> while the person
   writes (a page that runs beside its code): Safari and the windows of macOS apps (WebKit) forget the undo of the whole page
   then. Typed letters go back word by word. undo() and redo() are for the buttons of a page, with ownUndo or without it.
+- startRename(places, length, onEnd) (with ownUndo: 1): a name that stands in several places is written once (Ex: the name
+  in a code the page has just added). It is selected in the first of the places, each letter goes to the others too, and
+  all of it is one step of undo. Only the letters, the numbers, _ and $ are taken. Enter, Tab, Escape, a click outside the
+  name or a change in another place ends it; a name left empty gets its old word back. Its look: renameMark.
 - changeDelay (ms): onChange waits for the typing to rest (for a big text sent to another place).
 - Code completion (v26.12): a list under the line of the caret (over it when there is no room under it).
   completionItems: [{ text, insertText, kind, description, parent }]: text goes in place of the word; kind ("table",
@@ -69,6 +73,7 @@ editor.setValue("x = 1\n");        // onChange is called; setValue(text, 1): sil
 editor.getValue();                 // the text now (self.value too)
 editor.insertText("print(x)");     // at the cursor; undo takes it back
 editor.undo();                     // as Ctrl + Z. editor.redo()
+editor.startRename([{ line: 8, column: 5 }, { line: 1, column: 5 }], "btnName".length); // the first one is written in; endRename(), isRenaming()
 editor.getSelectedText();
 editor.setLanguage("javascript");
 editor.setReadOnly(1);
@@ -212,6 +217,7 @@ const CodeEditorDefaults = {
             hintStyleName: "minimal" },
         findCount: { fontSize: 12, textColor: Black(0.6), emptyTextColor: "#B4371F", minWidth: 44, space: 5 }, // space: to the buttons
         found: { color: "rgba(255, 196, 0, 0.32)", activeColor: "rgba(255, 145, 0, 0.6)", round: 2 }, // activeColor: the selected one
+        renameMark: { color: "rgba(91, 186, 193, 0.2)", border: 1, borderColor: "#3D7A80", round: 2 }, // startRename: around every place of the name
         // The colors of the code
         kinds: {
             keyword: "#8A2F8E",
@@ -294,6 +300,9 @@ const CodeEditor = function (params = {}) {
     let undoneOwnChanges = [];
     let isTakingBack = 0;
     let textBeforeComposing = null; // An input method writes a letter in more than one change: they are one step
+    // The name that is written in several places (startRename): { places, main, word, firstWord, text, textBefore, change,
+    // marks, onEnd }. places: where it starts in the whole text, in their order; main: the one that is written in
+    let renaming = null;
 
     // *** PUBLIC VARIABLES:
     box.cursorLine = 1; // Read only (from 1)
@@ -597,11 +606,13 @@ const CodeEditor = function (params = {}) {
     };
 
     const onInput = function (self, event) {
+        if (renaming) writeOtherPlaces(event);
         if (box.ownUndo == 1) keepChange(box.value, event);
         readValue();
         refreshGutterWidth();
         drawVisibleLines(1);
         readCursor();
+        drawRenameMarks();
         refreshFoundSoon();
         tellChange();
     };
@@ -1364,6 +1375,10 @@ const CodeEditor = function (params = {}) {
     // before: the text before this change
     const keepChange = function (before, event) {
         if (isTakingBack) return;
+        if (renaming) {
+            if (!event || !event.isComposing) keepRename();
+            return;
+        }
         if (event && event.isComposing) {
             if (textBeforeComposing === null) textBeforeComposing = before;
             return;
@@ -1375,6 +1390,10 @@ const CodeEditor = function (params = {}) {
         change.time = Date.now();
         undoneOwnChanges = [];
         if (joinLastChange(change)) return;
+        pushOwnChange(change);
+    };
+
+    const pushOwnChange = function (change) {
         ownChanges.push(change);
         if (ownChanges.length > MAX_OWN_CHANGES) ownChanges.shift();
     };
@@ -1405,6 +1424,9 @@ const CodeEditor = function (params = {}) {
 
     // isBack: 1: undo, 0: redo
     const stepOwnChange = function (isBack) {
+        const isNameEmpty = (renaming !== null && renaming.word === "");
+        finishRename();
+        if (isNameEmpty) return; // (the old word is back: that was the step)
         const change = (isBack ? ownChanges : undoneOwnChanges).pop();
         if (!change) return;
         (isBack ? undoneOwnChanges : ownChanges).push(change);
@@ -1419,6 +1441,11 @@ const CodeEditor = function (params = {}) {
         showPlace(cursor);
     };
 
+    // Where a letter stands in the whole text (line and column from 1)
+    const placeOfLetter = function (lineNumber, column) {
+        return lines.slice(0, lineNumber - 1).reduce(function (sum, line) { return sum + line.length + 1; }, 0) + column - 1;
+    };
+
     // The letter at a place of the whole text comes into the view
     const showPlace = function (place) {
         const line = lineOfPlace(place);
@@ -1428,8 +1455,13 @@ const CodeEditor = function (params = {}) {
         drawVisibleLines(0);
     };
 
-    // A menu of the browser or of the system asks for it
     const onBeforeInput = function (self, event) {
+        const isOfName = CodeEditor.NAME_LETTERS.test(event.data || "");
+        if (renaming && !isOfName) {
+            event.preventDefault();
+            return;
+        }
+        // A menu of the browser or of the system asks for it
         const isBack = (event.inputType === "historyUndo");
         if (box.ownUndo != 1 || (!isBack && event.inputType !== "historyRedo")) return;
         event.preventDefault();
@@ -1447,8 +1479,13 @@ const CodeEditor = function (params = {}) {
         writeWholeText(text, cursor);
     };
 
-    // WHY the scroll written again: a new value takes the textarea to its start
     const writeWholeText = function (text, cursor) {
+        writeTextarea(text, cursor);
+        onInput();
+    };
+
+    // WHY the scroll written again: a new value takes the textarea to its start
+    const writeTextarea = function (text, cursor) {
         const elem = textarea();
         const top = elem.scrollTop;
         const left = elem.scrollLeft;
@@ -1456,7 +1493,112 @@ const CodeEditor = function (params = {}) {
         elem.setSelectionRange(cursor, cursor);
         elem.scrollTop = top;
         elem.scrollLeft = left;
-        onInput();
+    };
+
+    // *** ONE NAME IN SEVERAL PLACES (startRename):
+
+    // What was written in one place goes to the others. A change outside the name ends the renaming.
+    const writeOtherPlaces = function (event) {
+        if (isTakingBack || (event && event.isComposing)) return;
+        const { places, main, word, text } = renaming;
+        const elem = textarea();
+        const value = elem.value;
+        const start = places[main];
+        const end = start + word.length + value.length - text.length;
+        const isInName = (end >= start && value.slice(0, start) === text.slice(0, start) && value.slice(end) === text.slice(start + word.length));
+        if (!isInName) {
+            forgetRename();
+            return;
+        }
+        const newWord = value.slice(start, end);
+        const caretInName = elem.selectionStart - start;
+        let written = "";
+        let from = 0;
+        renaming.places = places.map(function (place) {
+            written += text.slice(from, place);
+            from = place + word.length;
+            const newPlace = written.length;
+            written += newWord;
+            return newPlace;
+        });
+        written += text.slice(from);
+        renaming.word = newWord;
+        renaming.text = written;
+        if (written !== value) writeTextarea(written, renaming.places[main] + caretInName);
+    };
+
+    // The whole name is one step of undo, however many letters it has
+    const keepRename = function () {
+        dropRenameChange();
+        undoneOwnChanges = [];
+        const change = CodeEditor.findChange(renaming.textBefore, textarea().value);
+        if (!change) return;
+        change.kind = "";
+        change.time = Date.now();
+        renaming.change = change;
+        pushOwnChange(change);
+    };
+
+    const dropRenameChange = function () {
+        if (renaming.change && ownChanges[ownChanges.length - 1] === renaming.change) ownChanges.pop();
+        renaming.change = null;
+    };
+
+    const drawRenameMarks = function () {
+        if (!renaming) return;
+        renaming.marks.forEach(function (mark) { mark.remove(); });
+        renaming.marks = renaming.places.map(drawRenameMark);
+    };
+
+    const drawRenameMark = function (place) {
+        const line = lineOfPlace(place);
+        const column = place - line.start + 1;
+        const from = box.getPlaceOf(line.index + 1, column);
+        const to = box.getPlaceOf(line.index + 1, column + renaming.word.length);
+        const ROOM = 2; // px at each side of the name
+        return box.createOverCode(function () {
+            return Box({ left: from.left - ROOM, top: from.top, width: Math.max(0, to.left - from.left) + 2 * ROOM, height: from.height, ..._s.renameMark });
+        });
+    };
+
+    const isCaretInName = function () {
+        const start = renaming.places[renaming.main];
+        const elem = textarea();
+        return (elem.selectionStart >= start && elem.selectionEnd <= start + renaming.word.length);
+    };
+
+    const forgetRename = function () {
+        if (!renaming) return;
+        const { marks, onEnd } = renaming;
+        renaming = null;
+        marks.forEach(function (mark) { mark.remove(); });
+        if (onEnd) onEnd(box);
+    };
+
+    // WHY the old word for an empty name: the code would have a hole in every place, and its step of undo goes with it
+    const finishRename = function () {
+        if (!renaming) return;
+        if (renaming.word === "") {
+            const { places, firstWord, textBefore } = renaming;
+            const caret = textarea().selectionStart;
+            const placesBefore = places.filter(function (place) { return place < caret || place === places[renaming.main]; }).length;
+            dropRenameChange();
+            renaming.word = firstWord;
+            isTakingBack = 1;
+            writeWholeText(textBefore, Math.min(textBefore.length, caret + placesBefore * firstWord.length));
+            isTakingBack = 0;
+        }
+        forgetRename();
+    };
+
+    // Returns true when the key was for the renaming
+    const onRenameKey = function (event) {
+        if (!renaming || event.isComposing || !["Enter", "Tab", "Escape"].includes(event.key)) return false;
+        event.preventDefault();
+        const isEmpty = (renaming.word === "");
+        finishRename();
+        if (!isEmpty) textarea().setSelectionRange(textarea().selectionEnd, textarea().selectionEnd);
+        return true;
     };
 
     // Ctrl (Cmd) + Z right after such a change, and the same key with Shift (Ctrl + Y) right after that. Returns 1 when
@@ -1807,6 +1949,7 @@ const CodeEditor = function (params = {}) {
     };
 
     const onKeyDown = function (event) {
+        if (onRenameKey(event)) return;
         if (onCompletionKey(event)) return; // WHY first: the keys of an open list are its own (Escape does not leave)
         const isTab = (event.key === "Tab");
         const isCommentKey = (event.key === "/" && (event.ctrlKey || event.metaKey));
@@ -1958,6 +2101,7 @@ const CodeEditor = function (params = {}) {
         const text = (value === null || value === undefined) ? "" : String(value);
         if (text === textarea().value) return; // the same text: nothing to draw, no onChange
         closeCompletion();
+        forgetRename();
         textarea().value = text;
         showValue();
         if (!silent) tellChange();
@@ -1988,6 +2132,36 @@ const CodeEditor = function (params = {}) {
         if (box.readOnly == 1) return;
         if (box.ownUndo == 1) stepOwnChange(0);
         else if (!redoWholeChange()) document.execCommand("redo");
+    };
+
+    // One name in several places is written once: places: [{ line, column }] where it stands (from 1), the first one is
+    // written in; length: of the name. onEnd(self): it is over. It needs ownUndo: 1. Returns 1 when it has begun.
+    box.startRename = function (places, length, onEnd = null) {
+        finishRename();
+        if (box.ownUndo != 1 || box.readOnly == 1 || places.length === 0) return 0;
+        closeCompletion();
+        const starts = places.map(function (place) { return placeOfLetter(place.line, place.column); });
+        const text = textarea().value;
+        const word = text.slice(starts[0], starts[0] + length);
+        const isSameWord = starts.every(function (start) { return text.slice(start, start + length) === word; });
+        if (!isSameWord || !word) return 0;
+        const inOrder = starts.slice().sort(function (a, b) { return a - b; });
+        textarea().focus({ preventScroll: true });
+        textarea().setSelectionRange(starts[0], starts[0] + length);
+        renaming = { places: inOrder, main: inOrder.indexOf(starts[0]), word: word, firstWord: word, text: text, textBefore: text, change: null, marks: [], onEnd: onEnd };
+        showPlace(starts[0]);
+        readCursor();
+        drawRenameMarks();
+        return 1;
+    };
+    // USAGE: editor.startRename([{ line: 8, column: 5 }, { line: 1, column: 5 }], "btnName".length)
+
+    box.endRename = function () {
+        finishRename();
+    };
+
+    box.isRenaming = function () {
+        return renaming !== null;
     };
 
     box.getSelectedText = function () {
@@ -2076,6 +2250,7 @@ const CodeEditor = function (params = {}) {
         _s = styleOfPackage(styleName);
         box.style = _s;
         applyLook();
+        drawRenameMarks();
         removeCompletionList();
         remakeFindBar();
     };
@@ -2241,7 +2416,8 @@ const CodeEditor = function (params = {}) {
     box.listenTo(textarea(), "input", onInput);
     box.listenTo(textarea(), "beforeinput", onBeforeInput);
     box.listenTo(textarea(), "compositionend", function () {
-        if (textBeforeComposing !== null) keepChange(textBeforeComposing);
+        if (renaming) onInput();
+        else if (textBeforeComposing !== null) keepChange(textBeforeComposing);
     });
     box.listenTo(textarea(), "input", function (self, event) { onCompletionInput(event); }); // after onInput: it reads the new text
     box.listenTo(textarea(), "scroll", function () {
@@ -2253,9 +2429,13 @@ const CodeEditor = function (params = {}) {
     box.listenTo(textarea(), "keyup", readCursor);
     box.listenTo(textarea(), "mouseup", readCursor);
     box.listenTo(textarea(), "focus", readCursor);
-    box.listenTo(textarea(), "blur", closeCompletion);
+    box.listenTo(textarea(), "blur", function () {
+        closeCompletion();
+        finishRename();
+    });
     box.listenTo(document, "selectionchange", function () {
         if (document.activeElement !== textarea()) return;
+        if (renaming && !isCaretInName()) finishRename();
         readCursor();
         refreshCompletion();
     });
@@ -2445,6 +2625,9 @@ CodeEditor.findChange = function (before, after) {
     while (same < shorter - place && before[before.length - 1 - same] === after[after.length - 1 - same]) same++;
     return { place: place, removed: before.slice(place, before.length - same), added: after.slice(place, after.length - same) };
 };
+
+// The letters a name can have (startRename)
+CodeEditor.NAME_LETTERS = /^[\p{L}\p{N}_$]*$/u;
 
 CodeEditor.escapeRegExp = function (text) {
     return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -3026,6 +3209,7 @@ CodeEditor.styles = {
         findButton: { textColor: "#E6E6E3", hoverColor: White(0.1), onColor: "rgba(111, 198, 205, 0.28)", ringColor: "#6FC6CD", hintStyleName: "minimalDark" },
         findCount: { textColor: White(0.6), emptyTextColor: "#F0907C" },
         found: { color: "rgba(255, 205, 80, 0.26)", activeColor: "rgba(255, 160, 50, 0.6)" },
+        renameMark: { color: "rgba(111, 198, 205, 0.2)", borderColor: "#6FC6CD" },
         kinds: {
             keyword: "#D7A2E8",
             string: "#8FD694",
@@ -3152,6 +3336,7 @@ CodeEditor.createMinimalStyle = function (colors) {
             ringColor: colors.focus, hintStyleName: colors.minimalName },
         findCount: { textColor: colors.faintText, emptyTextColor: colors.danger },
         found: { color: colors.found, activeColor: colors.foundActive },
+        renameMark: { color: Alpha(colors.focus, 0.14), borderColor: colors.focus },
         kinds: colors.kinds,
     };
 };
