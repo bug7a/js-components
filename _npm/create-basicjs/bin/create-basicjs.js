@@ -4,7 +4,7 @@
 // npm create basicjs@latest my-app
 // npm create basicjs@latest my-app -- --template shop
 // npm create basicjs@latest my-app -- --template tauri   (a desktop app: a whole project of its own)
-// npm create basicjs@latest .        (here: an empty folder, or one with only a skill of an AI tool or .git)
+// npm create basicjs@latest .        (here: an empty folder, or one with only a PLAN.md, a skill of an AI tool or .git)
 // npx create-basicjs@latest update      (in a project: replaces only _basic/)
 
 const crypto = require("crypto");
@@ -24,7 +24,7 @@ const HELP = `create-basicjs ${VERSION}
   npm create basicjs@latest my-app                   a new project
   npm create basicjs@latest my-app -- --template shop  a project from a template
   npm create basicjs@latest my-app -- --template tauri a desktop app (Tauri 2 and Rust)
-  npm create basicjs@latest .                        here (an empty folder, or only .git, .claude, .agents)
+  npm create basicjs@latest .                        here (an empty folder, or only PLAN.md, .git, .claude, .agents)
   npm create basicjs@latest -- --list                the templates
   npx create-basicjs@latest update                   in a project: replaces only _basic/
 `;
@@ -95,10 +95,13 @@ const createProject = function (folder, target, name) {
 };
 
 // WHY: an AI coding tool's skill (npx skills add: .agents/, .claude/, skills-lock.json) or a git folder comes before
-//      the project; with them the project goes into the same folder. Only folders: a file of the user is never replaced.
+//      the project; with them the project goes into the same folder. So does the plan an AI tool wrote first.
+//      No other file: one of the user is never replaced, and no starter or template brings a file with these names.
+const FILES_BEFORE_A_PROJECT = ["skills-lock.json", ".ds_store", "plan.md"];
+
 const isNotContent = function (entry) {
     if (entry.isDirectory()) return entry.name.startsWith(".");
-    return entry.name === "skills-lock.json" || entry.name === ".DS_Store";
+    return FILES_BEFORE_A_PROJECT.includes(entry.name.toLowerCase());
 };
 
 const isEmptyFolder = function (target) {
