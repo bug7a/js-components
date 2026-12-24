@@ -1,7 +1,7 @@
 #!/bin/bash
 # Bismillah
 #
-# winpc-window.sh - v5
+# winpc-window.sh - v6
 # Opens a program with a real window on winpc (the Windows computer of the user, `ssh winpc`) in the session of the
 # user, and brings back a picture of only that window and a short log (the window, its place, the middle of the
 # screen, whether its browser left a window behind). WHY: a program started over SSH has no desktop, so a real window
@@ -34,8 +34,9 @@
 # Several sessions may use it at once: every run has its own folder and its own task there.
 # Before a picture of a browser window: say so to the user (a window opens on the screen of winpc for a few seconds).
 # The picture holds only the window, never the whole screen. Nothing is left on winpc: the task is removed.
-# No picture when the window is gone or another one is in front of it at that moment (the log says so): the part of
-# the screen copied would show the windows of the person at winpc.
+# Another window in front of it at that moment: the screen is not copied (it would show the windows of the person at
+# winpc), the window is asked to draw itself into the picture ("picture: drawn by the window itself"). No picture when it
+# is gone or draws nothing (the log says so).
 #
 # Started Date: November 2026
 # Webpage: https://bug7a.github.io/js-components/
@@ -110,6 +111,7 @@ public class WinpcWindow { [DllImport("user32.dll")] public static extern bool S
  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint id);
  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
  [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
+ [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint how);
  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint how);
  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int how);
  [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
@@ -239,11 +241,18 @@ if ($handle -eq [IntPtr]::Zero) { "no window with the title '$($settings.title)'
     foreach ($partX in 0.02, 0.25, 0.5, 0.75, 0.98) { foreach ($partY in 0.02, 0.25, 0.5, 0.75, 0.98) {
         if ([WinpcWindow]::SeenAt([int]($r.Left + $w * $partX), [int]($r.Top + $h * $partY)) -ne $handle) { $isInFront = $false }
     } }
-    if (-not $isInFront) { "no picture: the window is gone or not in front (the screen of the person is not copied)" | Out-File $log -Append -Encoding utf8 } else {
+    if (-not [WinpcWindow]::IsWindow($handle) -or $w -le 0 -or $h -le 0) { "no picture: the window is gone" | Out-File $log -Append -Encoding utf8 } else {
         $bitmap = New-Object System.Drawing.Bitmap $w, $h
         $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-        $graphics.CopyFromScreen($r.Left, $r.Top, 0, 0, $bitmap.Size)
-        $bitmap.Save("$here\window.png")
+        if ($isInFront) { $graphics.CopyFromScreen($r.Left, $r.Top, 0, 0, $bitmap.Size); $hasPicture = $true } else {
+            # 2: also what a browser inside it (WebView2) draws
+            $hdc = $graphics.GetHdc(); $hasPicture = [WinpcWindow]::PrintWindow($handle, $hdc, 2); $graphics.ReleaseHdc($hdc)
+            $colors = @{}
+            for ($x = 0; $x -lt 20; $x++) { for ($y = 0; $y -lt 20; $y++) { $colors[$bitmap.GetPixel([int]($w * (0.03 + 0.047 * $x)), [int]($h * (0.03 + 0.047 * $y))).ToArgb()] = 1 } }
+            $hasPicture = $hasPicture -and $colors.Count -gt 2
+            $(if ($hasPicture) { "picture: drawn by the window itself (another one is in front of it)" } else { "no picture: another window is in front, and this one draws nothing (the screen of the person is not copied)" }) | Out-File $log -Append -Encoding utf8
+        }
+        if ($hasPicture) { $bitmap.Save("$here\window.png") }
         $graphics.Dispose(); $bitmap.Dispose()
     }
     # WHY: a program without a console (-H windowsgui, pythonw, rubyw) that starts powershell shows its console window
