@@ -48,7 +48,8 @@ UI COMPONENT
   layer that goes with the scroll. getPlaceOf(line, column) says where a letter is on that layer, getPositionAt(x, y)
   which letter is under the mouse. They take no room: the code goes on behind them. The page removes them itself.
 - Style packages: "light" (default), "dark", "minimal", "minimalDark" (the minimal theme, _designs/minimal-theme.htm).
-  Select with styleName (CodeEditor.styles), or later with setTheme().
+  Select with styleName (CodeEditor.styles), or later with setTheme(). The size of the code: style.text.fontSize and
+  lineHeight, or later with setTextSize().
 - CodeEditor.colorHtml(text, language, styleName): the same colors without an editor, as HTML for a Label (its parts
   escaped): a short code that is only read and must wrap (an editor keeps a long line on one line and has a height of
   its own). The text without a kind takes the color of the Label.
@@ -73,6 +74,7 @@ editor.setTabSize(2);
 editor.goToLine(120);              // the cursor goes there too
 editor.scrollToLine(120);          // only the view (editor.getTopLine(): the line at its top)
 editor.focusEditor();
+editor.setTextSize(16);            // 16 px, a line of 25 px; setTextSize(16, 28): its height too
 editor.openFind();                 // as Ctrl + F; openFind(1): with the row of replace. closeFind(), isFindOpen()
 editor.setFindText("total");       // findNext(), findPrevious(), replaceFound(), replaceAllFound() (how many it changed)
 editor.setTheme("dark");
@@ -224,7 +226,7 @@ const CodeEditorDefaults = {
 const CodeEditor = function (params = {}) {
 
     // Merge style package: params.style > CodeEditor.styles[styleName] > CodeEditorDefaults.style (light)
-    const pageStyle = params.style; // WHY: setTheme() puts it over another package.
+    let pageStyle = params.style; // WHY: setTheme() puts it over another package.
     basic.applyStylePackage(params, CodeEditor.styles, CodeEditorDefaults);
 
     // Merge params:
@@ -239,6 +241,7 @@ const CodeEditor = function (params = {}) {
     const MAX_COLORED_LETTERS = 2000; // A longer line is colored up to here (a minified file)
     const MIN_GUTTER_DIGITS = 2;
     const CARET_MARGIN_LINES = 2; // goToLine() keeps this many lines around the line
+    const LINE_HEIGHT_OF_FONT = 1.55; // setTextSize() with no height of a line
     let lines = [""];
     let lineStates = [null]; // lineStates[i]: the state of the tokenizer at the start of line i
     let validStateCount = 1; // The states up to here are right
@@ -1958,6 +1961,17 @@ const CodeEditor = function (params = {}) {
         remakeFindBar();
     };
     // USAGE: editor.setTheme("dark")
+
+    // Another size of the code while it is on the page (a setting of the person); it stays with another style package.
+    // The line at the top of the view stays there.
+    box.setTextSize = function (fontSize, lineHeight = Math.round(fontSize * LINE_HEIGHT_OF_FONT)) {
+        const topLine = box.getTopLine();
+        const text = { ...(pageStyle && pageStyle.text), fontSize: fontSize, lineHeight: lineHeight };
+        pageStyle = { ...pageStyle, text: text };
+        box.setTheme(box.styleName);
+        box.scrollToLine(topLine);
+    };
+    // USAGE: editor.setTextSize(16)
 
     // Code completion: a new list of items (a text is an item too). An open list follows it.
     box.setCompletionItems = function (items) {

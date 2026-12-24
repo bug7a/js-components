@@ -1650,6 +1650,29 @@ test("CodeEditor: the text stays text; the drawn text lies exactly under the tex
     editor.remove();
 });
 
+test("CodeEditor: setTextSize changes the letters, the lines and the numbers at once; the undo, the line at the top and the next style package keep it", async function () {
+    const editor = CodeEditor({ left: 0, top: 0, width: 500, height: 200, value: Array.from({ length: 80 }, (_, i) => "line" + i).join("\n") });
+    editor.focusEditor();
+    editor.insertText("x");
+    editor.scrollToLine(30);
+    const before = editor.getPlaceOf(1, 5);
+    editor.setTextSize(26, 40);
+    const after = editor.getPlaceOf(1, 5);
+    const topLine = editor.getTopLine();
+    editor.setTheme("dark");
+    const themed = editor.getPlaceOf(1, 5);
+    const letterSize = getComputedStyle(editor.textareaElem).fontSize;
+    document.execCommand("undo");
+    const undone = editor.getValue().slice(0, 5);
+    editor.setTextSize(20);
+    const ownHeight = editor.getPlaceOf(1, 5).height;
+    const isRight = before.height === 20 && after.height === 40 && themed.height === 40 && after.left > before.left * 1.8 && topLine === 30 &&
+        letterSize === "26px" && undone === "line0" && ownHeight === 31;
+    check("CodeEditor: setTextSize changes the letters, the lines and the numbers at once; the undo, the line at the top and the next style package keep it",
+        isRight, [before.height, after.height, themed.height, before.left, after.left, topLine, letterSize, undone, ownHeight].join(" | "));
+    editor.remove();
+});
+
 test("CodeEditor: getPlaceOf and getPositionAt name the same letter, also after a scroll and in wrapped lines; createOverCode goes with the scroll", async function () {
     const text = Array.from({ length: 40 }, function (_, i) { return "left: " + (100 + i) + ", // " + "word ".repeat(30); }).join("\n");
     const results = [0, 1].map(function (wrapLines) {
