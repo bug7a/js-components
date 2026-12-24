@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <title>Ozden Learn · Minimal</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="../basic/basic.css">
+    <script src="../basic/basic.js"></script>
+    <script>
+        /* Bismillah */
+        /*
+        DRAFT DESIGN of the window of Ozden Learn (minimal and minimalDark).
+        A project is made step by step: read at the left, write in the middle, see it at the right and go on from there.
+        One idea for the whole window: a number in the code is a measure on the page, in the same color.
+        Still frames for basic.js Designer, with no components; no code runs here. Turkish, ?lang=en for English;
+        ?state=typing draws only that state (it opens faster), ?look=minimal only that column.
+        http://127.0.0.1:5505/_basic-designer/index.htm?page=_designs/ozden-learn.htm
+
+        Started Date: December 2026
+        Webpage: https://bug7a.github.io/
+        Copyright 2026 Bugra Ozden <bugra.ozden@gmail.com> (https://bug7a.github.io/)
+        Licensed under the Apache License, Version 2.0
+        SPDX-License-Identifier: Apache-2.0
+        */
+
+        "use strict";
+
+        // *** STYLE PACKAGES: LOOKS of ozden-git.htm (minimal-theme.htm), the code colors of comp/code-editor.js, and the
+        // three colors of the measures: not green, amber or red, as those say how a check went
+        const LOOKS = {
+            minimal: {
+                ground: "#FFFFFF", side: "#F6F7F8", ink: "#1F1F1F", onInk: "#FFFFFF",
+                text: Black(.85), soft: Black(.58), faint: Black(.42), line: Black(.20), grid: Black(.08), edge: Black(.45),
+                focus: "#3D8BD9", selected: Black(.06), tint: "#E2EFFC",
+                green: "#187958", amber: "#925906", amberTint: "#FFF3DC", danger: "#C24A36", dangerTint: "#FCEBE8",
+                measure: { left: "#2467B8", top: "#7A45B0", size: "#B0386F" },
+                code: { keyword: "#8A2F8E", string: "#1F7A3D", number: "#A85A00", comment: "#686D75", builtin: "#00717A", function: "#2467B8" },
+            },
+            minimalDark: {
+                ground: "#1A1A19", side: "#232423", ink: "#EDEDEB", onInk: "#1A1A19",
+                text: White(.88), soft: White(.60), faint: White(.42), line: White(.18), grid: White(.08), edge: White(.42),
+                focus: "#7FB6DE", selected: White(.08), tint: "#263E54",
+                green: "#7FE3B5", amber: "#F0B56A", amberTint: "#3A2E1B", danger: "#FF9F93", dangerTint: "#402421",
+                measure: { left: "#8CC4EE", top: "#C9A8F5", size: "#F29AC4" },
+                code: { keyword: "#D7A2E8", string: "#8FD694", number: "#F0B56A", comment: "#8D939B", builtin: "#6FC6CD", function: "#8CC4EE" },
+            },
+        };
+        const BOARD = { ground: "#E7E9ED", text: "#252A32", soft: "#556070" };
+        const FONT = { normal: "opensans", bold: "opensans-bold", code: "Menlo, Consolas, monospace" };
+
+        // *** SIZES: the inside of the window. HEAD and LEAF are the ones of Ozden Files
+        const WINDOW = { width: 1138, height: 642 };
+        const HEAD = 44;            // the title bar, on one line with the buttons of the window
+        const LEAF = { width: 94, round: 10 };
+        const LESSON = 292;
+        const RESULT = 396;
+        const CODE = WINDOW.width - LESSON - RESULT;
+        const BODY = WINDOW.height - HEAD;
+        const EDGE = 18;            // from the edge of a column to what is in it
+        const LINE = 19;            // a line of code
+        const CODE_AT = 46;         // where the code starts, after its line numbers
+        const CODE_TOP = 12;
+        const NOTE = 74;            // a message under a line of code
+        const CONTROL = 30;
+        const RAIL = 18;            // the circles of the steps
+        const BOARD_GAP = 28;
+
+        // The page the learner makes: always this size, shown smaller
+        const PAGE = { width: 600, height: 420, color: "whitesmoke" };
+        const PAGE_SCALE = .6;
+        const PICTURES = "../01-basic-js-by-example/_first-coding-projects/images/";
+        const DIE = 100;
+        const TARGET_LEFT = 325;
+
+        // *** LANGUAGE
+        const ASKED = new URLSearchParams(location.search);
+        const TURKISH = ASKED.get("lang") !== "en";
+        const tx = (english, turkish) => TURKISH ? turkish : english;
+
+        // *** STATES: a row of the grid each
+        const STATES = [
+            ["first", "The first start", "İlk açılış"],
+            ["projects", "Projects", "Projeler"],
+            ["reading", "A step begins · the dashed die is the goal", "Adımın başı · kesik çizgili zar hedef"],
+            ["typing", "Not yet: the check says what it sees", "Henüz değil: kontrol gördüğünü söyler"],
+            ["linked", "The mouse on a die · its numbers are measures", "Fare zarın üstünde · sayılar ölçü olur"],
+            ["number", "A number is dragged", "Sayıyı sürükleyerek deneme"],
+            ["passed", "The step is done · the keyboard is on the next one", "Adım tamam · klavye sonraki adımda"],
+            ["hint", "Hints, one by one", "Sırayla açılan ipuçları"],
+            ["solution", "The solution in its place", "Çözüm, yazılacağı yerde"],
+            ["error", "A mistake in the code", "Kodda hata"],
+            ["loop", "A loop that never ends", "Hiç bitmeyen döngü"],
+            ["book", "The handbook, from a word of the code", "Koddaki bir kelimeden handbook"],
+            ["finished", "The project is finished", "Proje bitti"],
+        ];
+
+        // *** THE PROJECTS: the first ten of 01-basic-js-by-example/_first-coding-projects, in their order
+        const PROJECTS = [
+            [tx("Hello world", "Merhaba dünya"), tx("A button and a text box", "Düğme ve metin kutusu")],
+            [tx("Multiplication table", "Çarpım tablosu"), tx("The same work, ten times", "Aynı işi on kez yapmak")],
+            [tx("Calculator", "Hesap makinesi"), tx("Functions, numbers and texts", "Fonksiyon, sayı ve metin")],
+            [tx("Dice", "Zar"), tx("Pictures and random numbers", "Resim ve rastgele sayı")],
+            [tx("Tic-tac-toe", "XOX"), tx("Whose turn is it?", "Sıra kimde?")],
+            [tx("Counter", "Sayaç"), tx("Code that runs every second", "Her saniye çalışan kod")],
+            [tx("Wall clock", "Duvar saati"), tx("The time and the angles", "Saat ve açılar")],
+            [tx("Stopwatch", "Kronometre"), tx("Start and stop", "Başlatmak ve durdurmak")],
+            [tx("Math game", "Matematik oyunu"), tx("Ask, then check the answer", "Sormak ve cevaba bakmak")],
+            [tx("Color dictionary", "Renk sözlüğü"), tx("Search in a list", "Listede aramak")],
+        ];
+        const OPEN_PROJECT = 3;     // the dice; the ones before it are finished
+        const STEPS = [
+            tx("The color of the page", "Sayfanın rengi"), tx("The first die", "Birinci zar"), tx("The second die", "İkinci zar"),
+            tx("The button", "Düğme"), tx("A random number", "Rastgele sayı"), tx("From a number to a picture", "Sayıdan resme"),
+            tx("Turn the dice", "Zarları döndür"),
+        ];
+        const OWN_STEP = tx("Make it your own", "Kendin geliştir");
+
+        // *** THE LESSON of the open step. `code` in a text is shown as code
+        const LESSONS = {
+            2: [
+                tx("`left` is how far an object is from the left edge of the page.", "`left`, nesnenin sayfanın sol kenarına uzaklığıdır."),
+                tx("The first die starts at 175 and is 100 wide, so it ends at 275.", "Birinci zar 175'te başlar, genişliği 100'dür; yani 275'te biter."),
+                tx("The second die is a copy of the first one with another name, another `left` and another picture.",
+                    "İkinci zar, birincinin kopyasıdır: adı, `left` sayısı ve resmi değişir."),
+            ],
+            3: [
+                tx("`Button` makes a button. `text` is what is written on it.", "`Button` bir düğme yapar. `text`, üstünde yazandır."),
+                tx("`on(\"click\", ...)` says which function runs when it is pressed.", "`on(\"click\", ...)`, basılınca hangi fonksiyonun çalışacağını söyler."),
+            ],
+            7: [
+                tx("The dice work. Now change them as you like:", "Zarlar çalışıyor. Şimdi istediğin gibi değiştir:"),
+                tx("Write the total under the dice: 5\u00a0+\u00a02\u00a0=\u00a07", "Zarların altına toplamı yaz: 5\u00a0+\u00a02\u00a0=\u00a07"),
+                tx("Roll with the Space key too", "Boşluk tuşuyla da atılsın"),
+                tx("Roll until both show the same number", "İkisi aynı gelene kadar at"),
+            ],
+        };
+        const HINTS = [
+            tx("Where does the first die end? Leave 50 px after that place.", "Birinci zar nerede bitiyor? O yerden sonra 50 px boşluk bırak."),
+            tx("175 + 100 + 50 = ?", "175 + 100 + 50 = ?"),
+        ];
+
+        // *** THE TASK and what is checked. The value is what the check sees on the page now
+        const TASK = tx("Put the second die at the right of the first one, with 50\u00a0px between them. It shows 6.",
+            "İkinci zarı birincinin sağına koy, arada 50\u00a0px kalsın. Üstünde 6 olsun.");
+        const CHECKS = [
+            tx("The second die is on the page", "İkinci zar sayfada"),
+            tx("The two dice are on one line", "İki zar aynı hizada"),
+            tx("There are 50 px between them", "Arada 50 px var"),
+            tx("The second die shows 6", "İkinci zar 6 gösteriyor"),
+        ];
+        const GAP_CHECK = 2;
+
+        // What a state changes. left: the second die. checks: done, waiting or near for each one
+        const NOW = {
+            reading: { step: 2, checks: "waiting" },
+            typing: { step: 2, left: 275, checks: "near" },
+            linked: { step: 2, left: 325, checks: "done" },
+            number: { step: 2, left: 290, checks: "near" },
+            passed: { step: 2, left: 325, checks: "done" },
+            hint: { step: 2, checks: "waiting" },
+            solution: { step: 2, checks: "waiting" },
+            error: { step: 3, left: 325 },
+            loop: { step: 7, left: 325 },
+            book: { step: 2, checks: "waiting" },
+            finished: { step: 7, left: 325 },
+        };
+
+        // *** THE CODE
+        const TOP_LINES = ["let imgDice1;", "let imgDice2;", ""];
+        const START_LINES = [
+            "const start = function () {", "", "    page.color = \"whitesmoke\";", "",
+            tx("    // The first die", "    // Birinci zar"),
+            "    imgDice1 = Icon({", "        left: 175,", "        top: 50,", "        width: 100,", "        height: 100,", "    });",
+            "    imgDice1.load(\"images/dice1.png\");", "",
+        ];
+        const secondDie = left => [
+            tx("    // The second die", "    // İkinci zar"),
+            "    imgDice2 = Icon({", "        left: " + left + ",", "        top: 50,", "        width: 100,", "        height: 100,", "    });",
+            "    imgDice2.load(\"images/dice6.png\");", "",
+        ];
+        const EMPTY_PLACE = [tx("    // The second die: write it here", "    // İkinci zar: buraya yaz"), "    ", ""];
+        const BUTTON_LINES = [
+            tx("    // The button under the dice", "    // Zarların altındaki düğme"),
+            "    btnRoll = Button({", "        left: 235,", "        top: 200,", "        text: \"" + tx("Roll", "Zar at") + "\",", "    });",
+        ];
+        const ROLL_LINES = [
+            tx("// Rolls the two dice", "// İki zarı da atar"), "const rollTheDice = function () {", "",
+            "    const number1 = random(1, 6);", "    const number2 = random(1, 6);", "",
+            "    imgDice1.load(\"images/dice\" + number1 + \".png\");", "    imgDice2.load(\"images/dice\" + number2 + \".png\");", "",
+            "    imgDice1.rotate = random(0, 90);", "    imgDice2.rotate = random(0, 90);", "", "};",
+        ];
+        const LOOP_LINES = [
+            tx("// Rolls ten times", "// On kez atar"), "const rollTenTimes = function () {", "",
+            "    let count = 0;", "    while (count < 10) {", "        rollTheDice();", "    }", "", "};",
+        ];
+        const WRONG_LINE = "    btnRol.on(\"click\", rollTheDice);";
+        const RIGHT_LINE = "    btnRoll.on(\"click\", rollTheDice);";
+        const SECOND_DIE_AT = TOP_LINES.length + START_LINES.length;   // the index of its comment
+        const LEFT_LINE = SECOND_DIE_AT + 2;
+
+        // The line icons of Ozden Files on a paper of 24 x 24, and the ones a lesson needs
+        const PATHS = {
+            check: "M4 12l5 5L20 6", right: "M4 12h16m-6-6 6 6-6 6", back: "M15 5l-7 7 7 7", down: "M6 9l6 6 6-6",
+            settings: "M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z", warning: "M12 3.5L2.5 20h19zM12 10v4.5M12 17v.2",
+            book: "M12 6.5Q9 4 3 4.5v14q6-.5 9 2 3-2.500 9-2v-14q-6-.5-9 2zM12 6.500v14", again: "M20 5v5h-5M20 10a8.200 8.200 0 1 0 .5 4",
+            large: "M14 4h6v6M20 4l-6 6M10 20H4v-6M4 20l6-6", undo: "M9 14l-5-5 5-5M4 9h10q6 0 6 6t-6 6h-3",
+            hint: "M9 18h6M10 21h4M8.500 15q-2.500-2-2.500-5.500a6 6 0 0 1 12 0q0 3.500-2.500 5.500z", save: "M12 4v11m-5-5 5 5 5-5M4 20h16",
+            cursor: "M3 2l17 10-8 1 5 8-3 1-5-8-5 6z", sides: "M8 7l-5 5 5 5M16 7l5 5-5 5M3 12h18", stop: "M7 7h10v10H7z", star: "M12 4v16M4 12h16M6.500 6.500l11 11M17.500 6.500l-11 11",
+        };
+        const WINDOW_MARKS = [[22, "M3.5 3.5l9 9M12.5 3.5l-9 9"], [50, "M3 13h10"], [78, "M5.5 3h5q2.5 0 2.5 2.5v5q0 2.5-2.5 2.5h-5q-2.5 0-2.5-2.5v-5q0-2.5 2.5-2.5z"]];
+
+        // *** SMALL PARTS
+        function write(left, top, width, value, props = {}) {
+            return Label(left, top, width, "auto", { plainText: value, fontSize: 13, lineHeight: "18px", fontFamily: FONT.normal, ellipsis: 1, ...props });
+        }
+
+        // A text in a group: as wide as its words
+        function word(value, props = {}) {
+            return Label({ plainText: value, width: "auto", height: "auto", fontSize: 13, lineHeight: "18px", fontFamily: FONT.normal, shrink: 0,
+                css: { whiteSpace: "pre" }, ...props });
+        }
+
+        function escapeText(value) {
+            return value.split("&").join("&amp;").split("<").join("&lt;");
+        }
+
+        // A sentence of a lesson: as wide as its column, its `code` in a soft plate
+        function sentence(theme, value, props = {}) {
+            const plate = '<span style="font-family:' + FONT.code + ";font-size:.9em;padding:1px 4px;border-radius:3px;background:" + theme.selected + '">';
+            const html = escapeText(value).replace(/`([^`]+)`/g, (whole, code) => plate + code + "</span>");
+            return Label({ text: html, width: "100%", height: "auto", fontSize: 14, lineHeight: "22px", fontFamily: FONT.normal, textColor: theme.text, ...props });
+        }
+
+        function rule(left, top, width, height, color) {
+            return Box(left, top, width, height, { color });
+        }
+
+        function loadSvg(icon, viewBox, path, color, stroke, isSolid = false) {
+            const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + viewBox + '" fill="' + (isSolid ? color : "none") + '" stroke="' + color +
+                '" stroke-width="' + stroke + '" stroke-linecap="round" stroke-linejoin="round"><path d="' + path + '"/><\/svg>';
+            icon.load("data:image/svg+xml;utf8," + encodeURIComponent(svg));
+            return icon;
+        }
+
+        function mark(left, top, name, color, size = 16, isSolid = false) {
+            return loadSvg(Icon(left, top, size, size), "0 0 24 24", PATHS[name], color, 1.8, isSolid);
+        }
+
+        // An icon in a group
+        function sign(name, color, size = 16) {
+            return loadSvg(Icon({ width: size, height: size, shrink: 0 }), "0 0 24 24", PATHS[name], color, 1.8);
+        }
+
+        // look: line, primary, next (the one green step), off
+        function button(theme, value, { icon = "", iconAfter = "", look = "line", hasFocus = false, ...props } = {}) {
+            const colors = {
+                line: { ground: "transparent", edge: theme.line, ink: theme.text },
+                primary: { ground: theme.ink, edge: theme.ink, ink: theme.onInk },
+                next: { ground: theme.green, edge: theme.green, ink: theme.onInk },
+                off: { ground: "transparent", edge: theme.grid, ink: theme.faint },
+            }[look];
+            const ring = hasFocus ? "0 0 0 2px " + theme.ground + ", 0 0 0 4px " + theme.focus : "none";
+            const box = HGroup({ width: "auto", height: CONTROL, align: "center center", gap: 7, padding: [12, 0], round: 4, shrink: 0,
+                color: colors.ground, border: 1, borderColor: colors.edge, boxShadow: ring, ...props });
+                if (icon) sign(icon, colors.ink, 14);
+                word(value, { textColor: colors.ink });
+                if (iconAfter) sign(iconAfter, colors.ink, 14);
+            endGroup();
+            return box;
+        }
+
+        // *** THE TITLE BAR
+        function drawLeaf(theme) {
+            startBox(0, 0, LEAF.width, HEAD, { color: theme.side, css: {
+                borderRight: "1px solid " + theme.line, borderBottom: "1px solid " + theme.line, borderBottomRightRadius: LEAF.round + "px",
+            } });
+                WINDOW_MARKS.forEach(([center, path]) => loadSvg(Icon(center - 8, 14, 16, 16), "0 0 16 16", path, theme.soft, 1.5));
+            endBox();
+        }
+
+        function columnTitle(theme, value, left = EDGE) {
+            write(left, 12, 200, value, { textColor: theme.text, fontSize: 15, lineHeight: "20px", fontFamily: FONT.bold });
+        }
+
+        // *** THE LESSON: the steps of the project from top to bottom, the open one with its text
+        function drawLesson(theme, state) {
+            const { step } = NOW[state];
+            startBox(0, 0, LESSON, WINDOW.height, { color: theme.side });
+                drawLeaf(theme);
+                HGroup({ left: LEAF.width + 12, top: 0, width: 120, height: HEAD, align: "left center", gap: 6 });
+                    sign("back", theme.soft, 14);
+                    word(PROJECTS[OPEN_PROJECT][0], { fontSize: 15, lineHeight: "20px", fontFamily: FONT.bold, textColor: theme.text });
+                endGroup();
+                mark(LESSON - EDGE - 17, 14, "book", state === "book" ? theme.text : theme.soft, 17);
+                if (state === "book") drawBook(theme);
+                else drawSteps(theme, state, step);
+                rule(LESSON - 1, 0, 1, WINDOW.height, theme.line);
+            endBox();
+        }
+
+        function drawSteps(theme, state, openStep) {
+            VGroup({ left: EDGE, top: HEAD + 14, width: LESSON - 2 * EDGE, height: "auto", align: "left top", gap: 0, clipContent: 0 });
+                STEPS.forEach((title, index) => {
+                    const isDone = index < openStep || (index === openStep && NOW[state].checks === "done");
+                    drawStep(theme, state, { title, index, isDone, isOpen: index === openStep });
+                });
+                drawStep(theme, state, { title: OWN_STEP, index: STEPS.length, isDone: false, isOpen: openStep === STEPS.length, isLast: true });
+            endGroup();
+        }
+
+        function drawStep(theme, state, { title, index, isDone, isOpen, isLast }) {
+            HGroup({ width: "100%", height: "auto", align: "left top", gap: 12, clipContent: 0 });
+                drawStepMark(theme, { index, isDone, isOpen, isLast });
+                VGroup({ width: LESSON - 2 * EDGE - RAIL - 12, height: "auto", align: "left top", gap: 10, css: { paddingBottom: isOpen ? "18px" : "12px" } });
+                    word(title, { fontSize: 14, textColor: isOpen ? theme.text : theme.soft, fontFamily: isOpen ? FONT.bold : FONT.normal });
+                    if (isOpen) drawLessonText(theme, state, index);
+                endGroup();
+            endGroup();
+        }
+
+        function drawStepMark(theme, { index, isDone, isOpen, isLast }) {
+            const edge = isOpen ? theme.text : theme.line;
+            startBox({ width: RAIL, height: "auto", color: "transparent", position: "relative", shrink: 0, clipContent: 0, css: { alignSelf: "stretch" } });
+                if (!isLast) Box({ left: RAIL / 2 - 1, top: 0, width: 1, color: theme.line, css: { top: RAIL + 4 + "px", bottom: "3px", height: "auto" } });
+                startBox(0, 0, RAIL, RAIL, { round: RAIL / 2, color: isDone ? theme.ink : "transparent", border: 1, borderColor: isDone ? theme.ink : edge });
+                    if (isDone) mark(2, 2, "check", theme.onInk, RAIL - 6);
+                    else if (isLast) mark(2, 2, "star", isOpen ? theme.text : theme.faint, RAIL - 6);
+                    else write(0, 0, RAIL - 2, String(index + 1), { fontSize: 11, lineHeight: RAIL - 2 + "px", textAlign: "center", textColor: isOpen ? theme.text : theme.faint });
+                endBox();
+            endBox();
+        }
+
+        function drawLessonText(theme, state, index) {
+            const isOwn = index === STEPS.length;
+            LESSONS[index].forEach((text, i) => {
+                if (isOwn && i > 0) drawIdea(theme, text);
+                else sentence(theme, text);
+            });
+            if (state === "hint") HINTS.forEach((text, i) => drawHint(theme, text, i));
+            if (state === "reading") {
+                sentence(theme, tx("Put the mouse on a number of the code: the page shows what it measures.", "Fareyi koddaki bir sayının üstüne getir: sayfa neyi ölçtüğünü gösterir."),
+                    { fontSize: 13, lineHeight: "20px", textColor: theme.soft });
+            }
+        }
+
+        function drawIdea(theme, text) {
+            HGroup({ width: "100%", height: "auto", align: "left top", gap: 9 });
+                Box({ width: 5, height: 5, round: 3, color: theme.soft, position: "relative", shrink: 0, css: { marginTop: "9px" } });
+                sentence(theme, text, { width: 190 });
+            endGroup();
+        }
+
+        function drawHint(theme, text, index) {
+            VGroup({ width: "100%", height: "auto", align: "left top", gap: 3, padding: [11, 9], round: 4, color: theme.ground, border: 1, borderColor: theme.line });
+                word(tx("Hint ", "İpucu ") + (index + 1), { fontSize: 12, textColor: theme.soft, fontFamily: FONT.bold });
+                sentence(theme, text, { fontSize: 13, lineHeight: "20px" });
+            endGroup();
+        }
+
+        // *** THE HANDBOOK in the place of the lesson (__handbook, 03-image.md)
+        function drawBook(theme) {
+            VGroup({ left: EDGE, top: HEAD + 14, width: LESSON - 2 * EDGE, height: "auto", align: "left top", gap: 12 });
+                HGroup({ hug: 1, align: "left center", gap: 5 });
+                    sign("back", theme.soft, 13);
+                    word(tx("Back to the lesson", "Derse dön"), { textColor: theme.soft });
+                endGroup();
+                word("Icon", { fontFamily: FONT.bold, fontSize: 21, lineHeight: "28px", textColor: theme.text });
+                sentence(theme, tx("Shows a picture file (PNG, JPG, SVG) on the page.", "Bir resim dosyasını (PNG, JPG, SVG) sayfada gösterir."));
+                drawBookCode(theme, ["const myIcon = Icon({", "    left: 20,", "    top: 20,", "    width: 128,", "    height: 128,", "});", "myIcon.load(\"test.png\");"]);
+                button(theme, tx("Try the example", "Örneği dene"), { iconAfter: "right" });
+                word(tx("What it can do", "Özellikleri"), { fontFamily: FONT.bold, fontSize: 14, textColor: theme.text });
+                sentence(theme, tx("`load(file)` puts the picture into it.", "`load(dosya)` resmi içine koyar."));
+                sentence(theme, tx("`width`, `height`: with no size, the picture has its own.", "`width`, `height`: verilmezse resim kendi boyundadır."));
+                sentence(theme, tx("`onLoad(fn)` runs when the picture has come.", "`onLoad(fn)` resim gelince çalışır."));
+            endGroup();
+        }
+
+        function drawBookCode(theme, lines) {
+            const height = lines.length * LINE + 18;
+            startBox({ width: LESSON - 2 * EDGE, height, position: "relative", round: 4, color: theme.ground, border: 1, borderColor: theme.grid, shrink: 0 });
+                lines.forEach((line, i) => drawCodeText(theme, 11, 8 + i * LINE, line));
+            endBox();
+        }
+
+        // *** THE CODE
+        const CODE_PARTS = /(\/\/.*)|("[^"]*")|\b(const|let|function|while|if|return)\b|\b(\d+)\b|\b(Icon|Button|random|page)\b|([A-Za-z]\w*)(?=\()/g;
+        const CODE_KINDS = ["comment", "string", "keyword", "number", "builtin", "function"];
+
+        function codeHtml(theme, line) {
+            const colored = [];
+            let at = 0;
+            for (const match of line.matchAll(CODE_PARTS)) {
+                const kind = CODE_KINDS[match.slice(1).findIndex(part => part !== undefined)];
+                colored.push(escapeText(line.slice(at, match.index)));
+                colored.push('<span style="color:' + theme.code[kind] + '">' + escapeText(match[0]) + "</span>");
+                at = match.index + match[0].length;
+            }
+            colored.push(escapeText(line.slice(at)));
+            return colored.join("");
+        }
+
+        function drawCodeText(theme, left, top, line, props = {}) {
+            return Label(left, top, "auto", LINE, { text: codeHtml(theme, line), fontFamily: FONT.code, fontSize: 12, lineHeight: LINE + "px",
+                textColor: theme.text, css: { whiteSpace: "pre" }, ...props });
+        }
+
+        function codeOf(state) {
+            const upToButton = [...TOP_LINES, ...START_LINES, ...secondDie(TARGET_LEFT), ...BUTTON_LINES];
+            if (state === "error") return [...upToButton, WRONG_LINE, "", "};", "", ...ROLL_LINES.slice(0, 3), "    imgDice2.load(\"images/dice3.png\");", "", "};"];
+            if (state === "finished") return [...upToButton, RIGHT_LINE, "", "};", "", ...ROLL_LINES];
+            if (state === "loop") return [...upToButton, RIGHT_LINE, "", "};", "", ...ROLL_LINES, "", ...LOOP_LINES];
+            const left = NOW[state].left;
+            if (left) return [...TOP_LINES, ...START_LINES, ...secondDie(left), "};"];
+            if (state === "solution") return [...TOP_LINES, ...START_LINES, ...secondDie(TARGET_LEFT), "};"];
+            return [...TOP_LINES, ...START_LINES, ...EMPTY_PLACE, "};"];
+        }
+
+        // The first line that is seen: a long code is scrolled to its end
+        const SCROLLED = { error: 14, finished: 18, loop: 31 };
+
+        function drawCode(theme, state) {
+            const lines = codeOf(state);
+            const first = SCROLLED[state] || 0;
+            startBox(LESSON, 0, CODE, WINDOW.height, { color: theme.ground, clipContent: 1 });
+                columnTitle(theme, tx("Code", "Kod"));
+                HGroup({ left: CODE - 200 - EDGE, top: 0, width: 200, height: HEAD, align: "right center", gap: 16 });
+                    word(tx("Saved", "Kaydedildi"), { fontSize: 12, textColor: theme.faint });
+                    sign("undo", theme.soft);
+                endGroup();
+                startBox(0, HEAD, CODE, BODY, { color: "transparent", clipContent: 1 });
+                    if (state === "solution") drawSolutionPlate(theme);
+                    let top = CODE_TOP;
+                    for (let index = first; index < lines.length; index++) {
+                        drawCodeLine(theme, state, top, lines[index], index);
+                        top += LINE;
+                        top += drawNoteUnder(theme, state, top, lines[index]);
+                    }
+                    if (state === "number") drawNumberDrag(theme);
+                endBox();
+            endBox();
+        }
+
+        function isActiveLine(state, line, index) {
+            if (state === "typing") return index === LEFT_LINE;
+            if (["reading", "hint", "book"].includes(state)) return index === SECOND_DIE_AT + 1;
+            return false;
+        }
+
+        function drawCodeLine(theme, state, top, line, index) {
+            const isLinked = state === "linked" && index > SECOND_DIE_AT && index < SECOND_DIE_AT + 7;
+            const isActive = isActiveLine(state, line, index);
+            if (isActive) rule(0, top, CODE, LINE, theme.selected);
+            if (isLinked) rule(0, top, 3, LINE, theme.focus);
+            write(0, top, CODE_AT - 14, String(index + 1), { fontFamily: FONT.code, fontSize: 11, lineHeight: LINE + "px", textAlign: "right",
+                textColor: isActive || isLinked ? theme.text : theme.faint });
+            drawCodeText(theme, CODE_AT, top, line);
+            if (isActive) drawCaret(theme, top, line);
+            if (isLinked || (state === "number" && index === LEFT_LINE)) drawMeasuredNumber(theme, top, line);
+            if (state === "book" && line.includes("imgDice1 = Icon")) drawWordMark(theme, top, line, "Icon", theme.focus);
+            if (line === WRONG_LINE && state === "error") drawWordMark(theme, top, line, "btnRol", theme.danger);
+            if (state === "loop" && line.includes("while")) drawWordMark(theme, top, line, "count < 10", theme.amber);
+        }
+
+        // WHY ch: the letters of a code font have one width, so a place in the line needs no measuring
+        function placeInLine(column) {
+            return "calc(" + CODE_AT + "px + " + column + "ch)";
+        }
+
+        function drawOverCode(top, column, length, props) {
+            return Label({ left: 0, top, width: 10, height: LINE, fontFamily: FONT.code, fontSize: 12, lineHeight: LINE + "px", clipContent: 0, ...props,
+                css: { left: placeInLine(column), width: length + "ch", whiteSpace: "pre", ...props.css } });
+        }
+
+        function drawCaret(theme, top, line) {
+            const column = line.endsWith(",") ? line.length - 1 : line.length;
+            drawOverCode(top + 2, column, 0, { height: LINE - 4, css: { borderLeft: "2px solid " + theme.ink } });
+        }
+
+        // The number of a line in the color of its measure on the page
+        function drawMeasuredNumber(theme, top, line) {
+            const match = line.match(/(left|top|width|height): (\d+)/);
+            if (!match) return;
+            const color = theme.measure[match[1]] || theme.measure.size;
+            const column = line.indexOf(match[2]);
+            drawOverCode(top + 2, column, match[2].length, { height: LINE - 4, lineHeight: LINE - 4 + "px", plainText: match[2], color, textColor: theme.onInk, round: 2,
+                css: { boxShadow: "-2px 0 0 " + color + ", 2px 0 0 " + color } });
+        }
+
+        function drawWordMark(theme, top, line, text, color) {
+            drawOverCode(top, line.indexOf(text), text.length, { height: LINE - 1, css: { borderBottom: "2px solid " + color } });
+        }
+
+        // What went wrong, under its line. Answers its height
+        function drawNoteUnder(theme, state, top, line) {
+            if (state === "error" && line === WRONG_LINE) {
+                drawNote(theme, top, "danger", tx("There is nothing with the name `btnRol`. Is it `btnRoll`?", "`btnRol` adında bir şey yok. `btnRoll` olabilir mi?"),
+                    "ReferenceError: btnRol is not defined");
+                return NOTE;
+            }
+            if (state === "loop" && line.includes("while")) {
+                drawNote(theme, top, "amber", tx("This loop did not end, so it was stopped.", "Bu döngü bitmiyordu, durduruldu."),
+                    tx("count is still 0: add 1 to it at every turn", "count hâlâ 0: her turda 1 artır"));
+                return NOTE;
+            }
+            return 0;
+        }
+
+        function drawNote(theme, top, tone, text, detail) {
+            startBox(CODE_AT, top + 5, CODE - CODE_AT - EDGE, NOTE - 12, { color: theme[tone + "Tint"], round: 4 });
+                mark(12, 12, "warning", theme[tone], 16);
+                sentence(theme, text, { left: 38, top: 9, width: CODE - CODE_AT - EDGE - 50, fontSize: 13, lineHeight: "21px" });
+                write(38, 34, CODE - CODE_AT - EDGE - 50, detail, { fontFamily: FONT.code, fontSize: 11, textColor: theme.soft });
+            endBox();
+        }
+
+        // The solution stands where it will be written, on a ground of its own until it is taken
+        function drawSolutionPlate(theme) {
+            const top = CODE_TOP + SECOND_DIE_AT * LINE;
+            startBox(0, top - 3, CODE, 8 * LINE + 6, { color: theme.tint });
+                rule(0, 0, 3, 8 * LINE + 6, theme.focus);
+                VGroup({ left: CODE - 168 - EDGE, top: 24, width: 168, height: "auto", align: "right top", gap: 8 });
+                    button(theme, tx("Put it into my code", "Koduma ekle"), { look: "primary" });
+                    button(theme, tx("I will write it", "Kendim yazacağım"));
+                endGroup();
+            endBox();
+        }
+
+        // A number is dragged to the left or right with the mouse; the page follows
+        function drawNumberDrag(theme) {
+            const top = CODE_TOP + (LEFT_LINE + 1) * LINE;
+            HGroup({ left: 0, top: top + 5, width: "auto", height: 30, align: "left center", gap: 12, padding: [10, 0], round: 4, color: theme.ground, border: 1,
+                borderColor: theme.line, boxShadow: "0 4px 12px rgba(0,0,0,.14)", fontFamily: FONT.code, fontSize: 12, css: { left: placeInLine(14) } });
+                word("325 → 290", { fontFamily: FONT.code, fontSize: 12, textColor: theme.text });
+                word(tx("Esc: back to 325", "Esc: 325'e dön"), { fontSize: 12, textColor: theme.soft });
+            endGroup();
+            const cursor = mark(0, top - LINE, "sides", theme.text, 18);
+            Object.assign(cursor.elem.style, { left: placeInLine(18.5), fontFamily: FONT.code, fontSize: "12px" });
+        }
+
+        // *** THE RESULT: the page of the learner
+        function drawResult(theme, state) {
+            startBox(WINDOW.width - RESULT, 0, RESULT, WINDOW.height, { color: theme.ground });
+                rule(0, 0, 1, WINDOW.height, theme.line);
+                columnTitle(theme, tx("Result", "Sonuç"));
+                HGroup({ left: RESULT - 160 - EDGE, top: 0, width: 160, height: HEAD, align: "right center", gap: 18 });
+                    sign("again", theme.soft);
+                    sign("large", theme.soft);
+                    sign("settings", theme.soft);
+                endGroup();
+                drawPage(theme, state, EDGE, HEAD + EDGE, PAGE_SCALE);
+                startBox(EDGE, HEAD + 2 * EDGE + PAGE.height * PAGE_SCALE, RESULT - 2 * EDGE, BODY - 3 * EDGE - PAGE.height * PAGE_SCALE, { color: "transparent", clipContent: 0 });
+                    drawUnderPage(theme, state);
+                endBox();
+            endBox();
+        }
+
+        function diceOf(state) {
+            if (state === "finished" || state === "projects") return [{ left: 175, face: 5, turn: 23 }, { left: TARGET_LEFT, face: 2, turn: 71 }];
+            const dice = [{ left: 175, face: 1, turn: 0 }];
+            if (NOW[state].left) dice.push({ left: NOW[state].left, face: 6, turn: 0 });
+            return dice;
+        }
+
+        // The page as it runs, made smaller. Its colors are its own, also in the dark window
+        function drawPage(theme, state, left, top, scale) {
+            const isOld = state === "error" || state === "loop";
+            startBox(left, top, PAGE.width * scale, PAGE.height * scale, { color: PAGE.color, border: 1, borderColor: theme.line, round: 4, clipContent: 1 });
+                startBox(0, 0, "100%", "100%", { color: "transparent", opacity: isOld ? .4 : 1 });
+                    if (["reading", "hint", "solution", "book"].includes(state)) drawGoal(scale);
+                    diceOf(state).forEach(die => drawDie(die, scale));
+                    if (isOld || state === "finished" || state === "projects") drawRollButton(scale);
+                endBox();
+                if (state === "linked") drawMeasures(scale);
+                if (state === "number" || state === "typing") drawGapMeasure(scale, NOW[state].left);
+                if (isOld) drawOldNote(theme, scale);
+            endBox();
+        }
+
+        function drawDie({ left, face, turn }, scale) {
+            Icon(left * scale, 50 * scale, DIE * scale, DIE * scale, { rotate: turn }).load(PICTURES + "dice" + face + ".png");
+        }
+
+        function drawGoal(scale) {
+            Box(TARGET_LEFT * scale, 50 * scale, DIE * scale, DIE * scale, { color: "transparent", round: 6, css: { border: "1.5px dashed rgba(0,0,0,.38)" } });
+        }
+
+        // The look of the Button of basic.js
+        function drawRollButton(scale) {
+            startBox(235 * scale, 200 * scale, 130 * scale, 50 * scale, { color: "#689BD2", round: 3, border: 1, borderColor: "#3F6B9B", css: { borderBottomWidth: "2px" } });
+                write(0, 0, "100%", tx("Roll", "Zar at"), { textAlign: "center", fontSize: 20 * scale, lineHeight: 50 * scale - 3 + "px", textColor: Black(.75) });
+            endBox();
+        }
+
+        // *** THE MEASURES: the numbers of the code on the page. The page is light, so are they
+        const INK = LOOKS.minimal.measure;
+
+        function drawMeasures(scale) {
+            const left = TARGET_LEFT * scale;
+            const top = 50 * scale;
+            const size = DIE * scale;
+            Box(left - 2, top - 2, size + 4, size + 4, { color: "transparent", border: 2, borderColor: LOOKS.minimal.focus, round: 6 });
+            drawAcross(0, left, top + size + 13, "325", INK.left);
+            drawDown(left + size / 2, 0, top - 3, "50", INK.top);
+            drawAcross(left, left + size, top + size + 13, "100", INK.size);
+            drawDown(left + size + 13, top, top + size, "100", INK.size);
+            write(left - 20, top + size + 28, size + 40, "imgDice2", { textAlign: "center", fontFamily: FONT.code, fontSize: 11, textColor: Black(.7) });
+            mark(left + 36, top + 36, "cursor", "#1F1F1F", 18, true);
+        }
+
+        function drawGapMeasure(scale, secondLeft) {
+            const start = (175 + DIE) * scale;
+            const end = secondLeft * scale;
+            const gap = String(secondLeft - 175 - DIE);
+            const top = (50 + DIE) * scale + 14;
+            rule(start, top - 8, 1, 16, INK.left);
+            if (end > start) rule(end, top - 8, 1, 16, INK.left);
+            drawMeasureText((start + end) / 2, top + 18, gap + " px", INK.left);
+        }
+
+        function drawAcross(from, to, top, text, color) {
+            rule(from, top, to - from, 1, color);
+            rule(from, top - 4, 1, 9, color);
+            rule(to - 1, top - 4, 1, 9, color);
+            drawMeasureText((from + to) / 2, top, text, color);
+        }
+
+        function drawDown(left, from, to, text, color) {
+            rule(left, from, 1, to - from, color);
+            rule(left - 4, from, 9, 1, color);
+            rule(left - 4, to - 1, 9, 1, color);
+            drawMeasureText(left, (from + to) / 2, text, color);
+        }
+
+        function drawMeasureText(centerX, centerY, text, color) {
+            Label({ left: centerX, top: centerY, width: "auto", height: 16, plainText: text, fontFamily: FONT.code, fontSize: 11, lineHeight: "16px",
+                textColor: "#FFFFFF", color, round: 3, css: { transform: "translate(-50%, -50%)", padding: "0 5px", whiteSpace: "pre" } });
+        }
+
+        // After a mistake the page stays as it last ran
+        function drawOldNote(theme, scale) {
+            write(0, PAGE.height * scale - 32, "100%", tx("As it last ran", "Son çalışan hâli"), { textAlign: "center", fontSize: 12, textColor: Black(.6) });
+        }
+
+        // *** THE TASK, under the page
+        function drawUnderPage(theme, state) {
+            if (state === "error" || state === "loop") {
+                drawStopped(theme, state);
+                return;
+            }
+            if (state === "finished") {
+                drawFinished(theme);
+                return;
+            }
+            const isDone = NOW[state].checks === "done";
+            const width = RESULT - 2 * EDGE;
+            sentence(theme, TASK, { left: 0, top: 0, width });
+            VGroup({ left: 0, top: 78, width, height: "auto", align: "left top", gap: 9 });
+                CHECKS.forEach((text, index) => drawCheck(theme, state, text, index));
+                if (isDone) word("175 + 100 + 50 = 325", { fontFamily: FONT.code, fontSize: 12, textColor: theme.soft, css: { whiteSpace: "pre", marginLeft: "26px", marginTop: "4px" } });
+            endGroup();
+            drawFooter(theme, () => {
+                button(theme, tx("Hint", "İpucu"), { icon: "hint", look: isDone ? "off" : "line" });
+                if (state === "hint" || state === "solution") button(theme, tx("Show the solution", "Çözümü göster"));
+            }, () => button(theme, tx("Next step", "Sonraki adım"), { iconAfter: "right", look: isDone ? "next" : "off", hasFocus: state === "passed" }));
+        }
+
+        function drawFooter(theme, drawLeft, drawRight) {
+            const top = BODY - 3 * EDGE - PAGE.height * PAGE_SCALE - CONTROL;
+            HGroup({ left: 0, top, width: RESULT - 2 * EDGE, height: CONTROL, align: "left center", justify: "space-between", clipContent: 0 });
+                HGroup({ hug: 1, gap: 8, align: "left center", clipContent: 0 });
+                    drawLeft();
+                endGroup();
+                drawRight();
+            endGroup();
+        }
+
+        function resultOf(state, index) {
+            const { checks } = NOW[state];
+            if (checks !== "near") return checks;
+            return index === GAP_CHECK ? "near" : "done";
+        }
+
+        function drawCheck(theme, state, text, index) {
+            const result = resultOf(state, index);
+            const colors = { done: theme.green, waiting: theme.faint, near: theme.amber };
+            HGroup({ width: "100%", height: 20, align: "left center", gap: 10 });
+                startBox({ width: 16, height: 16, position: "relative", round: 8, shrink: 0, color: result === "done" ? theme.green : "transparent" });
+                    if (result === "done") mark(2, 2, "check", theme.onInk, 12);
+                    else Box(5, 5, 6, 6, { round: 3, color: colors[result] });
+                endBox();
+                word(text, { fontSize: 14, textColor: result === "waiting" ? theme.soft : theme.text });
+                if (result === "near") word(tx("now ", "şu an ") + (NOW[state].left - 175 - DIE) + " px", { fontSize: 13, textColor: theme.amber, fontFamily: FONT.bold });
+            endGroup();
+        }
+
+        function drawStopped(theme, state) {
+            const isError = state === "error";
+            const line = codeOf(state).findIndex(text => isError ? text === WRONG_LINE : text.includes("while")) + 1;
+            const title = isError ? tx("The code stopped at line " + line, "Kod " + line + ". satırda durdu") : tx("The code was stopped at line " + line, "Kod " + line + ". satırda durduruldu");
+            const text = isError ? tx("The lines before it ran, the ones after it did not. Mend the name and it runs again by itself.", "Önceki satırlar çalıştı, sonrakiler çalışmadı. Adı düzeltince kendiliğinden yeniden çalışır.")
+                : tx("A loop goes on while its question is true. Something in it must change the answer.", "Döngü, sorusu doğru oldukça sürer. İçinde bu cevabı değiştiren bir şey olmalı.");
+            write(0, 0, "100%", title, { fontSize: 15, lineHeight: "20px", fontFamily: FONT.bold, textColor: isError ? theme.danger : theme.amber });
+            sentence(theme, text, { left: 0, top: 30, width: RESULT - 2 * EDGE });
+            drawFooter(theme, () => button(theme, tx("Go to the line", "Satıra git")), () => {
+                if (isError) button(theme, tx("Next step", "Sonraki adım"), { iconAfter: "right", look: "off" });
+                else button(theme, tx("Run again", "Yeniden çalıştır"), { icon: "again" });
+            });
+        }
+
+        function drawFinished(theme) {
+            write(0, 0, "100%", tx("The dice are ready", "Zar bitti"), { fontSize: 21, lineHeight: "28px", fontFamily: FONT.bold, textColor: theme.text });
+            const count = codeOf("finished").length;
+            sentence(theme, tx("You wrote " + count + " lines. Save them as one file: it opens in every browser, on every computer.",
+                count + " satır yazdın. Tek dosya olarak kaydet: her bilgisayarda, her tarayıcıda açılır."), { left: 0, top: 40, width: RESULT - 2 * EDGE });
+            drawFooter(theme, () => button(theme, tx("Save as a file", "Dosya olarak kaydet"), { icon: "save" }),
+                () => button(theme, tx("Next: ", "Sıradaki: ") + PROJECTS[OPEN_PROJECT + 1][0], { iconAfter: "right", look: "next" }));
+        }
+
+        // *** THE PROJECTS: the list at the left, the chosen one at the right
+        const LIST = 372;
+        const PROJECT_ROW = 48;
+
+        function drawProjects(theme) {
+            startBox(0, 0, LIST, WINDOW.height, { color: theme.side });
+                drawLeaf(theme);
+                columnTitle(theme, tx("Projects", "Projeler"), LEAF.width + 14);
+                PROJECTS.forEach((project, index) => drawProjectRow(theme, HEAD + 10 + index * PROJECT_ROW, project, index));
+                HGroup({ left: EDGE, top: HEAD + 20 + PROJECTS.length * PROJECT_ROW, width: LIST - 2 * EDGE, height: 36, align: "left center", gap: 7 });
+                    word(tx("38 more projects", "38 proje daha"), { fontSize: 14, textColor: theme.soft });
+                    sign("down", theme.soft, 14);
+                endGroup();
+                rule(LIST - 1, 0, 1, WINDOW.height, theme.line);
+            endBox();
+            startBox(LIST, 0, WINDOW.width - LIST, WINDOW.height, { color: theme.ground });
+                drawChosenProject(theme);
+            endBox();
+        }
+
+        function drawProjectRow(theme, top, [name, about], index) {
+            const isOpen = index === OPEN_PROJECT;
+            const isDone = index < OPEN_PROJECT;
+            if (isOpen) rule(0, top, LIST, PROJECT_ROW, theme.selected);
+            write(EDGE, top + 6, 22, String(index + 1), { fontFamily: FONT.code, fontSize: 12, lineHeight: "20px", textColor: theme.faint, textAlign: "right" });
+            write(EDGE + 36, top + 5, 220, name, { fontSize: 14, lineHeight: "20px", textColor: theme.text, fontFamily: isOpen ? FONT.bold : FONT.normal });
+            write(EDGE + 36, top + 25, 260, about, { fontSize: 12, lineHeight: "16px", textColor: theme.soft });
+            if (isDone) mark(LIST - EDGE - 18, top + 16, "check", theme.green, 16);
+            if (isOpen) write(LIST - EDGE - 82, top + 15, 80, "2 / 7", { fontSize: 13, textColor: theme.text, textAlign: "right" });
+        }
+
+        function drawChosenProject(theme) {
+            const left = 34;
+            const scale = .74;
+            const pageTop = HEAD + 88;
+            write(left, HEAD + 14, 500, PROJECTS[OPEN_PROJECT][0], { fontSize: 26, lineHeight: "34px", fontFamily: FONT.bold, textColor: theme.text });
+            sentence(theme, tx("Two dice show two random numbers when the button is pressed.", "Düğmeye basınca iki zar rastgele birer sayı gösterir."), { left, top: HEAD + 50, width: 640 });
+            drawPage(theme, "projects", left, pageTop, scale);
+            drawProjectSteps(theme, left + PAGE.width * scale + 32, pageTop);
+            HGroup({ left, top: pageTop + PAGE.height * scale + 26, width: 600, height: 36, align: "left center", gap: 10 });
+                button(theme, tx("Go on: ", "Devam et: ") + STEPS[2], { look: "primary", iconAfter: "right", height: 36 });
+                button(theme, tx("Start again", "Baştan başla"), { height: 36 });
+            endGroup();
+            mark(WINDOW.width - LIST - EDGE - 16, 14, "settings", theme.soft);
+            mark(WINDOW.width - LIST - EDGE - 51, 14, "book", theme.soft, 17);
+        }
+
+        function drawProjectSteps(theme, left, top) {
+            VGroup({ left, top, width: 226, height: "auto", align: "left top", gap: 12 });
+                STEPS.forEach((title, index) => {
+                    const isDone = index < 2;
+                    HGroup({ width: "100%", height: 20, align: "left center", gap: 10 });
+                        if (isDone) sign("check", theme.green, 15);
+                        else word(String(index + 1), { width: 15, textAlign: "center", fontSize: 12, textColor: theme.faint });
+                        word(title, { fontSize: 14, textColor: isDone ? theme.soft : theme.text });
+                    endGroup();
+                });
+            endGroup();
+        }
+
+        // *** THE FIRST START: one line of code and the page it changes
+        const TRY_COLORS = ["gold", "tomato", "skyblue", "mediumseagreen"];
+
+        function drawFirst(theme) {
+            drawLeaf(theme);
+            HGroup({ left: WINDOW.width - 220 - EDGE, top: 0, width: 220, height: HEAD, align: "right center", gap: 18 });
+                word("Türkçe", { textColor: TURKISH ? theme.text : theme.soft, fontFamily: TURKISH ? FONT.bold : FONT.normal });
+                word("English", { textColor: TURKISH ? theme.soft : theme.text, fontFamily: TURKISH ? FONT.normal : FONT.bold });
+            endGroup();
+            const left = 96;
+            write(left, 150, 480, tx("Write your first line of code.", "İlk kod satırını yaz."), { fontSize: 32, lineHeight: "42px", fontFamily: FONT.bold, textColor: theme.text });
+            sentence(theme, tx("Change the color in the line and look at the page.", "Satırdaki rengi değiştir. Sağdaki sayfa onunla değişir."), { left, top: 202, width: 460, fontSize: 16, lineHeight: "26px", textColor: theme.soft });
+            drawFirstLine(theme, left, 260);
+            HGroup({ left, top: 326, width: 460, height: 28, align: "left center", gap: 16 });
+                TRY_COLORS.forEach(name => drawTryColor(theme, name));
+            endGroup();
+            HGroup({ left, top: 408, width: 460, height: 36, align: "left center", gap: 14 });
+                button(theme, tx("Start with the first project", "İlk projeye başla"), { look: "primary", iconAfter: "right", height: 36 });
+                word(tx("No account, no internet", "Hesap ve internet gerekmez"), { textColor: theme.soft });
+            endGroup();
+            Box(642, 150, 400, 294, { color: "gold", round: 6, border: 1, borderColor: theme.line });
+        }
+
+        function drawFirstLine(theme, left, top) {
+            startBox(left, top, 460, 50, { color: theme.side, round: 6, border: 2, borderColor: theme.focus });
+                Label(18, 0, "auto", 46, { text: codeHtml(theme, "page.color = \"gold\";"), fontFamily: FONT.code, fontSize: 18, lineHeight: "46px", textColor: theme.text, css: { whiteSpace: "pre" } });
+                Label({ left: 18, top: 12, width: 2, height: 22, fontFamily: FONT.code, fontSize: 18, color: theme.ink, css: { left: "calc(18px + 18ch)" } });
+            endBox();
+        }
+
+        function drawTryColor(theme, name) {
+            HGroup({ hug: 1, align: "left center", gap: 7 });
+                Box({ width: 14, height: 14, round: 7, color: name, position: "relative", shrink: 0, border: 1, borderColor: theme.line });
+                word(name, { fontFamily: FONT.code, fontSize: 12, textColor: theme.soft });
+            endGroup();
+        }
+
+        // *** THE WINDOW
+        function drawWindow(theme, state, name) {
+            const box = startBox({ width: WINDOW.width + 2, height: WINDOW.height + 2, position: "relative", round: 10, color: theme.ground,
+                border: 1, borderColor: Black(.23), boxShadow: "0 5px 15px rgba(0,0,0,.10)", clipContent: 1 });
+                box.elem.id = state + "-" + name;
+                if (state === "first") drawFirst(theme);
+                else if (state === "projects") drawProjects(theme);
+                else {
+                    drawCode(theme, state);
+                    drawResult(theme, state);
+                    drawLesson(theme, state);
+                    rule(LEAF.width, HEAD - 1, WINDOW.width - LEAF.width, 1, theme.line);
+                }
+            endBox();
+        }
+
+        // *** OBJECT VIEW: a row for each state, a column for each package
+        function drawState([key, english, turkish], index) {
+            if (ASKED.has("state") && ASKED.get("state") !== key) return;
+            HGroup({ hug: 1, align: "left top", gap: BOARD_GAP, clipContent: 0 });
+                for (const [name, theme] of Object.entries(LOOKS)) {
+                    if (ASKED.has("look") && ASKED.get("look") !== name) continue;
+                    VGroup({ hug: 1, align: "left top", gap: 10, clipContent: 0 });
+                        HGroup({ width: WINDOW.width + 2, height: 26, align: "left center", gap: 11 });
+                            word(String(index + 1).padStart(2, "0"), { fontFamily: FONT.code, textColor: BOARD.soft });
+                            word(tx(english, turkish), { fontFamily: FONT.bold, fontSize: 15, lineHeight: "20px", textColor: BOARD.text, grow: 1 });
+                            word(name, { fontFamily: FONT.code, textColor: BOARD.soft });
+                        endGroup();
+                        drawWindow(theme, key, name);
+                    endGroup();
+                }
+            endGroup();
+        }
+
+        function start() {
+            document.documentElement.lang = TURKISH ? "tr" : "en";
+            page.color = BOARD.ground;
+            startBox(0, 0, "100%", "100%", { color: "transparent", scrollX: 1, scrollY: 1 });
+                VGroup({ width: "max-content", height: "auto", align: "left top", gap: BOARD_GAP, padding: 30, clipContent: 0 });
+                    word(tx("Ozden Learn  ·  Window draft", "Ozden Learn  ·  Pencere taslağı"), { fontFamily: FONT.bold, fontSize: 21, lineHeight: "28px", textColor: BOARD.text });
+                    STATES.forEach(drawState);
+                endGroup();
+            endBox();
+        }
+    </script>
+</head>
+<body></body>
+</html>
