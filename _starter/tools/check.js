@@ -5,6 +5,7 @@
 // It needs Node.js and Chrome or Edge: nothing to install.
 //   node _basic/tools/check.js            the project
 //   node _basic/tools/check.js --dist     the ready copy in dist/
+//   node _basic/tools/check.js --light    a page that follows the system, on a light system (--dark: on a dark one)
 // A desktop app (Tauri, src-tauri/): the pages of ui/ with their sample data, at the smallest and the first size of its
 // window (src-tauri/tauri.conf.json). The Rust side is not in it.
 //
@@ -45,6 +46,9 @@ const SMALLEST_WINDOW = 520; // WHY: headless Chrome does not go under 500 px, s
 const WAIT_FOR_PAGE_MS = 6000;
 const STOP_CHROME_MS = 25000;
 const MAX_PROBLEMS_SHOWN = 8;
+// The system of this computer, or the one that was asked for: 0 dark, 1 light (preferredColorScheme of Chrome)
+const LOOK = ["--dark", "--light"].findIndex((option) => process.argv.includes(option));
+const LOOK_OPTIONS = (LOOK === -1) ? [] : ["--blink-settings=preferredColorScheme=" + LOOK];
 const NOT_PAGE_FOLDERS = new Set(["_basic", "dist", "node_modules", "src-tauri", ".git", ".check"]);
 
 // *** THE CODE THAT RUNS IN THE PAGE (before the scripts of the page)
@@ -202,6 +206,16 @@ const PAGE_CHECK = function () {
         }
     };
 
+    // WHY: an object that gets no left and no top is made at -1000, -1000: right in a group, which places its objects
+    //      itself, but in a plain Box nobody sees it. What is moved out to hide it has another number.
+    const NO_PLACE = "-1000px";
+
+    const checkNoPlace = function (elem) {
+        const { left, top } = elem.style;
+        if (left !== NO_PLACE || top !== NO_PLACE || getComputedStyle(elem).position !== "absolute") return;
+        if (isSeen(elem, elem.getBoundingClientRect())) addOnce(report.offScreen, nameOf(elem) + " has no place in its Box: nobody can see it. Give it left and top (Ex: 0, 0)");
+    };
+
     // WHY: Chrome takes the picture in its virtual time, where a slide (the pages of a PageControl) had moved only a
     //      few px: a motion that still runs is put at its end, so the check and the picture see where things stop.
     const finishMotions = function () {
@@ -218,6 +232,7 @@ const PAGE_CHECK = function () {
         const screenHeight = window.innerHeight;
         document.querySelectorAll("body *").forEach(function (elem) {
             checkPushedOut(elem);
+            checkNoPlace(elem);
             if (!isThing(elem)) return;
             const rect = elem.getBoundingClientRect();
             if (!isSeen(elem, rect)) return;
@@ -332,7 +347,7 @@ const openInBrowser = function (browser, profile, address, picture, width) {
     return new Promise(function (resolve) {
         const windowWidth = Math.max(width, SMALLEST_WINDOW);
         const child = spawn(browser, [
-            "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check",
+            "--headless=new", ...LOOK_OPTIONS, "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check",
             "--user-data-dir=" + profile, "--window-size=" + windowWidth + "," + WINDOW_HEIGHT,
             "--virtual-time-budget=" + WAIT_FOR_PAGE_MS, "--screenshot=" + picture, address,
         ], { stdio: "ignore" });

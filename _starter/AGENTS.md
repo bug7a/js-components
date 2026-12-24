@@ -48,6 +48,7 @@ Never change the file in `_basic/`: an update replaces it. Your copy keeps worki
 - **Only a Box or a group holds other objects.** Nothing is created inside a Button, Label, Input or Icon.
 - **`page` never scrolls.** A page or a part that scrolls is a `ScrollArea` (load `_basic/comp/scroll-area.js`): `ScrollArea({ align: "center top", gap: 20, padding: [16, 40] });` ... `endGroup();`. On the page it fills the window; in a group it takes the room the other objects leave. Its scroll bar comes with it. Objects added later go into `area.content`.
 - A Box with `height: "auto"` does not grow with its children. Use a group for that.
+- **In a plain Box every object needs its place:** `left: 0, top: 0`. Without it the object is made outside the box and nobody sees it, also a component (an `ItemList` in a `startBox()`). A group places its objects itself.
 - A group clips its content. Around things that move or lift, use `clipContent: 0`.
 - **A group with a fixed height cuts what is taller than it.** Give a row `height: "auto"`, or give its objects a height that fits. A SmartButton is 44 px high: in a 40 px row give it `height: 40`.
 - **The page must work from 360 px wide.** Do not use a fixed width for a card or a page column: use `width: "100%"` with `css: { maxWidth: "480px" }`, and keep the side padding small (16 px).
