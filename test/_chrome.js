@@ -138,6 +138,12 @@ const startServer = function ({ commit = "", pages = {}, listFolders = false } =
             if (relativePath.startsWith("..")) throw new Error("out of the repository");
 
             const fullPath = path.join(ROOT, relativePath);
+            // A folder with an index.html answers with that page, as a web server does (Live Server too: it lists only the others)
+            const folderPage = path.join(fullPath, "index.html");
+            if (!isOld && urlPath.endsWith("/") && fs.existsSync(folderPage)) {
+                answer(response, fs.readFileSync(folderPage), ".htm");
+                return;
+            }
             if (listFolders && fs.existsSync(fullPath) && fs.statSync(fullPath).isDirectory()) {
                 answer(response, folderListing(fullPath), ".htm");
                 return;
