@@ -405,6 +405,7 @@ CATALOG.COMPONENTS = [
             { file: "02-comp-examples/code-editor-2.htm", title: "A small code editor: MenuBar, Splitter, TreeView, CodeEditor, LogView and StatusBar" },
             { file: "02-comp-examples/code-editor-3-sql-completion.htm", title: "SQL completion: tables, their columns after a dot, keywords (minimal)" },
             { file: "02-comp-examples/code-editor-4-wrapped-text.htm", title: "A text to read and write: wrapped lines, any font and size (minimal)" },
+            { file: "02-comp-examples/code-editor-5-over-the-code.htm", title: "Objects over the code: a number that is dragged, a note under a line (minimal)" },
             { file: "02-comp-examples/minimal-theme.htm", title: "Minimal theme (minimal, minimalDark)" },
             { file: "02-comp-examples/gallery-styled.htm", title: "Gallery" },
             { file: "02-comp-examples/media-view.htm", title: "Minimal file views" },

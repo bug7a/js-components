@@ -44,6 +44,9 @@ UI COMPONENT
   forgotten (a browser needs seconds to insert many lines, so the text is written as a new value). A read only editor
   has no replace. The texts of the bar: findTexts. With comp/tooltip.js on the page its buttons show their names in a
   bubble. The bar is made the first time it opens. Its look: findBar, findField, findButton, findCount, found.
+- The objects of a page over the code (a mark on a number, a note under a line): createOverCode(function) makes them on a
+  layer that goes with the scroll. getPlaceOf(line, column) says where a letter is on that layer, getPositionAt(x, y)
+  which letter is under the mouse. They take no room: the code goes on behind them. The page removes them itself.
 - Style packages: "light" (default), "dark", "minimal", "minimalDark" (the minimal theme, _designs/minimal-theme.htm).
   Select with styleName (CodeEditor.styles), or later with setTheme().
 - CodeEditor.colorHtml(text, language, styleName): the same colors without an editor, as HTML for a Label (its parts
@@ -73,6 +76,9 @@ editor.focusEditor();
 editor.openFind();                 // as Ctrl + F; openFind(1): with the row of replace. closeFind(), isFindOpen()
 editor.setFindText("total");       // findNext(), findPrevious(), replaceFound(), replaceAllFound() (how many it changed)
 editor.setTheme("dark");
+const place = editor.getPlaceOf(3, 5); // { left, top, height } of the letter at line 3, column 5 (from 1)
+editor.createOverCode(function () { return Box({ left: place.left, top: place.top, width: 40, height: place.height, color: Black(0.1) }); });
+editor.getPositionAt(event.clientX, event.clientY); // { line, column } of the letter under the mouse, or null
 CodeEditor({ styleName: "dark", placeholder: "Write here", changeDelay: 150 });
 CodeEditor({ language: "text", wrapLines: 1, style: { text: { fontFamily: "opensans", fontSize: 20, lineHeight: 30 } } });
 
@@ -283,6 +289,7 @@ const CodeEditor = function (params = {}) {
     box.findBar = null; // The bar of find and replace (made the first time it opens)
     box.foundLayer = null; // The marks of the found texts, under the code
     box.findHint = null; // The bubble of a button of the bar
+    box.overLayer = null; // The objects of the page over the code (made at the first createOverCode())
     // NOTE: Default values are also public variables. (box.value, box.language, box.readOnly...)
 
     // *** PRIVATE FUNCTIONS:
@@ -490,6 +497,24 @@ const CodeEditor = function (params = {}) {
         box.activeLine.top = _s.text.paddingY + rowOfLine(box.cursorLine - 1) * lineHeight() - elem.scrollTop;
         box.activeLine.height = rowCountOfLine(box.cursorLine - 1) * lineHeight();
         placeFoundLayer();
+        placeOverLayer();
+    };
+
+    // WHY the padding is in it: a place of getPlaceOf() is counted from the first letter of the code
+    const placeOverLayer = function () {
+        if (!box.overLayer) return;
+        const elem = textarea();
+        const left = _s.text.paddingX - elem.scrollLeft;
+        const top = _s.text.paddingY - elem.scrollTop;
+        box.overLayer.css.transform = "translate(" + left + "px, " + top + "px)";
+    };
+
+    const createOverLayer = function () {
+        // BOX: Clips the layer at the edges of the code (the numbers stay uncovered)
+        const clipBox = Box({ left: 0, top: 0, width: "100%", height: "100%", color: "transparent" });
+        box.overLayer = createIn(clipBox, function () {
+            return Box({ left: 0, top: 0, width: "100%", height: "100%", color: "transparent", clipContent: 0 });
+        });
     };
 
     // LAYOUT: the gutter is as wide as the number of the last line
@@ -1773,6 +1798,54 @@ const CodeEditor = function (params = {}) {
     };
 
     // *** PUBLIC FUNCTIONS:
+
+    // The place of a letter (line and column from 1), counted from the first letter of the code: { left, top, height }.
+    // The column after the last letter is the end of the line.
+    box.getPlaceOf = function (lineNumber, column = 1) {
+        const index = basic.clamp(Math.round(lineNumber), 1, lines.length) - 1;
+        const letters = basic.clamp(Math.round(column), 1, lines[index].length + 1) - 1;
+        refreshLineRows();
+        const place = positionInLine({ index: index }, letters);
+        return { left: place.left, top: place.top, height: lineHeight() };
+    };
+    // USAGE: editor.getPlaceOf(3, 5).left
+
+    // The letter at a place of the window (clientX, clientY of a mouse event): { line, column }, or null: no letter there.
+    box.getPositionAt = function (clientX, clientY) {
+        const elem = textarea();
+        const area = elem.getBoundingClientRect();
+        const scale = (area.width / elem.offsetWidth) || 1; // (a page with a zoom)
+        const x = (clientX - area.left) / scale;
+        const y = (clientY - area.top) / scale;
+        if (x < 0 || y < 0 || x > elem.clientWidth || y > elem.clientHeight) return null;
+        const left = x + elem.scrollLeft - _s.text.paddingX;
+        const row = Math.floor((y + elem.scrollTop - _s.text.paddingY) / lineHeight());
+        refreshLineRows();
+        const rowCount = (isWrapped()) ? rowStarts[lines.length] : lines.length;
+        if (left < 0 || row < 0 || row >= rowCount) return null;
+        const index = lineOfRow(row);
+        // The last letter that starts at or before the place
+        let first = 0;
+        let last = lines[index].length;
+        while (first < last) {
+            const middle = Math.ceil((first + last) / 2);
+            const place = positionInLine({ index: index }, middle);
+            const placeRow = Math.round(place.top / lineHeight());
+            if (placeRow < row || (placeRow === row && place.left <= left)) first = middle;
+            else last = middle - 1;
+        }
+        return (first < lines[index].length) ? { line: index + 1, column: first + 1 } : null;
+    };
+    // USAGE: const letter = editor.getPositionAt(event.clientX, event.clientY)
+
+    // Makes objects of the page over the code: they go with its scroll. Returns what the function returns.
+    // A clickable object takes the mouse; the others leave it to the code.
+    box.createOverCode = function (makeObjects) {
+        if (!box.overLayer) createIn(box.codeArea, createOverLayer);
+        placeOverLayer();
+        return createIn(box.overLayer, makeObjects);
+    };
+    // USAGE: editor.createOverCode(function () { return Box({ left: 0, top: 40, width: 60, height: 20 }); })
 
     // silent: 1 -> onChange is not called. NOTE: The undo of the browser starts again with a new text.
     box.setValue = function (value, silent = 0) {

@@ -1650,6 +1650,36 @@ test("CodeEditor: the text stays text; the drawn text lies exactly under the tex
     editor.remove();
 });
 
+test("CodeEditor: getPlaceOf and getPositionAt name the same letter, also after a scroll and in wrapped lines; createOverCode goes with the scroll", async function () {
+    const text = Array.from({ length: 40 }, function (_, i) { return "left: " + (100 + i) + ", // " + "word ".repeat(30); }).join("\n");
+    const results = [0, 1].map(function (wrapLines) {
+        const editor = makeEditor({ value: text, wrapLines: wrapLines });
+        const area = editor.textareaElem;
+        const mark = editor.createOverCode(function () { return Box({ left: 0, top: 0, width: 10, height: 10 }); });
+        const markTop = mark.elem.getBoundingClientRect().top;
+        area.scrollTop = 200;
+        area.dispatchEvent(new Event("scroll"));
+        const isFollowing = Math.abs(markTop - mark.elem.getBoundingClientRect().top - area.scrollTop) < 1;
+        const line = editor.getTopLine() + 2;
+        const isSame = [1, 7, 40, 100].every(function (column) {
+            const place = editor.getPlaceOf(line, column);
+            const layer = editor.overLayer.elem.getBoundingClientRect();
+            if (layer.left + place.left > area.getBoundingClientRect().right - 20) return true; // not seen: scrolled sideways
+            const found = editor.getPositionAt(layer.left + place.left + 1, layer.top + place.top + 3);
+            return found && found.line === line && found.column === column;
+        });
+        const areaBox = area.getBoundingClientRect();
+        const isNoLetter = editor.getPositionAt(areaBox.left - 5, areaBox.top + 20) === null;
+        const isRemoved = (editor.remove(), !mark.elem.isConnected);
+        return [isFollowing, isSame, isNoLetter, isRemoved].join();
+    });
+    const empty = makeEditor({ value: "" });
+    const place = empty.getPlaceOf(9, 9);
+    empty.remove();
+    check("CodeEditor: getPlaceOf and getPositionAt name the same letter, also after a scroll and in wrapped lines; createOverCode goes with the scroll",
+        results.every(function (result) { return result === "true,true,true,true"; }) && place.left === 0 && place.top === 0, results.join(" | ") + " " + JSON.stringify(place));
+});
+
 test("CodeEditor: only the lines that are seen are drawn; a big text stays fast; goToLine shows its line", async function () {
     const manyLines = [];
     for (let i = 1; i <= 100000; i++) manyLines.push("value_" + i + " = " + i + "  # line");
