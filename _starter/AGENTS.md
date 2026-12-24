@@ -88,7 +88,8 @@ The `styleName` of this list is the one of the default look. In the minimal look
   - The same button many times (a list, cards): `LightButton`, with the same `tone` (Speed, above). Beside a default `SmartButton` give it `styleName: "ozden"` (`"ozdenDark"` on a dark page): its own default, `light`, has no line at the bottom.
 - A page or a part that scrolls: `ScrollArea`, with `styleName: "dark"` on a dark page.
 - A check box, a radio button: `CheckBox`, `RadioButton` with their default look (`styleName: "light"`), or `"dark"` on a dark page.
-- A table: `DataTable` with its default look (`styleName: "light"`), or `"dark"` on a dark page: rows of any height, only the rows near the scroll are made. Millions of rows or very many columns: `SmartTable`.
+- A table: `DataTable` with its default look (`styleName: "light"`), or `"dark"` on a dark page: rows of any height, only the rows near the scroll are made. Millions of rows or very many columns: `SmartTable`. A title sorts only when its column has `sortable: 1`.
+- The details of a row beside its list or table: `SidePanel` with `showBackdrop: 0`. With its backdrop the next row can not be clicked while the panel is open; keep the backdrop for a form that must be finished first.
 - A dialog: `Dialog` (`Dialog.confirm`, `Dialog.alert`, `Dialog.prompt`).
 - A bubble or popover: `Tooltip`.
 - A search box: `SearchInput` with `styleName: "ozden"`, or `"ozdenDark"` on a dark page.
@@ -162,6 +163,10 @@ window.checkViews = {
     settings: function () { App.showPage("settings"); },
 };
 ```
+
+The pictures show the window, not the whole page. A part that is lower on the page gets a view that scrolls to it: `orders: function () { App.pageArea.scrollToObject(App.table); }` (`App.pageArea` is the `ScrollArea` of the page).
+
+**Say that something works only when you tried it.** A picture shows how a thing looks, not what it does, and a param you gave is not a proof. Do every verb of the request once (sort, search, save, delete...): a view of `checkViews` that presses the real thing, as the user will (`elem.click()` on the title of a column), then look at what changed. In your report, name what you did not try.
 
 It checks every page, also the ones in folders. A page that can not be checked alone can say `<meta name="basic-check" content="skip">`.
 

@@ -67,7 +67,7 @@ const SidePanelDefaults = {
     allowHtml: 0, // 1: titleText is HTML (only for your own texts)
     showHeader: 1, // 0: No header. (The close button goes with it.)
     showCloseButton: 1,
-    showBackdrop: 1,
+    showBackdrop: 1, // 0: the page stays clickable while it is open. Ex: the details of a row beside its table
     closeOnBackdrop: 1,
     closeOnEscape: 1,
     exclusive: 1, // 1: Opening this panel closes the other open panel.
