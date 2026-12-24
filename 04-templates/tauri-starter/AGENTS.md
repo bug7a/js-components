@@ -12,10 +12,11 @@ reaches Tauri through `window.__TAURI__` (`withGlobalTauri: true`), not through 
 - **basic.js** (the objects, the groups, the events): https://bug7a.github.io/basic.js/ and its handbook
   https://bug7a.github.io/basic.js-handbook/. The library is `ui/basic/basic.min.js`; its version
   is `basic.version` (in the file: `version:"..."`).
-- **The components** (`SmartButton`, `SmartTable`...): `ui/comp/API.md` has the params with their defaults, the
-  functions and the style packages of every component in `ui/comp/components.min.js`. Read its part before you use a
-  component for the first time; never invent a param. Their sources and model pages, also those of the components that
-  are not here yet: https://github.com/bug7a/js-components (folder `comp/`; the params are in the header of a file).
+- **The components:** the whole kit is in `_basic/` (outside `ui/`, so it is not in the app): every component by its
+  need in `_basic/docs/component-index.md`, its params in `_basic/docs/api/<name>.md`, its example in
+  `_basic/examples/`. Look there before you draw a control by hand; never invent a param. The page has copies of
+  seven of them (`ui/comp/components.min.js`; their params are in `ui/comp/API.md` too); "The page" says how another
+  one comes in. No `_basic/` here (a project made on GitHub): `npx create-basicjs@latest update` brings it.
 - **The handbook of this template** (11 chapters): `handbook/` here, or
   https://bug7a.github.io/ozdenui-tauri-template/handbook/
 - **Tauri:** https://tauri.app/ (only version 2: the code of Tauri 1 does not work here).
@@ -28,7 +29,8 @@ ui/index.html            the page: the scripts in order (basic.js, the component
 ui/backend.js            the ONLY file that calls Rust; each function has a sample answer for a browser
 ui/app.js                the page (start() runs first); ui/sizes.js the second example
 ui/theme.js              the button of the light and the dark look; it draws the page again when the look changes
-ui/basic/, ui/comp/      the library and the components (minified copies: do not edit them)
+ui/basic/, ui/comp/      the library and the components of the page (copies: do not edit them)
+_basic/                  the whole kit: every component, their docs and examples, tools/check.js (do not edit it)
 src-tauri/src/main.rs    the plugins, the state, the list of the commands (generate_handler!)
 src-tauri/src/files.rs   example 1: a command   |  sizes.rs: example 2, a job that sends events
 src-tauri/src/theme.rs   opens the window in the color of the page (PAGE_COLOR of ui/app.js), keeps a chosen theme
@@ -96,13 +98,12 @@ it).
   goes through `Backend.setTheme()`, never only into `localStorage`: Rust can not read that before the window is there
   (handbook chapter 7, "Light and dark": also an app with one look).
 - The components in `ui/comp/components.min.js`: `SmartButton`, `Breadcrumbs`, `CheckBox`, `SearchInput`,
-  `ContextMenu`, `SmartTable`, `Toast` (their params: `ui/comp/API.md`). Another component: put its file from
-  `comp/` of js-components into `ui/comp/` and add its `<script>` after `components.min.js` in `ui/index.html`.
-  - One that extends another component (`startExtendedObject(TextField, ...)` in its code) needs that file too, loaded
-    before it: `text-field.js`, then `password-field.js`. Without it: "TextField is not defined".
-  - A component needs a basic.js at least as new as the one it was written for. When `basic.version` here is older than
-    the one in `basic/basic.js` of js-components, copy `basic.min.js`, `basic.min.css` and `scroll-bar.min.js` from its
-    `basic/` into `ui/basic/` in the same job.
+  `ContextMenu`, `SmartTable`, `Toast`. Another component: copy its file from `_basic/comp/` into `ui/comp/` and add
+  its `<script>` after `components.min.js` in `ui/index.html`.
+  - The files on the line "needs" of its `_basic/docs/api/<name>.md` come too, loaded before it (`text-field.js`, then
+    `password-field.js`), and a folder with its name (`_basic/comp/<name>/`). Without them: "TextField is not defined".
+  - A component needs a basic.js at least as new as the one it was written for. After an update of `_basic/` copy
+    `basic.min.js`, `basic.min.css` and `scroll-bar.min.js` from `_basic/basic/` into `ui/basic/` in the same job.
 - `page` never scrolls: content taller than the window goes into a box with `scrollY: 1`, or a table.
 
 ## Mistakes to avoid
@@ -149,8 +150,11 @@ cargo run --features window-check                            # the page in its r
   `WindowCheck.expect(isTrue, "what it saw")`. A step must not open a dialog of the system: it waits for a person.
 - `cargo tauri dev` opens the app and keeps it open: a person closes it. An assistant that can not see the window
   runs the window check instead.
-- The page can be opened in a browser through a web server (Ex: Live Server): `Backend` gives sample answers there,
-  so the look of the page can be checked without Rust. It is not a test of the Rust side.
+- **Look at the page after every change of it:** `node _basic/tools/check.js` in the root of the project opens it in
+  Chrome with the sample answers of `Backend`, at the smallest and the first size of the window (`tauri.conf.json`),
+  lists errors, missing files and cut texts, and writes pictures to `.check/`: look at them. A state of the page (a
+  panel that opens) gets its own pictures: `window.checkViews = { settings: function () { ... } };`. It is not a test
+  of the Rust side. To use the page in a browser: `node _basic/tools/serve.js`.
 - The GitHub workflows: `.github/workflows/tests.yml` runs the four checks above on Linux, macOS and Windows at every
   push; `build.yml` makes a draft release from a tag that is the version of `src-tauri/Cargo.toml` (`v0.1.0`);
   `try-deb.yml` (by hand) installs the `.deb` of a release on a clean Ubuntu and starts it, before it is published.

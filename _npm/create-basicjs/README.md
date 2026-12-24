@@ -29,7 +29,7 @@ cd my-app
 cargo tauri dev
 ```
 
-Its documents: [OzdenUI for Tauri](https://bug7a.github.io/ozdenui-tauri-template/).
+The whole kit comes with it in `_basic/`, beside the app: a component is copied from there into `ui/comp/`, and `node _basic/tools/check.js` gives pictures of the page at the sizes of its window. Its documents: [OzdenUI for Tauri](https://bug7a.github.io/ozdenui-tauri-template/).
 
 ## Tools in a project
 
@@ -37,7 +37,7 @@ Its documents: [OzdenUI for Tauri](https://bug7a.github.io/ozdenui-tauri-templat
 | :--- | :--- |
 | `node _basic/tools/check.js` | Opens the app in Chrome or Edge at a phone and a desktop width and lists errors, missing files, and things that leave the screen or are cut |
 | `node _basic/tools/build.js` | Makes the ready site in `dist/` |
-| `npx create-basicjs@latest update` | Replaces `_basic/`, and `AGENTS.md` when you did not change it (a changed one stays: the new one is written next to it as `AGENTS.new.md`) |
+| `npx create-basicjs@latest update` | Replaces `_basic/` (a desktop app that has none gets it), and `AGENTS.md` when you did not change it (a changed one stays: the new one is written next to it as `AGENTS.new.md`) |
 
 It needs Node.js 18 or newer. The app itself has no dependencies.
 

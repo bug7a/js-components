@@ -5,6 +5,8 @@
 // It needs Node.js and Chrome or Edge: nothing to install.
 //   node _basic/tools/check.js            the project
 //   node _basic/tools/check.js --dist     the ready copy in dist/
+// A desktop app (Tauri, src-tauri/): the pages of ui/ with their sample data, at the smallest and the first size of its
+// window (src-tauri/tauri.conf.json). The Rust side is not in it.
 //
 // It writes a picture of each view to .check/, so a person or an AI tool can look at the page.
 // An app with more than one view tells it how to open them (the name of the file is the name of the view):
@@ -27,13 +29,23 @@ const ROOT = path.resolve(__dirname, "..", "..");
 const USE_DIST = process.argv.includes("--dist");
 const SERVED_FOLDER = USE_DIST ? path.join(ROOT, "dist") : ROOT;
 const PICTURES = path.join(ROOT, ".check");
-const WIDTHS = [390, 1200];
-const WINDOW_HEIGHT = 800;
+const DESKTOP_SETTINGS = path.join(ROOT, "src-tauri", "tauri.conf.json");
+
+// The window sizes to look at
+const readSizes = function () {
+    const SITE = { widths: [390, 1200], height: 800 };
+    if (!fs.existsSync(DESKTOP_SETTINGS)) return SITE;
+    // WHY not the phone: a window can not get smaller than its minWidth. 800 x 600: a window Tauri opens with no size
+    const [{ width = 800, height = 600, minWidth = width } = {}] = JSON.parse(fs.readFileSync(DESKTOP_SETTINGS, "utf8")).app?.windows || [];
+    return { widths: Array.from(new Set([minWidth, width])), height: height };
+};
+
+const { widths: WIDTHS, height: WINDOW_HEIGHT } = readSizes();
 const SMALLEST_WINDOW = 520; // WHY: headless Chrome does not go under 500 px, so a phone width is a frame in the window.
 const WAIT_FOR_PAGE_MS = 6000;
 const STOP_CHROME_MS = 25000;
 const MAX_PROBLEMS_SHOWN = 8;
-const NOT_PAGE_FOLDERS = new Set(["_basic", "dist", "node_modules", ".git", ".check"]);
+const NOT_PAGE_FOLDERS = new Set(["_basic", "dist", "node_modules", "src-tauri", ".git", ".check"]);
 
 // *** THE CODE THAT RUNS IN THE PAGE (before the scripts of the page)
 const PAGE_CHECK = function () {

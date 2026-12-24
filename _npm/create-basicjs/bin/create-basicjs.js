@@ -5,7 +5,7 @@
 // npm create basicjs@latest my-app -- --template shop
 // npm create basicjs@latest my-app -- --template tauri   (a desktop app: a whole project of its own)
 // npm create basicjs@latest .        (here: an empty folder, or one with only a PLAN.md, a skill of an AI tool or .git)
-// npx create-basicjs@latest update      (in a project: replaces only _basic/)
+// npx create-basicjs@latest update      (in a project: replaces only _basic/; a desktop app without one gets it)
 
 const crypto = require("crypto");
 const fs = require("fs");
@@ -81,9 +81,32 @@ const cdLine = function (target, folder) {
     return (target === process.cwd()) ? "" : "  cd " + folder + "\n";
 };
 
-// A whole project (Ex: tauri): its own files only, no starter under it
+const AGENTS_HASH_FILE = "AGENTS.sha256";
+
+const hashOf = function (text) {
+    return crypto.createHash("sha256").update(text).digest("hex");
+};
+
+// The whole kit for a project: every component, their docs and examples, the tools (check.js, serve.js)
+const copyKit = function (target, agentsText) {
+    fs.cpSync(path.join(STARTER, "_basic"), target, { recursive: true });
+    // (what an update compares: whether the user changed the rules this project got)
+    fs.writeFileSync(path.join(target, AGENTS_HASH_FILE), hashOf(agentsText) + "\n");
+};
+
+// The AGENTS.md of this version for the project in the folder of the terminal: a desktop app has rules of its own
+const DESKTOP_FOLDER = "src-tauri";
+
+const readNewAgents = function () {
+    const project = fs.existsSync(path.resolve(DESKTOP_FOLDER)) ? path.join(PROJECTS, "tauri") : STARTER;
+    return fs.readFileSync(path.join(project, "AGENTS.md"), "utf8");
+};
+
+// A whole project (Ex: tauri): its own files and the kit beside them, no pages of the starter
 const createProject = function (folder, target, name) {
     fs.cpSync(path.join(PROJECTS, name), target, { recursive: true, force: false }); // WHY force: false: its .github/ next to the user's folders
+    // WHY: its page holds copies of a few components; the others, their docs and check.js were only on the web
+    copyKit(path.join(target, "_basic"), fs.readFileSync(path.join(PROJECTS, name, "AGENTS.md"), "utf8"));
     // WHY: npm leaves a .gitignore out of a package
     ["gitignore", path.join("src-tauri", "gitignore")].forEach(function (fileName) {
         const file = path.join(target, fileName);
@@ -142,16 +165,10 @@ const OLD_AGENTS_HASHES = [
     "34f4edcc8aa0da7724529570d57ceeeb762c1798e22a20759c04fd1ef369f9ef", // 0.1.11, 0.1.12
     "b85e1a112c30a7f8a6b592b468307900196987d27c8c46a0d83708a071192b30", // 0.1.13
 ];
-const AGENTS_HASH_FILE = "AGENTS.sha256";
-
-const hashOf = function (text) {
-    return crypto.createHash("sha256").update(text).digest("hex");
-};
-
 // An AGENTS.md as an older version gave it is replaced; one the user changed stays, the new one goes next to it.
 const updateAgents = function (givenHash) {
     const agentsFile = path.resolve("AGENTS.md");
-    const newText = fs.readFileSync(path.join(STARTER, "AGENTS.md"), "utf8");
+    const newText = readNewAgents();
     if (!fs.existsSync(agentsFile)) return;
     const text = fs.readFileSync(agentsFile, "utf8");
     if (text === newText) return;
@@ -167,9 +184,10 @@ const updateAgents = function (givenHash) {
 
 const update = function () {
     const basicFolder = path.resolve("_basic");
-    if (!fs.existsSync(basicFolder)) stop("There is no _basic folder here: run this in a project.");
+    const isDesktop = fs.existsSync(path.resolve(DESKTOP_FOLDER));
+    if (!fs.existsSync(basicFolder) && !isDesktop) stop("There is no _basic folder here: run this in a project.");
     const versionFile = path.join(basicFolder, "VERSION");
-    const oldVersion = fs.existsSync(versionFile) ? fs.readFileSync(versionFile, "utf8").trim() : "unknown";
+    const oldVersion = fs.existsSync(versionFile) ? fs.readFileSync(versionFile, "utf8").trim() : (fs.existsSync(basicFolder) ? "unknown" : "none");
     if (oldVersion === VERSION) {
         console.log("_basic/ is already " + VERSION + ".");
         return;
@@ -178,11 +196,12 @@ const update = function () {
     const givenHash = fs.existsSync(hashFile) ? fs.readFileSync(hashFile, "utf8").trim() : "";
     const newFolder = basicFolder + "-new";
     fs.rmSync(newFolder, { recursive: true, force: true });
-    fs.cpSync(path.join(STARTER, "_basic"), newFolder, { recursive: true });
+    copyKit(newFolder, readNewAgents());
     fs.rmSync(basicFolder, { recursive: true, force: true });
     fs.renameSync(newFolder, basicFolder);
     console.log("_basic/ updated: " + oldVersion + " -> " + VERSION);
     updateAgents(givenHash);
+    if (isDesktop) console.log("ui/comp/ and ui/basic/ hold copies: they were not changed. Copy a newer file into them when you need it.");
     console.log("Check your app after an update: node _basic/tools/check.js");
 };
 

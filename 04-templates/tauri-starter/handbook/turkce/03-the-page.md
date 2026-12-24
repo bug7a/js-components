@@ -201,7 +201,10 @@ const warnIfCut = function (folder) {
 
 Sayfa kitin her bileşenini yükleyebilir. Ör: `Tooltip`, bir nesnenin üstünde bir ipucu:
 
-1. https://github.com/bug7a/js-components deposundaki `comp/tooltip.js` dosyasını `ui/comp/` içine kopyalayın.
+1. `_basic/comp/tooltip.js` dosyasını `ui/comp/` içine kopyalayın. `_basic/` kitin tamamıdır: her bileşen
+   `_basic/docs/component-index.md` içinde, parametreleri `_basic/docs/api/` içindedir. `npm create basicjs` ile yapılan
+   projede vardır; başka bir projeye `npx create-basicjs@latest update` getirir (ya da dosyayı
+   https://github.com/bug7a/js-components deposunun `comp/` klasöründen alın).
 2. Onu `ui/index.html` içinde, `components.min.js` satırından sonra yükleyin:
 
    ```html

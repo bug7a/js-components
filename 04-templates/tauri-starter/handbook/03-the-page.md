@@ -195,7 +195,10 @@ const warnIfCut = function (folder) {
 
 The page can load any component of the kit. Ex: `Tooltip`, a hint over an object:
 
-1. Copy `comp/tooltip.js` of https://github.com/bug7a/js-components into `ui/comp/`.
+1. Copy `_basic/comp/tooltip.js` into `ui/comp/`. `_basic/` is the whole kit: every component is listed in
+   `_basic/docs/component-index.md`, with its params in `_basic/docs/api/`. It is there when the project was made with
+   `npm create basicjs`; `npx create-basicjs@latest update` brings it into another one (or take the file from `comp/`
+   of https://github.com/bug7a/js-components).
 2. Load it in `ui/index.html`, after `components.min.js`:
 
    ```html

@@ -83,9 +83,9 @@ The first run compiles about 250 to 290 crates (56 seconds on an Apple Silicon M
 computer); the next runs take seconds. A change in `ui/` reloads the window; a change in `src-tauri/src/` compiles
 and starts the app again.
 
-The page opens in a browser too, without Rust (through a web server, Ex: Live Server of VS Code): it shows sample
-folders and a sample measure there (`Backend.isInApp()` in `ui/backend.js`), so the look of the page can be made
-without the app.
+The page opens in a browser too, without Rust (through a web server: `node _basic/tools/serve.js` in a project made
+with npm, or Live Server of VS Code): it shows sample folders and a sample measure there (`Backend.isInApp()` in
+`ui/backend.js`), so the look of the page can be made without the app.
 
 ## Build the app
 
@@ -225,6 +225,8 @@ src-tauri/                  THE RUST SIDE
     tests/project.rs        the tests that read the page and Rust together
     app-icon.svg, icons/    the icon: the drawing and its files (examples/make-icons.rs makes them)
 checks/window-check.js      the steps of the window check
+_basic/                     the whole kit (a project made with npm): every component, their docs and examples,
+                            tools/check.js (pictures of the page). It is not in the app
 .github/workflows/          tests.yml (every push), build.yml (a tag: the release), try-deb.yml (the .deb on a
                             clean Ubuntu, by hand)
 handbook/                   the handbook (English, turkce/)
@@ -244,7 +246,8 @@ AGENTS.md, CLAUDE.md        the rules for an AI assistant
 4. The page: `ui/app.js` (`start()` runs first). Keep `ui/backend.js` as the one place that calls Rust. A new color of
    the page (`PAGE_COLOR`, one for each look) goes into `src-tauri/src/theme.rs` too: the window opens in it, so
    nothing flashes before the page is drawn. An app with only one look: chapter 7 of the handbook, "Light and dark".
-5. Another component: put its file from the `comp/` folder of [js-components](https://github.com/bug7a/js-components)
+5. Another component: put its file from `_basic/comp/` (the whole kit, in a project made with npm; elsewhere the
+   `comp/` folder of [js-components](https://github.com/bug7a/js-components), or `npx create-basicjs@latest update`)
    into `ui/comp/` and load it in `ui/index.html` after `components.min.js`
    (`<script src="comp/tooltip.js" type="text/javascript" charset="utf-8"></script>`). A component that extends
    another loads after it. A component file needs a basic.js at least as new as the one it was written for.

@@ -70,7 +70,9 @@ const serve = function () {
         port += 1; // Another program has it: the next one
         server.listen(port, "127.0.0.1");
     });
-    server.on("listening", () => console.log("Open http://127.0.0.1:" + port + "/ (Ctrl + C stops it)"));
+    // The page of a desktop app (Tauri) is in ui/
+    const firstPage = (!findPage(folder, "/") && findPage(folder, "/ui/")) ? "ui/" : "";
+    server.on("listening", () => console.log("Open http://127.0.0.1:" + port + "/" + firstPage + " (Ctrl + C stops it)"));
     server.listen(port, "127.0.0.1");
 };
 
