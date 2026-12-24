@@ -319,13 +319,13 @@ const OrdersPage = function(params = {}) {
                 });
                 that.position = "relative";
 
-                rangeSelect = OrdersPage.createTinySelect(
+                rangeSelect = Theme.createSelect(
                     RANGES.map(function(range) { return { value: range.id, label: range.label }; }),
                     function(id) { filter.rangeId = id; render(); },
-                    1 // Selected: "Last 30 days"
+                    { value: filter.rangeId, ariaLabel: "Date range" }
                 );
 
-                paymentSelect = OrdersPage.createTinySelect(
+                paymentSelect = Theme.createSelect(
                     [{ value: "", label: "All payments" }].concat(OrdersPage.PAYMENTS.map(function(name) { return { value: name, label: name }; })),
                     function(id) { filter.payment = id; render(); }
                 );
@@ -555,7 +555,7 @@ const OrderDetails = function(params = {}) {
                         VGroup({ width: "auto", height: "auto", align: "left top", gap: 6 });
                             Label({ text: "CARRIER", fontSize: 11, textColor: Ink(0.45) });
                             that.elem.style.letterSpacing = "1px";
-                            OrdersPage.createTinySelect(OrdersPage.CARRIERS.map(function(name) { return { value: name, label: name }; }), function(id) { carrierId = id; });
+                            Theme.createSelect(OrdersPage.CARRIERS.map(function(name) { return { value: name, label: name }; }), function(id) { carrierId = id; });
                         endGroup();
 
                         const trackingInput = createDarkInput({
@@ -838,38 +838,6 @@ OrdersPage.createButton = function(text, iconFile, onClick, params = {}) {
         style: Theme.buttonStyle({ primary: params.primary }),
     });
     return btn;
-};
-
-// selectedIndex: The first selected item
-OrdersPage.createTinySelect = function(list, onSelect, selectedIndex = 0) {
-    const S = OrdersPage.STYLE;
-    let isReady = 0; // WHY: TinySelect calls onSelect when it is created.
-    const select = TinySelect({
-        list: list,
-        selectedIndex: selectedIndex,
-        height: 40,
-        fontSize: 14,
-        color: S.FIELD_COLOR,
-        border: 1,
-        borderColor: S.CARD_BORDER_COLOR,
-        round: 8,
-        labelBold: 0,
-        labelTextColor: Ink(0.9),
-        arrowIconFile: "../../comp/tiny-select/arrow.svg",
-        arrowSize: 18,
-        invertIconColor: T.invertIcon,
-        listFontSize: 14,
-        listTextColor: Ink(0.85),
-        listOverTextColor: S.ACCENT_COLOR,
-        listBackgroundColor: S.FIELD_COLOR,
-        listBorderColor: Ink(0.15),
-        onChange: function(self) {
-            const id = self.getSelectedItem().value;
-            if (isReady) onSelect(id);
-        },
-    });
-    isReady = 1;
-    return select;
 };
 
 // Opens a simple invoice in a new window and prints it.

@@ -329,9 +329,8 @@ const ReportsPage = function(params = {}) {
 
         setDateRange(from, today);
 
-        // Group select calls scheduleReport() with onSelect.
         filter.group = range.group;
-        groupSelect.setSelectedIndex(GROUPS.findIndex(function(g) { return g.value == range.group; }));
+        groupSelect.setValue(range.group, 1);
 
         scheduleReport();
 
@@ -468,33 +467,6 @@ const ReportsPage = function(params = {}) {
         selectedDay: { color: PRIMARY_COLOR, textColor: Ink(1) },
         disabledDay: { textColor: Ink(0.2) },
         footerButton: { textColor: ACCENT_COLOR },
-    };
-
-    const createTinySelect = function(list, onSelect) {
-
-        const select = TinySelect({
-            list: list,
-            height: 40,
-            fontSize: 14,
-            color: FIELD_COLOR,
-            border: 1,
-            borderColor: CARD_BORDER_COLOR,
-            round: 8,
-            labelBold: 0,
-            labelTextColor: Ink(0.9),
-            arrowIconFile: LIB_PATH + "comp/tiny-select/arrow.svg",
-            arrowSize: 18,
-            invertIconColor: T.invertIcon,
-            listFontSize: 14,
-            listTextColor: Ink(0.85),
-            listOverTextColor: ACCENT_COLOR,
-            listBackgroundColor: FIELD_COLOR,
-            listBorderColor: Ink(0.15),
-            onChange: function (self) { onSelect(self.selectedIndex, self.getSelectedItem().value); },
-        });
-
-        return select;
-
     };
 
     // *** PUBLIC FUNCTIONS:
@@ -656,24 +628,26 @@ const ReportsPage = function(params = {}) {
 
                 startField("Region");
 
-                    regionSelect = createTinySelect(
+                    regionSelect = Theme.createSelect(
                         [{ value: "-1", label: "All regions" }].concat(REGIONS.map(function(region, i) { return { value: String(i), label: region.name }; })),
-                        function(index, id) {
+                        function(id) {
                             filter.regionIndex = Number(id);
                             scheduleReport();
-                        }
+                        },
+                        { ariaLabel: "Region" }
                     );
 
                 endField();
 
                 startField("Group by");
 
-                    groupSelect = createTinySelect(
+                    groupSelect = Theme.createSelect(
                         GROUPS.map(function(group) { return { value: group.value, label: group.label }; }),
-                        function(index, id) {
+                        function(id) {
                             filter.group = id;
                             scheduleReport();
-                        }
+                        },
+                        { ariaLabel: "Group by" }
                     );
 
                 endField();
@@ -803,7 +777,7 @@ const ReportsPage = function(params = {}) {
                 style: { pie: { hole: 0.68 } },
                 onClick: function(self, item) {
                     // Filter the report by the clicked region.
-                    regionSelect.setSelectedIndex(item.index + 1);
+                    regionSelect.setValue(String(item.index));
                 },
             });
 

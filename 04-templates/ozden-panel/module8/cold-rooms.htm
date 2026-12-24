@@ -15,7 +15,7 @@
         <script src="../common/theme.js" type="text/javascript" charset="utf-8"></script>
 
         <!-- COMPONENTS -->
-        <script src="../../../comp/tiny-select.js" type="text/javascript" charset="utf-8"></script>
+        <script src="../../../comp/select-box.js" type="text/javascript" charset="utf-8"></script>
         <script src="../../../comp/tiny-table.js" type="text/javascript" charset="utf-8"></script>
         <script src="../../../comp/toggle.js" type="text/javascript" charset="utf-8"></script>
         <script src="../../../comp/slider.js" type="text/javascript" charset="utf-8"></script>
@@ -554,30 +554,9 @@
 
                     endGroup();
 
-                    deviceSelect = TinySelect({
-                        titleText: "Device",
-                        list: DEVICES.map(function (d) { return { value: d.id, label: d.name }; }),
-                        height: 40,
-                        fontSize: 15,
-                        color: CARD_COLOR,
-                        border: 1,
-                        borderColor: CARD_BORDER_COLOR,
-                        round: 8,
-                        labelTextColor: Ink(0.95),
-                        arrowIconFile: LIB_PATH + "comp/tiny-select/arrow.svg",
-                        arrowSize: 20,
-                        invertIconColor: T.invertIcon,
-                        listFontSize: 15,
-                        listTextColor: Ink(0.85),
-                        listOverTextColor: ACCENT_COLOR,
-                        listBackgroundColor: FIELD_COLOR,
-                        listBorderColor: Ink(0.15),
-                        onChange: function (self) {
-                            const index = self.selectedIndex;
-                            if (isReady) selectDevice(index);
-                        },
-                    });
-                    deviceSelect.lblTitle.textColor = Ink(0.5);
+                    deviceSelect = Theme.createSelect(DEVICES.map(function (d) { return { value: d.id, label: d.name }; }), function (id, index) {
+                        selectDevice(index);
+                    }, { titleText: "Device", color: CARD_COLOR, fontSize: 15, arrowSize: 20 });
 
                     lblStatus = Label({
                         text: "",

@@ -15,7 +15,7 @@
         <script src="../common/theme.js" type="text/javascript" charset="utf-8"></script>
 
         <!-- COMPONENTS -->
-        <script src="../../../comp/tiny-select.js" type="text/javascript" charset="utf-8"></script>
+        <script src="../../../comp/select-box.js" type="text/javascript" charset="utf-8"></script>
         <script src="../../../comp/tiny-table.js" type="text/javascript" charset="utf-8"></script>
         <script src="../../../comp/toggle.js" type="text/javascript" charset="utf-8"></script>
         <script src="../../../comp/slider.js" type="text/javascript" charset="utf-8"></script>
@@ -591,16 +591,9 @@
                         lblHouse = Label({ text: "", fontSize: 14, textColor: Ink(0.5) });
                     endGroup();
 
-                    zoneSelect = TinySelect({
-                        titleText: "Zone",
-                        list: ZONES.map(function (z) { return { value: z.id, label: z.name }; }),
-                        height: 40, fontSize: 15, color: CARD_COLOR, border: 1, borderColor: CARD_BORDER_COLOR, round: 8,
-                        labelTextColor: Ink(0.95),
-                        arrowIconFile: LIB_PATH + "comp/tiny-select/arrow.svg", arrowSize: 20, invertIconColor: T.invertIcon,
-                        listFontSize: 15, listTextColor: Ink(0.85), listOverTextColor: ACCENT_COLOR, listBackgroundColor: FIELD_COLOR, listBorderColor: Ink(0.15),
-                        onChange: function (self) { if (isReady) selectZone(self.selectedIndex); },
-                    });
-                    zoneSelect.lblTitle.textColor = Ink(0.5);
+                    zoneSelect = Theme.createSelect(ZONES.map(function (z) { return { value: z.id, label: z.name }; }), function (id, index) {
+                        selectZone(index);
+                    }, { titleText: "Zone", color: CARD_COLOR, fontSize: 15, arrowSize: 20 });
 
                     lblStatus = Label({ text: "", fontSize: 13, round: 100, border: 1, padding: [12, 4] });
                     lblStatus.elem.style.whiteSpace = "nowrap";
@@ -666,10 +659,10 @@
                     mapBox.position = "relative";
                     mapBox.elem.innerHTML = createMapSvg();
                     map.svg = mapBox.elem.querySelector("svg");
-                    ZONES.forEach(function (z, index) {
+                    ZONES.forEach(function (z) {
                         const g = map.svg.querySelector("#zone-" + z.id);
                         g.style.cursor = "pointer";
-                        g.addEventListener("click", function () { zoneSelect.setSelectedIndex(index); });
+                        g.addEventListener("click", function () { zoneSelect.setValue(z.id); });
                     });
 
                     HGroup({ width: "100%", height: "auto", align: "left center", gap: 14 });

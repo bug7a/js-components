@@ -113,7 +113,7 @@ const SettingsPage = function(params = {}) {
     let sectionTabs;
     let sectionList = [];
     let fields = {}; // TextField family
-    let selects = {}; // TinySelect
+    let selects = {}; // SelectBox
     let toggles = {};
     let notifyCheckBoxes = {}; // [event][channel]
     let radioList = []; // WHY: RadioButton groups are static. Radio buttons must be removed from the group on destroy.
@@ -160,8 +160,8 @@ const SettingsPage = function(params = {}) {
     };
 
     const selectById = function(select, id) {
-        const index = select.getIndexByValue(id);
-        if (index >= 0 && index != select.selectedIndex) select.setSelectedIndex(index);
+        const isInList = select.options.some(function(option) { return option.value === id; });
+        if (isInList) select.setValue(id, 1);
     };
 
     const showSection = function(index) {
@@ -420,27 +420,9 @@ const SettingsPage = function(params = {}) {
 
     const INPUT_PARAMS = Theme.fieldParams({ inputFontSize: 16, inputHeight: 34 });
 
-    const createTinySelect = function(list, onSelect) {
-        return TinySelect({
-            list: list,
-            height: 44,
-            fontSize: 15,
-            color: FIELD_COLOR,
-            border: 1,
-            borderColor: CARD_BORDER_COLOR,
-            round: 8,
-            labelBold: 0,
-            labelTextColor: Ink(0.9),
-            arrowIconFile: LIB_PATH + "comp/tiny-select/arrow.svg",
-            arrowSize: 18,
-            invertIconColor: T.invertIcon,
-            listFontSize: 14,
-            listTextColor: Ink(0.85),
-            listOverTextColor: ACCENT_COLOR,
-            listBackgroundColor: FIELD_COLOR,
-            listBorderColor: Ink(0.15),
-            onChange: function (self) { onSelect(self.selectedIndex, self.getSelectedItem().value); },
-        });
+    // WHY 44: the height of the fields of this page
+    const createSelect = function(options, onSelect, ariaLabel) {
+        return Theme.createSelect(options, onSelect, { height: 44, fontSize: 15, ariaLabel: ariaLabel });
     };
 
     const createRadioButton = function(group, value, labelText, onChange) {
@@ -590,11 +572,11 @@ const SettingsPage = function(params = {}) {
                 startFieldRow();
 
                     startField("Language");
-                        selects.language = createTinySelect(LANGUAGES, function(index, id) { setDraft("language", id); });
+                        selects.language = createSelect(LANGUAGES, function(id) { setDraft("language", id); }, "Language");
                     endField();
 
                     startField("Time zone");
-                        selects.timeZone = createTinySelect(TIME_ZONES, function(index, id) { setDraft("timeZone", id); });
+                        selects.timeZone = createSelect(TIME_ZONES, function(id) { setDraft("timeZone", id); }, "Time zone");
                     endField();
 
                 endGroup();
@@ -898,7 +880,7 @@ const SettingsPage = function(params = {}) {
                 createDivider();
 
                 startSettingLine("Weekly report day", "The weekly report is sent on this day at 09:00");
-                    selects.reportDay = createTinySelect(WEEK_DAYS, function(index, id) { setDraft("reportDay", id); });
+                    selects.reportDay = createSelect(WEEK_DAYS, function(id) { setDraft("reportDay", id); }, "Weekly report day");
                 endSettingLine();
 
             endCard();
@@ -1013,7 +995,7 @@ const SettingsPage = function(params = {}) {
             startCard("Start Page", "");
 
                 startSettingLine("Page after sign in", "This page is opened when the panel starts");
-                    selects.startPage = createTinySelect(START_PAGES, function(index, id) { setDraft("startPage", id); });
+                    selects.startPage = createSelect(START_PAGES, function(id) { setDraft("startPage", id); }, "Page after sign in");
                 endSettingLine();
 
             endCard();

@@ -605,7 +605,7 @@ const MediaPage = function(params = {}) {
 
                 Label({ text: "Upload to", fontSize: 14, textColor: Ink(0.6) });
 
-                uploadFolderSelect = MediaPage.createTinySelect(
+                uploadFolderSelect = Theme.createSelect(
                     MediaPage.FOLDERS.map(function(folder) { return { value: folder, label: folder }; }),
                     function() { }
                 );
@@ -613,7 +613,7 @@ const MediaPage = function(params = {}) {
                 btnStartUpload = MediaPage.createButton("Upload 0 files", "", function() {
                     const files = uploadFile.getFiles();
                     if (!files.length) return;
-                    const folder = uploadFolderSelect.list[uploadFolderSelect.selectedIndex].value;
+                    const folder = uploadFolderSelect.value;
                     uploadFiles(files, folder, function() {
                         if (!box) return;
                         uploadFile.clear();
@@ -621,7 +621,7 @@ const MediaPage = function(params = {}) {
                         btnUpload.setLabelText("Upload Files");
                         view.folder = folder;
                         view.sort = "newest";
-                        sortSelect.setSelectedIndex(0);
+                        sortSelect.setValue(view.sort, 1);
                         render();
                     });
                 }, { primary: 1 });
@@ -721,15 +721,13 @@ const MediaPage = function(params = {}) {
                 });
                 searchInput.position = "relative";
 
-                typeSelect = MediaPage.createTinySelect(TYPE_FILTERS, function(index, id) {
-                    if (!box || !lblEmpty) return; // Called on create
+                typeSelect = Theme.createSelect(TYPE_FILTERS, function(id) {
                     view.type = id;
                     view.shownCount = PAGE_SIZE;
                     render();
                 });
 
-                sortSelect = MediaPage.createTinySelect(SORTS, function(index, id) {
-                    if (!box || !lblEmpty) return; // Called on create
+                sortSelect = Theme.createSelect(SORTS, function(id) {
                     view.sort = id;
                     render();
                 });
@@ -784,15 +782,15 @@ const MediaPage = function(params = {}) {
             that.elem.style.flex = "1 1 auto";
             endGroup();
 
-            moveSelect = MediaPage.createTinySelect(
-                [{ value: "", label: "Move to..." }].concat(MediaPage.FOLDERS.map(function(folder) { return { value: folder, label: folder }; })),
-                function(index, id) {
-                    if (!id || !box || !lblEmpty) return;
+            moveSelect = Theme.createSelect(
+                MediaPage.FOLDERS.map(function(folder) { return { value: folder, label: folder }; }),
+                function(id) {
                     moveItems(Array.from(selectedIds), id);
                     selectedIds.clear();
-                    moveSelect.setSelectedIndex(0); // Back to "Move to..."
+                    moveSelect.setValue(null, 1); // Back to "Move to..."
                     render();
-                }
+                },
+                { placeholder: "Move to..." }
             );
 
             MediaPage.createButton("Download", ASSETS + "arrow_down.png", function() {
@@ -1038,11 +1036,11 @@ const MediaDetails = function(params = {}) {
         VGroup({ width: "100%", height: "auto", align: "left top", gap: 8 });
             Label({ text: "FOLDER", fontSize: 11, textColor: Ink(0.45) });
             that.elem.style.letterSpacing = "1px";
-            folderSelect = MediaPage.createTinySelect(
+            folderSelect = Theme.createSelect(
                 box.folders.map(function(folder) { return { value: folder, label: folder }; }),
-                function() { }
+                function() { },
+                { value: item.folder, ariaLabel: "Folder" }
             );
-            folderSelect.setSelectedIndex(Math.max(0, box.folders.indexOf(item.folder)));
         endGroup();
 
         // Information
@@ -1122,7 +1120,7 @@ const MediaDetails = function(params = {}) {
                 name: name,
                 extension: MediaPage.getExtension(name) || item.extension,
                 alt: (inputAlt) ? inputAlt.getValue().trim() : item.alt,
-                folder: folderSelect.list[folderSelect.selectedIndex].value,
+                folder: folderSelect.value,
             });
         }, { primary: 1 });
 
@@ -1198,30 +1196,6 @@ MediaPage.createButton = function(text, iconFile, onClick, params = {}) {
         style: Theme.buttonStyle({ primary: params.primary }),
     });
     return btn;
-};
-
-MediaPage.createTinySelect = function(list, onSelect) {
-    const S = MediaPage.STYLE;
-    return TinySelect({
-        list: list,
-        height: 40,
-        fontSize: 14,
-        color: S.FIELD_COLOR,
-        border: 1,
-        borderColor: S.CARD_BORDER_COLOR,
-        round: 8,
-        labelBold: 0,
-        labelTextColor: Ink(0.9),
-        arrowIconFile: "../../comp/tiny-select/arrow.svg",
-        arrowSize: 18,
-        invertIconColor: T.invertIcon,
-        listFontSize: 14,
-        listTextColor: Ink(0.85),
-        listOverTextColor: S.ACCENT_COLOR,
-        listBackgroundColor: S.FIELD_COLOR,
-        listBorderColor: Ink(0.15),
-        onChange: function (self) { onSelect(self.selectedIndex, self.getSelectedItem().value); },
-    });
 };
 
 MediaPage.createHoldToDelete = function(onConfirm) {

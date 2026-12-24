@@ -455,6 +455,85 @@ Theme.searchParams = function(libPath) {
     };
 };
 
+// The select of the panel: closed it looks like its fields and it is as wide as its text; its list is in the color of a field.
+// options: [{ value, label }], onSelect(value, index): the user chose another option (not at the start, not by setValue(v, 1)).
+// params: the ones of SelectBox (value: the first option when it is not given), and
+//     titleText: a soft text before the value, in bold ("Board: Uno"), color, fontSize, arrowSize
+// USAGE: Theme.createSelect([{ value: "", label: "All" }, { value: "a", label: "A" }], function(value) {}, { value: "a" })
+Theme.createSelect = function(options, onSelect, params = {}) {
+
+    const { titleText = "", color = T.surface2, fontSize = 14, arrowSize = 18, style = {}, ...selectParams } = params;
+    const firstValue = (options.length && !selectParams.placeholder) ? options[0].value : null;
+
+    // WHY: The value is drawn here only to write the title before it.
+    const createTitledValue = function(option) {
+        Label({ text: titleText + ":", fontSize: fontSize, textColor: Ink(0.5) });
+        that.css = { flexShrink: "0", marginRight: "2px" };
+        Label({ text: SelectBox.escapeHtml(option.label), fontSize: fontSize, textColor: Ink(0.95) });
+        that.css = { fontFamily: "opensans-bold", minWidth: "0" };
+        that.ellipsis = 1;
+    };
+
+    const textLeft = (titleText) ? 12 : 18;
+    mergeIntoIfMissing(style, {
+        field: { color: color, border: 1, borderColor: Ink(0.1), round: 8, padding: [textLeft, 0, 12, 0] },
+        fieldHover: { borderColor: Ink(0.3) },
+        fieldFocus: { borderColor: T.accent },
+        fieldText: { fontSize: fontSize, textColor: Ink(0.9) },
+        fieldOption: { gap: 4 },
+        placeholder: { textColor: Ink(0.9) },
+        arrow: { color: Ink(0.9), size: arrowSize },
+        panel: { color: T.surface2, border: 1, borderColor: Ink(0.15), round: 10, shadow: "0 8px 24px " + Black((T.isDark) ? 0.5 : 0.16) },
+        searchInput: {
+            styleName: T.styleName,
+            color: Ink(0.05),
+            border: 1,
+            borderColor: Ink(0.1),
+            borderBottomStyle: "1px solid " + Ink(0.1),
+            textColor: Ink(0.9),
+            placeholderColor: Ink(0.4),
+            focusBorderColor: T.accent,
+            focusRingColor: "transparent",
+            invertIconColor: 0, // WHY: The icons of the light and dark packages have the color of their ground
+        },
+        search: { color: Ink(0.05), borderColor: Ink(0.1), textColor: Ink(0.9) }, // (when comp/search-input.js is not loaded)
+        option: { fontSize: fontSize, textColor: Ink(0.85) },
+        optionActive: { color: Ink(0.08) },
+        optionSelected: { textColor: Ink(0.95), checkColor: T.accent },
+        highlight: { color: Theme.alpha(T.accent, 0.4) },
+        empty: { textColor: Ink(0.5) },
+        divider: { color: Ink(0.1) },
+        disabled: { opacity: 0.6 },
+        scrollBar: { bar_color: T.scrollBar, bar_mouseOverColor: T.scrollBar },
+    });
+
+    const select = SelectBox({
+        styleName: T.styleName,
+        width: "auto",
+        height: 40,
+        options: options,
+        value: firstValue,
+        ariaLabel: titleText,
+        createValueView: (titleText) ? createTitledValue : null,
+        onChange: function(self) {
+            if (self.value === null) return;
+            onSelect(self.value, self.options.findIndex(function(option) { return option.value === self.value; }));
+        },
+        ...selectParams,
+        style: style,
+    });
+
+    // WHY: The field of SelectBox lies over its box (100%): in the flow, the box takes the width of the text.
+    if (select.elem.style.width === "auto") {
+        select.field.position = "relative";
+        select.field.width = "auto";
+        select.shrink = 0;
+    }
+
+    return select;
+
+};
+
 // The SmartTable of the panel: the ground of a card, a filter box in its bottom line.
 // look: the params that are different, also inside style, searchInputParams and searchTitleMenuParams. (They win.)
 // USAGE: SmartTable({ ...Theme.smartTableParams(LIB_PATH), titleDataList: [...], itemDataList: [...] })

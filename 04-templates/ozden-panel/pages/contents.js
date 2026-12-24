@@ -287,12 +287,12 @@ const ContentsPage = function(params = {}) {
                 });
                 that.position = "relative";
 
-                ContentsPage.createTinySelect(
+                Theme.createSelect(
                     [{ value: "", label: "All statuses" }].concat(Object.keys(STATUSES).map(function(id) { return { value: id, label: STATUSES[id].label }; })),
                     function(id) { filter.status = id; render(); }
                 );
 
-                ContentsPage.createTinySelect(
+                Theme.createSelect(
                     [{ value: "", label: "All authors" }].concat(ContentsPage.getAuthors().map(function(name) { return { value: name, label: name }; })),
                     function(id) { filter.author = id; render(); }
                 );
@@ -807,10 +807,10 @@ const ContentEditor = function(params = {}) {
                     that.elem.style.flexShrink = "0";
                         createFieldTitle("CATEGORY");
                         that.elem.style.marginTop = "4px";
-                        ContentsPage.createTinySelect(
+                        Theme.createSelect(
                             ContentsPage.CATEGORIES.map(function(name) { return { value: name, label: name }; }),
                             function(id) { draft.category = id; },
-                            Math.max(0, ContentsPage.CATEGORIES.indexOf(draft.category))
+                            { value: draft.category, ariaLabel: "Category" }
                         );
                     endGroup();
 
@@ -847,10 +847,10 @@ const ContentEditor = function(params = {}) {
                     that.elem.style.flexShrink = "0";
                         createFieldTitle("PLACEMENT");
                         that.elem.style.marginTop = "4px";
-                        ContentsPage.createTinySelect(
+                        Theme.createSelect(
                             ContentsPage.PLACEMENTS.map(function(name) { return { value: name, label: name }; }),
                             function(id) { draft.placement = id; },
-                            Math.max(0, ContentsPage.PLACEMENTS.indexOf(draft.placement))
+                            { value: draft.placement, ariaLabel: "Placement" }
                         );
                     endGroup();
 
@@ -929,10 +929,10 @@ const ContentEditor = function(params = {}) {
                 createFieldTitle("AUTHOR");
                 const authors = ContentsPage.getAuthors();
                 if (!authors.includes(draft.author)) authors.push(draft.author);
-                ContentsPage.createTinySelect(
+                Theme.createSelect(
                     authors.map(function(name) { return { value: name, label: name }; }),
                     function(id) { draft.author = id; },
-                    Math.max(0, authors.indexOf(draft.author))
+                    { value: draft.author, ariaLabel: "Author" }
                 );
             endGroup();
 
@@ -1211,38 +1211,6 @@ ContentsPage.createButton = function(text, iconFile, onClick, params = {}) {
         style: Theme.buttonStyle({ primary: params.primary }),
     });
     return btn;
-};
-
-// selectedIndex: The first selected item
-ContentsPage.createTinySelect = function(list, onSelect, selectedIndex = 0) {
-    const S = ContentsPage.STYLE;
-    let isReady = 0; // WHY: TinySelect calls onSelect when it is created.
-    const select = TinySelect({
-        list: list,
-        selectedIndex: selectedIndex,
-        height: 40,
-        fontSize: 14,
-        color: S.FIELD_COLOR,
-        border: 1,
-        borderColor: S.CARD_BORDER_COLOR,
-        round: 8,
-        labelBold: 0,
-        labelTextColor: Ink(0.9),
-        arrowIconFile: "../../comp/tiny-select/arrow.svg",
-        arrowSize: 18,
-        invertIconColor: T.invertIcon,
-        listFontSize: 14,
-        listTextColor: Ink(0.85),
-        listOverTextColor: S.ACCENT_COLOR,
-        listBackgroundColor: S.FIELD_COLOR,
-        listBorderColor: Ink(0.15),
-        onChange: function(self) {
-            const id = self.getSelectedItem().value;
-            if (isReady) onSelect(id);
-        },
-    });
-    isReady = 1;
-    return select;
 };
 
 // Opens the content in a new window, like it is on the site.

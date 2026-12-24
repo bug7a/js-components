@@ -237,8 +237,9 @@ const ActivityPage = function(params = {}) {
     };
 
     const setUserFilter = function(userId) {
-        const index = userSelect.getIndexByValue(String(userId));
-        if (index >= 0) userSelect.setSelectedIndex(index); // onSelect renders the table
+        const id = String(userId);
+        const isInList = userSelect.options.some(function(option) { return option.value === id; });
+        if (isInList) userSelect.setValue(id); // onSelect renders the table
     };
 
     const openDetails = function(eventId) {
@@ -279,33 +280,6 @@ const ActivityPage = function(params = {}) {
             borderColor: S.CARD_BORDER_COLOR,
             round: 12,
             ...params,
-        });
-    };
-
-    const createTinySelect = function(list, onSelect) {
-        return TinySelect({
-            list: list,
-            height: 40,
-            fontSize: 14,
-            color: S.FIELD_COLOR,
-            border: 1,
-            borderColor: S.CARD_BORDER_COLOR,
-            round: 8,
-            labelBold: 0,
-            labelTextColor: Ink(0.9),
-            arrowIconFile: LIB_PATH + "comp/tiny-select/arrow.svg",
-            arrowSize: 18,
-            invertIconColor: T.invertIcon,
-            listFontSize: 14,
-            listTextColor: Ink(0.85),
-            listOverTextColor: S.ACCENT_COLOR,
-            listBackgroundColor: S.FIELD_COLOR,
-            listBorderColor: Ink(0.15),
-            onChange: function(self) {
-                const id = self.getSelectedItem().value;
-                if (isRendering || !smartTable) return; // Called on create
-                onSelect(id);
-            },
         });
     };
 
@@ -391,8 +365,7 @@ const ActivityPage = function(params = {}) {
 
             ActivityPage.createButton("Show Events", "", function() {
                 setUserFilter(alertBox.userId);
-                const index = actionSelect.getIndexByValue("login_failed");
-                if (index >= 0) actionSelect.setSelectedIndex(index);
+                actionSelect.setValue("login_failed");
             });
 
         endGroup();
@@ -429,21 +402,21 @@ const ActivityPage = function(params = {}) {
                 });
                 that.position = "relative";
 
-                userSelect = createTinySelect(
+                userSelect = Theme.createSelect(
                     [{ value: "", label: "All users" }].concat(ActivityPage.getUsers().map(function(user) {
                         return { value: String(user.id), label: ActivityPage.escapeHtml(user.name) };
                     })),
                     function(id) { filter.userId = id; renderTable(); }
                 );
 
-                actionSelect = createTinySelect(
+                actionSelect = Theme.createSelect(
                     [{ value: "", label: "All actions" }].concat(Object.keys(ActivityPage.ACTIONS).map(function(id) {
                         return { value: id, label: ActivityPage.ACTIONS[id].label };
                     })),
                     function(id) { filter.action = id; renderTable(); }
                 );
 
-                moduleSelect = createTinySelect(
+                moduleSelect = Theme.createSelect(
                     [{ value: "", label: "All modules" }].concat(ActivityPage.MODULES.map(function(name) {
                         return { value: name, label: name };
                     })),

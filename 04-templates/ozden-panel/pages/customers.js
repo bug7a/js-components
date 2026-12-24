@@ -298,7 +298,7 @@ const CustomersPage = function(params = {}) {
                 });
                 that.position = "relative";
 
-                CustomersPage.createTinySelect(SORTS, function(id) {
+                Theme.createSelect(SORTS, function(id) {
                     filter.sortId = id;
                     // WHY: the toolbar sort works through the "order" column; after a click on another title it did nothing
                     smartTable.resetSortIcons(smartTable.titleCellList[0]);
@@ -308,7 +308,7 @@ const CustomersPage = function(params = {}) {
                     render();
                 });
 
-                CustomersPage.createTinySelect(
+                Theme.createSelect(
                     [{ value: "", label: "Everyone" }, { value: "yes", label: "Marketing: opted in" }, { value: "no", label: "Marketing: opted out" }, { value: "blocked", label: "Blocked" }],
                     function(id) { filter.consent = id; render(); }
                 );
@@ -901,38 +901,6 @@ CustomersPage.createButton = function(text, iconFile, onClick, params = {}) {
         style: Theme.buttonStyle({ primary: params.primary }),
     });
     return btn;
-};
-
-// selectedIndex: The first selected item
-CustomersPage.createTinySelect = function(list, onSelect, selectedIndex = 0) {
-    const S = CustomersPage.STYLE;
-    let isReady = 0; // WHY: TinySelect calls onSelect when it is created.
-    const select = TinySelect({
-        list: list,
-        selectedIndex: selectedIndex,
-        height: 40,
-        fontSize: 14,
-        color: S.FIELD_COLOR,
-        border: 1,
-        borderColor: S.CARD_BORDER_COLOR,
-        round: 8,
-        labelBold: 0,
-        labelTextColor: Ink(0.9),
-        arrowIconFile: "../../comp/tiny-select/arrow.svg",
-        arrowSize: 18,
-        invertIconColor: T.invertIcon,
-        listFontSize: 14,
-        listTextColor: Ink(0.85),
-        listOverTextColor: S.ACCENT_COLOR,
-        listBackgroundColor: S.FIELD_COLOR,
-        listBorderColor: Ink(0.15),
-        onChange: function(self) {
-            const id = self.getSelectedItem().value;
-            if (isReady) onSelect(id);
-        },
-    });
-    isReady = 1;
-    return select;
 };
 
 // *** STATIC: CUSTOMER DATA (TEST)

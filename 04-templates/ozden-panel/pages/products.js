@@ -147,8 +147,7 @@ const ProductsPage = function(params = {}) {
     };
 
     const setStockFilter = function(id) {
-        const index = stockSelect.getIndexByValue(id);
-        if (index >= 0) stockSelect.setSelectedIndex(index); // onSelect renders
+        stockSelect.setValue(id); // onSelect renders
     };
 
     const exportCSV = function() {
@@ -334,12 +333,12 @@ const ProductsPage = function(params = {}) {
                 });
                 that.position = "relative";
 
-                ProductsPage.createTinySelect(
+                Theme.createSelect(
                     [{ value: "", label: "All categories" }].concat(ProductsPage.CATEGORIES.map(function(category) { return { value: category.name, label: category.name }; })),
                     function(id) { filter.category = id; render(); }
                 );
 
-                stockSelect = ProductsPage.createTinySelect(STOCK_FILTERS, function(id) { filter.stock = id; render(); });
+                stockSelect = Theme.createSelect(STOCK_FILTERS, function(id) { filter.stock = id; render(); }, { ariaLabel: "Stock" });
 
                 // Space
                 HGroup({ width: "auto", height: 1 });
@@ -690,10 +689,10 @@ const ProductEditor = function(params = {}) {
                     Label({ text: "CATEGORY", fontSize: 11, textColor: Ink(0.45) });
                     that.elem.style.letterSpacing = "1px";
                     that.elem.style.marginTop = "4px";
-                    categorySelect = ProductsPage.createTinySelect(
+                    categorySelect = Theme.createSelect(
                         ProductsPage.CATEGORIES.map(function(category) { return { value: category.name, label: category.name }; }),
                         function(id) { draft.category = id; },
-                        Math.max(0, ProductsPage.CATEGORIES.findIndex(function(category) { return category.name == draft.category; }))
+                        { value: draft.category, ariaLabel: "Category" }
                     );
                 endGroup();
 
@@ -1021,38 +1020,6 @@ ProductsPage.createButton = function(text, iconFile, onClick, params = {}) {
         style: Theme.buttonStyle({ primary: params.primary }),
     });
     return btn;
-};
-
-// selectedIndex: The first selected item
-ProductsPage.createTinySelect = function(list, onSelect, selectedIndex = 0) {
-    const S = ProductsPage.STYLE;
-    let isReady = 0; // WHY: TinySelect calls onSelect when it is created.
-    const select = TinySelect({
-        list: list,
-        selectedIndex: selectedIndex,
-        height: 40,
-        fontSize: 14,
-        color: S.FIELD_COLOR,
-        border: 1,
-        borderColor: S.CARD_BORDER_COLOR,
-        round: 8,
-        labelBold: 0,
-        labelTextColor: Ink(0.9),
-        arrowIconFile: "../../comp/tiny-select/arrow.svg",
-        arrowSize: 18,
-        invertIconColor: T.invertIcon,
-        listFontSize: 14,
-        listTextColor: Ink(0.85),
-        listOverTextColor: S.ACCENT_COLOR,
-        listBackgroundColor: S.FIELD_COLOR,
-        listBorderColor: Ink(0.15),
-        onChange: function(self) {
-            const id = self.getSelectedItem().value;
-            if (isReady) onSelect(id);
-        },
-    });
-    isReady = 1;
-    return select;
 };
 
 // *** STATIC: TEST DATA

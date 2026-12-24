@@ -459,12 +459,10 @@ const RolesPage = function(params = {}) {
 
         // Add member: users that are not in the draft
         const others = data.users.filter(function(user) { return !draft.memberIds.includes(user.id); });
-        isRendering = 1;
-        addMemberSelect.setList([{ value: "", label: "Add a member..." }].concat(others.map(function(user) {
+        addMemberSelect.setOptions(others.map(function(user) {
             const role = getRole(user.roleId);
-            return { id: String(user.id), label: escapeHtml(user.name + " (" + ((role) ? role.name : "—") + ")") };
-        })), 0);
-        isRendering = 0;
+            return { value: user.id, label: user.name + " (" + ((role) ? role.name : "—") + ")" };
+        }));
 
         const isDefaultRole = draft.id == RolesPage.DEFAULT_ROLE_ID;
 
@@ -837,32 +835,12 @@ const RolesPage = function(params = {}) {
                 that.elem.style.flex = "1 1 auto";
                 endGroup();
 
-                addMemberSelect = TinySelect({
-                    list: [{ value: "", label: "Add a member..." }],
-                    height: 40,
-                    fontSize: 14,
-                    color: FIELD_COLOR,
-                    border: 1,
-                    borderColor: CARD_BORDER_COLOR,
-                    round: 8,
-                    labelBold: 0,
-                    labelTextColor: Ink(0.9),
-                    arrowIconFile: LIB_PATH + "comp/tiny-select/arrow.svg",
-                    arrowSize: 18,
-                    invertIconColor: T.invertIcon,
-                    listFontSize: 14,
-                    listTextColor: Ink(0.85),
-                    listOverTextColor: ACCENT_COLOR,
-                    listBackgroundColor: FIELD_COLOR,
-                    listBorderColor: Ink(0.15),
-                    onChange: function(self) {
-                        const id = self.getSelectedItem().value;
-                        if (isRendering || !id || !draft) return;
-                        draft.memberIds.push(Number(id));
-                        renderMembers();
-                        updateFooter();
-                    },
-                });
+                // WHY: The chosen user leaves the options (renderMembers): the text of the placeholder comes back.
+                addMemberSelect = Theme.createSelect([], function(userId) {
+                    draft.memberIds.push(userId);
+                    renderMembers();
+                    updateFooter();
+                }, { placeholder: "Add a member..." });
 
             endGroup();
 

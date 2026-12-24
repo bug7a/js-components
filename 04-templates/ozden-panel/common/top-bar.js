@@ -389,32 +389,20 @@ const TopBar = function(params = {}) {
 
         // EXAMPLE: How to add a ComboBox on topBar
         // Panel select: opens another panel. Write the URLs into PANELS.
-        box.selPanel = TinySelect({
-            titleText: "",
-            label: "",
-            fontSize: 14,
+        box.selPanel = Theme.createSelect(PANELS, function(value, index) {
+            const url = PANELS[index].url;
+            if (url) basic.go(url); // USAGE: basic.go(url, "_blank") opens it in a new tab.
+        }, {
             height: 30,
-            paddingX: 8,
-            labelBold: 0,
-            round: 8,
-            color: "#141414DD", // "whitesmoke"
-            labelTextColor: White(0.8), // WHY: On the colored top bar, not on the page.
-            listTextColor: Ink(0.8),
-            listOverTextColor: T.accent,
-            listBackgroundColor: T.surfaceDeep,
-            listBorder: 1,
-            listBorderColor: Ink(0.4),
-            list: PANELS,
-            arrowIconFile: "assets/top-bar/arrow-down.svg",
-            invertIconColor: 1,
-            selectedIndex: 0,
+            color: "#141414DD",
+            ariaLabel: "Panel",
+            // WHY White: On the colored top bar, not on the page.
+            style: {
+                field: { border: 0, padding: [14, 0, 8, 0] },
+                fieldText: { textColor: White(0.8) },
+                arrow: { color: White(0.8), size: 24 },
+            },
         });
-        that.onChange = function(self) {
-            const index = self.selectedIndex;
-            if (isRendering) return;
-            const panel = PANELS[index];
-            if (panel && panel.url) basic.go(panel.url); // USAGE: basic.go(url, "_blank") opens it in a new tab.
-        };
 
         // EXAMPLE: How to use a Dialog
         // NOTE: Hidden. The same dialog is also in the create menu (+) as "Keyboard Shortcuts".

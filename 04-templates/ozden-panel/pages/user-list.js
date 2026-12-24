@@ -278,7 +278,7 @@ const UserListPage = function(params = {}) {
                 that.position = "relative";
 
                 const roles = UserListPage.load().roles;
-                roleSelect = UserListPage.createTinySelect(
+                roleSelect = Theme.createSelect(
                     [{ value: "", label: "All roles" }].concat(roles.map(function(role) { return { value: role.id, label: role.name }; })),
                     function(id) { filter.roleId = id; render(); }
                 );
@@ -580,10 +580,10 @@ const UserListDetails = function(params = {}) {
                 VGroup({ width: "auto", height: "auto", align: "left top", gap: 6 });
                     Label({ text: "ROLE", fontSize: 11, textColor: Ink(0.45) });
                     that.elem.style.letterSpacing = "1px";
-                    UserListPage.createTinySelect(
+                    Theme.createSelect(
                         data.roles.map(function(role) { return { value: role.id, label: role.name }; }),
                         function(id) { roleId = id; },
-                        Math.max(0, data.roles.findIndex(function(role) { return role.id == roleId; }))
+                        { value: roleId, ariaLabel: "Role" }
                     );
                 endGroup();
 
@@ -640,10 +640,9 @@ const UserListDetails = function(params = {}) {
 
                 HGroup({ width: "100%", height: "auto", align: "left center", gap: 10 });
 
-                    const selRole = UserListPage.createTinySelect(
+                    Theme.createSelect(
                         data.roles.map(function(r) { return { value: r.id, label: r.name }; }),
                         function(id) {
-                            if (id == user.roleId) return;
                             saveChange(function(fresh, freshUser) {
                                 if (!freshUser) return "User is not found.";
                                 if (isLastActiveAdmin(fresh, freshUser)) return "At least one active admin must stay.";
@@ -651,9 +650,8 @@ const UserListDetails = function(params = {}) {
                                 return "";
                             }, "Role is changed to " + UserListPage.getRoleName(data, id) + ".");
                         },
-                        Math.max(0, data.roles.findIndex(function(r) { return r.id == user.roleId; }))
+                        { value: user.roleId, enabled: (lastAdmin) ? 0 : 1, ariaLabel: "Role" }
                     );
-                    if (lastAdmin) selRole.setEnabled(0);
 
                     Label({ text: (role) ? escape(role.description) : "", fontSize: 13, textColor: Ink(0.5) });
                     that.elem.style.flex = "1 1 auto";
@@ -895,38 +893,6 @@ UserListPage.createButton = function(text, iconFile, onClick, params = {}) {
         style: Theme.buttonStyle({ primary: params.primary }),
     });
     return btn;
-};
-
-// selectedIndex: The first selected item
-UserListPage.createTinySelect = function(list, onSelect, selectedIndex = 0) {
-    const S = UserListPage.STYLE;
-    let isReady = 0; // WHY: TinySelect calls onSelect when it is created.
-    const select = TinySelect({
-        list: list,
-        selectedIndex: selectedIndex,
-        height: 40,
-        fontSize: 14,
-        color: S.FIELD_COLOR,
-        border: 1,
-        borderColor: S.CARD_BORDER_COLOR,
-        round: 8,
-        labelBold: 0,
-        labelTextColor: Ink(0.9),
-        arrowIconFile: "../../comp/tiny-select/arrow.svg",
-        arrowSize: 18,
-        invertIconColor: T.invertIcon,
-        listFontSize: 14,
-        listTextColor: Ink(0.85),
-        listOverTextColor: S.ACCENT_COLOR,
-        listBackgroundColor: S.FIELD_COLOR,
-        listBorderColor: Ink(0.15),
-        onChange: function(self) {
-            const id = self.getSelectedItem().value;
-            if (isReady) onSelect(id);
-        },
-    });
-    isReady = 1;
-    return select;
 };
 
 // *** STATIC: USER DATA

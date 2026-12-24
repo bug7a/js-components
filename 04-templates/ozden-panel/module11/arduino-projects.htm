@@ -15,7 +15,7 @@
         <script src="../../../basic/scroll-bar.js" type="text/javascript" charset="utf-8"></script>
 
         <!-- COMPONENTS -->
-        <script src="../../../comp/tiny-select.js" type="text/javascript" charset="utf-8"></script>
+        <script src="../../../comp/select-box.js" type="text/javascript" charset="utf-8"></script>
         <script src="../../../comp/tiny-table.js" type="text/javascript" charset="utf-8"></script>
         <script src="../../../comp/toggle.js" type="text/javascript" charset="utf-8"></script>
         <script src="../../../comp/slider.js" type="text/javascript" charset="utf-8"></script>
@@ -375,17 +375,9 @@
                         lblSubtitle = Label({ text: "", fontSize: 14, textColor: Ink(0.5) });
                     endGroup();
 
-                    boardSelect = TinySelect({
-                        titleText: "Board",
-                        list: BOARDS.map(function (b) { return { value: b.id, label: b.name }; }),
-                        height: 40, fontSize: 15, color: CARD_COLOR, border: 1, borderColor: CARD_BORDER_COLOR, round: 8,
-                        labelTextColor: Ink(0.95),
-                        arrowIconFile: LIB_PATH + "comp/tiny-select/arrow.svg", arrowSize: 20, invertIconColor: T.invertIcon,
-                        listFontSize: 15, listTextColor: Ink(0.85), listOverTextColor: ACCENT_COLOR,
-                        listBackgroundColor: FIELD_COLOR, listBorderColor: Ink(0.15),
-                        onChange: function (self) { if (isReady) selectBoard(self.selectedIndex); },
-                    });
-                    boardSelect.lblTitle.textColor = Ink(0.5);
+                    boardSelect = Theme.createSelect(BOARDS.map(function (b) { return { value: b.id, label: b.name }; }), function (id, index) {
+                        selectBoard(index);
+                    }, { titleText: "Board", color: CARD_COLOR, fontSize: 15, arrowSize: 20 });
 
                     lblStatus = Label({ text: "", fontSize: 13, round: 100, border: 1, padding: [12, 4] });
                     lblStatus.elem.style.whiteSpace = "nowrap";

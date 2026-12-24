@@ -15,7 +15,7 @@
         <script src="../common/theme.js" type="text/javascript" charset="utf-8"></script>
 
         <!-- COMPONENTS -->
-        <script src="../../../comp/tiny-select.js" type="text/javascript" charset="utf-8"></script>
+        <script src="../../../comp/select-box.js" type="text/javascript" charset="utf-8"></script>
         <script src="../../../comp/toggle.js" type="text/javascript" charset="utf-8"></script>
         <script src="../../../comp/slider.js" type="text/javascript" charset="utf-8"></script>
         <script src="../../../comp/smart-button.js" type="text/javascript" charset="utf-8"></script>
@@ -429,33 +429,6 @@
             });
         };
 
-        const createSelect = function (list, onSelect, height = 38) {
-            return TinySelect({
-                list: list,
-                height: height,
-                fontSize: 14,
-                color: FIELD_COLOR,
-                border: 1,
-                borderColor: CARD_BORDER_COLOR,
-                round: 8,
-                labelBold: 0,
-                labelTextColor: Ink(0.9),
-                arrowIconFile: LIB_PATH + "comp/tiny-select/arrow.svg",
-                arrowSize: 18,
-                invertIconColor: T.invertIcon,
-                listFontSize: 14,
-                listTextColor: Ink(0.85),
-                listOverTextColor: ACCENT_COLOR,
-                listBackgroundColor: FIELD_COLOR,
-                listBorderColor: Ink(0.15),
-                onChange: function (self) {
-                    const index = self.selectedIndex;
-                    const id = self.getSelectedItem().value;
-                    if (isReady && !isRendering) onSelect(index, id);
-                },
-            });
-        };
-
         // *** VIEW:
 
         const initHeader = function () {
@@ -475,9 +448,9 @@
 
                 endGroup();
 
-                printerSelect = createSelect(PRINTERS.map(function (p) { return { value: p.id, label: p.name }; }), function (index) {
+                printerSelect = Theme.createSelect(PRINTERS.map(function (p) { return { value: p.id, label: p.name }; }), function (id, index) {
                     selectPrinter(index);
-                }, 40);
+                }, { ariaLabel: "Printer" });
                 printerSelect.elem.style.alignSelf = "stretch";
 
             endGroup();
@@ -567,7 +540,7 @@
 
                 startSpaceBetween();
                     createSmallTitle("Preset");
-                    presetSelect = createSelect(PRESETS.map(function (preset) { return { value: preset.id, label: preset.label }; }), function (index) {
+                    presetSelect = Theme.createSelect(PRESETS.map(function (preset) { return { value: preset.id, label: preset.label }; }), function (id, index) {
                         const preset = PRESETS[index];
                         // WHY: "Cool down" during a print went on printing with a cold nozzle: the print is paused first
                         const isPrinting = (printer.status == "printing" || printer.status == "heating");
@@ -579,7 +552,7 @@
                         printer.bed.target = preset.bed;
                         addEvent(printer, "Info", (preset.nozzle) ? "Targets set: " + preset.nozzle + " / " + preset.bed + " °C (" + preset.id.toUpperCase() + ")" : "Heaters turned off (cool down)");
                         renderLive();
-                    });
+                    }, { height: 38, ariaLabel: "Preset" });
                 endGroup();
 
                 lblTempInfo = Label({ text: "", fontSize: 12, textColor: Ink(0.45), width: "100%" });
@@ -1118,10 +1091,9 @@
             if (toggleLights.value !== p.lights) toggleLights.setValue(p.lights);
 
             const presetIndex = PRESETS.findIndex(function (preset) { return preset.nozzle == p.nozzle.target && preset.bed == p.bed.target; });
-            if (presetIndex >= 0 && presetIndex != presetSelect.selectedIndex) presetSelect.setSelectedIndex(presetIndex);
+            if (presetIndex >= 0) presetSelect.setValue(PRESETS[presetIndex].id, 1);
 
-            const index = PRINTERS.indexOf(p);
-            if (printerSelect.selectedIndex != index) printerSelect.setSelectedIndex(index);
+            printerSelect.setValue(p.id, 1);
 
             isRendering = 0;
 
