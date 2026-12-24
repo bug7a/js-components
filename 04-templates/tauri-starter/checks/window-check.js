@@ -97,13 +97,22 @@ WindowCheck.isCodeStyleApplied = function () {
     return isApplied;
 };
 
-// The security policy lets no text run as code (no 'unsafe-eval'): where it does, the policy is off
-WindowCheck.canRunTextAsCode = function () {
+const runText = function () {
     try {
         return new Function("return 1")() == 1;
     } catch (error) {
         return false;
     }
+};
+
+// The security policy lets no text run as code (no 'unsafe-eval'): where it does, the policy is off
+// WHY in a timer: Rust gives this script to the window as a text (webview.eval), and in WebView2 (Windows) a text may
+// still run as code until the first wait of the script is over. A page that was ready at once failed here with its
+// policy on.
+WindowCheck.canRunTextAsCode = function () {
+    return new Promise(function (resolve) {
+        setTimeout(function () { resolve(runText()); }, 0);
+    });
 };
 
 // WHY getAttribute: an icon that has no file yet (a row that is not filled) is not a broken picture
@@ -132,7 +141,7 @@ WindowCheck.run = async function () {
     await WindowCheck.until(function () { return Boolean(currentFolder); }, "the home folder");
     WindowCheck.expect(Boolean(currentFolder) && currentFolder.crumbs.length > 0, "the home folder is listed by Rust");
     // The content security policy of tauri.conf.json (app.security.csp): it is on, and the page works with it
-    WindowCheck.expect(!WindowCheck.canRunTextAsCode(), "the security policy is on (a text does not run as code)");
+    WindowCheck.expect(!await WindowCheck.canRunTextAsCode(), "the security policy is on (a text does not run as code)");
     WindowCheck.expect(WindowCheck.isCodeStyleApplied(), "a style made by the code is applied (style-src of the security policy)");
     WindowCheck.expect(WindowCheck.pictureCount() > 0 && WindowCheck.brokenPictureCount() == 0, "the icons are drawn (img-src of the security policy): " + WindowCheck.pictureCount() + " pictures, " + WindowCheck.brokenPictureCount() + " broken");
 

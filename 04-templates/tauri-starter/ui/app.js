@@ -52,6 +52,8 @@ const CRUMB_STEPS = [
     { maxItems: MAX_CRUMBS, itemsAfterCollapse: 2 },
     { maxItems: 1, itemsAfterCollapse: 2 }, // WHY 1: every path that has parts to hide is collapsed
     { maxItems: 1, itemsAfterCollapse: 1 },
+    // WHY: a path of three parts is never collapsed ("…" for one part saves no room), and its last one was cut away
+    { maxItems: 1, itemsAfterCollapse: 1, isLastOnly: 1 },
 ];
 const PIXEL_TOLERANCE = 0.5; // px: the widths of texts are fractions
 const SIZE_UNIT = 1000; // WHY 1000: the sizes of Finder (1 KB = 1000 bytes)
@@ -316,7 +318,6 @@ const showFolder = function (folder) {
     // WHY: going up (Up, Cmd + Up, the path), the folder we come from is selected, so the keys go on from it
     if (oldFolder) table.selectItem(rowsByPath.get(childPathOf(oldFolder, folder)));
 
-    crumbs.setItems(folder.crumbs.map(toCrumbItem), 1);
     fitCrumbs();
     btnUp.setEnabled(folder.parent ? 1 : 0);
     showCounts(folder);
@@ -363,10 +364,13 @@ const toCrumbItem = function (crumb) {
 
 // The path fits the top bar: the first step of CRUMB_STEPS that leaves room for the check box and the theme button
 const fitCrumbs = function () {
+    if (!currentFolder) return;
+    const items = currentFolder.crumbs.map(toCrumbItem);
     // WHY shrink 0: the path keeps its whole width while the top bar is measured
     crumbs.shrink = 0;
     CRUMB_STEPS.some(function (step) {
         crumbs.itemsAfterCollapse = step.itemsAfterCollapse;
+        crumbs.setItems(step.isLastOnly ? items.slice(-1) : items, 1);
         crumbs.setMaxItems(step.maxItems);
         return !isTopRowFull();
     });

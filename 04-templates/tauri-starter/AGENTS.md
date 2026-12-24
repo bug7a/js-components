@@ -11,7 +11,8 @@ reaches Tauri through `window.__TAURI__` (`withGlobalTauri: true`), not through 
   of `ui/backend.js` and its command in `src-tauri/src/`.
 - **basic.js** (the objects, the groups, the events): https://bug7a.github.io/basic.js/ and its handbook
   https://bug7a.github.io/basic.js-handbook/. The library is `ui/basic/basic.min.js`; its version
-  is `basic.version` (in the file: `version:"..."`).
+  is `basic.version` (in the file: `version:"..."`). The rules in short: `_basic/docs/basic-js-core.md` and
+  `_basic/docs/basic-js-code-rules.md`.
 - **The components:** the whole kit is in `_basic/` (outside `ui/`, so it is not in the app): every component by its
   need in `_basic/docs/component-index.md`, its params in `_basic/docs/api/<name>.md`, its example in
   `_basic/examples/`. Look there before you draw a control by hand; never invent a param. The page has copies of
@@ -82,6 +83,8 @@ it).
   `Box`, `Label`, `Button`, `Input`, `Icon`, with the params object last: `Label({ text: "Hi", fontSize: 16 })`.
 - `HGroup` / `VGroup` ... `endGroup()` and `startBox()` ... `endBox()`: the objects made between them go inside.
   Every start needs its end. A group is 100% x 100% by default: inside another group give it `hug: 1` or a size.
+- **In a plain Box every object needs its place:** `left: 0, top: 0`. Without it the object is made outside the box and
+  nobody sees it, also a component. A group places its objects itself.
 - **Only a Box or a group holds objects**: never put an object into a `Label` or a button.
 - **`text` is HTML.** A name of a file, a text typed by the user or anything that comes from Rust goes in with
   `plainText` (`lblName.plainText = entry.name`). The window check opens a folder whose name is an HTML tag to prove it.
@@ -152,9 +155,10 @@ cargo run --features window-check                            # the page in its r
   runs the window check instead.
 - **Look at the page after every change of it:** `node _basic/tools/check.js` in the root of the project opens it in
   Chrome with the sample answers of `Backend`, at the smallest and the first size of the window (`tauri.conf.json`),
-  lists errors, missing files and cut texts, and writes pictures to `.check/`: look at them. A state of the page (a
-  panel that opens) gets its own pictures: `window.checkViews = { settings: function () { ... } };`. It is not a test
-  of the Rust side. To use the page in a browser: `node _basic/tools/serve.js`.
+  lists errors, missing files and cut texts, and writes pictures to `.check/`: look at them, once with `--light` and
+  once with `--dark`. A state of the page (a panel that opens) gets its own pictures:
+  `window.checkViews = { settings: function () { ... } };`. It is not a test of the Rust side. To use the page in a
+  browser: `node _basic/tools/serve.js`.
 - The GitHub workflows: `.github/workflows/tests.yml` runs the four checks above on Linux, macOS and Windows at every
   push; `build.yml` makes a draft release from a tag that is the version of `src-tauri/Cargo.toml` (`v0.1.0`);
   `try-deb.yml` (by hand) installs the `.deb` of a release on a clean Ubuntu and starts it, before it is published.
