@@ -2,7 +2,7 @@
 
 /*
 
-CurrencyField - v26.11
+CurrencyField - v26.12
 
 UI COMPONENT TEMPLATE
 - You can customize, this template code as you need:
@@ -22,7 +22,7 @@ SPDX-License-Identifier: Apache-2.0
 /*
 
 - input.getValueAsNumber();
--- To get number with out groupSeparators
+-- The number (not a text: it can be added to another one), or null when the field is empty
 
 */
 
@@ -179,8 +179,10 @@ const CurrencyField = function(params = {}) {
     };
 
     // *** PUBLIC FUNCTIONS:
+    // WHY a real number: "86.40" + 12.96 is "86.4012.96". null: there is no number in it yet ("" or "-")
     box.getValueAsNumber = function() {
-        return clearGroupFormat(box.getValue());
+        const number = parseFloat(clearGroupFormat(box.getValue()).replace(box.decimalSeparator, "."));
+        return Number.isNaN(number) ? null : number;
     }
 
     const superSetValue = box.setValue; // TextField: the text as it is

@@ -567,6 +567,16 @@ test("CurrencyField: a number given in code or at the start is written in groups
     negative.remove();
 });
 
+test("CurrencyField: getValueAsNumber() gives a number, not a text", async function () {
+    const bill = CurrencyField({ styleName: "modern", value: "1284.50" });
+    const comma = CurrencyField({ styleName: "modern", decimalSeparator: ",", groupSeparator: ".", value: "9876,25" });
+    const negative = CurrencyField({ styleName: "modern", allowNegative: 1, value: "-1234" });
+    const empty = CurrencyField({ styleName: "modern" });
+    const values = [bill.getValueAsNumber() + 1, comma.getValueAsNumber(), negative.getValueAsNumber(), empty.getValueAsNumber()];
+    check("CurrencyField: getValueAsNumber() gives a number, not a text", JSON.stringify(values) === "[1285.5,9876.25,-1234,null]", JSON.stringify(values));
+    [bill, comma, negative, empty].forEach((field) => field.remove());
+});
+
 test("TextField: maxLength 0 is no limit (at create time and with setMaxLength); a number still limits", async function () {
     const free = TextField({ styleName: "minimal", titleText: "Free", maxLength: 0, value: "a long value of more than thirty letters" });
     const limited = TextField({ styleName: "minimal", titleText: "Limited", maxLength: 5 });

@@ -623,7 +623,7 @@
                         placeholder: "",
                         width: "100%",
                         focusBackBorderColor: main.color,
-                        onChange: function (self) { tell("Price: " + self.getValueAsNumber()); },
+                        onChange: function (self) { tell("Price: " + (self.getValueAsNumber() ?? "")); },
                     });
                 endCard();
 
