@@ -277,7 +277,6 @@ ssh -o BatchMode=yes winpc "New-Item -ItemType Directory -Force -Path \"\$env:US
 scp -q "$WORK/window.ps1" "$WORK/settings.txt" "winpc:$(echo "$REMOTE" | tr '\\' '/')/"
 # WHY Interactive: the task runs in the session of the user that is open on the screen, so the window is seen
 ssh -o BatchMode=yes winpc '
-[Console]::OutputEncoding = [Text.Encoding]::UTF8
 $d = "$env:USERPROFILE\'"$REMOTE"'"
 # WHY conhost --headless: Windows Terminal, the terminal of Windows 11, ignores -WindowStyle Hidden, so a terminal
 # window was seen on the screen before the program (the user took it for a console of the program)
@@ -287,8 +286,15 @@ if (-not $user) { "nobody is signed in on the screen of winpc: no window can be 
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive
 Register-ScheduledTask -TaskName "'"$TASK"'" -Action $action -Principal $principal -Force | Out-Null
 Start-ScheduledTask -TaskName "'"$TASK"'"
+' 2>&1 | grep -v '^\*\*' | tee "$WORK/start.txt" || true
+if grep -q "^nobody is signed in" "$WORK/start.txt"; then exit 1; fi
+# WHY more than once: the window goes on without this connection, which breaks now and then and then said nothing for ever
+for attempt in 1 2 3 4 5; do
+    ssh -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=10 -o ServerAliveCountMax=3 winpc '
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+$d = "$env:USERPROFILE\'"$REMOTE"'"
 for ($i = 0; $i -lt '"$LIMIT"'; $i++) { Start-Sleep 1; if ((Test-Path "$d\window.log") -and (Select-String -Path "$d\window.log" -Pattern "^done" -Quiet)) { break } }
-Unregister-ScheduledTask -TaskName "'"$TASK"'" -Confirm:$false
+Unregister-ScheduledTask -TaskName "'"$TASK"'" -Confirm:$false -ErrorAction SilentlyContinue
 Get-Content "$d\window.log"
 if ((Test-Path "$d\out.txt") -and (Get-Item "$d\out.txt").Length -gt 0) {
     # WHY the FAIL lines first: a long check prints hundreds of lines, and a step that failed early was not in the last ones
@@ -298,7 +304,13 @@ if ((Test-Path "$d\out.txt") -and (Get-Item "$d\out.txt").Length -gt 0) {
     "--- what the program printed (the last 60 of $($printed.Count) lines):"; $printed | Select-Object -Last 60
 }
 if ((Test-Path "$d\err.txt") -and (Get-Item "$d\err.txt").Length -gt 0) { "--- the errors of the program:"; Get-Content "$d\err.txt" | Select-Object -Last 15 }
-' 2>&1 | grep -v '^\*\*' | tee "$WORK/result.txt" || true
+"== the whole answer =="
+' > "$WORK/answer.txt" 2>&1 || true
+    if grep -q "^== the whole answer ==" "$WORK/answer.txt"; then break; fi
+    echo "the connection to winpc broke (try $attempt), once more"
+    sleep 5
+done
+grep -v -e '^\*\*' -e "^== the whole answer ==" "$WORK/answer.txt" | tee "$WORK/result.txt" || true
 if grep -q "^busy:" "$WORK/result.txt"; then exit 3; fi
 if scp -q "winpc:$(echo "$REMOTE" | tr '\\' '/')/window.png" "$OUT" 2>/dev/null; then echo "picture: $OUT"; else echo "no picture"; fi
 ssh -o BatchMode=yes winpc "Remove-Item -Recurse -Force \"\$env:USERPROFILE\\$REMOTE\"" > /dev/null 2>&1 || true
