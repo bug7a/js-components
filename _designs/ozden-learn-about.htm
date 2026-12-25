@@ -63,11 +63,12 @@
         const CARD = { width: 480, padding: 20, gap: 16 };
         const LICENSES = { width: 620, height: 300 };
         const LOGO = 56;
-        const ROW = { height: 32, name: 124, inset: 8 };    // inset: the plate of a row stands out of the column at both sides
+        const ROW = { height: 30, name: 124, inset: 8 };    // inset: the plate of a row stands out of the column at both sides
         const LARGER = 4 / 3;
 
         // *** THE ROWS: what is asked, the answer, where it leads. No address: the licenses, in the card itself
-        const MAKER = { name: tx("Made by", "Yapan"), text: tx("Buğra Özden, with Claude Code", "Buğra Özden, Claude Code ile"), address: "bug7a.github.io" };
+        const MAKER = { name: tx("Made by", "Yapan"), text: "Buğra Özden · bug7a.github.io", address: "bug7a.github.io" };
+        const TOOL = { name: tx("Made with", "Yapımında"), text: tx("Claude Code, by Anthropic", "Claude Code (Anthropic)"), address: "claude.com/product/claude-code" };
         const NEWEST = { name: tx("Website", "Web sitesi"), text: tx("New versions are here", "Yeni sürümler burada"), address: "bug7a.github.io/ozden-learn" };
         const DESKTOP = { name: tx("Desktop app", "Masaüstü"), text: tx("The same lessons, with no internet", "Aynı dersler, internet olmadan"), address: "bug7a.github.io/ozden-learn" };
         const SOURCE = { name: tx("Source code", "Kaynak kodu"), text: tx("On GitHub, open to everybody", "GitHub'da, herkese açık"), address: "github.com/bug7a/ozden-learn" };
@@ -75,8 +76,8 @@
         const KIT = { name: "OzdenUI", text: tx("The parts of this window", "Bu pencerenin parçaları"), address: "bug7a.github.io/js-components" };
         const LICENSE = { name: tx("Licenses", "Lisanslar"), text: tx("Apache 2.0, and the parts inside", "Apache 2.0 ve içindeki parçalar"), address: "" };
         const ROWS = {
-            desktop: [MAKER, NEWEST, SOURCE, LIBRARY, KIT, LICENSE],
-            browser: [MAKER, DESKTOP, SOURCE, LIBRARY, KIT, LICENSE],
+            desktop: [MAKER, TOOL, NEWEST, SOURCE, LIBRARY, KIT, LICENSE],
+            browser: [MAKER, TOOL, DESKTOP, SOURCE, LIBRARY, KIT, LICENSE],
         };
         const PRIVACY = {
             desktop: [tx("No account, and nothing is sent.", "Hesap yok, hiçbir şey gönderilmez."), tx("What you write stays on this computer.", "Yazdıkların bu bilgisayarda kalır.")],
@@ -254,7 +255,7 @@
         // The hint under the mouse (Tooltip.looks.minimal)
         function drawAddress(theme, address) {
             HGroup({ width: "auto", height: 26, position: "absolute", align: "center center", padding: [8, 0], round: 4, color: theme.ground, border: 1, borderColor: theme.line,
-                css: { left: "136px", top: "35px", zIndex: 2 } });
+                css: { left: "136px", top: "33px", zIndex: 2 } });
                 word(address, { fontSize: 12, textColor: theme.text });
             endGroup();
         }
