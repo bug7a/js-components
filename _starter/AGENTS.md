@@ -60,6 +60,7 @@ Never change the file in `_basic/`: an update replaces it. Your copy keeps worki
 - **Change a component with its setter, not with its property:** `button.setTone("cyan")`, `button.setLabelText("Save")`. `button.tone = "cyan"` keeps the value but the screen stays the same. The setters are in the "Functions" line of `_basic/docs/api/name.md`. The basic objects are the other way: `label.text = "Saved"`, `box.color = "white"`.
 - **`text` is HTML.** What a person typed or a server sent (a name, a message, a task) goes in with `plainText`: `Label({ plainText: task.text })`, `label.plainText = task.text`. In `text`, a typed `<b>` changes the page, and an `<img onerror=...>` runs as code. The text params of the components are plain text already.
 - Bold text is `bold: 1`. A prop basic.js does not know (`fontWeight: "bold"`) changes nothing and gives no error.
+  `lineHeight` is px (`22`); a ratio is a text (`"1.45"`): `1.45` puts the lines on each other.
 - Do not name your helpers like basic.js globals (`Box`, `Label`, `random`...). Keep them on an object: `App.createRow()`.
 - Do not write a closing script tag as plain text inside an inline script.
 
