@@ -748,6 +748,24 @@ test("PhoneField, EmailField, UrlField, NumberField open the right keys of a pho
         modes.join(",") === "tel,email,url,numeric,", modes.join(","));
 });
 
+test("PhoneField, EmailField: the browser offers the number and the address of the user (autocomplete), and a number it fills goes into the mask", async function () {
+    const email = EmailField();
+    const phone = PhoneField({ countryCode: "+90", phoneMask: " (___) ___-____" });
+    const hints = phone.input.inputElement.getAttribute("autocomplete") + "," + email.input.inputElement.getAttribute("autocomplete");
+    // The browser writes the whole field, in the form the user saved the number, and sends one input event
+    const fillAs = function (text) {
+        phone.input.inputElement.value = text;
+        phone.input.inputElement.dispatchEvent(new Event("input", { bubbles: true }));
+        return phone.getValue();
+    };
+    const values = ["05551234567", "+905551234567", "905551234567", "+90 555 123 45 67", "5551234567"].map(fillAs);
+    const typed = fillAs("+90 (555) 123-45678"); // one more digit typed at the end of a full number
+    phone.remove();
+    email.remove();
+    check("PhoneField, EmailField: the browser offers the number and the address of the user (autocomplete), and a number it fills goes into the mask",
+        hints === "tel,email" && values.concat(typed).every((value) => value === "+90 (555) 123-4567"), hints + " | " + values.join(" | ") + " | " + typed);
+});
+
 test("PasswordField: the eye stands at the same place in a group and in a plain box (left / top)", async function () {
     const results = ["modern", "light", "minimal"].map(function (styleName) {
         const group = VGroup({ left: 0, top: 0, width: 300, height: "auto" });

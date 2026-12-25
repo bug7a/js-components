@@ -8,7 +8,8 @@ UI COMPONENT TEMPLATE
 - You can customize, this template code as you need:
 - NEW PROJECTS: styleName "light" (the default) on a light page, "dark" on a dark page (the packages
   of TextField, comp/text-field.js; the look of 02-comp-examples/text-field-8-light-dark.htm), unless the user asks for another one.
-
+- The browser offers the address of the user (autocomplete "email"). A field for the address of somebody else:
+  field.input.inputElement.setAttribute("autocomplete", "off");
 
 Started Date: June 2024
 Webpage: https://bug7a.github.io/js-components/
@@ -61,6 +62,7 @@ const EmailField = function(params = {}) {
     // WHY: on a phone the "@" was on the second page of the keys, and the first letter became a capital
     box.input.inputElement.setAttribute("inputmode", "email");
     box.input.inputElement.setAttribute("autocapitalize", "none");
+    box.input.inputElement.setAttribute("autocomplete", "email");
     box.checkInputValue(); // WHY: TextField checked the start value before this isValid(): "not-an-email" got status 0
 
     return endExtendedObject(box);

@@ -1251,8 +1251,6 @@ const SmartTable = function (params = {}) {
         box.itemDataList = bigData;
         box.visibleItemDataList = bigData;
 
-        console.log("Yeni veri sayısı:", box.visibleItemDataList.length);
-
     };
 
     box.createVerticalScroll = function () {

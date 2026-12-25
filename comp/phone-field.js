@@ -23,7 +23,8 @@ SPDX-License-Identifier: Apache-2.0
 
 - countryCode "+90", phoneMask and unitText "TR" are only samples: give the ones of the customers of the page.
   Ex: { countryCode: "+1", phoneMask: " (___) ___-____", unitText: "US" }
-- A phone opens its number keys for it (inputmode "tel").
+- A phone opens its number keys for it (inputmode "tel"), and the browser offers the number of the user (autocomplete "tel").
+  A field for the number of somebody else: input.input.inputElement.setAttribute("autocomplete", "off");
 - input.getValue();
 -- Returns "" while no digit is written. (The field holds only its mask: "+90 (___) ___-____")
 -- So an optional field with no number is not wrong, a required one shows "Required",
@@ -188,12 +189,11 @@ const PhoneField = function(params = {}) {
         // WHY the field itself: also when it holds only the mask (getValue() is "" then)
         const value = withoutCountryCode(inputElem.value);
 
-        // 2. Only the digits stay (the characters of the mask go too)
-        let digits = value.replace(/[^0-9]/g, "");
-
-        // The digits that are too many are left out
+        // 2. Only the digits stay (the characters of the mask go too), and the ones that are too many are left out
+        // WHY: the browser fills the whole field ("0555 123 45 67"): without a look its 0 was a digit of the number
+        const isFilledByBrowser = (value === inputElem.value);
         const maxDigits = (box.phoneMask.match(/_/g) || []).length;
-        digits = digits.substring(0, maxDigits);
+        const digits = isFilledByBrowser ? getPastedDigits(value) : value.replace(/[^0-9]/g, "").substring(0, maxDigits);
 
         // 3. Fill countryCode + phoneMask with them
         superSetValue(fillMaskWithDigits(getFullMask(), digits));
@@ -258,6 +258,7 @@ const PhoneField = function(params = {}) {
     // *** OBJECT INIT CODE:
 
     inputElem.setAttribute("inputmode", "tel"); // WHY: a phone opened its letter keys for a number
+    inputElem.setAttribute("autocomplete", "tel");
 
     // Show example placeholder
     if (box.placeholder == "(auto)") {
