@@ -1,6 +1,6 @@
 {
     "name": "create-basicjs",
-    "version": "0.1.17",
+    "version": "0.1.18",
     "description": "Create a project with basic.js and OzdenUI, ready to build with AI tools.",
     "bin": {
         "create-basicjs": "bin/create-basicjs.js"
