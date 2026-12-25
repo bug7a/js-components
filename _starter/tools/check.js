@@ -362,9 +362,17 @@ const createBrowser = async function (program) {
     return browser;
 };
 
+// WHY it may fail: on a busy computer Chrome still writes into its profile for a moment after it closed. The work is
+//     done by then, and the system clears its folder of temporary files.
+const removeProfile = function (folder) {
+    try {
+        fs.rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    } catch (error) { }
+};
+
 const removeBrowser = function (browser) {
     browser.server.close();
-    fs.rmSync(browser.profile, { recursive: true, force: true, maxRetries: 3 });
+    removeProfile(browser.profile);
 };
 
 const findBrowser = function () {
@@ -506,4 +514,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { findBrowser: findBrowser };
+module.exports = { findBrowser: findBrowser, removeProfile: removeProfile };

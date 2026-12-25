@@ -21,7 +21,7 @@ const os = require("os");
 const path = require("path");
 const { spawn } = require("child_process");
 const { findFile, typeOf } = require("./serve.js");
-const { findBrowser } = require("./check.js");
+const { findBrowser, removeProfile } = require("./check.js");
 
 const SWITCH = "basicjs_offline";
 const MANIFEST_NAME = "manifest.webmanifest";
@@ -247,7 +247,7 @@ const readAndDraw = async function (root, iconFile, icons) {
     chrome.kill();
     await closed;
     server.close();
-    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
+    removeProfile(profile);
     if (drawn.error) throw new Error(drawn.error);
     return drawn;
 };
