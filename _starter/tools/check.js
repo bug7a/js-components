@@ -45,6 +45,8 @@ const { widths: WIDTHS, height: WINDOW_HEIGHT } = readSizes();
 const SMALLEST_WINDOW = 520; // WHY: headless Chrome does not go under 500 px, so a phone width is a frame in the window.
 const WAIT_FOR_PAGE_MS = 6000;
 const STOP_CHROME_MS = 25000;
+const MAX_BROWSERS = 4; // at once: an app of twenty views at two widths took three minutes, one after the other
+const BROWSER_COUNT = Math.max(1, Math.min(MAX_BROWSERS, Math.floor(os.cpus().length / 2)));
 const MAX_PROBLEMS_SHOWN = 8;
 // The system of this computer, or the one that was asked for: 0 dark, 1 light (preferredColorScheme of Chrome)
 const LOOK = ["--dark", "--light"].findIndex((option) => process.argv.includes(option));
@@ -57,6 +59,13 @@ const PAGE_CHECK = function () {
     const viewName = query.get("__view") || "";
     const report = { view: viewName, errors: [], offScreen: [], cut: [], views: [] };
     const addOnce = (list, text) => { if (!list.includes(text)) list.push(text); };
+
+    // WHY: what one view saves (a booking, a dark look) must not be there in the next one. Not in a frame of the page itself.
+    const isCheckedPage = (window.parent === window.top);
+    if (isCheckedPage) {
+        localStorage.clear();
+        sessionStorage.clear();
+    }
 
     window.addEventListener("error", function (event) {
         if (event.target && event.target !== window) return; // A file: the server sees it
@@ -285,14 +294,11 @@ const frameOf = function (pageName, width, viewName) {
     return '<!DOCTYPE html><html><body style="margin:0;background:#fff"><iframe src="' + address + '" style="display:block;width:' + width + "px;height:" + WINDOW_HEIGHT + 'px;border:0"></iframe></body></html>';
 };
 
-// *** THE SERVER
-const missingFiles = new Set();
-let lastReport = null;
-
-const answerFile = function (urlPath, response) {
+// *** THE SERVERS
+const answerFile = function (browser, urlPath, response) {
     const file = findFile(SERVED_FOLDER, urlPath);
     if (!file) {
-        if (!/favicon/.test(urlPath)) missingFiles.add(urlPath);
+        if (!/favicon/.test(urlPath)) browser.missingFiles.add(urlPath);
         response.writeHead(404);
         response.end();
         return;
@@ -308,7 +314,7 @@ const answerFile = function (urlPath, response) {
     fs.createReadStream(file).pipe(response);
 };
 
-const server = http.createServer(function (request, response) {
+const answer = function (browser, request, response) {
     const url = new URL(request.url, "http://127.0.0.1");
     if (url.pathname === "/__check.js") {
         response.writeHead(200, { "Content-Type": "text/javascript" });
@@ -324,16 +330,31 @@ const server = http.createServer(function (request, response) {
         let body = "";
         request.on("data", (part) => { body += part; });
         request.on("end", function () {
-            lastReport = JSON.parse(body);
+            browser.report = JSON.parse(body);
             response.writeHead(200);
             response.end();
         });
         return;
     }
-    answerFile(url.pathname, response);
-});
+    answerFile(browser, url.pathname, response);
+};
 
 // *** CHROME
+// WHY a server of its own for each browser: what it was asked for (a report, a file that is not there) belongs to the
+//     one view that browser has open. And a profile of its own: Chrome opens a profile only once.
+const createBrowser = async function (program) {
+    const browser = { program: program, profile: fs.mkdtempSync(path.join(os.tmpdir(), "basic-check-")), missingFiles: new Set(), report: null };
+    browser.server = http.createServer((request, response) => answer(browser, request, response));
+    await new Promise((resolve) => browser.server.listen(0, "127.0.0.1", resolve));
+    browser.port = browser.server.address().port;
+    return browser;
+};
+
+const removeBrowser = function (browser) {
+    browser.server.close();
+    fs.rmSync(browser.profile, { recursive: true, force: true, maxRetries: 3 });
+};
+
 const findBrowser = function () {
     const programs = [process.env.PROGRAMFILES, process.env["PROGRAMFILES(X86)"], process.env.LOCALAPPDATA].filter(Boolean);
     const places = [
@@ -352,12 +373,12 @@ const findBrowser = function () {
     return places.find((place) => place && fs.existsSync(place)) || null;
 };
 
-const openInBrowser = function (browser, profile, address, picture, width) {
+const openInBrowser = function (browser, address, picture, width) {
     return new Promise(function (resolve) {
         const windowWidth = Math.max(width, SMALLEST_WINDOW);
-        const child = spawn(browser, [
+        const child = spawn(browser.program, [
             "--headless=new", ...LOOK_OPTIONS, "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check",
-            "--user-data-dir=" + profile, "--window-size=" + windowWidth + "," + WINDOW_HEIGHT,
+            "--user-data-dir=" + browser.profile, "--window-size=" + windowWidth + "," + WINDOW_HEIGHT,
             "--virtual-time-budget=" + WAIT_FOR_PAGE_MS, "--screenshot=" + picture, address,
         ], { stdio: "ignore" });
         const timer = setTimeout(() => child.kill(), STOP_CHROME_MS);
@@ -376,22 +397,46 @@ const printList = function (title, list) {
     if (list.length > MAX_PROBLEMS_SHOWN) console.log("    ... and " + (list.length - MAX_PROBLEMS_SHOWN) + " more");
 };
 
-const checkOne = async function (browser, profile, port, pageName, width, viewName) {
-    lastReport = null;
-    missingFiles.clear();
+const checkOne = async function (browser, { pageName, width, viewName }) {
+    browser.report = null;
+    browser.missingFiles.clear();
     const pagePart = pageName.replace(/\.html?$/i, "").replace(/[\\/]/g, "-");
     const picture = path.join(PICTURES, pagePart + "-" + width + "-" + (viewName || "start") + ".png");
-    const address = "http://127.0.0.1:" + port + "/__frame?page=" + encodeURIComponent(pageName) + "&width=" + width + "&view=" + encodeURIComponent(viewName);
-    await openInBrowser(browser, profile, address, picture, width);
-    const report = lastReport || { errors: ["The page did not finish: it may have stopped with an error."], offScreen: [], cut: [], views: [] };
-    const missing = Array.from(missingFiles);
+    const address = "http://127.0.0.1:" + browser.port + "/__frame?page=" + encodeURIComponent(pageName) + "&width=" + width + "&view=" + encodeURIComponent(viewName);
+    await openInBrowser(browser, address, picture, width);
+    const report = browser.report || { errors: ["The page did not finish: it may have stopped with an error."], offScreen: [], cut: [], views: [] };
+    const missing = Array.from(browser.missingFiles);
     const count = report.errors.length + report.offScreen.length + report.cut.length + missing.length;
+    return { width: width, viewName: viewName, picture: picture, report: report, missing: missing, count: count, views: report.views };
+};
+
+const printView = function ({ width, viewName, picture, report, missing, count }) {
     console.log((count ? "PROBLEM " : "ok      ") + width + " px, " + (viewName || "start") + "   picture: .check/" + path.basename(picture));
     printList("Errors", report.errors);
     printList("Files not found", missing);
     printList("Leaves the screen", report.offScreen);
     printList("Cut by its parent", report.cut);
-    return { count: count, views: report.views };
+};
+
+// Several views at once, a browser each. The results stand in the order of the views
+const checkAll = async function (browsers, views) {
+    const results = [];
+    let next = 0;
+    await Promise.all(browsers.map(async function (browser) {
+        while (next < views.length) {
+            const index = next++;
+            results[index] = await checkOne(browser, views[index]);
+        }
+    }));
+    return results;
+};
+
+// The start of a page tells which views it has
+const checkPage = async function (browsers, pageName) {
+    const starts = await checkAll(browsers, WIDTHS.map((width) => ({ pageName: pageName, width: width, viewName: "" })));
+    const views = starts.flatMap((start) => start.views.map((viewName) => ({ pageName: pageName, width: start.width, viewName: viewName })));
+    const results = await checkAll(browsers, views);
+    return starts.flatMap((start) => [start].concat(results.filter((result) => result.width === start.width)));
 };
 
 // Every page of the project, also the ones in folders. The start page comes first.
@@ -410,8 +455,8 @@ const findPages = function (folder = "") {
 };
 
 const run = async function () {
-    const browser = findBrowser();
-    if (!browser) {
+    const program = findBrowser();
+    if (!program) {
         console.log("Chrome or Edge was not found, so the page was not checked. Set CHROME_PATH to its file.");
         return 2;
     }
@@ -428,23 +473,15 @@ const run = async function () {
     }
     fs.rmSync(PICTURES, { recursive: true, force: true });
     fs.mkdirSync(PICTURES, { recursive: true });
-    const profile = fs.mkdtempSync(path.join(os.tmpdir(), "basic-check-"));
-    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-    const port = server.address().port;
-
+    const browsers = await Promise.all(Array.from({ length: BROWSER_COUNT }, () => createBrowser(program)));
     let problems = 0;
     for (const pageName of pages) {
         if (pages.length > 1) console.log("\n" + pageName);
-        for (const width of WIDTHS) {
-            const first = await checkOne(browser, profile, port, pageName, width, "");
-            problems += first.count;
-            for (const viewName of first.views) {
-                problems += (await checkOne(browser, profile, port, pageName, width, viewName)).count;
-            }
-        }
+        const results = await checkPage(browsers, pageName);
+        results.forEach(printView);
+        problems += results.reduce((sum, result) => sum + result.count, 0);
     }
-    server.close();
-    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
+    browsers.forEach(removeBrowser);
     if (allPages.length > pages.length) console.log((allPages.length - pages.length) + " page(s) skipped by their basic-check tag.");
     console.log(problems ? problems + " problem(s). Look at the pictures in .check/ too." : "No problem found. Look at the pictures in .check/ too: this check can not judge the design.");
     return problems ? 1 : 0;
