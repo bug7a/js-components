@@ -28,13 +28,13 @@
         // *** STYLE PACKAGES: LOOKS of ozden-learn.htm. cover, edge: Dialog.styles.minimal and minimalDark
         const LOOKS = {
             minimal: {
-                ground: "#FFFFFF", side: "#F6F7F8", ink: "#1F1F1F", onInk: "#FFFFFF",
+                ground: "#FFFFFF", side: "#F6F7F8", corner: "#E7E9EB", ink: "#1F1F1F", onInk: "#FFFFFF",
                 text: Black(.85), soft: Black(.58), faint: Black(.42), line: Black(.20), grid: Black(.08), edge: Black(.45),
                 focus: "#3D8BD9", selected: Black(.06), cover: Black(.3), green: "#187958",
                 code: { keyword: "#8A2F8E", string: "#1F7A3D", number: "#A85A00", comment: "#686D75", builtin: "#00717A" },
             },
             minimalDark: {
-                ground: "#1A1A19", side: "#232423", ink: "#EDEDEB", onInk: "#1A1A19",
+                ground: "#1A1A19", side: "#232423", corner: "#333533", ink: "#EDEDEB", onInk: "#1A1A19",
                 text: White(.88), soft: White(.60), faint: White(.42), line: White(.18), grid: White(.08), edge: White(.42),
                 focus: "#7FB6DE", selected: White(.08), cover: Black(.6), green: "#7FE3B5",
                 code: { keyword: "#D7A2E8", string: "#8FD694", number: "#F0B56A", comment: "#8D939B", builtin: "#6FC6CD" },
@@ -342,7 +342,7 @@
 
         // The buttons of the window; in a browser the icon of the app is there, the way to the website
         function drawLeaf(theme) {
-            startBox(0, 0, LEAF.width, HEAD, { color: theme.side, css: {
+            startBox(0, 0, LEAF.width, HEAD, { color: theme.corner, css: {
                 borderRight: "1px solid " + theme.line, borderBottom: "1px solid " + theme.line, borderBottomRightRadius: LEAF.round + "px",
             } });
                 WINDOW_MARKS.forEach(([center, path]) => loadSvg(Icon(center - 8, 14, 16, 16), "0 0 16 16", path, theme.soft, 1.5));
