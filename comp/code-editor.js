@@ -26,7 +26,8 @@ UI COMPONENT
   in a code the page has just added). It is selected in the first of the places, each letter goes to the others too, and
   all of it is one step of undo. Only the letters, the numbers, _ and $ are taken. Enter, Tab, Escape, a click outside the
   name or a change in another place ends it; a name left empty gets its old word back. Its look: renameMark.
-- changeDelay (ms): onChange waits for the typing to rest (for a big text sent to another place).
+- changeDelay (ms): onChange waits for the typing to rest (for a big text sent to another place). It comes at once when the
+  editor is left (a click on another file). Before a save by a key: flushChange(). setValue(text, 1) forgets a waiting one.
 - Code completion (v26.12): a list under the line of the caret (over it when there is no room under it).
   completionItems: [{ text, insertText, kind, description, parent }]: text goes in place of the word; kind ("table",
   "column", "function"...) and description are faint at its side; an item with a parent is offered only right after
@@ -71,6 +72,7 @@ const editor = CodeEditor({
 });
 editor.setValue("x = 1\n");        // onChange is called; setValue(text, 1): silent. Undo starts again.
 editor.getValue();                 // the text now (self.value too)
+editor.flushChange();              // with changeDelay: a waiting onChange comes now
 editor.insertText("print(x)");     // at the cursor; undo takes it back
 editor.undo();                     // as Ctrl + Z. editor.redo()
 editor.startRename([{ line: 8, column: 5 }, { line: 1, column: 5 }], "btnName".length); // the first one is written in; endRename(), isRenaming()
@@ -593,9 +595,13 @@ const CodeEditor = function (params = {}) {
         if (!isSame) box.onCursorChange(box);
     };
 
-    const tellChange = function () {
+    const forgetWaitingChange = function () {
         if (cancelChange) cancelChange();
         cancelChange = null;
+    };
+
+    const tellChange = function () {
+        forgetWaitingChange();
         if (box.changeDelay <= 0) {
             box.onChange(box);
             return;
@@ -2105,13 +2111,23 @@ const CodeEditor = function (params = {}) {
         forgetRename();
         textarea().value = text;
         showValue();
-        if (!silent) tellChange();
+        // WHY: a waiting onChange would tell the new text of the page as a text that was written.
+        if (silent) forgetWaitingChange();
+        else tellChange();
     };
     // USAGE: get: editor.value (or editor.getValue()), set: editor.setValue("x = 1\n")
 
     box.getValue = function () {
         return textarea().value;
     };
+
+    // With changeDelay: an onChange that waits comes now (before a save, or before another text is put into the editor).
+    box.flushChange = function () {
+        if (!cancelChange) return;
+        forgetWaitingChange();
+        box.onChange(box);
+    };
+    // USAGE: editor.flushChange()
 
     // At the cursor, over the selected text. Undo takes it back.
     box.insertText = function (text) {
@@ -2450,6 +2466,8 @@ const CodeEditor = function (params = {}) {
     box.listenTo(textarea(), "blur", function () {
         closeCompletion();
         finishRename();
+        // WHY: a click on another file comes after it, and its text would take the place of the last letters.
+        if (!box.isRemoved) box.flushChange(); // (an editor that is removed is left too)
     });
     box.listenTo(document, "selectionchange", function () {
         if (document.activeElement !== textarea()) return;

@@ -2743,6 +2743,48 @@ test("CodeEditor: gutter.fontSize makes the line numbers smaller; the rows keep 
     check("CodeEditor: gutter.fontSize makes the line numbers smaller; the rows keep the height of the code and the code starts right after them",
         isRight, JSON.stringify([a, b, isPlain])); // (the old code: 20px in both)
 });
+test("CodeEditor changeDelay: a silent new text is not told as a written one; the last letters come when the editor is left, or with flushChange()", async function () {
+    const DELAY = 60;
+    const told = [];
+    const editor = CodeEditor({ width: 300, height: 120, value: "first note", changeDelay: DELAY, onChange: function (self) { told.push(self.value); } });
+    const field = Input({ width: 100, height: 30 });
+    const write = function (text) {
+        editor.textareaElem.focus();
+        editor.textareaElem.value = text;
+        editor.textareaElem.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText" }));
+    };
+
+    // The page puts another text while an onChange waits: it is forgotten
+    write("first note!");
+    editor.setValue("second note", 1);
+    await wait(DELAY * 2);
+    const afterSilent = told.join();
+
+    // The editor is left (a click on another note) before the typing rests
+    write("second note!");
+    field.inputElement.focus();
+    const whenLeft = told.join();
+    editor.setValue("third note", 1);
+    await wait(DELAY * 2);
+    const afterLeft = told.join();
+
+    // A save by a key: the focus stays
+    write("third note!");
+    editor.flushChange();
+    editor.flushChange();
+    await wait(DELAY * 2);
+    const afterFlush = told.join();
+
+    // An editor that is removed tells nothing
+    write("never told");
+    editor.remove();
+    await wait(DELAY * 2);
+    check("CodeEditor changeDelay: a silent new text is not told as a written one",
+        afterSilent === "" && whenLeft === "second note!" && afterLeft === "second note!" && afterFlush === "second note!,third note!" && told.length === 2,
+        [afterSilent, whenLeft, afterLeft, afterFlush, told.length].join(" | "));
+    field.remove();
+});
+
 test("CodeEditor: more file languages preserve the source", async function () {
     const source = "fn main() { /* sample */ }";
     for (const name of ["rust", "typescript", "markdown", "xml", "yaml", "toml", "c", "cpp", "java", "php"]) {
