@@ -22,7 +22,15 @@ Open this folder in Claude Code, Codex or another AI coding tool and describe yo
 node _basic/tools/build.js
 ```
 
-This makes the ready site in `dist/`, with only the files your pages use. It needs Node.js and nothing else. Upload the files inside `dist/` to your host. When Chrome or Edge is installed, the command also checks the site. You can check any time with `node _basic/tools/check.js`.
+This makes the ready site in `dist/`, with only the files your pages use. It needs Node.js and nothing else. Upload the files inside `dist/` to your host. Files that must not be published (tests, a sample photo) are named in `.distignore`, one on a line. When Chrome or Edge is installed, the command also checks the site. You can check any time with `node _basic/tools/check.js`.
+
+## Put it on a phone
+
+```sh
+node _basic/tools/build.js --installable
+```
+
+Run it once. The published app can then be added to the home screen of a phone, and it opens with no internet. Its name and colors are in `manifest.webmanifest`, its icon in `assets/icon.svg` (a letter at first: put your own drawing there and run the command again). After that, `node _basic/tools/build.js` is enough: phones get a new version by themselves.
 
 ## Update
 

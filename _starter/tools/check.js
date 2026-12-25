@@ -499,7 +499,11 @@ const run = async function () {
     return problems ? 1 : 0;
 };
 
-run().then((code) => process.exit(code), function (error) {
-    console.error(error.message);
-    process.exit(2);
-});
+if (require.main === module) {
+    run().then((code) => process.exit(code), function (error) {
+        console.error(error.message);
+        process.exit(2);
+    });
+}
+
+module.exports = { findBrowser: findBrowser };
