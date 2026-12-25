@@ -130,6 +130,16 @@ test("SmartTable: the text of an empty table goes at once when the first rows co
     table.remove();
 });
 
+test("SmartTable: the keyboard focus is one ring, its own, not the ring of the browser beside it", async function () {
+    const table = SmartTable({ width: 500, itemLineCount: 3, itemDataList: [{ id: 1, name: "Ali", email: "", active: 1 }] });
+    table.elem.focus({ focusVisible: true });
+    const isKeyboardFocus = table.elem.matches(":focus-visible");
+    const result = getComputedStyle(table.elem).outlineStyle + " | " + getComputedStyle(table.boxBorder.elem).outlineStyle;
+    check("SmartTable: the keyboard focus is one ring, its own, not the ring of the browser beside it",
+        isKeyboardFocus && result === "none | solid", result);
+    table.remove();
+});
+
 test("SmartTable: a column with numberFormat shows its numbers formatted, and sorts them as numbers", async function () {
     // WHY: a page that wrote "$1,200.00" itself got it sorted as text ("$1,200.00" before "$18.50"); the Python kit can pass no updateCellView
     const table = SmartTable({

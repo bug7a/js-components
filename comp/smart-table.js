@@ -1045,6 +1045,7 @@ const SmartTable = function (params = {}) {
     const applyCanSelect = function () {
         box.tabIndex = (box.canSelect == 1) ? 0 : null;
         if (box.canSelect != 1) box.elem.blur();
+        box.css.outline = "none"; // WHY: the browser draws a ring of its own too, and the rows cover a part of it
     };
 
     // The edge of the table shows the focus of the keyboard (:focus-visible), not of the mouse.
