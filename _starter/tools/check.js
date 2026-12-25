@@ -67,6 +67,18 @@ const PAGE_CHECK = function () {
         sessionStorage.clear();
     }
 
+    // WHY: the picture is taken some seconds after the check. What goes away by itself (a toast, the question of a
+    //      SmartButton with ask) was gone by then: it looked as if the page had never shown it.
+    const LONG_TIMER = 3000; // ms: a timer of the page this long or longer never comes
+    const holdLongTimers = function (starterName) {
+        const startTimer = window[starterName];
+        window[starterName] = function (func, delay, ...args) {
+            return startTimer.call(window, delay >= LONG_TIMER ? function () { } : func, delay, ...args);
+        };
+    };
+    holdLongTimers("setTimeout");
+    holdLongTimers("setInterval");
+
     window.addEventListener("error", function (event) {
         if (event.target && event.target !== window) return; // A file: the server sees it
         addOnce(report.errors, "Error: " + event.message);

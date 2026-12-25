@@ -166,7 +166,7 @@ window.checkViews = {
 };
 ```
 
-Each view opens the page anew, with an empty `localStorage`. The pictures show the window, not the whole page. A part that is lower on the page gets a view that scrolls to it: `orders: function () { App.pageArea.scrollToObject(App.table); }` (`App.pageArea` is the `ScrollArea` of the page).
+Each view opens the page anew, with an empty `localStorage`. A timer of 3 seconds or more never comes there: a toast, or the question of a `SmartButton` with `ask`, is still in the picture (and a sample wait that long never ends: make it shorter). The pictures show the window, not the whole page. A part that is lower on the page gets a view that scrolls to it: `orders: function () { App.pageArea.scrollToObject(App.table); }` (`App.pageArea` is the `ScrollArea` of the page).
 
 **Say that something works only when you tried it.** A picture shows how a thing looks, not what it does, and a param you gave is not a proof. Do every verb of the request once (sort, search, save, delete...): a view of `checkViews` that presses the real thing, as the user will (`elem.click()` on the title of a column), then look at what changed. In your report, name what you did not try.
 
