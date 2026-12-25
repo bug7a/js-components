@@ -331,9 +331,9 @@ CATALOG.COMPONENTS = [
     },
     {
         key: "markdown-view", name: "MarkdownView", cat: "data",
-        source: "comp/markdown-view.js", deps: ["comp/code-editor.js"], samples: ["02-comp-examples/markdown-view.htm", { file: "02-comp-examples/gallery-styled.htm", title: "Gallery" }, { file: "02-comp-examples/media-view.htm", title: "Minimal file views" }],
-        en: "A text written in Markdown, drawn on the page: a report, the answer of an AI. Headings, lists, tables, pictures, code with colors and a button that copies it. A text is never read as HTML. A text that comes piece by piece. Light, dark and minimal themes.",
-        tr: "Markdown ile yazılmış bir metni sayfada çizer: rapor, yapay zekâ cevabı. Başlıklar, listeler, tablolar, resimler, renkli ve kopyalanan kod. Metin hiçbir zaman HTML olarak okunmaz. Parça parça gelen metin. Aydınlık, karanlık ve minimal tema.",
+        source: "comp/markdown-view.js", deps: ["comp/code-editor.js"], samples: ["02-comp-examples/markdown-view.htm", "02-comp-examples/markdown-view-2.htm", { file: "02-comp-examples/gallery-styled.htm", title: "Gallery" }, { file: "02-comp-examples/media-view.htm", title: "Minimal file views" }],
+        en: "A text written in Markdown, drawn on the page: a report, the answer of an AI. Headings, lists, tables, pictures, code with colors and a button that copies it. A text is never read as HTML. A text that comes piece by piece. Beside a CodeEditor it scrolls with the text. Light, dark and minimal themes.",
+        tr: "Markdown ile yazılmış bir metni sayfada çizer: rapor, yapay zekâ cevabı. Başlıklar, listeler, tablolar, resimler, renkli ve kopyalanan kod. Metin hiçbir zaman HTML olarak okunmaz. Parça parça gelen metin. Yanındaki CodeEditor'ın metniyle birlikte kayar. Aydınlık, karanlık ve minimal tema.",
     },
     {
         key: "chat-view", name: "ChatView", cat: "data",

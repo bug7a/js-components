@@ -82,6 +82,7 @@ editor.setWrapLines(1);            // a long line goes on in the next row
 editor.setTabSize(2);
 editor.goToLine(120);              // the cursor goes there too
 editor.scrollToLine(120);          // only the view (editor.getTopLine(): the line at its top)
+markdownView.followEditor(editor); // the finished page of a Markdown text scrolls with the text (comp/markdown-view.js)
 editor.focusEditor();
 editor.setTextSize(16);            // 16 px, a line of 25 px; setTextSize(16, 28): its height too
 editor.openFind();                 // as Ctrl + F; openFind(1): with the row of replace. closeFind(), isFindOpen()
@@ -2215,6 +2216,23 @@ const CodeEditor = function (params = {}) {
         drawVisibleLines(0);
     };
     // USAGE: other.scrollToLine(editor.getTopLine())
+
+    // The line that is read now, for a second view that goes with this one: { line, place }.
+    // place: where it stands in the view, 0 (the top of the text is seen) to 1 (its end is seen). line: from 1, with its part (3.5).
+    // WHY not the top line: at the end of a text the last line is read, and it is not at the top.
+    box.getReadingPlace = function () {
+        const elem = textarea();
+        const room = elem.scrollHeight - elem.clientHeight;
+        const place = (room > 0) ? basic.clamp(elem.scrollTop / room, 0, 1) : 0;
+        refreshLineRows();
+        const rowCount = (isWrapped()) ? rowStarts[lines.length] : lines.length;
+        const row = (elem.scrollTop + place * elem.clientHeight - _s.text.paddingY) / lineHeight();
+        if (row <= 0) return { line: 1, place: place };
+        if (row >= rowCount) return { line: lines.length + 1, place: place };
+        const index = lineOfRow(Math.floor(row));
+        return { line: index + 1 + (row - rowOfLine(index)) / rowCountOfLine(index), place: place };
+    };
+    // USAGE: view.scrollToLine(editor.getReadingPlace().line, editor.getReadingPlace().place)
 
     box.setTabSize = function (size) {
         box.tabSize = size;

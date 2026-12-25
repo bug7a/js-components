@@ -21,6 +21,8 @@ UI COMPONENT
   "json", "html", "css", "sql", "bash" (and "py", "js", "rb", "sh"...).
 - height: a number or "100%": the text scrolls inside it (basic/scroll-bar.js when it is loaded). "auto": it grows with its text.
 - A click on a link: onLinkClick when it is given, else a new tab. A link to "#a-heading" goes to that heading of the text.
+- Beside an editor: followEditor(editor) keeps the part of the text that the CodeEditor shows on the page too, line by line
+  (a heading, a table and a code are not as high on the page as in the text), while it scrolls and while the text changes.
 - Style packages: "light" (default), "dark", "minimal", "minimalDark". Select with styleName (MarkdownView.styles), or later with setTheme().
 
 USAGE:
@@ -34,6 +36,8 @@ view.appendText("\n\nThe next words");
 view.getMarkdownText();
 view.getHeadings();                     // [{ id: "another-text", level: 1, text: "Another text" }]
 view.scrollToHeading("another-text");
+view.scrollToLine(120);                 // the part made of line 120 of the text (from 1)
+view.followEditor(editor);              // a CodeEditor with the same text: the page scrolls with it. null: no more
 // The pictures written next to the document, from an address of the page; the others as always
 MarkdownView({ markdownText: "![A plant](plant.png)", pictureAddress: function (address) { return ownPictures[address]; } });
 view.setTheme("dark");
@@ -120,6 +124,9 @@ const MarkdownView = function (params = {}) {
     // *** PRIVATE VARIABLES:
     let _s = box.style;
     let entries = []; // { key, object }: the blocks on the view, in order
+    let lineRanges = []; // [first line, the line after its last one] of each block, in the text
+    let followedEditor = null;
+    let stopFollowingEditor = null;
     const headingLabels = new Map(); // id -> the label of a heading
     let cancelDraw = null;
     let isFollowing = 1; // 1: the reader is at the end, and the view follows it
@@ -280,7 +287,9 @@ const MarkdownView = function (params = {}) {
     // What stayed the same stays on the page, with its selection. WHY: a text that comes piece by piece changes only at its end.
     const drawText = function () {
         cancelDraw = null;
-        const blocks = parseText().blocks;
+        const parsed = parseText();
+        const blocks = parsed.blocks;
+        lineRanges = parsed.lineRanges;
         const keys = blocks.map(function (block) { return JSON.stringify(block); });
         let sameCount = 0;
         while (sameCount < entries.length && entries[sameCount].key === keys[sameCount]) sameCount++;
@@ -299,6 +308,7 @@ const MarkdownView = function (params = {}) {
         entries = [];
         drawText();
         if (box.scrollArea) box.scrollArea.elem.scrollTop = scrollTop;
+        goWithEditor();
     };
 
     // PAINT: the text of an empty view
@@ -341,6 +351,29 @@ const MarkdownView = function (params = {}) {
         if (scrollTop === lastScrollTop) return;
         lastScrollTop = scrollTop;
         isFollowing = isAtEnd() ? 1 : 0;
+    };
+
+    // LAYOUT: where a line of the text (3.5: the middle of line 3) is on the page: in its block, or between two of them
+    const topOfLine = function (line) {
+        let lineBefore = 1;
+        let topBefore = _s.page.padding[1];
+        for (let index = 0; index < entries.length; index++) {
+            const elem = entries[index].object.elem;
+            const range = lineRanges[index];
+            const places = [[range[0], elem.offsetTop], [range[1], elem.offsetTop + elem.offsetHeight]];
+            for (const [placeLine, placeTop] of places) {
+                if (line < placeLine) return topBefore + (placeTop - topBefore) * (line - lineBefore) / (placeLine - lineBefore);
+                lineBefore = placeLine;
+                topBefore = placeTop;
+            }
+        }
+        return topBefore;
+    };
+
+    const goWithEditor = function () {
+        if (!followedEditor || followedEditor.isRemoved) return;
+        const reading = followedEditor.getReadingPlace();
+        box.scrollToLine(reading.line, reading.place);
     };
 
     const onBlockClick = function (self, event) {
@@ -405,6 +438,7 @@ const MarkdownView = function (params = {}) {
     box.setMarkdownText = function (text) {
         box.markdownText = (text === null || text === undefined) ? "" : String(text);
         drawText();
+        goWithEditor();
         isFollowing = isAtEnd() ? 1 : 0;
     };
  // USAGE: view.setMarkdownText("# A title")
@@ -454,6 +488,28 @@ const MarkdownView = function (params = {}) {
         area.scrollTop = Math.max(0, area.scrollTop + distance - HEADING_SPACE);
     };
     // USAGE: view.scrollToHeading("a-heading")
+
+    // The part of the page made of a line of the text (from 1). place: where it stands in the view, 0 (its top) to 1 (its bottom).
+    box.scrollToLine = function (line, place = 0) {
+        if (!box.scrollArea) return;
+        const area = box.scrollArea.elem;
+        // WHY the padding: the first line shows the space over it, the last one the space under it.
+        const space = _s.page.padding[1];
+        const spaceAtPlace = place * space - (1 - place) * space;
+        area.scrollTop = Math.max(0, topOfLine(line) - place * area.clientHeight + spaceAtPlace);
+    };
+    // USAGE: view.scrollToLine(120)
+
+    // The page shows the part of the text that a CodeEditor with the same text shows. null: it stays where it is.
+    box.followEditor = function (editor) {
+        if (stopFollowingEditor) stopFollowingEditor();
+        stopFollowingEditor = null;
+        followedEditor = editor || null;
+        if (!followedEditor) return;
+        stopFollowingEditor = box.listenTo(followedEditor.textareaElem, "scroll", goWithEditor);
+        goWithEditor();
+    };
+    // USAGE: view.followEditor(editor)
 
     box.scrollToTop = function () {
         if (box.scrollArea) box.scrollArea.elem.scrollTop = 0;
@@ -517,7 +573,10 @@ const MarkdownView = function (params = {}) {
     box.listenTo(box.blockGroup.elem, "click", onBlockClick);
     if (box.scrollArea) {
         box.scrollArea.on("scroll", onScroll);
-        box.blockGroup.onResize(refreshScroll);
+        box.blockGroup.onResize(function () {
+            refreshScroll();
+            goWithEditor(); // WHY: a picture that comes, or another width, moves the lines.
+        });
     }
     box.setMarkdownText(box.markdownText);
 
@@ -627,14 +686,17 @@ MarkdownView.codeHtml = function (code, language) {
 // { type: "heading", level, html, text, id }, { type: "p", html }, { type: "list", html }, { type: "table", html },
 // { type: "quote", blocks }, { type: "code", language, code }, { type: "line" }
 
-// options: { remotePictures: 1, pictureAddress: function (address) {} }. Returns { blocks, title }.
+// options: { remotePictures: 1, pictureAddress: function (address) {} }. Returns { blocks, title, lineRanges }.
+// lineRanges: for each block its first line in the text (from 1) and the line after its last one. WHY not in the block:
+// a line added over a block does not change it, and it is not drawn again.
 MarkdownView.parse = function (text, options = {}) {
     const context = { usedIds: Object.create(null), remotePictures: basic.isOn(options.remotePictures), // WHY null: a heading can be named "constructor".
         pictureAddress: (typeof options.pictureAddress === "function") ? options.pictureAddress : null };
     const lines = String((text === null || text === undefined) ? "" : text).replace(/\r\n?/g, "\n").split("\n");
-    const blocks = MarkdownView.parseBlocks(lines, context);
+    const lineRanges = [];
+    const blocks = MarkdownView.parseBlocks(lines, context, lineRanges);
     const firstHeading = MarkdownView.headingsOf(blocks).find(function (heading) { return heading.level === 1; });
-    return { blocks: blocks, title: (firstHeading) ? firstHeading.text : "" };
+    return { blocks: blocks, title: (firstHeading) ? firstHeading.text : "", lineRanges: lineRanges };
 };
 
 MarkdownView.headingsOf = function (blocks) {
@@ -659,11 +721,13 @@ MarkdownView.RE = {
     hardBreak: / {2,}$|\\$/,
 };
 
-MarkdownView.parseBlocks = function (lines, context) {
+MarkdownView.parseBlocks = function (lines, context, lineRanges = []) {
     const reader = { lines: lines, at: 0, blocks: [], context: context };
     while (reader.at < lines.length) {
         if (lines[reader.at].trim()) {
+            const firstLine = reader.at + 1;
             MarkdownView.BLOCK_READERS.find(function (read) { return read(reader); });
+            lineRanges.push([firstLine, Math.min(reader.at, lines.length) + 1]);
         } else {
             reader.at++;
         }

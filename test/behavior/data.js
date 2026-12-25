@@ -1697,6 +1697,53 @@ test("MarkdownView: appendText() follows the end until the reader scrolls up; sc
     view.remove();
 });
 
+test("MarkdownView.followEditor(): the page shows the line the CodeEditor shows, also after a table and a code; its end at the end; it goes on after a changed text; null stops it", async function () {
+    const rows = Array.from({ length: 12 }, function (item, index) { return "| " + index + " | A row |"; }).join("\n");
+    const code = "```python\n" + "x = 1\n".repeat(20) + "```";
+    const words = Array.from({ length: 14 }, function (item, index) { return "Some words, part " + index; }).join("\n\n");
+    const text = "# Start\n\n| No | Text |\n|---|---|\n" + rows + "\n\n" + code + "\n\n## Middle\n\n" + words + "\n\n## Late\n\n" + words + "\n\nThe end";
+    const editor = CodeEditor({ width: 300, height: 200, language: "markdown", wrapLines: 1, value: text });
+    const view = MarkdownView({ width: 300, height: 260, markdownText: text });
+    view.followEditor(editor);
+    await wait(50);
+    const area = view.scrollArea.elem;
+    const lineOf = function (words) { return editor.getValue().split("\n").indexOf(words) + 1; };
+    // How far down in its view the text shows the heading, and the page
+    const placeInText = function (words) { return (editor.getPlaceOf(lineOf(words)).top - editor.textareaElem.scrollTop) / 200; };
+    const placeOnPage = function (name) {
+        const heading = Array.from(area.querySelectorAll('[role="heading"]')).find(function (elem) { return elem.textContent === name; });
+        return (heading.getBoundingClientRect().top - area.getBoundingClientRect().top) / 260;
+    };
+    const distances = [];
+    for (const name of ["Middle", "Late"]) {
+        editor.scrollToLine(lineOf("## " + name) - 3);
+        await wait(60);
+        distances.push(Math.abs(placeInText("## " + name) - placeOnPage(name)));
+    }
+    const isNear = distances.every(function (distance) { return distance < 0.12; });
+    editor.textareaElem.scrollTop = editor.textareaElem.scrollHeight;
+    await wait(60);
+    const isAtEnd = (area.scrollHeight - area.scrollTop - area.clientHeight <= 1);
+    editor.scrollToLine(1);
+    await wait(60);
+    const isAtTop = (area.scrollTop === 0);
+    editor.scrollToLine(lineOf("## Late") - 3);
+    await wait(60);
+    view.setMarkdownText("# Start\n\nShort\n\n" + "Another line\n\n".repeat(60));
+    const goesWithNewText = (area.scrollTop > 0);
+    view.followEditor(null);
+    const topBefore = area.scrollTop;
+    editor.scrollToLine(1);
+    await wait(60);
+    const stopped = (area.scrollTop === topBefore);
+    const ranges = JSON.stringify(MarkdownView.parse("# A\n\ntwo\nlines\n\n- one\n- two\n```\nx").lineRanges);
+    check("MarkdownView.followEditor(): the page shows the line the CodeEditor shows",
+        isNear && isAtEnd && isAtTop && goesWithNewText && stopped && ranges === "[[1,2],[3,5],[6,8],[8,10]]",
+        [distances.map(function (distance) { return distance.toFixed(3); }).join(), isAtEnd, isAtTop, goesWithNewText, stopped, ranges].join(" | "));
+    view.remove();
+    editor.remove();
+});
+
 test("MarkdownView: a selection above the end stays while the text comes, and the view does not jump", async function () {
     const view = MarkdownView({ width: 300, height: 100, markdownText: "First line\n\nSecond line\n\nThird line\n\nFourth line\n\nFifth line\n\nSixth line" });
     await wait(30);
