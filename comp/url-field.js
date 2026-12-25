@@ -2,7 +2,7 @@
 
 /*
 
-UrlField - v26.11
+UrlField - v26.12
 
 UI COMPONENT TEMPLATE
 - You can customize, this template code as you need:
@@ -160,6 +160,8 @@ const UrlField = function(params = {}) {
 
     // *** OBJECT INIT CODE:
     const inputElem = box.input.inputElement;
+    inputElem.setAttribute("inputmode", "url"); // WHY: a phone shows its keys with "/" and ".com", and no capital at the start
+    inputElem.setAttribute("autocapitalize", "none");
 
     // WHY: box.paintFocus() of TextField: this copy did not change the border on focus.
     box.focusFunc = function () {

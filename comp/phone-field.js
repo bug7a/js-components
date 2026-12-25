@@ -2,7 +2,7 @@
 
 /*
 
-PhoneField - v26.11
+PhoneField - v26.12
 
 UI COMPONENT TEMPLATE
 - You can customize, this template code as you need:
@@ -21,6 +21,9 @@ SPDX-License-Identifier: Apache-2.0
 
 /*
 
+- countryCode "+90", phoneMask and unitText "TR" are only samples: give the ones of the customers of the page.
+  Ex: { countryCode: "+1", phoneMask: " (___) ___-____", unitText: "US" }
+- A phone opens its number keys for it (inputmode "tel").
 - input.getValue();
 -- Returns "" while no digit is written. (The field holds only its mask: "+90 (___) ___-____")
 -- So an optional field with no number is not wrong, a required one shows "Required",
@@ -253,6 +256,8 @@ const PhoneField = function(params = {}) {
     }
 
     // *** OBJECT INIT CODE:
+
+    inputElem.setAttribute("inputmode", "tel"); // WHY: a phone opened its letter keys for a number
 
     // Show example placeholder
     if (box.placeholder == "(auto)") {

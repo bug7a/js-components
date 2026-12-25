@@ -433,6 +433,19 @@ const TextField = function(params = {}) {
         object.height = isAutoHeight ? box.inputHeight : "calc(100% - " + fieldTop + "px)";
     };
 
+    // A unit in the row of the text (a field under its title): the mark stands left of it, the text ends left of both.
+    // WHY: the mark and the unit both stood at the right end, so the mark of a required PhoneField covered its "TR".
+    const isUnitInRow = (isTitleAbove && box.showUnit == 1 && box.createInput == 1);
+    const UNIT_RIGHT = 5; // px between the unit and the edge of the field
+    const UNIT_GAP = 6; // px between the unit, the mark and the text
+    const placeMarkLeftOfUnit = function() {
+        if (!isUnitInRow) return;
+        const unitRoom = UNIT_RIGHT + box.unit.width + UNIT_GAP;
+        const markRoom = box.required ? box.warningBall.width + UNIT_GAP : 0; // (a narrow field that needs no mark keeps its text)
+        box.warningBall.right = unitRoom;
+        box.inputGroup.padding = [box.leftPadding, 0, Math.max(box.rightPadding, unitRoom + markRoom), 0];
+    };
+
     // The edge: selected, with a warning (warningBorderColor), under the mouse (hoverBackBorderColor), or its own
     const getBackBorderColor = function() {
         if (isFieldFocused) return box.focusBackBorderColor;
@@ -491,6 +504,7 @@ const TextField = function(params = {}) {
     // Enables required field validation and sets the custom message
     box.setRequired = function(isRequired) {
         box.required = isRequired ? 1 : 0;
+        placeMarkLeftOfUnit();
         box.checkInputValue();
     };
 
@@ -621,8 +635,8 @@ const TextField = function(params = {}) {
         if (box.showRightBox == 1) {
         box.rightBox = AutoLayout({
             flow: "horizontal",
-            align: "right bottom",
-            padding: [5, 7],
+            align: isUnitInRow ? "right center" : "right bottom",
+            padding: isUnitInRow ? [UNIT_RIGHT, 0] : [5, 7],
             gap: 0,
         });
 
@@ -679,6 +693,10 @@ const TextField = function(params = {}) {
         box.warningBall.css.transform = HIDDEN_BALL_SCALE;
         if (box.animatedWarningBall == 1) {
             box.warningBall.setMotion(WARNING_BALL_MOTION);
+        }
+        if (isUnitInRow) {
+            placeMarkLeftOfUnit();
+            box.unit.onResize(placeMarkLeftOfUnit); // WHY: a new unit text, or a field that was made hidden (no width yet)
         }
 
         // TOOLTIP: warningBall

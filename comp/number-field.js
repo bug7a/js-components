@@ -2,7 +2,7 @@
 
 /*
 
-NumberField - v26.11
+NumberField - v26.12
 
 UI COMPONENT TEMPLATE
 - You can customize, this template code as you need:
@@ -117,6 +117,9 @@ const NumberField = function(params = {}) {
     // *** OBJECT VIEW:
 
     // *** OBJECT INIT CODE:
+
+    // WHY only for whole numbers: the number keys of a phone have no "-", and the decimal mark of its own language
+    if (!box.allowNegative && !box.allowDecimal) box.input.inputElement.setAttribute("inputmode", "numeric");
 
     // Show example placeholder
     if (box.placeholder == "(auto)") {

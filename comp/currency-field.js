@@ -21,6 +21,7 @@ SPDX-License-Identifier: Apache-2.0
 
 /*
 
+- unitText "TL" is only a sample: give the currency of the page (Ex: "USD", "€").
 - input.getValueAsNumber();
 -- The number (not a text: it can be added to another one), or null when the field is empty
 

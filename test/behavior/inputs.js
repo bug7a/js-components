@@ -716,6 +716,38 @@ test("PasswordField in one row (light, dark, minimal): the eye at the end of the
         results.every(function (result) { return result.isPlaced; }), results.map(function (result) { return result.detail; }).join(" | "));
 });
 
+test("TextField, PhoneField with a unit under its title (light, dark, minimal): the mark left of the unit, the unit in the middle of the row, the text before the mark", async function () {
+    const places = [];
+    for (const styleName of ["light", "dark", "minimal", "minimalDark"]) {
+        const phone = PhoneField({ styleName: styleName, width: 300 });
+        phone.setUnitText("a longer unit"); // (it is measured again)
+        await wait(60);
+        const field = phone.background.elem.getBoundingClientRect();
+        const unit = phone.unit.elem.getBoundingClientRect();
+        const mark = phone.warningBall.elem.getBoundingClientRect();
+        const markMiddle = (mark.left + mark.right) / 2; // (it grows from small: its middle stays)
+        const markSize = phone.warningBall.width;
+        const textRight = phone.input.inputElement.getBoundingClientRect().right;
+        const isInMiddle = Math.abs((unit.top + unit.bottom) / 2 - (field.top + field.bottom) / 2) <= 1;
+        const isPlaced = (textRight <= markMiddle - markSize / 2) && (markMiddle + markSize / 2 <= unit.left) && (unit.right <= field.right);
+        places.push({ isRight: isPlaced && isInMiddle, detail: styleName + ": text end " + Math.round(textRight) + ", mark " + Math.round(markMiddle) + ", unit " + Math.round(unit.left) + "-" + Math.round(unit.right) });
+        phone.remove();
+    }
+    check("TextField, PhoneField with a unit under its title (light, dark, minimal): the mark left of the unit, the unit in the middle of the row, the text before the mark",
+        places.every(function (place) { return place.isRight; }), places.map(function (place) { return place.detail; }).join(" | "));
+});
+
+test("PhoneField, EmailField, UrlField, NumberField open the right keys of a phone (inputmode): tel, email, url, numeric only for whole numbers", async function () {
+    const modeOf = function (field) {
+        const mode = field.input.inputElement.getAttribute("inputmode");
+        field.remove();
+        return mode;
+    };
+    const modes = [modeOf(PhoneField()), modeOf(EmailField()), modeOf(UrlField()), modeOf(NumberField({ allowDecimal: 0 })), modeOf(NumberField())];
+    check("PhoneField, EmailField, UrlField, NumberField open the right keys of a phone (inputmode): tel, email, url, numeric only for whole numbers",
+        modes.join(",") === "tel,email,url,numeric,", modes.join(","));
+});
+
 test("PasswordField: the eye stands at the same place in a group and in a plain box (left / top)", async function () {
     const results = ["modern", "light", "minimal"].map(function (styleName) {
         const group = VGroup({ left: 0, top: 0, width: 300, height: "auto" });

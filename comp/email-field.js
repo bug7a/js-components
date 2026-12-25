@@ -2,7 +2,7 @@
 
 /*
 
-EmailField - v26.11
+EmailField - v26.12
 
 UI COMPONENT TEMPLATE
 - You can customize, this template code as you need:
@@ -58,6 +58,9 @@ const EmailField = function(params = {}) {
     // *** OBJECT VIEW:
 
     // *** OBJECT INIT CODE:
+    // WHY: on a phone the "@" was on the second page of the keys, and the first letter became a capital
+    box.input.inputElement.setAttribute("inputmode", "email");
+    box.input.inputElement.setAttribute("autocapitalize", "none");
     box.checkInputValue(); // WHY: TextField checked the start value before this isValid(): "not-an-email" got status 0
 
     return endExtendedObject(box);
