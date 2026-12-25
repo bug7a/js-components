@@ -167,6 +167,15 @@ const PAGE_CHECK = function () {
         return { left: rect.left, right: rect.right, top: middle - lineHeight / 2, bottom: middle + lineHeight / 2 };
     };
 
+    // WHY: the colored text and the line numbers of a CodeEditor are a copy of its text (hidden from a screen reader) that
+    //      is moved with the scroll of its <textarea>: a line out of its box is scrolled, not lost.
+    const goesWithField = function (elem) {
+        const copy = elem.closest('[aria-hidden="true"]');
+        const editor = copy && copy.parentElement && copy.parentElement.parentElement;
+        const field = editor && editor.querySelector("textarea");
+        return Boolean(field) && (field.scrollHeight > field.clientHeight || field.scrollWidth > field.clientWidth);
+    };
+
     const checkCut = function (elem, elemRect) {
         const rect = textLineOf(elem, elemRect);
         const hasEllipsis = (getComputedStyle(elem).textOverflow === "ellipsis");
@@ -233,7 +242,7 @@ const PAGE_CHECK = function () {
         document.querySelectorAll("body *").forEach(function (elem) {
             checkPushedOut(elem);
             checkNoPlace(elem);
-            if (!isThing(elem)) return;
+            if (!isThing(elem) || goesWithField(elem)) return;
             const rect = elem.getBoundingClientRect();
             if (!isSeen(elem, rect)) return;
             // WHY rect.right > 0: a thing all the way out at the left is put there to hide it.

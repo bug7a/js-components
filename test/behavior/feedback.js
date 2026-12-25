@@ -46,6 +46,28 @@ test("Dialog: a new line of a plain message is a new line; an HTML message keeps
         isTwoLines && htmlSpace === "normal", "height " + plainHeight + " for a line of " + lineHeight + ", html: " + htmlSpace);
 });
 
+test("Dialog: buttons that do not fit side by side go under each other, no text of them is cut", async function () {
+    const textsOf = [["OK", "Cancel"], ["Open the text of the file", "Not now", "Keep mine as a new note"]];
+    const results = [];
+    for (const texts of textsOf) {
+        const dialog = Dialog({ width: 400, removeOnClose: 1, buttons: texts.map((text) => ({ text: text, type: "secondary" })) });
+        await wait(60);
+        const card = dialog.footer.elem.getBoundingClientRect();
+        const buttons = dialog.buttonList.map((item) => item.button.elem);
+        const isWhole = buttons.every(function (elem) {
+            const rect = elem.getBoundingClientRect();
+            const isCut = [elem, ...elem.querySelectorAll("*")].some((part) => part.scrollWidth > part.clientWidth + 1 && getComputedStyle(part).overflowX !== "visible");
+            return !isCut && rect.left >= card.left && rect.right <= card.right;
+        });
+        const rows = new Set(buttons.map((elem) => Math.round(elem.getBoundingClientRect().top))).size;
+        results.push({ isWhole: isWhole, rows: rows });
+        dialog.close("api");
+    }
+    const [short, long] = results;
+    check("Dialog: buttons that do not fit side by side go under each other, no text of them is cut",
+        short.isWhole && short.rows === 1 && long.isWhole && long.rows > 1, JSON.stringify(results));
+});
+
 test("Dialog: onClick that closes the dialog does not crash", async function () {
     const dialog = Dialog({ removeOnClose: 1, buttons: [{ key: "a", text: "A", type: "primary", onClick: function (d) { d.close(); } }] });
     dialog.getButton("a").elem.click();

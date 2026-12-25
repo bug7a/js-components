@@ -45,6 +45,7 @@ it waits (a modal dialog: a dark cover, the keyboard stays in the dialog).
 - The buttons: style.buttons[type] = { styleName, tone, style }: a template of SmartButton
   ("ozden"; Cancel and icon: "ozden3", a faint edge), a tone of it
   (primary: "cyan", danger: "orange"...; icon: "white") and only the keys that differ.
+  Buttons that do not fit side by side (long texts, a phone) go under each other.
 - Scale: scale multiplies every size of the dialog (its style, width, motion, its buttons and the bubble
   of their ask). null (default): basic.uiScale (1; a page fitted with page.fit() sets 1 / page.zoom: the dialog keeps
   its size on the screen). Dialog.confirm / alert / prompt take it too. The objects of content(dialog) are made by
@@ -600,7 +601,8 @@ const Dialog = function (params = {}) {
 
     // A row at the bottom, on a band with a line over it
     const createFooter = function () {
-        box.footer = HGroup({ width: "100%", height: "auto", align: "right center", gap: _s.footer.gap, padding: _s.footer.padding, color: _s.footer.color, clipContent: 0 });
+        // WHY wrap: buttons that together are wider than the card (long texts, a phone) got narrower, and their texts were cut
+        box.footer = HGroup({ width: "100%", height: "auto", align: "right center", gap: _s.footer.gap, padding: _s.footer.padding, color: _s.footer.color, clipContent: 0, wrap: 1 });
         box.footer.css = { borderTop: LINE_WIDTH + "px solid " + _s.footer.lineColor, borderRadius: "0 0 " + _s.card.round + "px " + _s.card.round + "px", flexShrink: "0" };
     };
 
