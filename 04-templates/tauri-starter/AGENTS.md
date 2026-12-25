@@ -163,8 +163,9 @@ cargo run --features window-check                            # the page in its r
   Chrome with the sample answers of `Backend`, at the smallest and the first size of the window (`tauri.conf.json`),
   lists errors, missing files and cut texts, and writes pictures to `.check/`: look at them, once with `--light` and
   once with `--dark`. A state of the page (a panel that opens) gets its own pictures:
-  `window.checkViews = { settings: function () { ... } };`. It is not a test of the Rust side. To use the page in a
-  browser: `node _basic/tools/serve.js`.
+  `window.checkViews = { settings: function () { ... } };`. The picture is taken six seconds of the page later: a view of
+  a job that still runs stops the sample in its middle, else the picture shows its end. It is not a test of the Rust
+  side. To use the page in a browser: `node _basic/tools/serve.js`.
 - The GitHub workflows: `.github/workflows/tests.yml` runs the four checks above on Linux, macOS and Windows at every
   push; `build.yml` makes a draft release from a tag that is the version of `src-tauri/Cargo.toml` (`v0.1.0`);
   `try-deb.yml` (by hand) installs the `.deb` of a release on a clean Ubuntu and starts it, before it is published.
