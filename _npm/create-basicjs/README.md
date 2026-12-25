@@ -29,7 +29,7 @@ cd my-app
 cargo tauri dev
 ```
 
-The whole kit comes with it in `_basic/`, beside the app: a component is copied from there into `ui/comp/`, and `node _basic/tools/check.js` gives pictures of the page at the sizes of its window. Its documents: [OzdenUI for Tauri](https://bug7a.github.io/ozdenui-tauri-template/).
+The app takes its name from the folder (`my-app`: My App, `com.example.my-app` in `src-tauri/tauri.conf.json`: write a domain or an account of yours there before the first release). The whole kit comes with it in `_basic/`, beside the app: a component is copied from there into `ui/comp/`, and `node _basic/tools/check.js` gives pictures of the page at the sizes of its window. Its documents: [OzdenUI for Tauri](https://bug7a.github.io/ozdenui-tauri-template/).
 
 ## Tools in a project
 

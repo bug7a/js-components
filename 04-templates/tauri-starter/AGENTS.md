@@ -141,7 +141,10 @@ it).
     `std::os::windows::process::CommandExt`, under `#[cfg(windows)]`): on Windows a console window opens with it.
 14. A new name in the window only. An app gets its name at the start, everywhere at once: `productName`, `title` and
     `identifier` in `tauri.conf.json`, `name` in `Cargo.toml` (the file of the program: people see `tauri-starter.exe`
-    in the installed folder), the `<title>` of `ui/index.html`, the first lines of `README.md`.
+    in the installed folder), the `<title>` of `ui/index.html`, the first lines of `README.md`. `npm create basicjs`
+    writes them from the name of the folder; its identifier starts with `com.example`: ask the user for a domain or an
+    account of theirs before the first release (never the name of this computer's user). After it the identifier stays:
+    it is the address of the data of the app.
 15. Work that can be lost, guarded only by the close of the window: Quit of macOS (Cmd + Q) ends the app without it.
     What asks there: handbook chapter 7, "Before the window closes". The window is not the only way out: another
     folder or file that is opened, a file that another program changed, a page that is drawn again.
@@ -168,8 +171,9 @@ cargo run --features window-check                            # the page in its r
   lists errors, missing files and cut texts, and writes pictures to `.check/`: look at them, once with `--light` and
   once with `--dark`. A state of the page (a panel that opens) gets its own pictures:
   `window.checkViews = { settings: function () { ... } };`. The picture is taken six seconds of the page later: a view of
-  a job that still runs stops the sample in its middle, else the picture shows its end. It is not a test of the Rust
-  side. To use the page in a browser: `node _basic/tools/serve.js`.
+  a job that still runs stops the sample in its middle, else the picture shows its end. What a view writes with
+  `console.log()` (a height, what changed after a press) is in the report. Pictures of your own go into a folder of
+  `.check/`: the tool empties only its own. It is not a test of the Rust side. To use the page in a browser: `node _basic/tools/serve.js`.
 - The GitHub workflows: `.github/workflows/tests.yml` runs the four checks above on Linux, macOS and Windows at every
   push; `build.yml` makes a draft release from a tag that is the version of `src-tauri/Cargo.toml` (`v0.1.0`);
   `try-deb.yml` (by hand) installs the `.deb` of a release on a clean Ubuntu and starts it, before it is published.

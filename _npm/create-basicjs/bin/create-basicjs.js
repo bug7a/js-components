@@ -102,6 +102,56 @@ const readNewAgents = function () {
     return fs.readFileSync(path.join(project, "AGENTS.md"), "utf8");
 };
 
+// *** THE NAME OF A DESKTOP APP, FROM ITS FOLDER: "photo-shelf" -> Photo Shelf, photo-shelf, com.example.photo-shelf
+// WHY: every app was "Tauri Starter" with the identifier of the template, so two of them shared one data folder and
+//      installed over each other. An update of the kit never comes here: the name of an app does not change by itself.
+const TEMPLATE_TITLE = "Tauri Starter";
+const TEMPLATE_PROGRAM = "tauri-starter";
+const TEMPLATE_IDENTIFIER = "io.github.bug7a.tauri-starter";
+const DEFAULT_PROGRAM = "my-app";
+const LOCK_BLOCK = "\n[[package]]\n";
+
+const titleOf = function (folderName) {
+    const words = folderName.replace(/[-_.\s]+/g, " ").replace(/[^\p{L}\p{N} ]/gu, "").trim();
+    return words.replace(/(^| )\p{Ll}/gu, (start) => start.toUpperCase()) || "My App";
+};
+
+// Cargo and an identifier take only a-z, 0-9 and "-", and a name that starts with a letter
+const programNameOf = function (title, lockText) {
+    const plain = title.replace(/\u0131/g, "i").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const name = plain.replace(/[^a-z0-9]+/g, "-").replace(/^[^a-z]+|-+$/g, "") || DEFAULT_PROGRAM;
+    return lockText.includes('\nname = "' + name + '"\n') ? name + "-app" : name; // (a crate has that name)
+};
+
+// WHY the place: Cargo keeps the list sorted, and "cargo build --locked" refuses a list that is not
+const renameInLock = function (lockText, program) {
+    const [head, ...blocks] = lockText.trimEnd().split(LOCK_BLOCK);
+    const nameOf = (block) => /^name = "(.*)"/.exec(block)[1];
+    const own = blocks.find((block) => nameOf(block) === TEMPLATE_PROGRAM);
+    const others = blocks.filter((block) => block !== own).map((block) => block.trimEnd());
+    const place = others.findIndex((block) => nameOf(block) > program);
+    others.splice((place === -1) ? others.length : place, 0, own.trimEnd().replace(TEMPLATE_PROGRAM, program));
+    return [head.trimEnd() + "\n", ...others.map((block) => block + "\n")].join(LOCK_BLOCK);
+};
+
+const useAppName = function (target, folderName) {
+    const change = function (fileName, toNewText) {
+        const file = path.join(target, fileName);
+        fs.writeFileSync(file, toNewText(fs.readFileSync(file, "utf8")));
+    };
+    const title = titleOf(folderName);
+    const lockFile = path.join("src-tauri", "Cargo.lock");
+    const program = programNameOf(title, fs.readFileSync(path.join(target, lockFile), "utf8"));
+    const identifier = "com.example." + program;
+
+    change(path.join("src-tauri", "tauri.conf.json"), (text) => text.replaceAll(TEMPLATE_IDENTIFIER, identifier).replaceAll(TEMPLATE_TITLE, title));
+    change(path.join("src-tauri", "Cargo.toml"), (text) => text.replace('name = "' + TEMPLATE_PROGRAM + '"', 'name = "' + program + '"'));
+    change(lockFile, (text) => renameInLock(text, program));
+    change(path.join("ui", "index.html"), (text) => text.replace("<title>" + TEMPLATE_TITLE, "<title>" + title));
+    change("README.md", (text) => text.replace("# " + TEMPLATE_TITLE, "# " + title));
+    return { title: title, program: program, identifier: identifier };
+};
+
 // A whole project (Ex: tauri): its own files and the kit beside them, no pages of the starter
 const createProject = function (folder, target, name) {
     fs.cpSync(path.join(PROJECTS, name), target, { recursive: true, force: false }); // WHY force: false: its .github/ next to the user's folders
@@ -112,7 +162,10 @@ const createProject = function (folder, target, name) {
         const file = path.join(target, fileName);
         if (fs.existsSync(file)) fs.renameSync(file, path.join(path.dirname(file), ".gitignore"));
     });
+    const app = useAppName(target, path.basename(target));
     console.log("Ready: " + folder + " (template: " + name + ")");
+    console.log("The app: " + app.title + " (" + app.program + ", " + app.identifier + "). The identifier is the address of its data on a");
+    console.log("computer: before the first release write a domain or an account of yours in place of com.example (src-tauri/tauri.conf.json).");
     console.log("\n" + cdLine(target, folder) + "  cargo tauri dev\n");
     console.log("It needs Rust and the Tauri CLI once: README.md, \"What you need\". The rules for an AI coding tool: AGENTS.md");
 };
