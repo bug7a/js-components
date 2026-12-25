@@ -92,7 +92,9 @@ it).
   `plainText` (`lblName.plainText = entry.name`). The window check opens a folder whose name is an HTML tag to prove it.
 - After an object is made, change it with its properties (`label.text = ...`) or the `set...()` functions of a
   component (`button.setLabelText("Stop")`).
-- Events: `obj.on("click", fn)`, a component's `onClick` / `onChange` / `onSelect` param, `page.onResize(fn)`.
+- Events: `obj.on("click", fn)` (`"pointerdown"`, `"dblclick"` too: `obj.elem.addEventListener()` on a Box gets no mouse,
+  as the Box lets it through; `on()` sets `clickable: 1`), a component's `onClick` / `onChange` /
+  `onSelect` param, `page.onResize(fn)`.
 - Colors and sizes are named constants at the top of the file (`PAGE_COLOR`, `ROW_HEIGHT`).
 - **Two looks:** every color has a light and a dark value (`IS_DARK ? ... : ...`, at the top of `ui/app.js`), and every
   component gets its package: `styleName: STYLE_NAME`, a `SmartButton` `BUTTON_STYLE_NAME`, a tone ends with "Dark" on

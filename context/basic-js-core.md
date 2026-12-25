@@ -94,6 +94,8 @@ obj.onHoverChange(function (self, isOver) { ... });
 
 `obj.off(event, fn)`, or the remover returned by `on()`.
 
+**`obj.on()` for a mouse or a pointer event too** (`"pointerdown"`, `"dblclick"`, `"wheel"`): it makes the object take the mouse (`clickable: 1`). `obj.elem.addEventListener()` does not: a Box lets the mouse through (`pointer-events: none`), so the event never comes. A check that calls the handler itself, or uses the keyboard, does not find it: try it with a real mouse.
+
 ## Removing
 
 `obj.remove()` removes the object, its events and **every basic.js object inside it** (parents first; a child's `destroy()` is called first when it has one). A removed object has `isRemoved` / `_isRemoved = 1` and must not be added again.

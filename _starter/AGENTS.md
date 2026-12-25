@@ -61,6 +61,7 @@ Never change the file in `_basic/`: an update replaces it. Your copy keeps worki
 - **`text` is HTML.** What a person typed or a server sent (a name, a message, a task) goes in with `plainText`: `Label({ plainText: task.text })`, `label.plainText = task.text`. In `text`, a typed `<b>` changes the page, and an `<img onerror=...>` runs as code. The text params of the components are plain text already.
 - Bold text is `bold: 1`. A prop basic.js does not know (`fontWeight: "bold"`) changes nothing and gives no error.
   `lineHeight` is px (`22`); a ratio is a text (`"1.45"`): `1.45` puts the lines on each other.
+- **A mouse or a pointer event of a Box is `box.on("pointerdown", fn)`**, not `box.elem.addEventListener(...)`: a Box lets the mouse through until it is `clickable: 1` (`on()` does it), and the event never comes. The keyboard works, so a check with keys does not find it: try a drag with a mouse.
 - Do not name your helpers like basic.js globals (`Box`, `Label`, `random`...). Keep them on an object: `App.createRow()`.
 - Do not write a closing script tag as plain text inside an inline script.
 
