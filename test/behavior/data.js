@@ -1705,7 +1705,7 @@ test("MarkdownView.followEditor(): the page shows the line the CodeEditor shows,
     const editor = CodeEditor({ width: 300, height: 200, language: "markdown", wrapLines: 1, value: text });
     const view = MarkdownView({ width: 300, height: 260, markdownText: text });
     view.followEditor(editor);
-    await wait(50);
+    await waitForFrames(50);
     const area = view.scrollArea.elem;
     const lineOf = function (words) { return editor.getValue().split("\n").indexOf(words) + 1; };
     // How far down in its view the text shows the heading, and the page
@@ -1717,24 +1717,24 @@ test("MarkdownView.followEditor(): the page shows the line the CodeEditor shows,
     const distances = [];
     for (const name of ["Middle", "Late"]) {
         editor.scrollToLine(lineOf("## " + name) - 3);
-        await wait(60);
+        await waitForFrames(60);
         distances.push(Math.abs(placeInText("## " + name) - placeOnPage(name)));
     }
     const isNear = distances.every(function (distance) { return distance < 0.12; });
     editor.textareaElem.scrollTop = editor.textareaElem.scrollHeight;
-    await wait(60);
+    await waitForFrames(60);
     const isAtEnd = (area.scrollHeight - area.scrollTop - area.clientHeight <= 1);
     editor.scrollToLine(1);
-    await wait(60);
+    await waitForFrames(60);
     const isAtTop = (area.scrollTop === 0);
     editor.scrollToLine(lineOf("## Late") - 3);
-    await wait(60);
+    await waitForFrames(60);
     view.setMarkdownText("# Start\n\nShort\n\n" + "Another line\n\n".repeat(60));
     const goesWithNewText = (area.scrollTop > 0);
     view.followEditor(null);
     const topBefore = area.scrollTop;
     editor.scrollToLine(1);
-    await wait(60);
+    await waitForFrames(60);
     const stopped = (area.scrollTop === topBefore);
     const ranges = JSON.stringify(MarkdownView.parse("# A\n\ntwo\nlines\n\n- one\n- two\n```\nx").lineRanges);
     check("MarkdownView.followEditor(): the page shows the line the CodeEditor shows",

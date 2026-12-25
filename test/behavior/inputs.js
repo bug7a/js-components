@@ -2131,13 +2131,13 @@ test("CodeEditor wrapLines: a long line goes on in the next row under one number
     const wrongWidths = [];
     for (let width = 260; width < 560; width += 9.7) {
         editor.width = width;
-        await wait(20); // onResize
+        await waitForFrames(20); // onResize
         if (!isSameRows()) wrongWidths.push(width);
     }
     const isNeverSideways = area.scrollWidth === area.clientWidth;
 
     editor.width = 500;
-    await wait(20);
+    await waitForFrames(20);
     const rowsBefore = editorRowsOf(editor);
     area.focus();
     area.setSelectionRange(5, 5);
@@ -2157,18 +2157,18 @@ test("CodeEditor wrapLines: a long line goes on in the next row under one number
     const isBack = editorRowsOf(editor) === rowsBefore;
 
     editor.scrollToLine(4);
-    await wait(30); // the scroll event
+    await waitForFrames(30); // the scroll event
     editor.width = 300;
-    await wait(40);
+    await waitForFrames(40);
     const staysAtTop = editor.getTopLine() === 4 && area.scrollTop % 30 === 0 && isSameRows() && editor.cursorLine === 7;
     editor.width = 500;
-    await wait(40);
+    await waitForFrames(40);
 
     editor.visible = 0;
-    await wait(30);
+    await waitForFrames(30);
     editor.setValue("one\n" + LONG_LINE.repeat(4), 1);
     editor.visible = 1;
-    await wait(40);
+    await waitForFrames(40);
     const isRightAfterHidden = isSameRows() && editorRowsOf(editor).startsWith("1 2..");
     check("CodeEditor wrapLines: a long line goes on in the next row under one number, its rows are the rows of the textarea at every width; typing, goToLine, a new width, a hidden editor",
         wrongWidths.length === 0 && isNeverSideways && isTyped && isWholeLineMarked && isUndone && isLineSeen && isOneRow && isBack && staysAtTop && isRightAfterHidden,

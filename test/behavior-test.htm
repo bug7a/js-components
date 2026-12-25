@@ -123,6 +123,11 @@
         };
 
         const wait = function (ms) { return basic.sleep(ms); };
+        // WHY the frames: a new size and a scroll are told with the next frame, and on a loaded computer it comes later than the time.
+        const waitForFrames = async function (ms) {
+            await wait(ms);
+            for (let i = 0; i < 2; i++) await new Promise(function (resolve) { requestAnimationFrame(resolve); });
+        };
 
         // The visible element with exactly this text (a leaf), or null
         const findByText = function (text, root) {
