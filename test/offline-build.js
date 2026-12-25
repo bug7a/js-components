@@ -72,6 +72,7 @@ const createProject = function (root) {
     write(root, ".env", "PASSWORD=1");
     write(root, ".well-known/security.txt", "Contact: x");
     write(root, "_headers", "/*");
+    write(root, "vercel.json", "{}");
     write(root, ".distignore", "# only for making it\ntests/\n*.psd\nassets/board.jpg\nno-such-file\n");
 };
 
@@ -98,7 +99,7 @@ const checkFiles = function (root, output) {
     check("The icons are drawn at their sizes", sizes.join() === "180,192,512,512", sizes.join());
 
     const worker = read("sw.js");
-    const notKept = ["assets/film.mp4", "_headers", ".well-known", "sw.js\""].filter((name) => worker.split("const PAGE")[0].includes('"' + name));
+    const notKept = ["assets/film.mp4", "_headers", "vercel.json", ".well-known", "sw.js\""].filter((name) => worker.split("const PAGE")[0].includes('"' + name));
     check("sw.js names every file but the large one and those of the host", notKept.length === 0 && worker.includes('"docs/about.htm"') && output.includes("it needs the internet: assets/film.mp4"), notKept.join(", "));
     check("A page in a folder has the paths of its folder", read("docs/about.htm").includes('href="../manifest.webmanifest"') && read("docs/about.htm").includes('src="../basic/offline.js"'));
     check("The switch is not published", !read("manifest.webmanifest").includes("basicjs_offline"));
@@ -110,7 +111,7 @@ const checkFiles = function (root, output) {
 // *** THE HOST: a folder that is published, with the faults a scene asks for
 
 const createHost = async function (folder) {
-    const host = { folder: folder, isOnline: true, brokenFile: "", hasCleanAddresses: false, asked: [] };
+    const host = { folder: folder, isOnline: true, brokenFile: "", brokenStatus: 500, hasCleanAddresses: false, asked: [] };
     const server = http.createServer(function (request, response) {
         if (!host.isOnline) {
             request.socket.destroy();
@@ -126,7 +127,7 @@ const createHost = async function (folder) {
         }
         const isFolder = (name === "" || name.endsWith("/"));
         const file = [isFolder ? name + "index.html" : name, name + "index.htm"].map((item) => path.join(host.folder, item)).find((item) => fs.existsSync(item) && fs.statSync(item).isFile());
-        const status = (name !== "" && name === host.brokenFile) ? 500 : (file && name !== "_headers") ? 200 : 404;
+        const status = (name !== "" && name === host.brokenFile) ? host.brokenStatus : (file && !["_headers", "vercel.json"].includes(name)) ? 200 : 404;
         // WHY max-age: a host lets the browser keep its files for a while; a new version must not be made of those
         response.writeHead(status, { "Content-Type": TYPES[path.extname(file || "")] || "text/plain", "Cache-Control": "max-age=600" });
         response.end(status === 200 ? fs.readFileSync(file) : "");
@@ -251,14 +252,18 @@ const checkBrokenVersion = async function (browser, host) {
     const page = await openFirst(browser, host);
     publish(host, "version broken");
     host.brokenFile = "comp/components.min.js";
-    host.asked = [];
-    await open(page, host.address);
-    if (!await waitFor(async () => host.asked.includes(host.brokenFile))) throw new Error("The new worker did not ask for its files.");
-    await sleep(QUIET_WAIT * 2);
-    const names = await cachesOf(page);
-    host.isOnline = false;
-    check("A new version that can not be fetched whole: the old one stays, whole", await open(page, host.address) && await isText(page, "version one") && names.length === 1, await textOf(page) + " | " + names.join(" | "));
-    host.isOnline = true;
+    // 500: a host in trouble. 404: sw.js is up before the other files (a folder sent file by file), or one was forgotten
+    for (const status of [500, 404]) {
+        host.brokenStatus = status;
+        host.asked = [];
+        await open(page, host.address);
+        if (!await waitFor(async () => host.asked.includes(host.brokenFile))) throw new Error("The new worker did not ask for its files.");
+        await sleep(QUIET_WAIT * 2);
+        const names = await cachesOf(page);
+        host.isOnline = false;
+        check("A new version with a file that can not be fetched (" + status + "): the old one stays, whole", await open(page, host.address) && await isText(page, "version one") && names.length === 1, await textOf(page) + " | " + names.join(" | "));
+        host.isOnline = true;
+    }
     host.brokenFile = "";
     await open(page, host.address);
     check("... and the next open gets it", await isText(page, "version broken"), await textOf(page));

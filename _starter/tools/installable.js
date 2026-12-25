@@ -35,8 +35,13 @@ const SHORT_NAME_LENGTH = 12; // letters: more are cut under the icon
 const STOP_CHROME_MS = 30000;
 const MB = 1024 * 1024;
 const MAX_KEPT_SIZE = 5 * MB; // WHY: the first visit downloads every kept file, also on the data of a phone
-// What a host reads itself, or gives to nobody
-const NOT_KEPT = /^(sw\.js|CNAME|_headers|_redirects|robots\.txt|sitemap[^/]*\.xml)$|\.map$|(^|\/)\./;
+// What a host reads itself and may give to nobody. WHY by name: every other file must be there, or the version is not kept
+const HOST_FILES = ["CNAME", "_headers", "_redirects", "_routes.json", "_worker.js", "web.config", "vercel.json", "netlify.toml",
+    "firebase.json", "wrangler.toml", "wrangler.json", "wrangler.jsonc", "package.json", "package-lock.json", "robots.txt"];
+const isKeptFile = function (file) {
+    if (file === WORKER_NAME || HOST_FILES.includes(file) || /^sitemap[^/]*\.xml$|\.map$/.test(file)) return false;
+    return !file.split("/").some((part) => part.startsWith("."));
+};
 
 const ICONS = [
     { file: "assets/icons/icon-192.png", size: 192, purpose: "any" },
@@ -396,7 +401,7 @@ const addOfflineFiles = function (dist) {
     files.filter((file) => /\.html?$/i.test(file)).forEach((file) => addHeadTags(dist, file, manifestName, manifest, files));
 
     const sizeOf = (file) => fs.statSync(path.join(dist, file)).size;
-    const published = listFiles(dist).filter((file) => !NOT_KEPT.test(file));
+    const published = listFiles(dist).filter(isKeptFile);
     const kept = published.filter((file) => sizeOf(file) <= MAX_KEPT_SIZE);
     const version = writeWorker(dist, kept);
     const total = kept.reduce((sum, file) => sum + sizeOf(file), 0);

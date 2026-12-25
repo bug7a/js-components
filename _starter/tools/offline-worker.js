@@ -26,8 +26,8 @@ const addressOf = (file) => new URL(encodeURI(file).replace(/\?/g, "%3F").replac
 const fetchFile = async function (file) {
     // WHY ?v= and "reload": the browser and the host both keep older copies, and one of them would stay in the new version
     const response = await fetch(new Request(addressOf(file) + "?v=" + VERSION, { cache: "reload" }));
-    if (response.status === 404 && file !== PAGE) return null; // The host does not give this file to anybody (Ex: _headers)
-    if (!response.ok) throw new Error(file + ": " + response.status);
+    // (404 too: sw.js was sent to the host before this file, or the file was forgotten. A half version would not open.)
+    if (!response.ok) throw new Error("The new version is not kept yet, " + file + ": " + response.status);
     if (!response.redirected) return response;
     // WHY a new answer: a browser opens no page from an answer that was redirected (some hosts send index.html to ./)
     return new Response(await response.blob(), { headers: response.headers });
@@ -36,8 +36,7 @@ const fetchFile = async function (file) {
 const keepFiles = async function () {
     const cache = await caches.open(CACHE_NAME);
     await Promise.all(FILES.map(async function (file) {
-        const response = await fetchFile(file);
-        if (response) await cache.put(addressOf(file), response);
+        await cache.put(addressOf(file), await fetchFile(file));
     }));
 };
 
