@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <title>Ozden Learn · About</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="../basic/basic.css">
+    <script src="../basic/basic.js"></script>
+    <script>
+        /* Bismillah */
+        /*
+        DRAFT DESIGN of About in Ozden Learn (minimal and minimalDark).
+        Who made the app, which version it is and where a newer one is. It opens from the last row of the settings menu, on
+        every system and in the browser; About of the macOS menu opens the same one.
+        Still frames for basic.js Designer, with no components. Turkish, ?lang=en for English; ?state=about draws only that
+        state, ?look=minimal only that column.
+        http://127.0.0.1:5505/_basic-designer/index.htm?page=_designs/ozden-learn-about.htm
+
+        Started Date: December 2026
+        Webpage: https://bug7a.github.io/
+        Copyright 2026 Bugra Ozden <bugra.ozden@gmail.com> (https://bug7a.github.io/)
+        Licensed under the Apache License, Version 2.0
+        SPDX-License-Identifier: Apache-2.0
+        */
+
+        "use strict";
+
+        // *** STYLE PACKAGES: LOOKS of ozden-learn.htm. cover, edge: Dialog.styles.minimal and minimalDark
+        const LOOKS = {
+            minimal: {
+                ground: "#FFFFFF", side: "#F6F7F8", ink: "#1F1F1F", onInk: "#FFFFFF",
+                text: Black(.85), soft: Black(.58), faint: Black(.42), line: Black(.20), grid: Black(.08), edge: Black(.45),
+                focus: "#3D8BD9", selected: Black(.06), cover: Black(.3), green: "#187958",
+                code: { keyword: "#8A2F8E", string: "#1F7A3D", number: "#A85A00", comment: "#686D75", builtin: "#00717A" },
+            },
+            minimalDark: {
+                ground: "#1A1A19", side: "#232423", ink: "#EDEDEB", onInk: "#1A1A19",
+                text: White(.88), soft: White(.60), faint: White(.42), line: White(.18), grid: White(.08), edge: White(.42),
+                focus: "#7FB6DE", selected: White(.08), cover: Black(.6), green: "#7FE3B5",
+                code: { keyword: "#D7A2E8", string: "#8FD694", number: "#F0B56A", comment: "#8D939B", builtin: "#6FC6CD" },
+            },
+        };
+        const BOARD = { ground: "#E7E9ED", text: "#252A32", soft: "#556070" };
+        const FONT = { normal: "opensans", bold: "opensans-bold", code: "Menlo, Consolas, monospace" };
+
+        // *** LANGUAGE
+        const ASKED = new URLSearchParams(location.search);
+        const TURKISH = ASKED.get("lang") !== "en";
+        const tx = (english, turkish) => TURKISH ? turkish : english;
+
+        // *** STATES: a row of the grid each
+        const STATES = [
+            ["menu", "The last row of the settings menu opens it", "Ayarlar menüsünün son satırı onu açar"],
+            ["about", "About, in the desktop app", "Hakkında, masaüstü uygulamasında"],
+            ["over", "The mouse on a row says its address · the keyboard on another one", "Fare satırın adresini gösterir · klavye başka bir satırda"],
+            ["licenses", "The licenses, in the same place", "Lisanslar, aynı yerde açılır"],
+            ["browser", "In the browser", "Tarayıcıda"],
+            ["larger", "With the larger texts of the settings", "Ayarlardaki “Yazı: daha büyük” ile"],
+        ];
+
+        // *** THE CARD. Every size but the lines grows with the text size of the settings (scale)
+        const VERSION = "0.1.2";
+        const CARD = { width: 480, padding: 20, gap: 16 };
+        const LICENSES = { width: 620, height: 300 };
+        const LOGO = 56;
+        const ROW = { height: 32, name: 124, inset: 8 };    // inset: the plate of a row stands out of the column at both sides
+        const LARGER = 4 / 3;
+
+        // *** THE ROWS: what is asked, the answer, where it leads. No address: the licenses, in the card itself
+        const MAKER = { name: tx("Made by", "Yapan"), text: tx("Buğra Özden, with Claude Code", "Buğra Özden, Claude Code ile"), address: "bug7a.github.io" };
+        const NEWEST = { name: tx("Website", "Web sitesi"), text: tx("New versions are here", "Yeni sürümler burada"), address: "bug7a.github.io/ozden-learn" };
+        const DESKTOP = { name: tx("Desktop app", "Masaüstü"), text: tx("The same lessons, with no internet", "Aynı dersler, internet olmadan"), address: "bug7a.github.io/ozden-learn" };
+        const SOURCE = { name: tx("Source code", "Kaynak kodu"), text: tx("On GitHub, open to everybody", "GitHub'da, herkese açık"), address: "github.com/bug7a/ozden-learn" };
+        const LIBRARY = { name: "basic.js", text: tx("What you write in the lessons", "Derslerde yazdığın kodun kütüphanesi"), address: "bug7a.github.io/basic.js" };
+        const KIT = { name: "OzdenUI", text: tx("The parts of this window", "Bu pencerenin parçaları"), address: "bug7a.github.io/js-components" };
+        const LICENSE = { name: tx("Licenses", "Lisanslar"), text: tx("Apache 2.0, and the parts inside", "Apache 2.0 ve içindeki parçalar"), address: "" };
+        const ROWS = {
+            desktop: [MAKER, NEWEST, SOURCE, LIBRARY, KIT, LICENSE],
+            browser: [MAKER, DESKTOP, SOURCE, LIBRARY, KIT, LICENSE],
+        };
+        const PRIVACY = {
+            desktop: [tx("No account, and nothing is sent.", "Hesap yok, hiçbir şey gönderilmez."), tx("What you write stays on this computer.", "Yazdıkların bu bilgisayarda kalır.")],
+            browser: [tx("No account. What you write stays in this browser.", "Hesap yok. Yazdıkların bu tarayıcıda kalır."),
+                tx("For a copy of it: Settings, “Save all my work as a file”.", "Yedek için: Ayarlar, “Bütün çalışmalarımı dosyaya kaydet”.")],
+        };
+
+        // The first lines of THIRD-PARTY-NOTICES.txt, the file the app carries (English in both languages)
+        const LICENSE_LINES = [
+            "Ozden Learn is free and open source (Apache License 2.0).", "It is made with the open source parts below; each keeps its own license.", "",
+            "THE PARTS OF THE WINDOW", "",
+            "- basic.js and OzdenUI: Apache-2.0", "- Open Sans 1.10 (the font of the window): Apache-2.0", "",
+            "THE RUST CRATES (396)", "",
+            "- adler2 2.0.1: 0BSD OR MIT OR Apache-2.0", "- aho-corasick 1.1.5: Unlicense OR MIT", "- alloc-no-stdlib 3.0.0: BSD-3-Clause",
+            "- alloc-stdlib 0.3.0: BSD-3-Clause", "- anyhow 1.0.105: MIT OR Apache-2.0", "- async-broadcast 0.7.2: MIT OR Apache-2.0",
+        ];
+
+        // *** THE SETTINGS MENU as it is, with another last row. "-": a line
+        const MENU = { left: 864, top: 36, width: 268, row: 28, textAt: 35 };
+        const MENU_ROWS = [
+            { text: "Türkçe", isOn: TURKISH }, { text: "English", isOn: !TURKISH }, "-",
+            { text: tx("As the system", "Sistem gibi"), isOn: true }, { text: tx("Light", "Açık") }, { text: tx("Dark", "Koyu") }, "-",
+            { text: tx("Text as the window", "Yazı: pencereye göre"), isOn: true }, { text: tx("Normal text", "Yazı: normal") },
+            { text: tx("Large text", "Yazı: büyük") }, { text: tx("Larger text", "Yazı: daha büyük") }, "-",
+            { text: tx("Save all my work as a file", "Bütün çalışmalarımı dosyaya kaydet") }, { text: tx("Add work from a file", "Dosyadaki çalışmaları ekle") }, "-",
+            { text: tx("About Ozden Learn", "Ozden Learn hakkında"), version: VERSION, isOver: true },
+        ];
+
+        // *** THE WINDOW BEHIND IT: a lesson, as in ozden-learn.htm ("reading")
+        const WINDOW = { width: 1138, height: 642 };
+        const HEAD = 44;
+        const LEAF = { width: 94, round: 10 };
+        const LESSON = 292;
+        const RESULT = 396;
+        const CODE = WINDOW.width - LESSON - RESULT;
+        const EDGE = 18;
+        const LINE = 19;
+        const RAIL = 18;
+        const BOARD_GAP = 28;
+        const PAGE = { width: 360, height: 252, color: "skyblue" };
+        const DIE = { left: 105, goal: 195, top: 30, size: 60 };
+        const DIE_PICTURE = "../01-basic-js-by-example/_first-coding-projects/images/dice1.png";
+        const OPEN_STEP = 2;
+        const STEPS = [
+            tx("The color of the page", "Sayfanın rengi"), tx("The first die", "Birinci zar"), tx("The second die", "İkinci zar"),
+            tx("The button", "Düğme"), tx("A random number", "Rastgele sayı"), tx("From a number to a picture", "Sayıdan resme"),
+            tx("Turn the dice", "Zarları döndür"), tx("Make it your own", "Kendin geliştir"),
+        ];
+        const LESSON_TEXTS = [
+            tx("How far an object is from the left edge of the page is its left.", "left, nesnenin sayfanın sol kenarına uzaklığıdır."),
+            tx("The first die starts at 175 and is 100 wide, so it ends at 275.", "Birinci zar 175'te başlar, genişliği 100'dür; yani 275'te biter."),
+        ];
+        const CODE_LINES = [
+            "let imgDice1;", "", "const start = function () {", "", "    page.color = \"skyblue\";", "",
+            tx("    // The first die", "    // Birinci zar"), "    imgDice1 = Icon({", "        left: 175,", "        top: 50,", "        width: 100,", "        height: 100,", "    });",
+            "    imgDice1.load(\"images/dice1.png\");", "", "};",
+        ];
+        const TASK = tx("Put the second die at the right of the first one, with 50 px between them.", "İkinci zarı birincinin sağına koy, arada 50 px kalsın.");
+        const CHECKS = [tx("The second die is on the page", "İkinci zar sayfada"), tx("The two dice are on one line", "İki zar aynı hizada"), tx("There are 50 px between them", "Arada 50 px var")];
+
+        // The line icons of Ozden Learn and Ozden Files on a paper of 24 x 24
+        const PATHS = {
+            check: "M4 12l5 5L20 6", back: "M15 5l-7 7 7 7", next: "M9 5l7 7-7 7", open: "M14 4h6v6M20 4L10 14M10 5H4v15h15v-6",
+            lock: "M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3", settings: "M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z",
+            book: "M12 6.5Q9 4 3 4.5v14q6-.5 9 2 3-2.500 9-2v-14q-6-.5-9 2zM12 6.500v14", again: "M20 5v5h-5M20 10a8.200 8.200 0 1 0 .5 4",
+            large: "M14 4h6v6M20 4l-6 6M10 20H4v-6M4 20l6-6", star: "M12 4v16M4 12h16M6.500 6.500l11 11M17.500 6.500l-11 11",
+        };
+        const WINDOW_MARKS = [[22, "M3.5 3.5l9 9M12.5 3.5l-9 9"], [50, "M3 13h10"], [78, "M5.5 3h5q2.5 0 2.5 2.5v5q0 2.5-2.5 2.5h-5q-2.5 0-2.5-2.5v-5q0-2.5 2.5-2.5z"]];
+        // The icon of the app (src-tauri/icon.svg of Ozden Learn), without the room around its square
+        const LOGO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="100 100 824 824"><rect x="100" y="100" width="824" height="824" rx="185" fill="#121212"/>' +
+            '<g fill="none" stroke-width="50" stroke-linejoin="round" stroke-linecap="round">' +
+            '<path stroke="#f4f4f2" d="M382 292q-86 0-86 86v52q0 82-76 82q76 0 76 82v52q0 86 86 86M642 292q86 0 86 86v52q0 82 76 82q-76 0-76 82v52q0 86-86 86"/>' +
+            '<path stroke="#ffda64" d="M414 512H610M472 454L414 512L472 570M552 454L610 512L552 570"/></g><\/svg>';
+
+        // *** SMALL PARTS
+        function write(left, top, width, value, props = {}) {
+            return Label(left, top, width, "auto", { plainText: value, fontSize: 13, lineHeight: "18px", fontFamily: FONT.normal, ...props });
+        }
+
+        // A text in a group: as wide as its words
+        function word(value, props = {}) {
+            return Label({ plainText: value, width: "auto", height: "auto", fontSize: 13, lineHeight: "18px", fontFamily: FONT.normal, shrink: 0,
+                css: { whiteSpace: "pre" }, ...props });
+        }
+
+        // A text in a group that goes on in a new line
+        function sentence(value, props = {}) {
+            return Label({ plainText: value, width: "100%", height: "auto", fontSize: 14, lineHeight: "22px", fontFamily: FONT.normal, ...props });
+        }
+
+        function rule(left, top, width, height, color) {
+            return Box(left, top, width, height, { color });
+        }
+
+        function loadSvg(icon, viewBox, path, color, stroke) {
+            const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + viewBox + '" fill="none" stroke="' + color + '" stroke-width="' + stroke +
+                '" stroke-linecap="round" stroke-linejoin="round"><path d="' + path + '"/><\/svg>';
+            icon.load("data:image/svg+xml;utf8," + encodeURIComponent(svg));
+            return icon;
+        }
+
+        function mark(left, top, name, color, size = 16) {
+            return loadSvg(Icon(left, top, size, size), "0 0 24 24", PATHS[name], color, 1.8);
+        }
+
+        // An icon in a group
+        function sign(name, color, size = 16) {
+            return loadSvg(Icon({ width: size, height: size, shrink: 0 }), "0 0 24 24", PATHS[name], color, 1.8);
+        }
+
+        // The line at its edge shows the black square on the dark card
+        function drawLogo(theme, size) {
+            Icon({ width: size, height: size, shrink: 0, round: Math.round(size * .225), boxShadow: "0 0 0 1px " + theme.line }).load("data:image/svg+xml;utf8," + encodeURIComponent(LOGO_SVG));
+        }
+
+        // *** THE CARD OF ABOUT
+        // view: { theme, state, sized }: sized(px) follows the text size of the settings
+        function drawCard(view) {
+            const { theme, state, sized } = view;
+            const isBrowser = state === "browser";
+            drawCardFrame(view, CARD.width, () => {
+                drawAppName(view, isBrowser);
+                VGroup({ width: "100%", height: "auto", align: "left top", gap: 0, clipContent: 0 });
+                    ROWS[isBrowser ? "browser" : "desktop"].forEach(row => drawRow(view, row, isBrowser));
+                endGroup();
+                drawPrivacy(view, PRIVACY[isBrowser ? "browser" : "desktop"]);
+                HGroup({ width: "100%", height: "auto", align: "right center", clipContent: 0 });
+                    drawButton(view, tx("Close", "Kapat"), { isMain: true });
+                endGroup();
+            });
+        }
+
+        // The cover over the window and the card in its middle
+        function drawCardFrame({ theme, sized }, width, drawInside) {
+            startBox(0, 0, "100%", "100%", { color: theme.cover });
+                HGroup({ width: "100%", height: "100%", align: "center center", clipContent: 0 });
+                    VGroup({ width: sized(width), height: "auto", align: "left top", gap: sized(CARD.gap), padding: sized(CARD.padding), round: 6,
+                        color: theme.ground, border: 1, borderColor: theme.edge, clipContent: 0 });
+                        drawInside();
+                    endGroup();
+                endGroup();
+            endBox();
+        }
+
+        // The icon, the name, the version and what the app is for
+        function drawAppName({ theme, sized }, isBrowser) {
+            const version = tx("Version ", "Sürüm ") + VERSION + (isBrowser ? tx(", in the browser", ", tarayıcıda") : "");
+            HGroup({ width: "100%", height: "auto", align: "left center", gap: sized(16) });
+                drawLogo(theme, sized(LOGO));
+                VGroup({ width: 1, grow: 1, height: "auto", align: "left top", gap: 2 });
+                    HGroup({ width: "100%", height: "auto", align: "left bottom", gap: sized(10), css: { alignItems: "baseline" } });
+                        word("Ozden Learn", { fontFamily: FONT.bold, fontSize: sized(20), lineHeight: sized(27) + "px", textColor: theme.text });
+                        word(version, { fontSize: sized(13), lineHeight: sized(18) + "px", textColor: theme.soft });
+                    endGroup();
+                    sentence(tx("Learn to write code by making small projects.", "Küçük projeler yaparak kod yazmayı öğretir."),
+                        { fontSize: sized(14), lineHeight: sized(21) + "px", textColor: theme.text });
+                endGroup();
+            endGroup();
+        }
+
+        function drawRow({ theme, state, sized }, { name, text, address }, isBrowser) {
+            const isOver = state === "over" && name === NEWEST.name;
+            const hasFocus = state === "over" && name === LICENSE.name;
+            const leadsOut = address || isBrowser;      // the browser version carries no file with the licenses: GitHub shows it
+            const inset = sized(ROW.inset);
+            const row = HGroup({ width: "calc(100% + " + 2 * inset + "px)", height: sized(ROW.height), align: "left center", gap: sized(12), padding: [inset, 0], round: 4,
+                color: isOver ? theme.selected : "transparent", boxShadow: hasFocus ? "0 0 0 2px " + theme.focus : "none", clipContent: 0, css: { marginLeft: -inset + "px" } });
+                word(name, { width: sized(ROW.name), fontSize: sized(13), lineHeight: sized(18) + "px", textColor: theme.soft });
+                word(text, { width: 1, grow: 1, fontSize: sized(13), lineHeight: sized(18) + "px", textColor: theme.text });
+                sign(leadsOut ? "open" : "next", isOver || hasFocus ? theme.text : theme.faint, sized(14));
+                if (isOver) drawAddress(theme, address);
+            endGroup();
+        }
+
+        // The hint under the mouse (Tooltip.looks.minimal)
+        function drawAddress(theme, address) {
+            HGroup({ width: "auto", height: 26, position: "absolute", align: "center center", padding: [8, 0], round: 4, color: theme.ground, border: 1, borderColor: theme.line,
+                css: { left: "136px", top: "35px", zIndex: 2 } });
+                word(address, { fontSize: 12, textColor: theme.text });
+            endGroup();
+        }
+
+        function drawPrivacy({ theme, sized }, sentences) {
+            HGroup({ width: "100%", height: "auto", align: "left top", gap: sized(10), padding: [sized(12), sized(10)], round: 4, color: theme.side });
+                startBox({ width: sized(15), height: sized(20), color: "transparent", position: "relative", shrink: 0 });
+                    mark(0, sized(2), "lock", theme.soft, sized(15));
+                endBox();
+                VGroup({ width: 1, grow: 1, height: "auto", align: "left top", gap: 0 });
+                    sentences.forEach(text => sentence(text, { fontSize: sized(13), lineHeight: sized(20) + "px", textColor: theme.text }));
+                endGroup();
+            endGroup();
+        }
+
+        function drawButton({ theme, sized }, text, { isMain = false, icon = "" } = {}) {
+            const ink = isMain ? theme.onInk : theme.text;
+            HGroup({ width: "auto", height: sized(30), align: "center center", gap: sized(6), padding: [sized(14), 0], round: 4, shrink: 0,
+                color: isMain ? theme.ink : "transparent", border: 1, borderColor: isMain ? theme.ink : theme.line });
+                if (icon) sign(icon, ink, sized(13));
+                word(text, { fontSize: sized(13), lineHeight: sized(18) + "px", textColor: ink });
+            endGroup();
+        }
+
+        // *** THE LICENSES take the place of what is in the card
+        function drawLicenses(view) {
+            const { theme } = view;
+            drawCardFrame(view, LICENSES.width, () => {
+                word(tx("Licenses", "Lisanslar"), { fontFamily: FONT.bold, fontSize: 16, lineHeight: "22px", textColor: theme.text });
+                startBox({ width: "100%", height: LICENSES.height, position: "relative", color: theme.side, round: 4 });
+                    LICENSE_LINES.forEach((line, index) => {
+                        write(14, 12 + index * LINE, 560, line, { fontFamily: FONT.code, fontSize: 12, lineHeight: LINE + "px", textColor: theme.text });
+                    });
+                    Box({ left: LICENSES.width - 2 * CARD.padding - 10, top: 8, width: 3, height: 34, round: 2, color: theme.faint });
+                endBox();
+                HGroup({ width: "100%", height: "auto", align: "left center", justify: "space-between", clipContent: 0 });
+                    drawButton(view, tx("Back", "Geri"), { icon: "back" });
+                    drawButton(view, tx("Close", "Kapat"), { isMain: true });
+                endGroup();
+            });
+        }
+
+        // *** THE SETTINGS MENU
+        function drawMenu(theme) {
+            VGroup({ left: MENU.left, top: MENU.top, width: MENU.width, height: "auto", align: "left top", gap: 0, padding: 4, round: 4,
+                color: theme.ground, border: 1, borderColor: theme.line });
+                MENU_ROWS.forEach(row => row === "-" ? drawMenuLine(theme) : drawMenuRow(theme, row));
+            endGroup();
+        }
+
+        function drawMenuLine(theme) {
+            startBox({ width: "100%", height: 9, color: "transparent", position: "relative", shrink: 0 });
+                Box({ left: 8, top: 4, width: MENU.width - 26, height: 1, color: theme.line });
+            endBox();
+        }
+
+        function drawMenuRow(theme, { text, isOn, isOver, version }) {
+            startBox({ width: "100%", height: MENU.row, color: "transparent", position: "relative", shrink: 0, round: 3, border: 1, borderColor: isOver ? theme.edge : "transparent" });
+                if (isOn) mark(8, 6, "check", theme.text, 14);
+                write(MENU.textAt - 5, 4, "auto", text, { textColor: theme.text, css: { whiteSpace: "pre" } });
+                if (version) write(MENU.width - 78, 4, 58, version, { fontSize: 12, textAlign: "right", textColor: theme.soft });
+            endBox();
+        }
+
+        // *** THE WINDOW BEHIND IT
+        function drawColumnTitle(theme, left, text) {
+            write(left, 12, 200, text, { textColor: theme.text, fontSize: 15, lineHeight: "20px", fontFamily: FONT.bold });
+        }
+
+        function drawLesson(theme, isBrowser) {
+            startBox(0, 0, LESSON, WINDOW.height, { color: theme.side });
+                if (isBrowser) drawSiteLink();
+                else drawLeaf(theme);
+                const titleAt = isBrowser ? 62 : LEAF.width + 12;
+                mark(titleAt, 15, "back", theme.soft, 14);
+                drawColumnTitle(theme, titleAt + 19, tx("Dice", "Zar"));
+                mark(LESSON - EDGE - 17, 14, "book", theme.soft, 17);
+                VGroup({ left: EDGE, top: HEAD + 14, width: LESSON - 2 * EDGE, height: "auto", align: "left top", gap: 12, clipContent: 0 });
+                    STEPS.forEach((title, index) => drawStep(theme, title, index));
+                endGroup();
+                rule(LESSON - 1, 0, 1, WINDOW.height, theme.line);
+            endBox();
+        }
+
+        // The buttons of the window; in a browser the icon of the app is there, the way to the website
+        function drawLeaf(theme) {
+            startBox(0, 0, LEAF.width, HEAD, { color: theme.side, css: {
+                borderRight: "1px solid " + theme.line, borderBottom: "1px solid " + theme.line, borderBottomRightRadius: LEAF.round + "px",
+            } });
+                WINDOW_MARKS.forEach(([center, path]) => loadSvg(Icon(center - 8, 14, 16, 16), "0 0 16 16", path, theme.soft, 1.5));
+            endBox();
+        }
+
+        function drawSiteLink() {
+            Icon(14, 10, 24, 24).load("data:image/svg+xml;utf8," + encodeURIComponent(LOGO_SVG));
+        }
+
+        function drawStep(theme, title, index) {
+            const isDone = index < OPEN_STEP;
+            const isOpen = index === OPEN_STEP;
+            HGroup({ width: "100%", height: "auto", align: "left top", gap: 12 });
+                startBox({ width: RAIL, height: RAIL, position: "relative", shrink: 0, round: RAIL / 2, color: isDone ? theme.ink : "transparent",
+                    border: 1, borderColor: isDone ? theme.ink : isOpen ? theme.text : theme.line });
+                    if (isDone) mark(2, 2, "check", theme.onInk, RAIL - 6);
+                    else if (index === STEPS.length - 1) mark(2, 2, "star", theme.faint, RAIL - 6);
+                    else write(0, 0, RAIL - 2, String(index + 1), { fontSize: 11, lineHeight: RAIL - 2 + "px", textAlign: "center", textColor: isOpen ? theme.text : theme.faint });
+                endBox();
+                VGroup({ width: 1, grow: 1, height: "auto", align: "left top", gap: 10 });
+                    word(title, { fontSize: 14, textColor: isOpen ? theme.text : theme.soft, fontFamily: isOpen ? FONT.bold : FONT.normal });
+                    if (isOpen) LESSON_TEXTS.forEach(text => sentence(text, { textColor: theme.text }));
+                endGroup();
+            endGroup();
+        }
+
+        const CODE_PARTS = /(\/\/.*)|("[^"]*")|\b(const|let|function)\b|\b(\d+)\b|\b(Icon|page)\b/g;
+        const CODE_KINDS = ["comment", "string", "keyword", "number", "builtin"];
+
+        function codeHtml(theme, line) {
+            return line.replace(CODE_PARTS, (part, ...found) => {
+                const kind = CODE_KINDS[found.slice(0, CODE_KINDS.length).findIndex(text => text !== undefined)];
+                return '<span style="color:' + theme.code[kind] + '">' + part + "</span>";
+            });
+        }
+
+        function drawCode(theme) {
+            startBox(LESSON, 0, CODE, WINDOW.height, { color: theme.ground });
+                drawColumnTitle(theme, EDGE, tx("Code", "Kod"));
+                write(CODE - 118, 13, 70, tx("Saved", "Kaydedildi"), { fontSize: 12, textAlign: "right", textColor: theme.soft });
+                CODE_LINES.forEach((line, index) => {
+                    const top = HEAD + 12 + index * LINE;
+                    write(0, top, 20, String(index + 1), { fontFamily: FONT.code, fontSize: 11, lineHeight: LINE + "px", textAlign: "right", textColor: theme.soft });
+                    Label(34, top, "auto", LINE, { text: codeHtml(theme, line), fontFamily: FONT.code, fontSize: 12, lineHeight: LINE + "px", textColor: theme.text, css: { whiteSpace: "pre" } });
+                });
+            endBox();
+        }
+
+        function drawResult(theme) {
+            startBox(WINDOW.width - RESULT, 0, RESULT, WINDOW.height, { color: theme.ground });
+                rule(0, 0, 1, WINDOW.height, theme.line);
+                drawColumnTitle(theme, EDGE, tx("Result", "Sonuç"));
+                ["again", "large", "settings"].forEach((name, index) => mark(RESULT - EDGE - 84 + index * 34, 14, name, theme.soft));
+                startBox(EDGE, HEAD + EDGE, PAGE.width, PAGE.height, { color: PAGE.color, border: 1, borderColor: theme.line, round: 4 });
+                    Icon(DIE.left, DIE.top, DIE.size, DIE.size).load(DIE_PICTURE);
+                    Box(DIE.goal, DIE.top, DIE.size, DIE.size, { color: "transparent", round: 6, css: { border: "1.5px dashed rgba(0,0,0,.38)" } });
+                endBox();
+                VGroup({ left: EDGE, top: HEAD + 2 * EDGE + PAGE.height, width: PAGE.width, height: "auto", align: "left top", gap: 11 });
+                    sentence(TASK, { textColor: theme.text });
+                    CHECKS.forEach(text => drawCheck(theme, text));
+                endGroup();
+            endBox();
+        }
+
+        function drawCheck(theme, text) {
+            HGroup({ width: "100%", height: "auto", align: "left center", gap: 14, padding: [6, 0] });
+                Box({ width: 6, height: 6, round: 3, color: theme.faint, shrink: 0 });
+                word(text, { fontSize: 14, textColor: theme.soft });
+            endGroup();
+        }
+
+        // *** OBJECT VIEW: a row for each state, a column for each package
+        function drawWindow(theme, state, name) {
+            const scale = state === "larger" ? LARGER : 1;
+            const view = { theme, state, sized: value => Math.round(value * scale) };
+            const box = startBox({ width: WINDOW.width + 2, height: WINDOW.height + 2, position: "relative", round: 10, color: theme.ground,
+                border: 1, borderColor: Black(.23), boxShadow: "0 5px 15px rgba(0,0,0,.10)", clipContent: 1 });
+                box.elem.id = state + "-" + name;
+                drawCode(theme);
+                drawResult(theme);
+                drawLesson(theme, state === "browser");
+                rule(state === "browser" ? 0 : LEAF.width, HEAD - 1, WINDOW.width, 1, theme.line);
+                if (state === "menu") drawMenu(theme);
+                else if (state === "licenses") drawLicenses(view);
+                else drawCard(view);
+            endBox();
+        }
+
+        function drawState([key, english, turkish], index) {
+            if (ASKED.has("state") && ASKED.get("state") !== key) return;
+            HGroup({ hug: 1, align: "left top", gap: BOARD_GAP, clipContent: 0 });
+                for (const [name, theme] of Object.entries(LOOKS)) {
+                    if (ASKED.has("look") && ASKED.get("look") !== name) continue;
+                    VGroup({ hug: 1, align: "left top", gap: 10, clipContent: 0 });
+                        HGroup({ width: WINDOW.width + 2, height: 26, align: "left center", gap: 11 });
+                            word(String(index + 1).padStart(2, "0"), { fontFamily: FONT.code, textColor: BOARD.soft });
+                            word(tx(english, turkish), { fontFamily: FONT.bold, fontSize: 15, lineHeight: "20px", textColor: BOARD.text, grow: 1 });
+                            word(name, { fontFamily: FONT.code, textColor: BOARD.soft });
+                        endGroup();
+                        drawWindow(theme, key, name);
+                    endGroup();
+                }
+            endGroup();
+        }
+
+        function start() {
+            document.documentElement.lang = TURKISH ? "tr" : "en";
+            page.color = BOARD.ground;
+            startBox(0, 0, "100%", "100%", { color: "transparent", scrollX: 1, scrollY: 1 });
+                VGroup({ width: "max-content", height: "auto", align: "left top", gap: BOARD_GAP, padding: 30, clipContent: 0 });
+                    word(tx("Ozden Learn  ·  About, a draft", "Ozden Learn  ·  Hakkında taslağı"), { fontFamily: FONT.bold, fontSize: 21, lineHeight: "28px", textColor: BOARD.text });
+                    STATES.forEach(drawState);
+                endGroup();
+            endBox();
+        }
+    </script>
+</head>
+<body></body>
+</html>
