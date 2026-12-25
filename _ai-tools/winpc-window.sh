@@ -1,7 +1,7 @@
 #!/bin/bash
 # Bismillah
 #
-# winpc-window.sh - v6
+# winpc-window.sh - v7
 # Opens a program with a real window on winpc (the Windows computer of the user, `ssh winpc`) in the session of the
 # user, and brings back a picture of only that window and a short log (the window, its place, the middle of the
 # screen, whether its browser left a window behind). WHY: a program started over SSH has no desktop, so a real window
@@ -284,7 +284,10 @@ $action = New-ScheduledTaskAction -Execute "conhost.exe" -Argument "--headless p
 $user = (Get-CimInstance Win32_ComputerSystem).UserName
 if (-not $user) { "nobody is signed in on the screen of winpc: no window can be seen"; exit 1 }
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive
-Register-ScheduledTask -TaskName "'"$TASK"'" -Action $action -Principal $principal -Force | Out-Null
+# WHY a priority: Windows gives a task a lower one (7) than a program the person opens. Beside a render of another session
+# the window then came after a minute and its page never; 4 is the ordinary one
+$settings = New-ScheduledTaskSettingsSet -Priority 4
+Register-ScheduledTask -TaskName "'"$TASK"'" -Action $action -Principal $principal -Settings $settings -Force | Out-Null
 Start-ScheduledTask -TaskName "'"$TASK"'"
 ' 2>&1 | grep -v '^\*\*' | tee "$WORK/start.txt" || true
 if grep -q "^nobody is signed in" "$WORK/start.txt"; then exit 1; fi
