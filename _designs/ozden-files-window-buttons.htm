@@ -27,7 +27,7 @@
 
         // *** COLORS: minimalDark of minimal-theme.htm, with the window colors of ozden-files.htm
         const THEME = {
-            ground: "#1A1A19", side: "#232423", ink: "#EDEDEB", onInk: "#1A1A19",
+            ground: "#1A1A19", side: "#232423", corner: "#3E403E", ink: "#EDEDEB", onInk: "#1A1A19",
             text: White(.88), soft: White(.60), faint: White(.42), line: White(.18), grid: White(.08),
             hover: White(.07), pressed: White(.14), selected: White(.08), focus: "#7FB6DE",
             danger: "#C9463F", dangerPressed: "#A93A34", changed: "#F1C74A", folder: "#EFBA62",
@@ -37,7 +37,7 @@
 
         // *** THE LEAF
         const HEAD = 44;            // the title bar of the app, the same on every screen
-        const LEAF = { width: 94, height: HEAD, round: 10, color: THEME.side }; // its lower line is the line of the title bar
+        const LEAF = { width: 94, height: HEAD, round: 10 };    // its lower line is the line of the title bar
         const MARK = 16;            // the picture of a mark; the square in it is 10 px
         const MARK_TOP = (HEAD - MARK) / 2;
         // left, width: what is pressed. center: the middle of the mark
@@ -116,10 +116,15 @@
         // program is in front), asksFirst (a close would ask something first). scale: the leaf seen from near
         function drawLeaf(state = {}, scale = 1) {
             const edge = scale + "px solid " + THEME.line;
-            startBox(0, 0, LEAF.width * scale, LEAF.height * scale, { color: LEAF.color, clipContent: 1,
+            startBox(0, 0, LEAF.width * scale, LEAF.height * scale, { color: leafColor(state), clipContent: 1,
                 css: { borderRight: edge, borderBottom: edge, borderBottomRightRadius: LEAF.round * scale + "px" } });
                 for (const name of Object.keys(KEYS)) drawKey(name, state, scale);
             endBox();
+        }
+
+        // One tone apart from the side bar: of the window, not of the app. Behind another program it is the side bar again
+        function leafColor(state) {
+            return state.isBehind ? THEME.side : THEME.corner;
         }
 
         function drawKey(name, state, scale) {
@@ -128,7 +133,7 @@
             const ground = groundOf(name, state);
             if (ground) Box(left * scale, 0, width * scale, LEAF.height * scale, { color: ground });
             drawMark((center - MARK / 2) * scale, MARK_TOP * scale, markOf(name, state, isActive), markColor(state, isActive), MARK * scale);
-            if (name === "close" && state.asksFirst) drawDot(ground || LEAF.color, scale);
+            if (name === "close" && state.asksFirst) drawDot(ground || leafColor(state), scale);
             if (state.focused === name) drawFocus(name, scale);
         }
 
@@ -373,7 +378,7 @@
                 pieceExample("Kapatınca sorulacak", "Sarı nokta, dosya sekmesindekinin aynısı.", { asksFirst: true });
                 pieceExample("Neden sorulacak", "Tıklamadan önce ipucunda yazar.",
                     { asksFirst: true, hovered: "close", hintText: "Pencereyi kapat", reason: "Önce sorar: 2 kaydedilmemiş dosya" });
-                pieceExample("Başka program önde", "Bir ton daha soluk; fare gelince uyanır.", { isBehind: true });
+                pieceExample("Başka program önde", "Sol sütunun renginde ve daha soluk; fare gelince uyanır.", { isBehind: true });
             endGroup();
         }
 
