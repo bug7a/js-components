@@ -12,6 +12,9 @@
 // It writes a picture of each view to .check/, so a person or an AI tool can look at the page.
 // An app with more than one view tells it how to open them (the name of the file is the name of the view):
 //   window.checkViews = { orders: function () { App.showPage("orders"); }, settings: function () { App.showPage("settings"); } };
+// What a view writes with console.log() is in the report: a height, a number, what changed after a press.
+//
+// It empties only its own pictures. A test of the project keeps its pictures in a folder of .check/ (Ex: .check/nights/).
 //
 // Every page is checked, also the ones in folders. A page that can not be checked alone says so, and the report counts
 // it as skipped:
@@ -51,13 +54,15 @@ const MAX_PROBLEMS_SHOWN = 8;
 // The system of this computer, or the one that was asked for: 0 dark, 1 light (preferredColorScheme of Chrome)
 const LOOK = ["--dark", "--light"].findIndex((option) => process.argv.includes(option));
 const LOOK_OPTIONS = (LOOK === -1) ? [] : ["--blink-settings=preferredColorScheme=" + LOOK];
+const OWN_PICTURE = /-\d+-.+\.png$/; // index-390-start.png
+const MAX_FAILED_AGAIN = 2; // so many pages that do not finish alone either: it is the page, not a busy computer
 const NOT_PAGE_FOLDERS = new Set(["_basic", "dist", "node_modules", "src-tauri", ".git", ".check"]);
 
 // *** THE CODE THAT RUNS IN THE PAGE (before the scripts of the page)
 const PAGE_CHECK = function () {
     const query = new URLSearchParams(location.search);
     const viewName = query.get("__view") || "";
-    const report = { view: viewName, errors: [], offScreen: [], cut: [], views: [] };
+    const report = { view: viewName, errors: [], offScreen: [], cut: [], logs: [], views: [] };
     const addOnce = (list, text) => { if (!list.includes(text)) list.push(text); };
 
     // WHY: what one view saves (a booking, a dark look) must not be there in the next one. Not in a frame of the page itself.
@@ -91,6 +96,44 @@ const PAGE_CHECK = function () {
             write.apply(console, args);
         };
     });
+
+    const toText = function (value) {
+        if (typeof value === "string") return value;
+        try {
+            return JSON.stringify(value) || String(value);
+        } catch (error) {
+            return String(value); // An object of basic.js holds itself
+        }
+    };
+    const writeLog = console.log;
+    console.log = function (...args) {
+        addOnce(report.logs, args.map(toText).join(" ").slice(0, 400));
+        writeLog.apply(console, args);
+    };
+
+    // WHY: a Box lets the mouse through until it is clickable, and box.on() makes it so. A listener put on its element by
+    //      hand never hears the mouse, and nothing says it: the keyboard works, and so does an event sent from code.
+    const MOUSE_EVENT = /^(pointer|mouse|touch)|^(click|dblclick|contextmenu|wheel)$/;
+    const KIT_FILE = /\/(_basic|basic|comp)\//; // WHY not these: a component turns its mouse off on purpose (a disabled button)
+    const mouseListeners = [];
+    const addListener = EventTarget.prototype.addEventListener;
+    EventTarget.prototype.addEventListener = function (eventName, ...others) {
+        if (this instanceof Element && MOUSE_EVENT.test(eventName)) {
+            const caller = (new Error().stack || "").split("\n").slice(1).find((line) => !line.includes("/__check.js")) || "";
+            const [, file = "", line = ""] = /https?:\/\/[^/]+(\/[^?#)]*?)(?:\?[^:)]*)?:(\d+):\d+/.exec(caller) || [];
+            if (!KIT_FILE.test(file)) mouseListeners.push({ elem: this, eventName: eventName, place: file.slice(1) + ":" + line });
+        }
+        return addListener.call(this, eventName, ...others);
+    };
+
+    const checkMouseListeners = function () {
+        const takesMouse = (elem) => getComputedStyle(elem).pointerEvents !== "none";
+        mouseListeners.forEach(function ({ elem, eventName, place }) {
+            if (!elem.isConnected || !isSeen(elem, elem.getBoundingClientRect())) return;
+            if (takesMouse(elem) || Array.from(elem.querySelectorAll("*")).some(takesMouse)) return; // (the event of a child comes up to it)
+            addOnce(report.errors, nameOf(elem) + " never hears \"" + eventName + "\" (" + place + "): a Box lets the mouse through. Use box.on(\"" + eventName + "\", ...), not elem.addEventListener()");
+        });
+    };
 
     // WHY: the browser says that a box has a new size (ResizeObserver) only when it draws a frame, and in the virtual time
     //      Chrome often draws none after the load. A chart whose box got 4 px lower when the font came was measured in its
@@ -294,6 +337,7 @@ const PAGE_CHECK = function () {
                     tellNewSizes();
                     finishMotions();
                     checkLayout();
+                    checkMouseListeners();
                     send();
                 }, 100);
             }, 900);
@@ -424,10 +468,11 @@ const checkOne = async function (browser, { pageName, width, viewName }) {
     const picture = path.join(PICTURES, pagePart + "-" + width + "-" + (viewName || "start") + ".png");
     const address = "http://127.0.0.1:" + browser.port + "/__frame?page=" + encodeURIComponent(pageName) + "&width=" + width + "&view=" + encodeURIComponent(viewName);
     await openInBrowser(browser, address, picture, width);
-    const report = browser.report || { errors: ["The page did not finish: it may have stopped with an error."], offScreen: [], cut: [], views: [] };
+    const isFinished = Boolean(browser.report);
+    const report = browser.report || { errors: ["The page did not finish: it may have stopped with an error."], offScreen: [], cut: [], logs: [], views: [] };
     const missing = Array.from(browser.missingFiles);
     const count = report.errors.length + report.offScreen.length + report.cut.length + missing.length;
-    return { width: width, viewName: viewName, picture: picture, report: report, missing: missing, count: count, views: report.views };
+    return { width: width, viewName: viewName, picture: picture, report: report, missing: missing, count: count, views: report.views, isFinished: isFinished };
 };
 
 const printView = function ({ width, viewName, picture, report, missing, count }) {
@@ -436,6 +481,7 @@ const printView = function ({ width, viewName, picture, report, missing, count }
     printList("Files not found", missing);
     printList("Leaves the screen", report.offScreen);
     printList("Cut by its parent", report.cut);
+    printList("console.log", report.logs);
 };
 
 // Several views at once, a browser each. The results stand in the order of the views
@@ -448,7 +494,18 @@ const checkAll = async function (browsers, views) {
             results[index] = await checkOne(browser, views[index]);
         }
     }));
+    await tryAgainAlone(browsers[0], views, results);
     return results;
+};
+
+// WHY: on a very busy computer a page that is right did not finish in time beside the others
+const tryAgainAlone = async function (browser, views, results) {
+    let failedAgain = 0;
+    for (let index = 0; index < views.length && failedAgain < MAX_FAILED_AGAIN; index++) {
+        if (results[index].isFinished) continue;
+        results[index] = await checkOne(browser, views[index]);
+        if (!results[index].isFinished) failedAgain++;
+    }
 };
 
 // The start of a page tells which views it has
@@ -456,7 +513,12 @@ const checkPage = async function (browsers, pageName) {
     const starts = await checkAll(browsers, WIDTHS.map((width) => ({ pageName: pageName, width: width, viewName: "" })));
     const views = starts.flatMap((start) => start.views.map((viewName) => ({ pageName: pageName, width: start.width, viewName: viewName })));
     const results = await checkAll(browsers, views);
-    return starts.flatMap((start) => [start].concat(results.filter((result) => result.width === start.width)));
+    return starts.flatMap(function (start) {
+        const ofWidth = results.filter((result) => result.width === start.width);
+        // What the page writes at every open is told once, with its start
+        ofWidth.forEach(({ report }) => { report.logs = report.logs.filter((line) => !start.report.logs.includes(line)); });
+        return [start].concat(ofWidth);
+    });
 };
 
 // Every page of the project, also the ones in folders. The start page comes first.
@@ -491,8 +553,8 @@ const run = async function () {
         console.log("There is no .htm page.");
         return 2;
     }
-    fs.rmSync(PICTURES, { recursive: true, force: true });
     fs.mkdirSync(PICTURES, { recursive: true });
+    fs.readdirSync(PICTURES).filter((name) => OWN_PICTURE.test(name)).forEach((name) => fs.rmSync(path.join(PICTURES, name), { force: true }));
     const browsers = await Promise.all(Array.from({ length: BROWSER_COUNT }, () => createBrowser(program)));
     let problems = 0;
     for (const pageName of pages) {
