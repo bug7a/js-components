@@ -11,7 +11,8 @@ UI COMPONENT TEMPLATE
 - If no item has an icon, texts start near the left side.
 - "-" in the item list adds a separator line.
 - Closes on: item click, click outside, Escape, mouse wheel outside, page resize, window blur.
-- Keyboard: ArrowUp/ArrowDown to move, Enter or Space to click, Escape to close.
+- Keyboard: ArrowUp/ArrowDown to move, Enter or Space to click, Escape to close. When it closes, the focus goes back
+  to the object that had it before (a button the menu was opened from).
 - The menu is made on the page (over everything), not in the group where ContextMenu() is called. A menu with one
   target is removed with it; a menu of a list, of attachTo() or of openAt() is removed by the page (or obj.own(menu)).
 - Submenus: an item with items: [...] has a › at its end. Its menu opens at its side on
@@ -165,6 +166,7 @@ const ContextMenu = function (params = {}) {
     let rows = []; // Created row objects (items and separators)
     let attachedList = []; // [{ obj, trigger, removeEvent }]
     let isOpen = 0;
+    let openerElement = null; // what had the focus before the menu
     let activeIndex = -1;
     let skipOpenFor = null; // WHY: A click on the opener button (while open) must close the menu, not open it again.
     let skipOpenTime = 0;
@@ -718,6 +720,12 @@ const ContextMenu = function (params = {}) {
     };
     // USAGE: menu.setItemChecked("wrap", 1)
 
+    // WHY: the focus goes back to the object that had it before the menu (keyboard users do not lose their place)
+    const giveFocusBack = function () {
+        if (!openerElement || !openerElement.isConnected || typeof openerElement.focus !== "function") return;
+        openerElement.focus({ preventScroll: true });
+    };
+
     // Shows the menu: place() puts it. (A submenu has no events of its own: its first menu has them.)
     const showMenu = function (place) {
 
@@ -745,6 +753,7 @@ const ContextMenu = function (params = {}) {
         }
 
         if (!box.parentMenu) {
+            openerElement = document.activeElement;
             box.elem.focus({ preventScroll: true });
             setOpenEvents(1);
         }
@@ -790,7 +799,9 @@ const ContextMenu = function (params = {}) {
         if (!box.parentMenu) setOpenEvents(0);
         takeQuestionBack();
         setActive(-1);
+        const hadFocus = isInsideMenu(document.activeElement);
         box.visible = 0;
+        if (hadFocus && !box.parentMenu) giveFocusBack();
 
         box.onClose(box);
 

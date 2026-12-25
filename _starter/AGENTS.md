@@ -47,6 +47,7 @@ Never change the file in `_basic/`: an update replaces it. Your copy keeps worki
 - Every `startBox()` needs its `endBox()`, every `HGroup()` / `VGroup()` needs its `endGroup()`.
 - **Only a Box or a group holds other objects.** Nothing is created inside a Button, Label, Input or Icon.
 - **`page` never scrolls.** A page or a part that scrolls is a `ScrollArea` (load `_basic/comp/scroll-area.js`): `ScrollArea({ align: "center top", gap: 20, padding: [16, 40] });` ... `endGroup();`. On the page it fills the window; in a group it takes the room the other objects leave. Its scroll bar comes with it. Objects added later go into `area.content`.
+- **An array of `padding` or `border` starts with the sides, not in the order of CSS:** `[x, y]` or `[left, top, right, bottom]`. A pill: `padding: [12, 4]` (12 at the sides).
 - A Box with `height: "auto"` does not grow with its children. Use a group for that.
 - **In a plain Box every object needs its place:** `left: 0, top: 0`. Without it the object is made outside the box and nobody sees it, also a component (an `ItemList` in a `startBox()`). A group places its objects itself.
 - A group clips its content. Around things that move or lift, use `clipContent: 0`.

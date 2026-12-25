@@ -100,6 +100,29 @@ test("ContextMenu: Escape closes only the menu (a listener of the page after it 
     ui.menu.remove();
 });
 
+test("ContextMenu: closed with Escape or with an item, the focus goes back to the button it was opened from", async function () {
+    const button = LightButton({ left: 100, top: 60, labelText: "Menu" });
+    const seenInAction = [];
+    const menu = ContextMenu({
+        items: [{ text: "Open", key: "open" }],
+        onClick: function () { seenInAction.push(document.activeElement === button.elem); },
+    });
+    button.elem.focus();
+    menu.openBelow(button);
+    await wait(30);
+    const wasInMenu = (document.activeElement !== button.elem);
+    key(document.activeElement, "keydown", "Escape");
+    const isBackAfterEscape = (document.activeElement === button.elem);
+    menu.openBelow(button);
+    await wait(30);
+    key(document.activeElement, "keydown", "ArrowDown");
+    key(document.activeElement, "keydown", "Enter");
+    const isBackAfterItem = (document.activeElement === button.elem);
+    check("ContextMenu: closed with Escape or with an item, the focus goes back to the button it was opened from", wasInMenu && isBackAfterEscape && isBackAfterItem && seenInAction.join() === "true", "in the menu: " + wasInMenu + ", after Escape: " + isBackAfterEscape + ", after an item: " + isBackAfterItem + ", in the action: " + seenInAction.join());
+    menu.remove();
+    button.remove();
+});
+
 test("ContextMenu: the action of an item may remove the menu", function () {
     const clicks = [];
     const menu = ContextMenu({ items: [{ text: "Close all", onClick: function () { menu.remove(); clicks.push("item"); } }], onClick: function () { clicks.push("menu"); } });
