@@ -63,7 +63,7 @@ Never change the file in `_basic/`: an update replaces it. Your copy keeps worki
 - Do not write a closing script tag as plain text inside an inline script.
 
 - Write the texts of the app in the language of the user, also the texts a component shows by default. Ex: `Dialog.confirm` takes `confirmText` and `cancelText`.
-- **A text you do not give is shown with its sample value:** a `SmartButton` says "Button", a `TextField` has the title "INPUT NAME" and the placeholder "input value". Give every text, or `""` for none: `labelText: ""` with an `ariaLabel` is an icon button, `titleText: ""` is a field without a title. A `TextField` also stops at 30 letters: `maxLength: 0` has no limit.
+- **A text you do not give is shown with its sample value:** a `SmartButton` says "Button", a `TextField` has the title "INPUT NAME" and the placeholder "input value". Give every text, or `""` for none: `labelText: ""` with an `ariaLabel` is an icon button, `titleText: ""` is a field without a title. A `TextField` also stops at 30 letters: `maxLength: 0` has no limit. The samples of a `PhoneField` (`+90`, `TR`) and a `CurrencyField` (`TL`) are Turkish: give the country and the currency of the people who use the page (`countryCode`, `phoneMask`, `unitText`).
 
 ## Speed: make once, then hide and show
 
@@ -154,7 +154,7 @@ CheckBox({ styleName: "brand", labelText: "Remember me" });
 
 Pages that read files do not work from `file://`: the user serves the folder with `node _basic/tools/serve.js` (it prints the address).
 
-**After every change run `node _basic/tools/check.js`.** It opens the page at 390 px and at 1200 px, and lists errors, missing files, and things that leave the screen or are cut. Fix every line it lists. Then read the pictures in `.check/` and look at them: the tool can not judge the design.
+**After every change run `node _basic/tools/check.js`.** It opens the page at 390 px and at 1200 px, and lists errors, missing files, and things that leave the screen or are cut. Fix every line it lists. Then read the pictures in `.check/` and look at them: the tool can not judge the design. A line of 1 px often looks pale or broken in a picture and is right on the page: when its color and size are right (`getComputedStyle`), go on.
 
 An app with more than one view must tell the tool how to open them, or the other views are not checked:
 
