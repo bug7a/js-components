@@ -692,8 +692,7 @@
             const btn = HGroup({ width: 44, height: 44, align: "center center", round: 10, color: FIELD_COLOR, border: 1, borderColor: CARD_BORDER_COLOR });
             btn.elem.style.cursor = "pointer";
             btn.setMotion("background-color 0.15s");
-            btn.on("mouseover", function () { btn.color = T.surface3; });
-            btn.on("mouseout", function () { btn.color = FIELD_COLOR; });
+            btn.onHoverChange(function (self, isOver) { btn.color = isOver ? T.surface3 : FIELD_COLOR; });
             btn.on("click", onClick);
                 Label({ text: text, fontSize: 14, textColor: color || Ink(0.85) });
             endGroup();
@@ -1135,8 +1134,7 @@
                         const btnRemove = HGroup({ width: 30, height: 30, align: "center center", round: 8 });
                         btnRemove.elem.style.cursor = "pointer";
                         btnRemove.elem.title = "Remove from the queue";
-                        btnRemove.on("mouseover", function () { btnRemove.color = Ink(0.08); });
-                        btnRemove.on("mouseout", function () { btnRemove.color = "transparent"; });
+                        btnRemove.onHoverChange(function (self, isOver) { btnRemove.color = isOver ? Ink(0.08) : "transparent"; });
                         btnRemove.on("click", function () {
                             p.queue.splice(index, 1);
                             addEvent(p, "Info", "Removed from the queue: " + job.file);

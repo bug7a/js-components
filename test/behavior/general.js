@@ -488,9 +488,9 @@ test("PasswordField: the show password hint takes the hint look of the field (wh
 
 test("Toggle: disabled under the mouse, it stays disabled when the mouse leaves", async function () {
     const toggle = Toggle({ value: 1 });
-    toggle.elem.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    toggle.elem.dispatchEvent(new MouseEvent("mouseenter"));
     toggle.setSecondState("disabled");
-    toggle.elem.dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
+    toggle.elem.dispatchEvent(new MouseEvent("mouseleave"));
     toggle.elem.click();
     check("Toggle: disabled under the mouse, it stays disabled when the mouse leaves", toggle.secondState === "disabled" && toggle.clickable != 1 && toggle.value == 1, "state: " + toggle.secondState + ", clickable: " + toggle.clickable + ", value: " + toggle.value);
     toggle.remove();
@@ -1298,4 +1298,34 @@ test("Focus: a DataTable and a PageControl are one stop of Tab; their keys scrol
     check("Focus: a DataTable and a PageControl are one stop of Tab; their keys scroll the rows and the open page",
         isFocusOfClick && stops === "-1 -1 -1" && isDown && isEnd && isSide && isSideOfSelecting && isPageDown && isArrowDown,
         "tabIndex: " + stops + " | table down, end, side: " + [isDown, isEnd, isSide, isSideOfSelecting].join(" ") + " | page: " + isPageDown + " " + isArrowDown + " | the focus of a click: " + isFocusOfClick);
+});
+
+// 2026-12-25: a tapped button of a phone stayed in its look of the mouse until the next tap somewhere else.
+// The same with real touches, on every component: node test/touch-hover.js
+test("Hover: the tap of a finger leaves no look of the mouse (SmartButton, CheckBox, Toggle, SelectBox); a mouse still shows it", async function () {
+    const makers = {
+        SmartButton: () => SmartButton({ labelText: "Save" }),
+        CheckBox: () => CheckBox({ labelText: "Paid", animated: 1 }),
+        Toggle: () => Toggle({ value: 0 }),
+        SelectBox: () => SelectBox({ itemList: [{ id: "a", label: "A" }] }),
+    };
+    const lookOf = (obj) => [obj.elem, ...obj.elem.querySelectorAll("*")].map((elem) => elem.style.cssText).join("|");
+    // The events of a browser: the pointer first, then those of the mouse (a phone sends them after a tap too)
+    const comeOver = function (obj, pointerType) {
+        const target = obj.elem;
+        pointer(target, "pointerover", 5, 5, pointerType);
+        [target, ...target.querySelectorAll("*")].forEach((elem) => elem.dispatchEvent(new MouseEvent("mouseenter")));
+        target.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    };
+    const faults = [];
+    Object.keys(makers).forEach(function (name) {
+        const obj = makers[name]();
+        const still = lookOf(obj);
+        comeOver(obj, "touch");
+        if (lookOf(obj) !== still) faults.push(name + ": the finger left a look");
+        comeOver(obj, "mouse");
+        if (lookOf(obj) === still) faults.push(name + ": the mouse shows nothing");
+        obj.remove();
+    });
+    check("Hover: the tap of a finger leaves no look of the mouse (SmartButton, CheckBox, Toggle, SelectBox); a mouse still shows it", faults.length === 0, faults.join(" | "));
 });

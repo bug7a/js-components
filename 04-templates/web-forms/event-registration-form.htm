@@ -644,8 +644,7 @@
             btn.elem.setAttribute("aria-label", ariaLabel);
             btn.setMotion("background-color 0.15s, border-color 0.15s, opacity 0.15s");
 
-            btn.on("mouseover", function() { if (btn.isEnabled) btn.borderColor = ACCENT_COLOR; });
-            btn.on("mouseout", function() { btn.borderColor = Black(0.2); });
+            btn.onHoverChange(function(self, isOver) { btn.borderColor = (isOver && btn.isEnabled) ? ACCENT_COLOR : Black(0.2); });
             btn.on("click", function() { if (btn.isEnabled) btn.onPress(); });
             btn.on("keydown", function(self, event) {
                 if ((event.key == "Enter" || event.key == " ") && btn.isEnabled) {

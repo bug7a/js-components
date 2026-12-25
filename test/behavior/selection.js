@@ -650,11 +650,11 @@ test("CheckBox: hoverMark.color colors the empty square under the mouse", async 
     const plain = CheckBox({ labelText: "Plain" }); // no hoverMark.color: the square keeps its color
     const colorOf = function (item) { return item.mark.elem.style.backgroundColor; };
     const plainBefore = colorOf(plain);
-    checkBox.elem.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
-    plain.elem.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    checkBox.elem.dispatchEvent(new MouseEvent("mouseenter"));
+    plain.elem.dispatchEvent(new MouseEvent("mouseenter"));
     const hoverColor = colorOf(checkBox);
     const plainHover = colorOf(plain);
-    checkBox.elem.dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
+    checkBox.elem.dispatchEvent(new MouseEvent("mouseleave"));
     const outColor = colorOf(checkBox);
     check("CheckBox: hoverMark.color colors the empty square under the mouse", hoverColor === "rgb(255, 255, 255)" && outColor === "rgb(245, 245, 245)" && plainHover === plainBefore, hoverColor + " / " + outColor + " / plain: " + plainBefore + " -> " + plainHover);
     [checkBox, plain].forEach(function (item) { item.remove(); });
@@ -663,7 +663,7 @@ test("CheckBox: hoverMark.color colors the empty square under the mouse", async 
 test("CheckBox: animated 0 writes no motion; animated 1 grows the square under the mouse and back to still", async function () {
     const still = CheckBox({ labelText: "Still" });
     const moving = CheckBox({ labelText: "Moving", animated: 1 });
-    [still, moving].forEach(function (item) { item.elem.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); });
+    [still, moving].forEach(function (item) { item.elem.dispatchEvent(new MouseEvent("mouseenter")); });
     const stillTransform = still.mark.elem.style.transform;
     const movingTransform = moving.mark.elem.style.transform;
     moving.setAnimated(0);
@@ -678,11 +678,11 @@ test("RadioButton: hoverMark.color colors the empty circle under the mouse", asy
     const plain = RadioButton({ group: "hoverMarkTest", labelText: "Plain" }); // no hoverMark.color: the circle keeps its color
     const colorOf = function (item) { return item.mark.elem.style.backgroundColor; };
     const plainBefore = colorOf(plain);
-    radio.elem.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
-    plain.elem.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    radio.elem.dispatchEvent(new MouseEvent("mouseenter"));
+    plain.elem.dispatchEvent(new MouseEvent("mouseenter"));
     const hoverColor = colorOf(radio);
     const plainHover = colorOf(plain);
-    radio.elem.dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
+    radio.elem.dispatchEvent(new MouseEvent("mouseleave"));
     const outColor = colorOf(radio);
     check("RadioButton: hoverMark.color colors the empty circle under the mouse", hoverColor === "rgb(255, 255, 255)" && outColor === "rgb(245, 245, 245)" && plainHover === plainBefore, hoverColor + " / " + outColor + " / plain: " + plainBefore + " -> " + plainHover);
     [radio, plain].forEach(function (item) { item.remove(); });

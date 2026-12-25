@@ -829,15 +829,11 @@ const TopBarIconButton = function(params = {}) {
     box.elem.style.cursor = "pointer";
 
     // Hover effect
-    box.on("mouseover", function() {
-        box.setState("mouseover");
-    });
-
-    box.on("mouseout", function() {
-        if (box.selected === 1) {
-            box.setState("selected");
+    box.onHoverChange(function(self, isOver) {
+        if (isOver) {
+            box.setState("mouseover");
         } else {
-            box.setState("normal");
+            box.setState((box.selected === 1) ? "selected" : "normal");
         }
     });
 

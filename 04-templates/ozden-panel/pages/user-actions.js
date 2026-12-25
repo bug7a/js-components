@@ -107,8 +107,7 @@ const UserActionsPage = function(params = {}) {
         const item = HGroup({ width: "100%", height: "auto", align: "left center", gap: 12, padding: [12, 10], round: 8, color: "transparent" });
         item.elem.style.cursor = "pointer";
         item.setMotion("background-color 0.15s");
-        item.on("mouseover", function() { item.color = S.FIELD_COLOR; });
-        item.on("mouseout", function() { item.color = "transparent"; });
+        item.onHoverChange(function(self, isOver) { item.color = isOver ? S.FIELD_COLOR : "transparent"; });
         item.on("click", onClick);
         UIEffects.press(item);
 

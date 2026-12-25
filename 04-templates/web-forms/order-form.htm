@@ -700,8 +700,7 @@
             btn.elem.style.cursor = "pointer";
             btn.elem.style.userSelect = "none";
             btn.setMotion("background-color 0.15s");
-            btn.on("mouseenter", function() { btn.color = "#EEF6F4"; });
-            btn.on("mouseleave", function() { btn.color = "transparent"; });
+            btn.onHoverChange(function(self, isOver) { btn.color = isOver ? "#EEF6F4" : "transparent"; });
             return btn;
         };
 

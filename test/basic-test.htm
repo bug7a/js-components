@@ -53,7 +53,7 @@
         const runTests = async function () {
 
             // *** LIBRARY INFO
-            check("basic.version", basic.version === "26.12.17", basic.version);
+            check("basic.version", basic.version === "26.12.25", basic.version);
             check("basic.library", basic.library === "basic.js", basic.library);
             check("basic.isReady", basic.isReady === 1);
 
@@ -455,6 +455,15 @@
             owner.elem.dispatchEvent(new MouseEvent("mouseenter"));
             owner.elem.dispatchEvent(new MouseEvent("mouseleave"));
             check("onHoverChange: func(self, 1) then func(self, 0)", hoverLog.join(",") === "1,0", hoverLog.join(","));
+            // A phone sends mouseenter after a tap, but mouseleave only at the next tap somewhere else
+            hoverLog.length = 0;
+            const movePointer = function (pointerType) { window.dispatchEvent(new PointerEvent("pointerover", { pointerType: pointerType })); }; // (owner is in no page here)
+            movePointer("touch");
+            owner.elem.dispatchEvent(new MouseEvent("mouseenter"));
+            check("onHoverChange: the tap of a finger is not a mouse", hoverLog.length === 0, hoverLog.join(","));
+            movePointer("mouse");
+            owner.elem.dispatchEvent(new MouseEvent("mouseenter"));
+            check("onHoverChange: a mouse after a finger is one again", hoverLog.join(",") === "1", hoverLog.join(","));
 
             owner.setFocusRing("red");
             check("setFocusRing: a class and the css (:focus-visible)", owner.elem.classList.contains("basic-focus-ring") &&

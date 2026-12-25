@@ -94,6 +94,8 @@ obj.onHoverChange(function (self, isOver) { ... });
 
 `obj.off(event, fn)`, or the remover returned by `on()`.
 
+**A look of the mouse is `onHoverChange()`**, never `mouseover` / `mouseout`: a phone sends those after a tap too, and the object stays in that look until the next tap somewhere else. `onHoverChange()` leaves the finger out (v26.12.25). In CSS: `@media (hover: hover) { .row:hover { ... } }`. What a tap must show too (a bubble, a long text) listens to `on("mouseenter")` / `on("mouseleave")`.
+
 **`obj.on()` for a mouse or a pointer event too** (`"pointerdown"`, `"dblclick"`, `"wheel"`): it makes the object take the mouse (`clickable: 1`). `obj.elem.addEventListener()` does not: a Box lets the mouse through (`pointer-events: none`), so the event never comes. A check that calls the handler itself, or uses the keyboard, does not find it: try it with a real mouse.
 
 ## Removing

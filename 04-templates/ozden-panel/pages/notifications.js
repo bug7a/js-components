@@ -196,8 +196,7 @@ const NotificationsPage = function(params = {}) {
                 row.btnMore = Label({ text: "•••", fontSize: 11, textColor: Ink(0.5), padding: [6, 2], round: 6, clickable: 1 });
                 row.btnMore.elem.style.cursor = "pointer";
                 row.btnMore.elem.setAttribute("aria-label", "Notification actions");
-                row.btnMore.on("mouseover", function(self) { self.color = Ink(0.1); });
-                row.btnMore.on("mouseout", function(self) { self.color = "transparent"; });
+                row.btnMore.onHoverChange(function(self, isOver) { self.color = isOver ? Ink(0.1) : "transparent"; });
 
                 if (!item.isRead) {
                     Box({ width: 8, height: 8, round: 100, color: S.ACCENT_COLOR });
@@ -207,8 +206,10 @@ const NotificationsPage = function(params = {}) {
 
         endGroup();
 
-        row.on("mouseover", function() { row.color = Ink(0.05); });
-        row.on("mouseout", function() { row.color = (item.isRead) ? "transparent" : NotificationsPage.alpha(S.ACCENT_COLOR, 0.06); });
+        row.onHoverChange(function(self, isOver) {
+            const stillColor = (item.isRead) ? "transparent" : NotificationsPage.alpha(S.ACCENT_COLOR, 0.06);
+            row.color = isOver ? Ink(0.05) : stillColor;
+        });
 
         row.on("click", function(self, event) {
             if (row.btnMore.elem.contains(event.target)) return;

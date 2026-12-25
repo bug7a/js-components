@@ -603,8 +603,7 @@
                 link.elem.style.cursor = "pointer";
                 link.elem.tabIndex = 0;
                 link.elem.setAttribute("role", "link");
-                link.on("mouseover", function() { link.elem.style.textDecoration = "underline"; });
-                link.on("mouseout", function() { link.elem.style.textDecoration = "none"; });
+                link.onHoverChange(function(self, isOver) { link.elem.style.textDecoration = isOver ? "underline" : "none"; });
                 link.on("click", function() { window.open(item.article.url, "_blank", "noopener"); });
                 link.on("keydown", function(self, event) {
                     if (event.key == "Enter") window.open(item.article.url, "_blank", "noopener");

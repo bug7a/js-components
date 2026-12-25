@@ -467,16 +467,14 @@ const MediaPage = function(params = {}) {
                 });
                 card.btnMore.elem.style.cursor = "pointer";
                 card.btnMore.elem.setAttribute("aria-label", "More actions");
-                card.btnMore.on("mouseover", function(self) { self.color = Ink(0.08); });
-                card.btnMore.on("mouseout", function(self) { self.color = "transparent"; });
+                card.btnMore.onHoverChange(function(self, isOver) { self.color = isOver ? Ink(0.08) : "transparent"; });
                 card.btnMore.item = item;
 
             endGroup();
 
         endGroup();
 
-        card.on("mouseover", function() { card.elem.style.transform = "translateY(-2px)"; });
-        card.on("mouseout", function() { card.elem.style.transform = "translateY(0px)"; });
+        card.onHoverChange(function(self, isOver) { card.elem.style.transform = isOver ? "translateY(-2px)" : "translateY(0px)"; });
 
         card.on("click", function(self, event) {
             // WHY: Clicks on the check box and the "•••" button are not a card click.

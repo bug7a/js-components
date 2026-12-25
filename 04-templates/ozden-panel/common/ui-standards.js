@@ -109,14 +109,14 @@ UI.styleSecondButton = function(btn) {
 
 UI.effectButton = function(btn) {
 
+  let isMouseOver = 0;
+  const getFilter = function() { return isMouseOver ? "brightness(120%)" : "brightness(100%)"; };
+
   btn.setMotion("filter 0.2s, transform 0.2s");
 
-  btn.on("mouseover", function() {
-      btn.elem.style.filter = "brightness(120%)";
-  });
-
-  btn.on("mouseout", function() {
-      btn.elem.style.filter = "brightness(100%)";
+  btn.onHoverChange(function(self, isOver) {
+      isMouseOver = isOver;
+      btn.elem.style.filter = getFilter();
   });
 
   btn.on("mousedown", function() {
@@ -125,7 +125,7 @@ UI.effectButton = function(btn) {
       
       setTimeout(function(){
           btn.elem.style.transform = "scale(1)";
-          btn.elem.style.filter = "brightness(120%)";
+          btn.elem.style.filter = getFilter();
       }, 200);
   });
 

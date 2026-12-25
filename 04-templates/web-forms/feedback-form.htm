@@ -510,8 +510,7 @@
                     item.elem.setAttribute("aria-label", String(value));
                     item.setMotion("transform 0.15s, color 0.15s, background-color 0.15s, border-color 0.15s");
 
-                    item.on("mouseover", function() { hoverValue = value; paint(); });
-                    item.on("mouseout", function() { hoverValue = null; paint(); });
+                    item.onHoverChange(function(self, isOver) { hoverValue = isOver ? value : null; paint(); });
                     item.on("click", function() { select(value); });
 
                     item.on("keydown", function(self, event) {
