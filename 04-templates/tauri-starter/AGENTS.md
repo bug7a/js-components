@@ -85,6 +85,7 @@ it).
   Every start needs its end. A group is 100% x 100% by default: inside another group give it `hug: 1` or a size.
 - **In a plain Box every object needs its place:** `left: 0, top: 0`. Without it the object is made outside the box and
   nobody sees it, also a component. A group places its objects itself.
+- Bold text is `bold: 1`. A prop basic.js does not know (`fontWeight: "bold"`) changes nothing and gives no error.
 - **Only a Box or a group holds objects**: never put an object into a `Label` or a button.
 - **`text` is HTML.** A name of a file, a text typed by the user or anything that comes from Rust goes in with
   `plainText` (`lblName.plainText = entry.name`). The window check opens a folder whose name is an HTML tag to prove it.
