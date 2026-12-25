@@ -135,6 +135,12 @@ it).
     around it. Run `cargo run --example make-icons` in `src-tauri/`.
 13. A program started from Rust (`std::process::Command`) without `creation_flags(0x0800_0000)` (CREATE_NO_WINDOW,
     `std::os::windows::process::CommandExt`, under `#[cfg(windows)]`): on Windows a console window opens with it.
+14. A new name in the window only. An app gets its name at the start, everywhere at once: `productName`, `title` and
+    `identifier` in `tauri.conf.json`, `name` in `Cargo.toml` (the file of the program: people see `tauri-starter.exe`
+    in the installed folder), the `<title>` of `ui/index.html`, the first lines of `README.md`.
+15. Work that can be lost, guarded only by the close of the window: Quit of macOS (Cmd + Q) ends the app without it.
+    What asks there: handbook chapter 7, "Before the window closes". The window is not the only way out: another
+    folder or file that is opened, a file that another program changed, a page that is drawn again.
 
 ## Running and checking
 

@@ -160,7 +160,30 @@ dialog:allow-message, dialog:default
   answer of the code (a dialog waits for a person, so the window check can not open it): "No" kept the window open;
   a handler that let the close go on closed the window (the second window below). Try the question yourself in
   `cargo tauri dev`: "Sizes" on a big folder, then close the window.
-- Quitting the whole app (Quit in the app menu of macOS) was not tried with it.
+- **Quit on macOS (Cmd + Q, the Dock, logging out) sends no close request**: the app ends, and nothing can ask first
+  ([tao PR 1442](https://github.com/tauri-apps/tao/pull/1442), open in December 2026). For work that can be lost, give
+  the menu a Quit item of your own in `src-tauri/src/main.rs`; the Dock and logging out stay unguarded. It compiles
+  (tried), it was not run on a Mac:
+
+```rust
+        // The menu of the system without its Quit: this one asks the page first ("quit-asked": Backend.listen). The page
+        // ends the app with a command of yours that calls app.exit(0).
+        .menu(|app| {
+            use tauri::menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder};
+            let quit = MenuItemBuilder::with_id("quit", "Quit").accelerator("CmdOrCtrl+Q").build(app)?;
+            let first = SubmenuBuilder::new(app, "App").about(None).separator().hide().separator().item(&quit).build()?;
+            // WHY Edit: without it a text field of the page has no Cmd + C, Cmd + V and Cmd + Z on macOS
+            let edit = SubmenuBuilder::new(app, "Edit").undo().redo().separator().cut().copy().paste().select_all().build()?;
+            MenuBuilder::new(app).items(&[&first, &edit]).build()
+        })
+        .on_menu_event(|app, event| {
+            if event.id().0 == "quit" {
+                let _ = tauri::Emitter::emit(app, "quit-asked", ());
+            }
+        })
+```
+
+  On Windows and Linux leave the menu out (`#[cfg(target_os = "macos")]` around it): a window gets a menu bar with it.
 
 Rust hears the windows too, in `src-tauri/src/main.rs` (Ex: to stop a job of a window that is gone):
 

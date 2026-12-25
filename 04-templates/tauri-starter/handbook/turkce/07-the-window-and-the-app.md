@@ -161,7 +161,30 @@ dialog:allow-message, dialog:default
   bir cevabı kondu (bir diyalog bir insanı bekler, bu yüzden pencere denetimi onu açamaz): "No" pencereyi açık tuttu;
   kapanmanın sürmesine izin veren bir handler pencereyi kapattı (aşağıdaki ikinci pencere). Soruyu kendiniz
   `cargo tauri dev` içinde deneyin: büyük bir klasörde "Sizes", sonra pencereyi kapatın.
-- Bütün uygulamadan çıkmak (macOS'ta uygulama menüsündeki Quit) bununla denenmedi.
+- **macOS'ta Quit (Cmd + Q, Dock, oturumu kapatmak) kapanma isteği göndermez**: uygulama biter, önce hiçbir şey soramaz
+  ([tao PR 1442](https://github.com/tauri-apps/tao/pull/1442), Aralık 2026'da açık). Kaybolabilecek bir iş varsa menüye
+  `src-tauri/src/main.rs` içinde kendi Quit'inizi koyun; Dock ve oturumu kapatmak korunmasız kalır. Derleniyor
+  (denendi), bir Mac'te çalıştırılmadı:
+
+```rust
+        // Sistemin menüsü, kendi Quit'i olmadan: bu, önce sayfaya sorar ("quit-asked": Backend.listen). Sayfa uygulamayı
+        // app.exit(0) çağıran bir komutunuzla bitirir.
+        .menu(|app| {
+            use tauri::menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder};
+            let quit = MenuItemBuilder::with_id("quit", "Quit").accelerator("CmdOrCtrl+Q").build(app)?;
+            let first = SubmenuBuilder::new(app, "App").about(None).separator().hide().separator().item(&quit).build()?;
+            // NEDEN Edit: o olmadan macOS'ta sayfanın metin alanlarında Cmd + C, Cmd + V ve Cmd + Z çalışmaz
+            let edit = SubmenuBuilder::new(app, "Edit").undo().redo().separator().cut().copy().paste().select_all().build()?;
+            MenuBuilder::new(app).items(&[&first, &edit]).build()
+        })
+        .on_menu_event(|app, event| {
+            if event.id().0 == "quit" {
+                let _ = tauri::Emitter::emit(app, "quit-asked", ());
+            }
+        })
+```
+
+  Windows ve Linux'ta menüyü koymayın (`#[cfg(target_os = "macos")]` ile sarın): pencereye bir menü çubuğu gelir.
 
 Rust da pencereleri duyar, `src-tauri/src/main.rs` içinde (Ör: artık olmayan bir pencerenin işini durdurmak için):
 
