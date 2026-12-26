@@ -192,6 +192,7 @@ const TextAreaField = function(params = {}) {
         // WHY: The <textarea> is made here, not by TextField, so the text colors of TextField were never given to it:
         //      on a dark package (dark, ozdenDark) the typed text was dark on a dark field.
         box.applyTextColors(textareaElem);
+        box.applyAutocomplete(textareaElem);
         applyMaxLength();
         box.inputBox.elem.appendChild(textareaElem);
         box.inputBox.clickable = 1;

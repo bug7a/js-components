@@ -47,6 +47,8 @@ SPDX-License-Identifier: Apache-2.0
 
 - input.setMaxLength(40);                 // The most letters of the value (0: no limit)
 
+- input.setAutocomplete("name");          // What the browser may fill in ("": the browser guesses)
+
 - input.setWarningText("Warning text");  // Set invalid input warning
 
 - input.setRequiredIcon("icons/required.svg"); // Icon for required state (warningBallType: "icon")
@@ -111,6 +113,7 @@ const TextFieldDefaults = {
     placeholder: "input value",
     value: "",
     maxLength: 30, // 0: no limit (as TextAreaField)
+    autocomplete: "", // what the browser may fill in, the words of HTML. Ex: "name", "username", "street-address", "off". "": the browser guesses
     showDescription: 0,
     descriptionText: "",
     allowHtml: 0, // 1: titleText, descriptionText and unitText are HTML (only for your own texts)
@@ -395,6 +398,18 @@ const TextField = function(params = {}) {
         box.input.maxLength = count;
     };
 
+    // Sets what the browser may fill in: "name", "tel", "new-password", "off"... ("": the browser guesses)
+    box.setAutocomplete = function(text) {
+        box.autocomplete = text;
+        box.applyAutocomplete(box.textareaElem || box.input.inputElement); // (textareaElem: TextAreaField)
+    };
+
+    // Also called by the fields that make their own input (UrlField, TextAreaField)
+    box.applyAutocomplete = function(inputElement) {
+        if (box.autocomplete) inputElement.setAttribute("autocomplete", box.autocomplete);
+        else inputElement.removeAttribute("autocomplete");
+    };
+
     // Sets the placeholder text for the input field
     box.setPlaceholder = function(text) {
         box.placeholder = text;
@@ -609,6 +624,7 @@ const TextField = function(params = {}) {
                 that.inputElement.placeholder = box.placeholder;
                 box.applyTextColors(that.inputElement);
                 that.maxLength = box.maxLength;
+                box.applyAutocomplete(that.inputElement);
                 that.inputElement.setAttribute("aria-label", box.titleText);
             } else {
                 box.inputBox = Box({

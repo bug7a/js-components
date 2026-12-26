@@ -766,6 +766,32 @@ test("PhoneField, EmailField: the browser offers the number and the address of t
         hints === "tel,email" && values.concat(typed).every((value) => value === "+90 (555) 123-4567"), hints + " | " + values.join(" | ") + " | " + typed);
 });
 
+test("autocomplete: every field made from TextField gives it to its own input, setAutocomplete() changes it, \"\" writes none; LoginPage says which password it asks for", async function () {
+    const inputOf = (field) => field.textareaElem || field.input.inputElement;
+    const hintOf = (field) => inputOf(field).getAttribute("autocomplete");
+    const fieldTypes = [TextField, EmailField, PhoneField, PasswordField, UrlField, NumberField, CurrencyField, TextAreaField];
+    const results = fieldTypes.map(function (FieldType) {
+        const field = FieldType({ autocomplete: "off" });
+        const first = hintOf(field);
+        field.setAutocomplete("name");
+        const second = hintOf(field);
+        field.setAutocomplete("");
+        const third = hintOf(field);
+        field.remove();
+        return first + "," + second + "," + third;
+    });
+    const plain = PasswordField();
+    const plainHint = hintOf(plain);
+    plain.remove();
+    const login = LoginPage();
+    const loginHints = [login.loginPassword, login.signupPassword, login.signupPassword2].map(hintOf).join(",");
+    login.remove();
+    check("autocomplete: every field made from TextField gives it to its own input, setAutocomplete() changes it, \"\" writes none; LoginPage says which password it asks for",
+        results.every((result) => result === "off,name,null") && plainHint === null
+        && loginHints === "current-password,new-password,new-password",
+        results.join(" | ") + " | " + plainHint + " | " + loginHints);
+});
+
 test("PasswordField: the eye stands at the same place in a group and in a plain box (left / top)", async function () {
     const results = ["modern", "light", "minimal"].map(function (styleName) {
         const group = VGroup({ left: 0, top: 0, width: 300, height: "auto" });

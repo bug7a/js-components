@@ -11,6 +11,8 @@ UI COMPONENT TEMPLATE
 - comp/tooltip.js, loaded before this file, shows the hint of the eye button in a bubble; without it there is no bubble.
 - No warning by default (required and the checks of the password are 0): a field to sign in. A page that makes a new
   password turns them on: required: 1, minLength: 8, mustUseNumber: 1... (LoginPage: its sign up form).
+- Say which password it is: autocomplete: "current-password" (to sign in: the browser fills the saved one) or
+  "new-password" (a new one and its repeat: the browser offers a strong one). Without it the browser guesses.
 
 Started Date: June 2024
 Webpage: https://bug7a.github.io/js-components/
@@ -34,6 +36,7 @@ const PasswordFieldDefaults = {
     warningText: "",
     warningColor: "#E5885E",
     maxLength: 25,
+    autocomplete: "", // "current-password" (to sign in) or "new-password". "": the browser guesses
     showPassword: 0,
     showShowPasswordButton: 1, // enable show/hide icon by default
     showPasswordIconFile: "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" preserveAspectRatio="none" fill="none" stroke="#141414" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 23C9 13 15.5 9.5 24 9.5S39 13 44.5 23C39 33 32.5 36.5 24 36.5S9 33 3.5 23Z"/><circle cx="24" cy="23" r="6.5"/></svg>'), // an eye (a page can give its own picture)

@@ -659,13 +659,13 @@ const SettingsPage = function(params = {}) {
 
                 startFieldRow();
 
-                    const inputCurrent = PasswordField({ ...passwordParams, titleText: "CURRENT PASSWORD", placeholder: "" });
+                    const inputCurrent = PasswordField({ ...passwordParams, titleText: "CURRENT PASSWORD", placeholder: "", autocomplete: "current-password" });
                     setFlex(inputCurrent, "1 1 200px");
 
-                    const inputNew = PasswordField({ ...passwordParams, titleText: "NEW PASSWORD", placeholder: "" });
+                    const inputNew = PasswordField({ ...passwordParams, titleText: "NEW PASSWORD", placeholder: "", autocomplete: "new-password" });
                     setFlex(inputNew, "1 1 200px");
 
-                    const inputConfirm = PasswordField({ ...passwordParams, titleText: "CONFIRM PASSWORD", placeholder: "" });
+                    const inputConfirm = PasswordField({ ...passwordParams, titleText: "CONFIRM PASSWORD", placeholder: "", autocomplete: "new-password" });
                     setFlex(inputConfirm, "1 1 200px");
 
                 endGroup();

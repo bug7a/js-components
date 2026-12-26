@@ -153,6 +153,7 @@ const UrlField = function(params = {}) {
             that.inputElement.style.padding = "0px 4px";
             that.inputElement.placeholder = box.placeholder;
             box.applyTextColors(that.inputElement);
+            box.applyAutocomplete(that.inputElement);
             that.inputElement.maxLength = box.maxLength;
             that.inputElement.setAttribute("aria-label", box.titleText);
 
