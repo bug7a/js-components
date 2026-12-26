@@ -145,7 +145,10 @@ it).
     writes them from the name of the folder; its identifier starts with `com.example`: ask the user for a domain or an
     account of theirs before the first release (never the name of this computer's user). After it the identifier stays:
     it is the address of the data of the app.
-15. Work that can be lost, guarded only by the close of the window: Quit of macOS (Cmd + Q) ends the app without it.
+15. An app of its own that still introduces itself as the template: `README.md` (with the test badges of the template),
+    `images/app.png` and `src-tauri/app-icon.svg` show its file browser. The job that replaces the examples replaces
+    them too: a short README of this app, its own icon (then `make-icons`), its own picture or none.
+16. Work that can be lost, guarded only by the close of the window: Quit of macOS (Cmd + Q) ends the app without it.
     What asks there: handbook chapter 7, "Before the window closes". The window is not the only way out: another
     folder or file that is opened, a file that another program changed, a page that is drawn again.
 
