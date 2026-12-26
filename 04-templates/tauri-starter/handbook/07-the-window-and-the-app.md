@@ -166,14 +166,15 @@ dialog:allow-message, dialog:default
   (tried), it was not run on a Mac:
 
 ```rust
-        // The menu of the system without its Quit: this one asks the page first ("quit-asked": Backend.listen). The page
-        // ends the app with a command of yours that calls app.exit(0).
+        // The menu of the system without its Quit: this one asks the page first ("quit-asked": Backend.listen). The
+        // page ends the app with a command of yours that calls app.exit(0).
         .menu(|app| {
             use tauri::menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder};
             let quit = MenuItemBuilder::with_id("quit", "Quit").accelerator("CmdOrCtrl+Q").build(app)?;
             let first = SubmenuBuilder::new(app, "App").about(None).separator().hide().separator().item(&quit).build()?;
             // WHY Edit: without it a text field of the page has no Cmd + C, Cmd + V and Cmd + Z on macOS
-            let edit = SubmenuBuilder::new(app, "Edit").undo().redo().separator().cut().copy().paste().select_all().build()?;
+            let edit = SubmenuBuilder::new(app, "Edit").undo().redo().separator();
+            let edit = edit.cut().copy().paste().select_all().build()?;
             MenuBuilder::new(app).items(&[&first, &edit]).build()
         })
         .on_menu_event(|app, event| {

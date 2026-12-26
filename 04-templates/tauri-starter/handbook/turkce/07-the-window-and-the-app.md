@@ -167,14 +167,15 @@ dialog:allow-message, dialog:default
   (denendi), bir Mac'te çalıştırılmadı:
 
 ```rust
-        // Sistemin menüsü, kendi Quit'i olmadan: bu, önce sayfaya sorar ("quit-asked": Backend.listen). Sayfa uygulamayı
-        // app.exit(0) çağıran bir komutunuzla bitirir.
+        // Sistemin menüsü, kendi Quit'i olmadan: bu, önce sayfaya sorar ("quit-asked": Backend.listen). Sayfa
+        // uygulamayı app.exit(0) çağıran bir komutunuzla bitirir.
         .menu(|app| {
             use tauri::menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder};
             let quit = MenuItemBuilder::with_id("quit", "Quit").accelerator("CmdOrCtrl+Q").build(app)?;
             let first = SubmenuBuilder::new(app, "App").about(None).separator().hide().separator().item(&quit).build()?;
             // NEDEN Edit: o olmadan macOS'ta sayfanın metin alanlarında Cmd + C, Cmd + V ve Cmd + Z çalışmaz
-            let edit = SubmenuBuilder::new(app, "Edit").undo().redo().separator().cut().copy().paste().select_all().build()?;
+            let edit = SubmenuBuilder::new(app, "Edit").undo().redo().separator();
+            let edit = edit.cut().copy().paste().select_all().build()?;
             MenuBuilder::new(app).items(&[&first, &edit]).build()
         })
         .on_menu_event(|app, event| {

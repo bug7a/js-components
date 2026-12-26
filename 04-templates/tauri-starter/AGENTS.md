@@ -92,9 +92,9 @@ it).
   `plainText` (`lblName.plainText = entry.name`). The window check opens a folder whose name is an HTML tag to prove it.
 - After an object is made, change it with its properties (`label.text = ...`) or the `set...()` functions of a
   component (`button.setLabelText("Stop")`).
-- Events: `obj.on("click", fn)` (`"pointerdown"`, `"dblclick"` too: `obj.elem.addEventListener()` on a Box gets no mouse,
-  as the Box lets it through; `on()` sets `clickable: 1`), a component's `onClick` / `onChange` /
-  `onSelect` param, `page.onResize(fn)`.
+- Events: `obj.on("click", fn)` (`"pointerdown"`, `"dblclick"` too: `obj.elem.addEventListener()` on a Box gets no
+  mouse, as the Box lets it through; `on()` sets `clickable: 1`), a component's `onClick` / `onChange` / `onSelect`
+  param, `page.onResize(fn)`.
 - Colors and sizes are named constants at the top of the file (`PAGE_COLOR`, `ROW_HEIGHT`).
 - **Two looks:** every color has a light and a dark value (`IS_DARK ? ... : ...`, at the top of `ui/app.js`), and every
   component gets its package: `styleName: STYLE_NAME`, a `SmartButton` `BUTTON_STYLE_NAME`, a tone ends with "Dark" on
@@ -173,10 +173,11 @@ cargo run --features window-check                            # the page in its r
   Chrome with the sample answers of `Backend`, at the smallest and the first size of the window (`tauri.conf.json`),
   lists errors, missing files and cut texts, and writes pictures to `.check/`: look at them, once with `--light` and
   once with `--dark`. A state of the page (a panel that opens) gets its own pictures:
-  `window.checkViews = { settings: function () { ... } };`. The picture is taken six seconds of the page later: a view of
-  a job that still runs stops the sample in its middle, else the picture shows its end. What a view writes with
+  `window.checkViews = { settings: function () { ... } };`. The picture is taken six seconds of the page later: a view
+  of a job that still runs stops the sample in its middle, else the picture shows its end. What a view writes with
   `console.log()` (a height, what changed after a press) is in the report. Pictures of your own go into a folder of
-  `.check/`: the tool empties only its own. It is not a test of the Rust side. To use the page in a browser: `node _basic/tools/serve.js`.
+  `.check/`: the tool empties only its own. It is not a test of the Rust side. To use the page in a browser:
+  `node _basic/tools/serve.js`.
 - The GitHub workflows: `.github/workflows/tests.yml` runs the four checks above on Linux, macOS and Windows at every
   push; `build.yml` makes a draft release from a tag that is the version of `src-tauri/Cargo.toml` (`v0.1.0`);
   `try-deb.yml` (by hand) installs the `.deb` of a release on a clean Ubuntu and starts it, before it is published.
