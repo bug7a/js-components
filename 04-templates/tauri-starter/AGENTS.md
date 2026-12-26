@@ -87,7 +87,7 @@ it).
   nobody sees it, also a component. A group places its objects itself.
 - Bold text is `bold: 1`. A prop basic.js does not know (`fontWeight: "bold"`) changes nothing and gives no error.
   `lineHeight` is px (`22`); a ratio is a text (`"1.45"`): `1.45` puts the lines on each other.
-- **A text measured with a canvas takes the font of the page:** `context.font = getComputedStyle(label.elem).font`, after
+- **A text measured with a canvas takes the page's font:** `context.font = getComputedStyle(label.elem).font`, after
   `document.fonts.ready`. The fonts of basic.js are named `opensans` and `opensans-bold` (a family of its own, without
   `bold` before it). With `'Open Sans'` your Mac may measure right while Windows, without that font, cuts the text.
 - **Only a Box or a group holds objects**: never put an object into a `Label` or a button.
