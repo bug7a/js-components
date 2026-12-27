@@ -273,10 +273,10 @@ Start-Sleep -Milliseconds 500
 "done" | Out-File $log -Append -Encoding utf8
 PS1
 
-ssh -o BatchMode=yes winpc "New-Item -ItemType Directory -Force -Path \"\$env:USERPROFILE\\$REMOTE\" | Out-Null; Remove-Item \"\$env:USERPROFILE\\$REMOTE\\*\" -ErrorAction SilentlyContinue" 2>&1 | grep -v '^\*\*' || true
-scp -q "$WORK/window.ps1" "$WORK/settings.txt" "winpc:$(echo "$REMOTE" | tr '\\' '/')/"
+ssh -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=10 -o ServerAliveCountMax=3 winpc "New-Item -ItemType Directory -Force -Path \"\$env:USERPROFILE\\$REMOTE\" | Out-Null; Remove-Item \"\$env:USERPROFILE\\$REMOTE\\*\" -ErrorAction SilentlyContinue" 2>&1 | grep -v '^\*\*' || true
+scp -q -o ConnectTimeout=20 -o ServerAliveInterval=10 -o ServerAliveCountMax=3 "$WORK/window.ps1" "$WORK/settings.txt" "winpc:$(echo "$REMOTE" | tr '\\' '/')/"
 # WHY Interactive: the task runs in the session of the user that is open on the screen, so the window is seen
-ssh -o BatchMode=yes winpc '
+ssh -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=10 -o ServerAliveCountMax=3 winpc '
 $d = "$env:USERPROFILE\'"$REMOTE"'"
 # WHY conhost --headless: Windows Terminal, the terminal of Windows 11, ignores -WindowStyle Hidden, so a terminal
 # window was seen on the screen before the program (the user took it for a console of the program)
@@ -315,5 +315,5 @@ if ((Test-Path "$d\err.txt") -and (Get-Item "$d\err.txt").Length -gt 0) { "--- t
 done
 grep -v -e '^\*\*' -e "^== the whole answer ==" "$WORK/answer.txt" | tee "$WORK/result.txt" || true
 if grep -q "^busy:" "$WORK/result.txt"; then exit 3; fi
-if scp -q "winpc:$(echo "$REMOTE" | tr '\\' '/')/window.png" "$OUT" 2>/dev/null; then echo "picture: $OUT"; else echo "no picture"; fi
-ssh -o BatchMode=yes winpc "Remove-Item -Recurse -Force \"\$env:USERPROFILE\\$REMOTE\"" > /dev/null 2>&1 || true
+if scp -q -o ConnectTimeout=20 -o ServerAliveInterval=10 -o ServerAliveCountMax=3 "winpc:$(echo "$REMOTE" | tr '\\' '/')/window.png" "$OUT" 2>/dev/null; then echo "picture: $OUT"; else echo "no picture"; fi
+ssh -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=10 -o ServerAliveCountMax=3 winpc "Remove-Item -Recurse -Force \"\$env:USERPROFILE\\$REMOTE\"" > /dev/null 2>&1 || true
