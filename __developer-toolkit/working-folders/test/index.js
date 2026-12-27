@@ -51,7 +51,7 @@ const testAll = async function (rootPath) {
     make("other", "x.txt");
 
     const extension = vscode.extensions.getExtension("bugraozden.working-folders");
-    const { list, view, askFolder, folderChoices, pageServers } = await extension.activate();
+    const { list, view, askFolder, folderChoices, pageServers, pictureViewer } = await extension.activate();
     const run = (name, ...args) => vscode.commands.executeCommand("workingFolders." + name, ...args);
     const labels = (nodes) => nodes.map((node) => path.basename(node.uri.fsPath));
     const rowsOf = async (node) => labels(await list.getChildren(node));
@@ -161,6 +161,49 @@ const testAll = async function (rootPath) {
     fs.writeFileSync(odd.fsPath, "odd");
     check("a name with odd letters", await (await fetch(await pageServers.urlOf({ uri: odd, rootUri: site.uri }))).text() === "odd");
     fs.rmSync(odd.fsPath);
+
+    // The pictures
+    const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+    const makePicture = function (minutesAgo, ...names) {
+        make(...names);
+        fs.writeFileSync(at(...names).fsPath, PIXEL);
+        const time = new Date(Date.now() - minutesAgo * 60000);
+        fs.utimesSync(at(...names).fsPath, time, time);
+    };
+    makePicture(30, "shots", "game", "_screenshots", "z-old.png");
+    makePicture(10, "shots", "game", "_screenshots", "sub", "b.JPG");
+    makePicture(20, "shots", "site", "_screenshots", "a-middle.png");
+    makePicture(1, "shots", "node_modules", "_screenshots", "not-mine.png");
+    makePicture(1, "shots", "logo.png");
+    makePicture(2, "plain", "one.png");
+    makePicture(1, "plain", "deeper", "two.png");
+    make("shots", "game", "_screenshots", "readme.md");
+    const sent = [];
+    const send = pictureViewer.send;
+    pictureViewer.send = function (pictures, isFirst) {
+        sent.push({ names: labels(pictures.map(({ filePath }) => ({ uri: vscode.Uri.file(filePath) }))).join(), isFirst });
+        send.call(pictureViewer, pictures, isFirst);
+    };
+    const lastSent = () => sent[sent.length - 1] || {};
+    await run("browsePictures", at("shots"));
+    check("the pictures of every _screenshots folder, the newest first", lastSent().names === "b.JPG,a-middle.png,z-old.png" && lastSent().isFirst, sent);
+    check("the tab has the name of the folder", pictureViewer.panel.title === "Screenshots: shots", pictureViewer.panel.title);
+    makePicture(0, "shots", "site", "_screenshots", "new.png");
+    check("a new picture comes into the list by itself", await waitUntil(() => lastSent().names === "new.png,b.JPG,a-middle.png,z-old.png") && !lastSent().isFirst, sent);
+    fs.rmSync(at("shots", "game", "_screenshots", "z-old.png").fsPath);
+    check("a deleted one leaves it", await waitUntil(() => lastSent().names === "new.png,b.JPG,a-middle.png"), sent);
+    await run("browsePictures", { uri: at("shots", "game", "_screenshots", "sub") });
+    check("a folder inside _screenshots", lastSent().names === "b.JPG", sent);
+    await run("browsePictures", { uri: at("plain") });
+    check("a folder without _screenshots gives its own pictures", lastSent().names === "one.png", sent);
+    let told = "";
+    vscode.window.showInformationMessage = async (text) => { told = text; };
+    await run("browsePictures", { uri: at("other") });
+    check("no picture: it says so and the tab stays", told === "No pictures in other." && lastSent().names === "one.png", told);
+    pictureViewer.receive({ type: "copy", filePath: at("plain", "one.png").fsPath });
+    check("the path of a picture is copied", await waitUntil(async () => (await vscode.env.clipboard.readText()) === "plain/one.png"), await vscode.env.clipboard.readText());
+    pictureViewer.panel.dispose();
+    check("a closed tab watches nothing", pictureViewer.panel === null && pictureViewer.watchers.length === 0);
 
     // The disk changes: the list follows
     await run("addFromExplorer", at("projects", "game", "node"), undefined);

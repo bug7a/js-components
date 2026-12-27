@@ -2,7 +2,7 @@
 
 /*
 
-Working Folders - VS Code extension - v0.2.0
+Working Folders - VS Code extension - v0.3.0
 
 - An icon in the activity bar opens a list like the Explorer, with only the folders the user added to it.
 - "+" asks for a folder: a pasted path, a row of the folders found, or a window (or right click a folder in the
@@ -10,6 +10,8 @@ Working Folders - VS Code extension - v0.2.0
 - The list is kept in the workspace state of VS Code: one list for each workspace, not written into the project.
 - The added folders are put in order by dragging them.
 - "Open in Browser (No Auto Reload)" on a page: lib/server.js gives the files until the window of VS Code is closed.
+- "Browse Screenshots" on a folder: a tab with the pictures of its _screenshots folders, the newest first
+  (lib/picture-viewer.js).
 - The files are read when a folder is opened; a watcher for each added folder reads again only what changed.
 
 Started Date: December 2026
@@ -27,6 +29,7 @@ const vscode = require("vscode");
 const os = require("os");
 const path = require("path");
 const { startServer } = require("./lib/server");
+const { PictureViewer } = require("./lib/picture-viewer");
 
 const VIEW_ID = "workingFolders.tree";
 const DRAG_TYPE = "application/vnd.code.tree.workingfolders.tree"; // the name VS Code gives to the rows of this view
@@ -453,6 +456,7 @@ const activate = function (context) {
     });
 
     const pageServers = new PageServers();
+    const pictureViewer = new PictureViewer(context.extensionUri);
 
     const addCommand = function (name, run) {
         const runAndTell = async function (...args) {
@@ -476,6 +480,12 @@ const activate = function (context) {
     addCommand("openInBrowser", async function (node) {
         await vscode.env.openExternal(vscode.Uri.parse(await pageServers.urlOf(node)));
     });
+    // From a row of the list (a node) or from the Explorer (a uri)
+    addCommand("browsePictures", async function (nodeOrUri) {
+        const uri = nodeOrUri.uri || nodeOrUri;
+        const count = await pictureViewer.open(uri.fsPath);
+        if (count === 0) vscode.window.showInformationMessage("No pictures in " + nameOf(uri) + ".");
+    });
     addCommand("newFile", (node) => create(node, false));
     addCommand("newFolder", (node) => create(node, true));
     addCommand("rename", rename);
@@ -490,12 +500,13 @@ const activate = function (context) {
         list,
         view,
         pageServers,
+        pictureViewer,
         vscode.workspace.onDidRenameFiles((event) => list.followRenames(event.files)),
         vscode.workspace.onDidChangeConfiguration(function (event) {
             if (event.affectsConfiguration("files.exclude")) list.refresh();
         })
     );
-    return { list, view, askFolder, folderChoices, pageServers }; // for the test
+    return { list, view, askFolder, folderChoices, pageServers, pictureViewer }; // for the test
 };
 
 module.exports = { activate };
