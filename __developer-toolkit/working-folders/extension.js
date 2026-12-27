@@ -2,12 +2,14 @@
 
 /*
 
-Working Folders - VS Code extension - v0.1.0
+Working Folders - VS Code extension - v0.2.0
 
 - An icon in the activity bar opens a list like the Explorer, with only the folders the user added to it.
 - "+" asks for a folder: a pasted path, a row of the folders found, or a window (or right click a folder in the
   Explorer); "x" takes one out of the list (the disk is not touched).
 - The list is kept in the workspace state of VS Code: one list for each workspace, not written into the project.
+- The added folders are put in order by dragging them.
+- "Open in Browser (No Auto Reload)" on a page: lib/server.js gives the files until the window of VS Code is closed.
 - The files are read when a folder is opened; a watcher for each added folder reads again only what changed.
 
 Started Date: December 2026
@@ -24,8 +26,10 @@ SPDX-License-Identifier: Apache-2.0
 const vscode = require("vscode");
 const os = require("os");
 const path = require("path");
+const { startServer } = require("./lib/server");
 
 const VIEW_ID = "workingFolders.tree";
+const DRAG_TYPE = "application/vnd.code.tree.workingfolders.tree"; // the name VS Code gives to the rows of this view
 const ROOTS_KEY = "workingFolders.roots"; // the added folders, uri texts
 const REFRESH_DELAY = 300; // ms: a build that writes many files is one refresh
 const nameCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
@@ -83,6 +87,8 @@ class WorkingFolders {
         this.watchers = new Map(); // uri text of a root -> its watcher
         this.changedNodes = new Set();
         this.refreshTimer = null;
+        this.dragMimeTypes = [DRAG_TYPE];
+        this.dropMimeTypes = [DRAG_TYPE];
         this.changeEvent = new vscode.EventEmitter();
         this.onDidChangeTreeData = this.changeEvent.event;
         this.watchRoots();
@@ -107,6 +113,27 @@ class WorkingFolders {
 
     remove(node) {
         return this.setRoots(this.roots.filter((text) => text !== node.uri.toString()));
+    }
+
+    // The dragged folder takes the place of the one it is dropped on; on the empty part it goes to the end
+    async move(text, targetText) {
+        const roots = this.roots;
+        const targetIndex = targetText ? roots.indexOf(targetText) : roots.length - 1;
+        if (!roots.includes(text) || targetIndex < 0 || roots[targetIndex] === text) return;
+        const others = roots.filter((one) => one !== text);
+        others.splice(targetIndex, 0, text);
+        await this.setRoots(others);
+    }
+
+    handleDrag([node], dataTransfer) {
+        const isRoot = node.kind === "root" || node.kind === "missing";
+        if (isRoot) dataTransfer.set(DRAG_TYPE, new vscode.DataTransferItem(node.uri.toString()));
+    }
+
+    // Dropped on a row inside an open folder: that folder is the target
+    async handleDrop(targetNode, dataTransfer) {
+        const item = dataTransfer.get(DRAG_TYPE);
+        if (item) await this.move(await item.asString(), targetNode && targetNode.rootUri.toString());
     }
 
     // A folder of the list (or one above it) got a new name in VS Code: its row stays
@@ -213,7 +240,8 @@ class WorkingFolders {
         const states = vscode.TreeItemCollapsibleState;
         const item = new vscode.TreeItem(node.uri, isOpenable ? states.Collapsed : states.None);
         item.id = node.id;
-        item.contextValue = node.kind;
+        const isPage = node.kind === "file" && /\.html?$/i.test(node.uri.path);
+        item.contextValue = isPage ? "page" : node.kind;
         if (node.kind === "root") {
             const parentPath = vscode.workspace.asRelativePath(parentOf(node.uri), false);
             const isInWorkspaceRoot = vscode.workspace.getWorkspaceFolder(node.uri) && parentPath === parentOf(node.uri).fsPath;
@@ -298,20 +326,19 @@ const folderChoices = async function (text) {
     const choices = paths.map((folderPath) => ({
         label: "$(folder) " + vscode.workspace.asRelativePath(folderPath, false),
         folderPath,
+        typedText: text,
         alwaysShow: true
     }));
     const windowLabel = (paths.length > 0 ? "" : "No such folder. ") + "Choose in a window...";
-    return choices.concat({ label: "$(folder-opened) " + windowLabel, folderPath: "", alwaysShow: true });
+    return choices.concat({ label: "$(folder-opened) " + windowLabel, folderPath: "", typedText: text, alwaysShow: true });
 };
 
 const askFolder = function (list) {
     const picker = vscode.window.createQuickPick();
-    let listedText = null;
     const listChoices = async function () {
         const text = picker.value;
         const choices = await folderChoices(text);
         if (text !== picker.value) return; // typed on while the disk was read
-        listedText = text;
         picker.items = choices;
     };
     picker.title = "Add to Working Folders";
@@ -319,10 +346,11 @@ const askFolder = function (list) {
     picker.onDidChangeValue(listChoices);
     picker.onDidHide(() => picker.dispose());
     picker.onDidAccept(async function () {
-        // WHY: Enter right after a paste comes before the rows of that path, the active row is still an old one
-        const isListed = listedText === picker.value;
-        const choice = isListed ? picker.activeItems[0] : (await folderChoices(picker.value))[0];
-        if (!choice) return;
+        // WHY: with Enter right after a paste the active row is still one of the text before it, also for a moment
+        // after the new rows are given to VS Code
+        const activeChoice = picker.activeItems[0];
+        const isOfThisText = activeChoice && activeChoice.typedText === picker.value;
+        const choice = isOfThisText ? activeChoice : (await folderChoices(picker.value))[0];
         picker.hide();
         if (choice.folderPath) return list.add([vscode.Uri.file(choice.folderPath)]);
         await chooseInWindow(list);
@@ -389,11 +417,42 @@ const moveToTrash = async function (node) {
     if (answer === TRASH) await vscode.workspace.fs.delete(node.uri, { recursive: true, useTrash: true });
 };
 
+// One server for each workspace folder, until the window of VS Code is closed
+class PageServers {
+
+    constructor() {
+        this.servers = new Map(); // root path -> promise of its server
+    }
+
+    // The address of a page. WHY from the workspace folder: a page loads files of the folders above it (../../basic/)
+    async urlOf(node) {
+        const workspaceFolder = vscode.workspace.getWorkspaceFolder(node.uri);
+        const rootPath = (workspaceFolder ? workspaceFolder.uri : node.rootUri).fsPath;
+        if (!this.servers.has(rootPath)) this.servers.set(rootPath, startServer(rootPath));
+        try {
+            return (await this.servers.get(rootPath)).urlOf(node.uri.fsPath);
+        } catch (error) {
+            this.servers.delete(rootPath); // the next try starts it again
+            throw error;
+        }
+    }
+
+    dispose() {
+        this.servers.forEach((promise) => promise.then((server) => server.close(), () => {}));
+    }
+}
+
 // *** START
 
 const activate = function (context) {
     const list = new WorkingFolders(context.workspaceState);
-    const view = vscode.window.createTreeView(VIEW_ID, { treeDataProvider: list, showCollapseAll: true });
+    const view = vscode.window.createTreeView(VIEW_ID, {
+        treeDataProvider: list,
+        dragAndDropController: list,
+        showCollapseAll: true
+    });
+
+    const pageServers = new PageServers();
 
     const addCommand = function (name, run) {
         const runAndTell = async function (...args) {
@@ -414,6 +473,9 @@ const activate = function (context) {
     addCommand("addFromExplorer", (uri, selectedUris) => addFromExplorer(list, uri, selectedUris));
     addCommand("remove", (node) => list.remove(node));
     addCommand("refresh", () => list.refresh());
+    addCommand("openInBrowser", async function (node) {
+        await vscode.env.openExternal(vscode.Uri.parse(await pageServers.urlOf(node)));
+    });
     addCommand("newFile", (node) => create(node, false));
     addCommand("newFolder", (node) => create(node, true));
     addCommand("rename", rename);
@@ -427,12 +489,13 @@ const activate = function (context) {
     context.subscriptions.push(
         list,
         view,
+        pageServers,
         vscode.workspace.onDidRenameFiles((event) => list.followRenames(event.files)),
         vscode.workspace.onDidChangeConfiguration(function (event) {
             if (event.affectsConfiguration("files.exclude")) list.refresh();
         })
     );
-    return { list, view, askFolder, folderChoices }; // for the test
+    return { list, view, askFolder, folderChoices, pageServers }; // for the test
 };
 
 module.exports = { activate };

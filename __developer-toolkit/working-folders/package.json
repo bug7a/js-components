@@ -2,7 +2,7 @@
     "name": "working-folders",
     "displayName": "Working Folders",
     "description": "A second explorer in the activity bar that shows only the folders you add to it: the projects you work on now.",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "publisher": "bugraozden",
     "license": "Apache-2.0",
     "repository": {
@@ -47,6 +47,7 @@
             { "command": "workingFolders.refresh", "title": "Refresh", "category": "Working Folders", "icon": "$(refresh)" },
             { "command": "workingFolders.addFromExplorer", "title": "Add to Working Folders" },
             { "command": "workingFolders.remove", "title": "Remove from Working Folders", "icon": "$(close)" },
+            { "command": "workingFolders.openInBrowser", "title": "Open in Browser (No Auto Reload)" },
             { "command": "workingFolders.newFile", "title": "New File..." },
             { "command": "workingFolders.newFolder", "title": "New Folder..." },
             { "command": "workingFolders.revealInExplorer", "title": "Show in Explorer" },
@@ -67,6 +68,7 @@
             ],
             "view/item/context": [
                 { "command": "workingFolders.remove", "when": "view == workingFolders.tree && viewItem =~ /^(root|missing)$/", "group": "inline" },
+                { "command": "workingFolders.openInBrowser", "when": "view == workingFolders.tree && viewItem == page", "group": "0_open@1" },
                 { "command": "workingFolders.newFile", "when": "view == workingFolders.tree && viewItem != missing", "group": "1_new@1" },
                 { "command": "workingFolders.newFolder", "when": "view == workingFolders.tree && viewItem != missing", "group": "1_new@2" },
                 { "command": "workingFolders.revealInExplorer", "when": "view == workingFolders.tree && viewItem != missing", "group": "2_show@1" },
@@ -74,13 +76,14 @@
                 { "command": "workingFolders.openInTerminal", "when": "view == workingFolders.tree && viewItem != missing", "group": "2_show@3" },
                 { "command": "workingFolders.copyPath", "when": "view == workingFolders.tree", "group": "3_copy@1" },
                 { "command": "workingFolders.copyRelativePath", "when": "view == workingFolders.tree", "group": "3_copy@2" },
-                { "command": "workingFolders.rename", "when": "view == workingFolders.tree && viewItem =~ /^(folder|file)$/", "group": "4_change@1" },
-                { "command": "workingFolders.delete", "when": "view == workingFolders.tree && viewItem =~ /^(folder|file)$/", "group": "4_change@2" },
+                { "command": "workingFolders.rename", "when": "view == workingFolders.tree && viewItem =~ /^(folder|file|page)$/", "group": "4_change@1" },
+                { "command": "workingFolders.delete", "when": "view == workingFolders.tree && viewItem =~ /^(folder|file|page)$/", "group": "4_change@2" },
                 { "command": "workingFolders.remove", "when": "view == workingFolders.tree && viewItem =~ /^(root|missing)$/", "group": "5_remove@1" }
             ],
             "commandPalette": [
                 { "command": "workingFolders.addFromExplorer", "when": "false" },
                 { "command": "workingFolders.remove", "when": "false" },
+                { "command": "workingFolders.openInBrowser", "when": "false" },
                 { "command": "workingFolders.newFile", "when": "false" },
                 { "command": "workingFolders.newFolder", "when": "false" },
                 { "command": "workingFolders.revealInExplorer", "when": "false" },

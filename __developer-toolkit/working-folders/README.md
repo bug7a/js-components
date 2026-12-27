@@ -7,6 +7,11 @@ everything inside them: the projects you work on now, without the long list of t
   or type and pick from the folders found, or choose in a window (more than one folder there). Or right click a folder
   in the Explorer: **Add to Working Folders**.
 - **Remove:** the **x** at the end of its row. Only the list changes, the folder stays on the disk.
+- **Order:** drag an added folder onto another one: it takes its place.
+- **Open in Browser (No Auto Reload)**, right click on an `.htm` / `.html` file: the page opens in the browser and stays
+  as it is while its files change, until you reload it yourself. A game can be played while it is being worked on. The
+  address is `http://127.0.0.1:5515/...` until the window of VS Code is closed. A file the page loads later (a picture of
+  the next level) is read from the disk at that moment.
 - **Right click** a file or a folder: new file, new folder, rename, move to trash, copy the path, show it in the
   Explorer or the Finder, open a terminal there.
 - The list is kept for each workspace on this computer. It is not written into the project, so it never goes to git.
@@ -16,7 +21,7 @@ everything inside them: the projects you work on now, without the long list of t
 ## Install
 
 ```
-code --install-extension working-folders-0.1.0.vsix
+code --install-extension working-folders-0.2.0.vsix
 ```
 
 ## Build and test

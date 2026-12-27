@@ -51,7 +51,7 @@ const testAll = async function (rootPath) {
     make("other", "x.txt");
 
     const extension = vscode.extensions.getExtension("bugraozden.working-folders");
-    const { list, view, askFolder, folderChoices } = await extension.activate();
+    const { list, view, askFolder, folderChoices, pageServers } = await extension.activate();
     const run = (name, ...args) => vscode.commands.executeCommand("workingFolders." + name, ...args);
     const labels = (nodes) => nodes.map((node) => path.basename(node.uri.fsPath));
     const rowsOf = async (node) => labels(await list.getChildren(node));
@@ -84,8 +84,12 @@ const testAll = async function (rootPath) {
         await wait(pause);
         await enter();
     };
-    await paste("projects/game", 0);
-    check("a pasted path and Enter at once adds that folder", await waitUntil(async () => (await rowsOf()).join() === "game"), await rowsOf());
+    for (const pause of [0, 5, 15, 30, 60, 120]) {
+        await list.setRoots([]);
+        await paste("projects/game", pause);
+        await waitUntil(async () => (await rowsOf()).length > 0);
+        check("a pasted path and Enter after " + pause + " ms adds that folder", (await rowsOf()).join() === "game", await rowsOf());
+    }
     await paste("projects/si", 700);
     check("Enter adds the folder found", await waitUntil(async () => (await rowsOf()).join() === "game,site"), await rowsOf());
     await list.setRoots([]);
@@ -103,6 +107,28 @@ const testAll = async function (rootPath) {
     await run("addFromExplorer", at("other"), [at("other")]);
     check("the Explorer menu adds a folder", (await rowsOf()).join() === "game,site,other", await rowsOf());
 
+    // The order
+    const order = async () => (await rowsOf()).join();
+    const drag = async function (fromIndex, target) {
+        const dataTransfer = new vscode.DataTransfer();
+        list.handleDrag([(await list.getChildren())[fromIndex]], dataTransfer);
+        await list.handleDrop(target, dataTransfer);
+    };
+    const [firstRow, , lastRow] = await list.getChildren();
+    await drag(0, lastRow);
+    check("dragged down it takes the place of the last one", await order() === "site,other,game", await order());
+    await drag(2, (await list.getChildren())[0]);
+    check("dragged up it takes the place of the first one", await order() === "game,site,other", await order());
+    await drag(0, undefined);
+    check("dropped on the empty part it goes to the end", await order() === "site,other,game", await order());
+    await drag(2, (await list.getChildren((await list.getChildren())[0]))[0]);
+    check("dropped on a file it takes the place of the folder of that file", await order() === "game,site,other", await order());
+    await drag(0, firstRow);
+    check("dropped on itself nothing changes", await order() === "game,site,other", await order());
+    const fileDrag = new vscode.DataTransfer();
+    list.handleDrag([(await list.getChildren(firstRow))[1]], fileDrag);
+    check("a file inside is not dragged into the order", !fileDrag.get("application/vnd.code.tree.workingfolders.tree"));
+
     // Rows
     const [game, site, other] = await list.getChildren();
     const gameRows = await rowsOf(game);
@@ -113,6 +139,28 @@ const testAll = async function (rootPath) {
     check("the folders inside open too", (await rowsOf(node)).join() === "deep", await rowsOf(node));
     const file = (await list.getChildren(game))[2];
     check("a file opens with a click", list.getTreeItem(file).command.command === "vscode.open");
+
+    // The page in the browser
+    const page = (await list.getChildren(site))[0];
+    check("only a page has the browser in its menu", list.getTreeItem(page).contextValue === "page" && list.getTreeItem(file).contextValue === "file");
+    const pageUrl = await pageServers.urlOf(page);
+    check("the address starts at the workspace folder", /^http:\/\/127\.0\.0\.1:55\d\d\/projects\/site\/index\.htm$/.test(pageUrl), pageUrl);
+    const origin = new URL(pageUrl).origin;
+    const answer = await fetch(pageUrl);
+    check("the page comes as it is, nothing is put into it", await answer.text() === "text" && answer.headers.get("content-type").startsWith("text/html"));
+    fs.writeFileSync(page.uri.fsPath, "new");
+    check("a reload brings the new file", await (await fetch(pageUrl)).text() === "new");
+    check("a folder gives its index page", await (await fetch(origin + "/projects/site")).text() === "new");
+    const part = await fetch(pageUrl, { headers: { Range: "bytes=1-" } });
+    check("a part of a file (sound, video)", part.status === 206 && await part.text() === "ew", part.status);
+    check("a part out of the file", (await fetch(pageUrl, { headers: { Range: "bytes=9-" } })).status === 416);
+    check("no file: 404", (await fetch(origin + "/nothing.js")).status === 404);
+    fs.writeFileSync(path.join(path.dirname(rootPath), "outside.txt"), "secret");
+    check("a file above the root is not given", (await fetch(origin + "/..%2Foutside.txt")).status === 403);
+    const odd = at("projects", "site", "Çay #1 & ?.htm".replace("?", process.platform === "win32" ? "" : "?"));
+    fs.writeFileSync(odd.fsPath, "odd");
+    check("a name with odd letters", await (await fetch(await pageServers.urlOf({ uri: odd, rootUri: site.uri }))).text() === "odd");
+    fs.rmSync(odd.fsPath);
 
     // The disk changes: the list follows
     await run("addFromExplorer", at("projects", "game", "node"), undefined);
