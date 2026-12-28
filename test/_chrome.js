@@ -188,18 +188,30 @@ const loadPuppeteer = function () {
 const SCROLL_BAR_ARGS = ["--disable-features=OverlayScrollbar"];
 
 // WHY: on a busy computer Chrome sometimes never answered browser.close(), and a tool that had printed its result did
-//     not end. Then its process is ended, and node does not wait for it (on Windows it can stay for many seconds more).
+//     not end. Then its process is ended, and node waits for that LONGEST_END at most (on Windows it can stay longer).
 const LONGEST_CLOSE = 5000; // ms
+const LONGEST_END = 3000; // ms: the end of a killed Chrome and the deletion of its profile
+const isDoneIn = async function (promise, time) {
+    let timer = 0;
+    const isLate = new Promise(function (resolve) { timer = setTimeout(resolve, time, false); });
+    try {
+        return await Promise.race([promise.then(function () { return true; }), isLate]);
+    } finally {
+        clearTimeout(timer);
+    }
+};
+
 const endInTime = function (browser) {
     const close = browser.close.bind(browser);
     browser.close = async function () {
-        let timer = 0;
-        const isLate = new Promise(function (resolve) { timer = setTimeout(resolve, LONGEST_CLOSE, true); });
-        const hasNoEnd = await Promise.race([close(), isLate]);
-        clearTimeout(timer);
+        const closing = close();
+        if (await isDoneIn(closing, LONGEST_CLOSE)) return;
         const program = browser.process();
-        if (!hasNoEnd || !program) return;
+        if (!program) return;
         program.kill("SIGKILL");
+        // WHY: puppeteer deletes the temporary profile of Chrome (about 10 MB) only after Chrome has ended. Node ended
+        //      before that, the profile stayed, and hundreds of them filled the disk.
+        await isDoneIn(closing.catch(function () {}), LONGEST_END);
         program.unref();
         program.stdio.forEach(function (stream) { stream?.destroy(); });
     };
