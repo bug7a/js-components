@@ -336,6 +336,11 @@
                 if (text.trim().endsWith(".pdf")) return "";
                 return "The name must end with .pdf";
             },
+            // The name is selected, not its type: it is typed over at once
+            onOpen: function (dialog) {
+                const input = dialog.elem.querySelector("input");
+                input.setSelectionRange(0, input.value.lastIndexOf("."));
+            },
         });
         showResult("prompt: " + name);
     };

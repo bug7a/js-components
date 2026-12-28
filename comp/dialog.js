@@ -27,7 +27,8 @@ it waits (a modal dialog: a dark cover, the keyboard stays in the dialog).
 - Closes with a button, Escape, a click on the cover (closeOnCover) or close(). onClose(self, reason, buttonKey).
 - Keyboard: Tab stays in the dialog; the first field (else the primary button) gets the focus; the focus goes back to
   the opener when it closes. More than one dialog: Escape closes the top one.
-- Dialog.confirm(), Dialog.alert(), Dialog.prompt(): Promises.
+- Dialog.confirm(), Dialog.alert(), Dialog.prompt(): Promises. Dialog.prompt() takes onOpen(dialog) too: the field has the
+  focus then (Ex: a part of its text is selected).
 - variant: "centered": the title and the message in the middle, the buttons one under the other
   (as wide as the card; the primary / danger one first, on the gray band of the footer) and an icon at the top
   (topIconFile: a file or an "<svg" text: dark in a light gray circle). The look: style.centered.
@@ -925,11 +926,13 @@ Dialog.prompt = function (params = {}) {
                 { key: "cancel", text: params.cancelText || "Cancel", type: "secondary" },
                 { key: "ok", text: params.confirmText || "OK", type: "primary", onClick: function (dialog) { result = dialog.getValues().value; } },
             ],
+            onOpen: function (dialog) { if (typeof params.onOpen === "function") params.onOpen(dialog); },
             onClose: function () { resolve(result); },
         });
     });
 };
 // USAGE: const name = await Dialog.prompt({ titleText: "Rename", value: "a.pdf", validate: (t) => (t.trim()) ? "" : "A name is needed." })
+// The name without its type selected, ready to be typed over: onOpen: (dialog) => dialog.elem.querySelector("input").setSelectionRange(0, 1)
 
 // The tones of an icon at the top (topIconTone): the circle behind it, the LIGHT shape and the STRONG details, made
 // from the tones of SmartButton (the icons of 02-comp-examples/dialog-centered.htm).

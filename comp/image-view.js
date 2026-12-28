@@ -15,6 +15,7 @@ UI COMPONENT
 - A plot that is drawn again does not blink: setImage() keeps the old picture until the new one is ready, and a new
   picture of the same size keeps the zoom and the place. (A picture of another size opens fitted.)
 - The pixels stay sharp from 300% up (pixelatedZoom), to look at a picture pixel by pixel.
+- The zoom is written as the language writes it: locale. Ex: "tr-TR" -> %42, "de-DE" -> 42 %. "" -> 42%.
 - Style packages: "light" (default), "dark", "minimal", "minimalDark". Select with styleName (ImageView.styles), or later with setTheme().
 
 USAGE:
@@ -60,6 +61,7 @@ const ImageViewDefaults = {
     emptyText: "No image",
     errorText: "This image can not be opened.",
     ariaLabel: "Image viewer",
+    locale: "", // How the zoom is written ("": 42%). Ex: "tr-TR": %42
     buttonTexts: { zoomOut: "Zoom out", actualSize: "Actual size", zoomIn: "Zoom in", fit: "Fit to the box" }, // For a screen reader
     onLoad: function (self) { }, // self.naturalWidth, self.naturalHeight
     onError: function (self) { },
@@ -196,11 +198,16 @@ const ImageView = function (params = {}) {
         if (!isUsable) button.color = "transparent";
     };
 
+    const zoomInWords = function () {
+        if (!box.locale) return Math.round(box.zoomLevel * 100) + "%";
+        return new Intl.NumberFormat(box.locale, { style: "percent", useGrouping: false }).format(box.zoomLevel);
+    };
+
     // PAINT: what depends on the zoom
     const paintZoom = function () {
         const isPixelated = (box.pixelatedZoom > 0 && box.zoomLevel >= box.pixelatedZoom);
         box.image.css.imageRendering = (isPixelated) ? "pixelated" : "auto";
-        box.btnZoomText.plainText = Math.round(box.zoomLevel * 100) + "%";
+        box.btnZoomText.plainText = zoomInWords();
         paintToolButton(box.btnZoomOut, box.zoomLevel > lowestZoom());
         paintToolButton(box.btnZoomIn, box.zoomLevel < highestZoom());
         box.cursor = canMove() ? "grab" : "default";

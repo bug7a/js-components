@@ -162,6 +162,20 @@ test("Dialog: a field takes a long text (TextField alone stops at 30 letters); m
     check("Dialog.prompt: a long text is typed and answered", prompted === LONG_TEXT && answer === LONG_TEXT, prompted + " / " + answer);
 });
 
+test("Dialog.prompt: onOpen runs with the focus in the field, so it can select a part of the text", async function () {
+    const promise = Dialog.prompt({ titleText: "Rename", value: "report.pdf", onOpen: function (dialog) {
+        dialog.elem.querySelector("input").setSelectionRange(0, 6);
+    } });
+    await wait(30);
+    const input = Dialog.getTop().elem.querySelector("input");
+    const isSelected = document.activeElement === input && input.selectionStart === 0 && input.selectionEnd === 6;
+    document.execCommand("insertText", false, "plan");
+    findByText("OK").click();
+    const answer = await promise;
+    await wait(300);
+    check("Dialog.prompt: onOpen runs with the focus in the field, so it can select a part of the text", isSelected && answer === "plan.pdf", isSelected + " " + answer);
+});
+
 test("Dialog: a long content scrolls, the title and the message keep their height", async function () {
     const dialog = Dialog({
         removeOnClose: 1,

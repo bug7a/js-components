@@ -230,6 +230,16 @@ test("ImageView: the limits of the zoom and of its buttons; the text of the zoom
     view.remove();
 });
 
+test("ImageView: locale writes the zoom as the language does", async function () {
+    const plain = await makeLoadedView(1000, 500);
+    const turkish = await makeLoadedView(1000, 500, { locale: "tr-TR" });
+    [plain, turkish].forEach((view) => view.setZoomLevel(0.5));
+    const texts = [plain, turkish].map((view) => view.btnZoomText.elem.textContent).join(" ");
+    check("ImageView: locale writes the zoom as the language does", texts === "50% %50", texts);
+    plain.remove();
+    turkish.remove();
+});
+
 test("ImageView: a very big picture can still go down to its fitted size", async function () {
     const view = await makeLoadedView(20000, 10000);
     const fitted = view.zoomLevel;
