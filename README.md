@@ -44,7 +44,7 @@ When the page loads, basic.js creates the global `page` and calls `start()`. Eve
 
 ## What Is Inside
 
-Nearly 90 components. Every one has a live example with its code in the [component catalog](https://bug7a.github.io/js-components/).
+90+ components. Every one has a live example with its code in the [component catalog](https://bug7a.github.io/js-components/).
 
 | Group | Some of the components |
 | :--- | :--- |
