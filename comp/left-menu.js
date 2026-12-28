@@ -41,11 +41,17 @@ UI COMPONENT TEMPLATE
   Sample: 02-comp-examples/left-menu-5-sections.htm
 - onItemContext(self, item, event): the right click of an item or of a title (open a ContextMenu).
   onEmptyContext(self, event): the right click of the empty part of the menu.
+- actionIconFile and actionText of an item: a small button at the end of its row, for a work on the item that does not open
+  it (Ex: Eject of a disk). onItemAction(self, item) comes at its press, onItemClick does not. It is always seen while the
+  menu is open, faint until the mouse or the keyboard is on it; actionText is its name for a screen reader (a hint is the
+  page's own: the object is row.actionButton). The arrow to the side of the button goes to it from its row, the other one
+  goes back. Sample: 02-comp-examples/left-menu-3-minimal.htm
 - Keyboard: the menu is one stop of the Tab key (the selected item, else the first one). ArrowUp / ArrowDown, Home and
   End go from item to item (titles are passed over), Enter and Space select as a click does. A closed hover menu opens
   while the keyboard is in it. The ring: focusColor. A click of the mouse gives no focus to an item, the keys stay with
   the page as before.
-- An item: { key, type: "button", text, descriptionText, iconFile, dontSelect, muted, reorderable } (descriptionText: a
+- An item: { key, type: "button", text, descriptionText, iconFile, dontSelect, muted, reorderable,
+  actionIconFile, actionText } (descriptionText: a
   small second line, the row is taller; dontSelect: 1: a click opens it, the selection stays; muted: 1: drawn faint,
   Ex: a favorite whose folder is gone) or a title { key, type: "header", text, reorderable }. addItemToTop(item) /
   addItemToBottom(item) add one later. setItems(items) puts new items in the place of the ones of items (the bottom
@@ -68,6 +74,7 @@ const LeftMenuDefaults = {
     pinned: 0,                    // 1: always open at expandedWidth (a side bar: no hover, no collapse)
     side: "left",                 // "left" or "right": the side of its box (Only at create time)
     compact: 0,                  // 1: small rows, the look of the minimal packages
+    onItemAction: null,           // function (self, item): the button at the end of a row (actionIconFile of the item)
     onItemContext: null,          // function (self, item, event): the right click of an item or of a title
     onEmptyContext: null,         // function (self, event): the right click of the empty part of the menu
     onDrop: null,                 // function (self, paths, target, beforeItem): paths dropped inside the menu (dropPaths)
@@ -127,6 +134,11 @@ const LeftMenu = function(params = {}) {
     const DESCRIPTION_HEIGHT = box.compact ? 13 : 17; // the second line of an item: its row is this much taller
     const DESCRIPTION_OPACITY = 0.7;
     const MUTED_OPACITY = 0.55;
+    const ACTION_SIZE = box.compact ? 24 : 28;      // the button at the end of a row
+    const ACTION_ICON_SIZE = box.compact ? 16 : 18;
+    const ACTION_EDGE = 10;                         // from the edge of the menu: the scroll bar has its place there
+    const ACTION_GAP = 4;                           // between the text and the button
+    const ACTION_OPACITY = 0.6;
     const DRAGGED_OPACITY = 0.4;                    // a row while it is dragged
     const DRAG_THRESHOLD = 5;                       // px a pressed item moves before it is dragged
     const DROP_LINE = 2;                            // px of the line and the ring of a drop
@@ -182,18 +194,78 @@ const LeftMenu = function(params = {}) {
         }
         if (item.reorderable && box.onReorder) {
             element.on("pointerdown", function (self, event) {
+                if (isOnAction(element, event)) return;
                 if (event.button === 0) drag = { item: item, y: event.clientY };
             });
         }
+    };
+
+    const isOnAction = function (element, event) {
+        return Boolean(element.actionButton) && element.actionButton.elem.contains(event.target);
+    };
+
+    // The button at the end of a row (actionIconFile)
+    const createActionButton = function (item, rowHeight) {
+        const actionButton = startBox({
+            left: 0,
+            top: Math.round((rowHeight - ACTION_SIZE) / 2),
+            width: ACTION_SIZE,
+            height: ACTION_SIZE,
+            round: 5,
+            color: "transparent",
+            clickable: 1,
+            cursor: "pointer",
+            role: "button",
+            tabIndex: -1, // (an arrow goes to it from its row)
+            aria: { label: item.actionText || "" },
+        });
+        // WHY from the far edge: the row is as wide as the open menu, so the button is out of sight while it is closed
+        if (isRightSide) actionButton.left = ACTION_EDGE;
+        else actionButton.right = ACTION_EDGE;
+        actionButton.setFocusRing(box.focusColor);
+
+            actionButton.icon = Icon({
+                left: (ACTION_SIZE - ACTION_ICON_SIZE) / 2,
+                top: (ACTION_SIZE - ACTION_ICON_SIZE) / 2,
+                width: ACTION_ICON_SIZE,
+                height: ACTION_ICON_SIZE,
+                color: "transparent",
+                opacity: ACTION_OPACITY,
+            });
+            actionButton.icon.load(item.actionIconFile);
+            if (box.invertIconColor == 1) actionButton.icon.css.filter = "invert(100%)";
+
+        endBox();
+
+        const paintAction = function (isMarked) {
+            actionButton.color = isMarked ? box.hoverColor : "transparent";
+            actionButton.icon.opacity = isMarked ? 1 : ACTION_OPACITY;
+        };
+        actionButton.onHoverChange(function (self, isOver) { paintAction(isOver); });
+        actionButton.on("focus", function (self) {
+            // WHY: as the row does, a click of the mouse leaves the keys with the page
+            if (self.elem.matches(":focus-visible")) paintAction(true);
+            else self.elem.blur();
+        });
+        actionButton.on("blur", function () { paintAction(false); });
+        actionButton.on("click", function (self, event) {
+            event.stopPropagation(); // (the row would open its item)
+            if (box.onItemAction) box.onItemAction(box, item);
+            // Touch device: the open menu must not stay over the page.
+            if (box && useTapMode) collapseMenu();
+        });
+        return actionButton;
     };
 
     // Create a menu button item
     const createButtonItem = function(item) {
 
         const hasDescription = Boolean(item.descriptionText);
+        const hasAction = Boolean(item.actionIconFile);
+        const rowHeight = box.itemHeight + (hasDescription ? DESCRIPTION_HEIGHT : 0);
         const buttonBox = startBox({
             width: "100%",
-            height: box.itemHeight + (hasDescription ? DESCRIPTION_HEIGHT : 0),
+            height: rowHeight,
             color: "transparent",
             clickable: 1,
             position: "relative",
@@ -201,13 +273,18 @@ const LeftMenu = function(params = {}) {
             tabIndex: -1, // (updateTabStop gives 0 to one of them)
         });
         buttonBox.setFocusRing(box.focusColor);
-        // WHY: the two lines of the row would be read as one word
-        if (hasDescription && box.allowHtml != 1) buttonBox.aria = { label: item.text + ", " + item.descriptionText };
+        // WHY: the two lines of the row, or its text and the name of its button, would be read as one word
+        if ((hasDescription || hasAction) && box.allowHtml != 1) {
+            buttonBox.aria = { label: [item.text, item.descriptionText].filter(Boolean).join(", ") };
+        }
         buttonBox.setMotion("background-color 0.2s");
         buttonBox.cursor = "pointer";
         buttonBox.data = item;
 
-            const compactTextWidth = box.expandedWidth - COMPACT_TEXT_ROOM;
+            // WHY a width: a long name of a narrow side bar ends with "..." instead of going under its edge or its button
+            const isTextFitted = Boolean(box.compact) || hasAction;
+            const actionTextRoom = ROW_PADDING + ICON_SIZE + ROW_GAP + ACTION_GAP + ACTION_SIZE + ACTION_EDGE;
+            const textWidth = box.expandedWidth - (hasAction ? actionTextRoom : COMPACT_TEXT_ROOM);
 
             const createIcon = function () {
                 buttonBox.icon = Icon({
@@ -232,8 +309,7 @@ const LeftMenu = function(params = {}) {
                     color: "transparent",
                 });
                 setText(buttonBox.textLabel, item.text);
-                // WHY a width: a long name of a narrow side bar ends with "..." instead of going under its edge
-                if (box.compact) that.props({ width: hasDescription ? "100%" : compactTextWidth, ellipsis: 1 });
+                if (isTextFitted) that.props({ width: hasDescription ? "100%" : textWidth, ellipsis: 1 });
                 if (isRightSide) that.textAlign = "right";
             };
 
@@ -245,7 +321,7 @@ const LeftMenu = function(params = {}) {
                     opacity: DESCRIPTION_OPACITY,
                 });
                 setText(buttonBox.descriptionLabel, item.descriptionText);
-                if (box.compact) that.props({ width: "100%", ellipsis: 1 });
+                if (isTextFitted) that.props({ width: "100%", ellipsis: 1 });
                 if (isRightSide) that.textAlign = "right";
             };
 
@@ -256,7 +332,7 @@ const LeftMenu = function(params = {}) {
                 }
                 VGroup({ hug: 1, align: isRightSide ? "right center" : "left center", gap: 0 });
                 // WHY shrink: the texts give way as the text of a row with one line does, not the icon
-                if (box.compact) that.props({ width: compactTextWidth, shrink: 1, css: { minWidth: "0" } });
+                if (isTextFitted) that.props({ width: textWidth, shrink: 1, css: { minWidth: "0" } });
                     createLabel();
                     createDescription();
                 endGroup();
@@ -278,6 +354,8 @@ const LeftMenu = function(params = {}) {
                 }
 
             endGroup();
+
+            if (hasAction) buttonBox.actionButton = createActionButton(item, rowHeight);
 
         endBox();
 
@@ -419,7 +497,7 @@ const LeftMenu = function(params = {}) {
     const updateTabStop = function () {
         if (!box.bottomBox) return; // (the first items, before the menu is ready)
         const buttons = listButtons();
-        const stop = buttons.find(function (element) { return element.elem === document.activeElement; }) ||
+        const stop = buttons.find(function (element) { return element.elem.contains(document.activeElement); }) ||
             buttons.find(function (element) { return element.data.key === selectedItemKey; }) || buttons[0];
         buttons.forEach(function (element) { element.tabIndex = (element === stop) ? 0 : -1; });
     };
@@ -427,18 +505,24 @@ const LeftMenu = function(params = {}) {
     const onMenuKey = function (self, event) {
         if (event.ctrlKey || event.metaKey || event.altKey) return;
         const buttons = listButtons();
-        const index = buttons.findIndex(function (element) { return element.elem === event.target; });
+        const index = buttons.findIndex(function (element) { return element.elem.contains(event.target); });
         if (index < 0) return;
-        const targets = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: buttons.length - 1 };
+        const row = buttons[index];
+        const isActionFocused = isOnAction(row, event);
+        const targets = { ArrowDown: buttons[index + 1], ArrowUp: buttons[index - 1], Home: buttons[0], End: buttons[buttons.length - 1] };
+        // The button at the end of the row is at its right (side: "right": at its left)
+        const [actionKey, backKey] = isRightSide ? ["ArrowLeft", "ArrowRight"] : ["ArrowRight", "ArrowLeft"];
+        if (row.actionButton && !isActionFocused) targets[actionKey] = row.actionButton;
+        if (isActionFocused) targets[backKey] = row;
         const isPress = (event.key === "Enter" || event.key === " ");
-        if (!isPress && targets[event.key] === undefined) return;
+        if (!isPress && !Object.hasOwn(targets, event.key)) return;
         event.preventDefault();
         event.stopPropagation();
         if (isPress) {
-            if (!event.repeat) buttons[index].elem.click();
+            if (!event.repeat) (isActionFocused ? row.actionButton : row).elem.click();
             return;
         }
-        const next = buttons[targets[event.key]];
+        const next = targets[event.key];
         if (next) next.elem.focus();
     };
 
@@ -849,7 +933,7 @@ const LeftMenu = function(params = {}) {
         const selectedKey = selectedItemKey;
         const scrollTop = box.scrollableBox.elem.scrollTop;
         const topItems = itemElements.filter(function (element) { return box.topBox.elem.contains(element.elem); });
-        const focused = topItems.find(function (element) { return element.elem === document.activeElement; });
+        const focused = topItems.find(function (element) { return element.elem.contains(document.activeElement); });
         const focusedKey = focused ? focused.data.key : null;
         const wasOpenedByKeys = isOpenedByKeys;
         isOpenedByKeys = 0; // WHY: the focus leaves a removed row; the menu must not close and open again for it

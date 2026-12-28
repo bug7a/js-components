@@ -182,6 +182,66 @@ test("LeftMenu: a closed hover menu opens while the keyboard is in it; a click o
         result === "expanded | collapsed | false | collapsed", result);
 });
 
+// Ozden Files: the Eject of a disk stands at the end of its row
+test("LeftMenu: the button at the end of a row does its work and does not open the item; the arrows reach it", async function () {
+    const said = [];
+    const items = [{ key: "a", type: "button", text: "A long name that has no room beside its button", iconFile: "", reorderable: 1,
+            actionIconFile: "data:image/svg+xml;utf8,", actionText: "Eject" },
+        { key: "b", type: "button", text: "B", iconFile: "" }];
+    const create = function (params) {
+        return LeftMenu({ styleName: "minimal", expandedWidth: 182, items: items, ...params,
+            onReorder: function () { said.push("reorder"); },
+            onItemClick: function (self, item) { said.push("open " + item.key); },
+            onItemAction: function (self, item) { said.push("action " + item.key); } });
+    };
+    const menu = create({ pinned: 1 });
+    await wait(50);
+    const [first, second] = [...menu.topBox.elem.children].map(function (elem) { return basic.objectOf(elem); });
+    const press = function (key) {
+        document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: key, bubbles: true, cancelable: true }));
+    };
+    first.actionButton.elem.click();
+    const byMouse = said.splice(0).join();
+    check("LeftMenu: the button at the end of a row does its work and does not open the item", byMouse === "action a" && !second.actionButton, byMouse);
+
+    first.elem.focus({ focusVisible: true });
+    press("ArrowRight");
+    const isReached = document.activeElement === first.actionButton.elem && first.elem.tabIndex === 0;
+    press("Enter");
+    press("ArrowLeft");
+    const isBack = document.activeElement === first.elem;
+    press("ArrowRight");
+    press("ArrowDown");
+    const isDown = document.activeElement === second.elem;
+    press("ArrowRight");
+    const isStill = document.activeElement === second.elem;
+    const byKeys = [isReached, said.splice(0).join(), isBack, isDown, isStill].join(" | ");
+    check("LeftMenu: the arrows go to the button of a row and back, Enter presses it", byKeys === "true | action a | true | true | true", byKeys);
+
+    const textRect = first.textLabel.elem.getBoundingClientRect();
+    const buttonRect = first.actionButton.elem.getBoundingClientRect();
+    const menuRect = menu.elem.getBoundingClientRect();
+    check("LeftMenu: a long name ends before the button of its row",
+        textRect.right <= buttonRect.left && buttonRect.right < menuRect.right && first.elem.getAttribute("aria-label") === items[0].text,
+        [textRect.right, buttonRect.left, buttonRect.right, menuRect.right].join());
+    menu.remove();
+
+    const isSeen = function (closedMenu) {
+        const rect = basic.objectOf(closedMenu.topBox.elem.children[0]).actionButton.elem.getBoundingClientRect();
+        const seen = closedMenu.elem.getBoundingClientRect();
+        return rect.left < seen.right && rect.right > seen.left;
+    };
+    const closed = ["left", "right"].map(function (side) {
+        const closedMenu = create({ side: side, openOnClick: 1 });
+        const isSeenClosed = isSeen(closedMenu);
+        closedMenu.expand();
+        const isSeenOpen = isSeen(closedMenu);
+        closedMenu.remove();
+        return isSeenClosed + ">" + isSeenOpen;
+    }).join();
+    check("LeftMenu: a closed menu shows no button of a row, at both sides", closed === "false>true,false>true", closed);
+});
+
 // *** BOTTOM BAR (comp/bottom-bar.js) and BADGE (comp/badge.js)
 
 const BOTTOM_BAR_ITEMS = [

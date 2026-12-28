@@ -24,19 +24,28 @@
     // LeftMenu in the minimal theme: a side bar that stays open (pinned: 1), with favorites.
     // Drag a folder of the list onto the menu: it becomes a favorite where the line shows.
     // Drag a favorite up or down to change the order. Right click a favorite to remove it.
+    // The button at the end of a row (actionIconFile) does a work on its item and does not open it: it ejects the USB stick.
 
     const MENU_WIDTH = 200;
     const MIN_PAGE_WIDTH = 520; // (a side bar and a list: smaller on a phone)
     const ROW_HEIGHT = 34;
     const DRAG_THRESHOLD = 6;
 
+    const lineIcon = function (path) {
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="' + path + '" fill="none" stroke="#202020" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><\/svg>';
+        return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+    };
+
     const PLACES = [
         { key: "home", type: "button", text: "Home", iconFile: "../comp/left-menu/home.png" },
         { key: "reports", type: "button", text: "Reports", iconFile: "../comp/left-menu/reports.png" },
+        { key: "stick", type: "button", text: "USB stick", iconFile: lineIcon("M7 10h10v11H7zM9 10V3h6v7M12 14v3"),
+            actionIconFile: lineIcon("M5 14h14l-7-8zM5 19h14"), actionText: "Eject USB stick" },
     ];
     const FOLDERS = ["Projects", "Music", "Photos 2026", "Invoices", "A folder with a long name for the side bar"];
 
     let favorites = ["Projects", "Music"];
+    let isStickIn = 1;
     let isDark = 0;
     let menu, favoriteMenu, lblTitle;
     let drag = null; // { name, x, y, isMoving }: a folder of the list pressed
@@ -47,7 +56,8 @@
     };
 
     const menuItems = function () {
-        const items = [{ key: "places", type: "header", text: "Places" }, ...PLACES];
+        const places = PLACES.filter(function (place) { return isStickIn || place.key !== "stick"; });
+        const items = [{ key: "places", type: "header", text: "Places" }, ...places];
         items.push({ key: "favorites", type: "header", text: "Favorites" });
         favorites.forEach(function (name) {
             // WHY invertIconColor stays: a black icon file, inverted by minimalDark like the icons of the places
@@ -93,6 +103,11 @@
                 items: menuItems(),
                 onItemClick: function (self, item) {
                     lblTitle.text = item.text;
+                },
+                onItemAction: function (self, item) {
+                    isStickIn = 0;
+                    menu.setItems(menuItems());
+                    lblTitle.text = item.text + " is ejected";
                 },
                 onItemContext: function (self, item, event) {
                     if (!item.reorderable) return;
