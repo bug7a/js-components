@@ -13,7 +13,9 @@ Usage (from the root of the repository; winpc must be on):
 
     search, list: --source claude|codex, --project "part of the folder", --since / --until YYYY-MM-DD, --limit N
     restore: --to <folder> puts the files there, not in their place (to read the raw record)
-    archive: --only <id> one session (more than one --only: each), --keep-local copies and deletes nothing
+    archive: --only <id> one session (more than one --only: each), --keep-local copies and deletes nothing,
+             --home .claude | .claude-is | .codex only the sessions of that folder (.claude-is: a second folder of
+             Claude Code, CLAUDE_CONFIG_DIR)
     <id>: the first letters of the id are enough.
 
 What is kept for a session, in C:\\bugra\\oturum-arsivi:
@@ -53,8 +55,9 @@ from pathlib import Path
 HOST = os.environ.get("WINPC_HOST", "winpc")
 REMOTE_ROOT = "C:/bugra/oturum-arsivi"
 HOME = Path.home()
-CLAUDE = HOME / ".claude"
+CLAUDES = [HOME / ".claude", HOME / ".claude-is"]
 CODEX = HOME / ".codex"
+HOME_NAMES = [folder.name for folder in [*CLAUDES, CODEX]]
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
 WORKERS = 4                     # of the 8 cores of the Mac: other sessions work at the same time
@@ -81,7 +84,7 @@ def is_running(pid):
 
 def open_session_ids():
     ids = {os.environ.get("CLAUDE_CODE_SESSION_ID", "")}
-    for file in (CLAUDE / "sessions").glob("*.json"):
+    for file in [file for claude in CLAUDES for file in (claude / "sessions").glob("*.json")]:
         try:
             session = json.loads(file.read_text(encoding="utf-8"))
             if is_running(int(session["pid"])):
@@ -112,22 +115,23 @@ def state_of(files):
 
 def find_sessions():
     groups = {}
-    for path in (CLAUDE / "projects").glob("*/*"):
-        session_id = path.name.removesuffix(".jsonl")
-        if UUID.fullmatch(session_id):
-            groups.setdefault(("claude", session_id, path.parent.name), []).append(path)
+    for claude in CLAUDES:
+        for path in (claude / "projects").glob("*/*"):
+            session_id = path.name.removesuffix(".jsonl")
+            if UUID.fullmatch(session_id):
+                groups.setdefault(("claude", claude.name, session_id, path.parent.name), []).append(path)
     for path in (CODEX / "sessions").rglob("rollout-*.jsonl*"):
         ids = UUID.findall(path.name)
         if ids:
-            groups.setdefault(("codex", ids[-1], ""), []).append(path)
+            groups.setdefault(("codex", CODEX.name, ids[-1], ""), []).append(path)
     sessions = []
-    for (source, session_id, folder), paths in groups.items():
+    for (source, home, session_id, folder), paths in groups.items():
         files = files_of(paths)
         if not files:
             continue
         stats = [file.lstat() for file in files]
         sessions.append({
-            "source": source, "id": session_id, "folder": folder, "paths": [str(path) for path in paths],
+            "source": source, "home": home, "id": session_id, "folder": folder, "paths": [str(path) for path in paths],
             "bytes": sum(stat.st_size for stat in stats), "end": max(stat.st_mtime for stat in stats),
         })
     return sessions
@@ -473,12 +477,14 @@ def archive(options):
     chosen = [session for session in find_sessions() if session["id"] not in opened and session["end"] < limit]
     if options.source:
         chosen = [session for session in chosen if session["source"] == options.source]
+    if options.home:
+        chosen = [session for session in chosen if session["home"] == options.home]
     if options.only:
         chosen = [session for session in chosen if session["id"].startswith(tuple(options.only))]
     chosen.sort(key=lambda session: session["end"])
-    for source in ("claude", "codex"):
-        mine = [session["bytes"] for session in chosen if session["source"] == source]
-        print(f"{source}: {len(mine)} sessions older than {options.days} days, {sum(mine) / 1e9:.2f} GB")
+    for home in [options.home] if options.home else HOME_NAMES:
+        mine = [session["bytes"] for session in chosen if session["home"] == home]
+        print(f"{home}: {len(mine)} sessions older than {options.days} days, {sum(mine) / 1e9:.2f} GB")
     if not chosen or not (options.go or options.keep_local):
         print("nothing was moved (--go moves them)" if chosen else "nothing to move")
         return
@@ -529,7 +535,10 @@ def restore(options):
         os.utime(target / name)  # WHY: with its old date the next archive (or the cleanup of Claude Code) takes it again
     print(f"{len(record['files'])} files back in {target}, the same as they were\n{record['title']}\n{record['project']}")
     if record["source"] == "claude" and not options.to:
-        print(f"to go on with it, in that folder: claude --resume {record['id']}")
+        home = next(iter(record["files"])).split("/")[0]
+        # WHY: Claude Code sees only the sessions of its own folder, and that is .claude when it is told no other.
+        setting = "" if home == CLAUDES[0].name else f"CLAUDE_CONFIG_DIR=~/{home} "
+        print(f"to go on with it, in that folder: {setting}claude --resume {record['id']}")
 
 
 def main():
@@ -558,6 +567,7 @@ def main():
     sub = commands.add_parser("archive")
     sub.add_argument("--days", type=float, default=7)
     sub.add_argument("--source", choices=("claude", "codex"))
+    sub.add_argument("--home", choices=HOME_NAMES)
     sub.add_argument("--only", action="append")
     sub.add_argument("--go", action="store_true")
     sub.add_argument("--keep-local", action="store_true")
