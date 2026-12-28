@@ -25,6 +25,7 @@
     // Drag a folder of the list onto the menu: it becomes a favorite where the line shows.
     // Drag a favorite up or down to change the order. Right click a favorite to remove it.
     // The button at the end of a row (actionIconFile) does a work on its item and does not open it: it ejects the USB stick.
+    // Large text: the text size of an app (itemFontSize), with taller rows (itemHeight).
 
     const MENU_WIDTH = 200;
     const MIN_PAGE_WIDTH = 520; // (a side bar and a list: smaller on a phone)
@@ -47,6 +48,7 @@
     let favorites = ["Projects", "Music"];
     let isStickIn = 1;
     let isDark = 0;
+    let isLarge = 0;
     let menu, favoriteMenu, lblTitle;
     let drag = null; // { name, x, y, isMoving }: a folder of the list pressed
 
@@ -100,6 +102,8 @@
                 styleName: styleName,
                 pinned: 1,
                 expandedWidth: MENU_WIDTH,
+                itemFontSize: isLarge ? 16 : 13,
+                itemHeight: isLarge ? 36 : 31,
                 items: menuItems(),
                 onItemClick: function (self, item) {
                     lblTitle.text = item.text;
@@ -151,6 +155,17 @@
                     labelText: isDark ? "Light window" : "Dark window",
                     onClick: function () {
                         isDark = isDark ? 0 : 1;
+                        root.remove();
+                        draw();
+                    },
+                });
+                SmartButton({
+                    styleName: styleName,
+                    width: 140,
+                    height: 28,
+                    labelText: isLarge ? "Small text" : "Large text",
+                    onClick: function () {
+                        isLarge = isLarge ? 0 : 1;
                         root.remove();
                         draw();
                     },

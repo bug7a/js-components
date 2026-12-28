@@ -692,8 +692,8 @@ CATALOG.COMPONENTS = [
             { file: "02-comp-examples/left-menu-5-sections.htm", title: "Titles that move and are renamed" },
             { file: "02-comp-examples/media-view.htm", title: "Minimal file views" },
         ],
-        en: "Icon side menu that opens on hover, or with a tap on touch screens; or a side bar that stays open (pinned). At the left or the right side of the window (side). Folders dropped on it, favorites and titles dragged into a new order, a second line under an item, a small button at the end of an item, a right click menu. Style packages: dark (default), light, minimal and minimalDark.",
-        tr: "Fareyle üzerine gelince, dokunmatik ekranda dokununca açılan ikonlu yan menü; ya da hep açık duran yan çubuk (pinned). Pencerenin solunda ya da sağında (side). Üzerine bırakılan klasörler, sürükleyerek sıralanan favoriler ve başlıklar, öğe altında ikinci satır, öğenin sonunda küçük bir düğme, sağ tık menüsü. Stil paketleri: dark (varsayılan), light, minimal ve minimalDark.",
+        en: "Icon side menu that opens on hover, or with a tap on touch screens; or a side bar that stays open (pinned). At the left or the right side of the window (side). Folders dropped on it, favorites and titles dragged into a new order, a second line under an item, a small button at the end of an item, a right click menu, a text size of its own. Style packages: dark (default), light, minimal and minimalDark.",
+        tr: "Fareyle üzerine gelince, dokunmatik ekranda dokununca açılan ikonlu yan menü; ya da hep açık duran yan çubuk (pinned). Pencerenin solunda ya da sağında (side). Üzerine bırakılan klasörler, sürükleyerek sıralanan favoriler ve başlıklar, öğe altında ikinci satır, öğenin sonunda küçük bir düğme, sağ tık menüsü, ayarlanabilen yazı boyu. Stil paketleri: dark (varsayılan), light, minimal ve minimalDark.",
     },
     {
         key: "tooltip", name: "Tooltip", cat: "feedback",

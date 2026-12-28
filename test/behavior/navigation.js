@@ -100,6 +100,24 @@ test("LeftMenu: iconSize and iconOpacity draw the icons as they are; without the
     plain.remove();
 });
 
+// An app with a text size of its own (90 to 120 %) left its menu at 13 px
+test("LeftMenu: itemFontSize is the size of the items, the titles and the second lines grow with it; without it the look keeps its own", async function () {
+    const items = [{ key: "title", type: "header", text: "Title" }, { key: "a", type: "button", text: "A", descriptionText: "Second", iconFile: "" }];
+    const large = LeftMenu({ styleName: "minimal", pinned: 1, items: items, itemFontSize: 16 });
+    const plain = LeftMenu({ styleName: "minimal", pinned: 1, items: items });
+    const wide = LeftMenu({ pinned: 1, items: items });
+    await wait(50);
+    const sizesOf = function (menu) {
+        const [header, row] = [...menu.topBox.elem.children].map(function (elem) { return basic.objectOf(elem); });
+        const title = header.title ? header.title.elem : [...header.elem.querySelectorAll("*")].find(function (elem) { return elem.textContent === "Title" && !elem.children.length; });
+        return [title, row.textLabel.elem, row.descriptionLabel.elem].map(function (elem) { return getComputedStyle(elem).fontSize; }).join(" ");
+    };
+    const sizes = [large, plain, wide].map(sizesOf);
+    check("LeftMenu: itemFontSize is the size of the items, the titles and the second lines grow with it; without it the look keeps its own",
+        sizes[0] === "15px 16px 14px" && sizes[1] === "12px 13px 11px" && sizes[2] === "12px 18px 13px", sizes.join(" / "));
+    [large, plain, wide].forEach(function (menu) { menu.remove(); });
+});
+
 // The icon and the text of a compact row are a few px wider than the row: both gave way, and an icon of 16 px was drawn 15.56 px wide
 test("LeftMenu: the text of a compact row gives way, its icon keeps its size", async function () {
     const items = [{ key: "a", type: "button", text: "A long name that has no room in the row", iconFile: "" },

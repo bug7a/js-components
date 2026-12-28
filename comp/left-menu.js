@@ -22,6 +22,8 @@ UI COMPONENT TEMPLATE
 - minimal and minimalDark: compact rows (13 px text, 17 px icons; compact: 1). Their dark package inverts the icons as
   dark does (black icon files); an app that draws its icons in the colors of the theme gives invertIconColor: 0, and
   iconOpacity: 1 when they are colored drawings. iconSize: 16 for icons drawn for that size.
+  itemFontSize: 16 for an app with a text size of its own: the titles and the second lines grow with it. The height of a row
+  stays itemHeight (Ex: 36).
   pinned: 1 keeps the menu open at expandedWidth (a side bar, no hover). A closed compact menu shows a short line in
   the place of a title (its text would be cut by the 40 px of the icons).
 - side: "right" puts the menu at the right side of its box: it opens to the left, its icons stay at the edge, the texts
@@ -92,6 +94,7 @@ const LeftMenuDefaults = {
     allowHtml: 0, // 1: the texts of the items are HTML (only for your own texts)
     invertIconColor: 1,
     iconSize: 0,                  // px, 0: the size of the look (24, compact 17)
+    itemFontSize: 0,                  // px of the text of an item, 0: the size of the look (18, compact 13)
     iconOpacity: 0.6,             // The icon of an item that is not hovered or selected (1: icons in full color)
     lineColor: "",                // A line at the right side of the menu ("": none)
     expandedShadow: "",           // The shadow of the open menu over the page ("": none). Ex: "6px 0 18px rgba(0, 0, 0, 0.08)"
@@ -123,15 +126,18 @@ const LeftMenu = function(params = {}) {
     const itemElements = [];      // Array to store item UI elements
     const WIDTH = 40;             // Collapsed width (only the icons)
     const ICON_SIZE = box.iconSize || (box.compact ? 17 : 24);
-    const TEXT_SIZE = box.compact ? 13 : 18;
+    const LOOK_TEXT_SIZE = box.compact ? 13 : 18;
+    const TEXT_SIZE = box.itemFontSize || LOOK_TEXT_SIZE;
+    const withTextSize = function (size) { return Math.round(size * TEXT_SIZE / LOOK_TEXT_SIZE); };
     const ROW_GAP = box.compact ? 10 : 20;          // between the icon and the text
     const ROW_PADDING = box.compact ? 16 : 8;       // at the left of a row
     const COMPACT_TEXT_ROOM = 54;                   // the icon, the gap and the paddings of a compact row
     const COMPACT_HEADER_LEFT = 16;
     const COMPACT_HEADER_RIGHT = 10;
     const HEADER_HEIGHT = 29;
-    const DESCRIPTION_SIZE = box.compact ? 11 : 13;
-    const DESCRIPTION_HEIGHT = box.compact ? 13 : 17; // the second line of an item: its row is this much taller
+    const HEADER_TEXT_SIZE = withTextSize(12);
+    const DESCRIPTION_SIZE = withTextSize(box.compact ? 11 : 13);
+    const DESCRIPTION_HEIGHT = withTextSize(box.compact ? 13 : 17); // the second line of an item: its row is this much taller
     const DESCRIPTION_OPACITY = 0.7;
     const MUTED_OPACITY = 0.55;
     const ACTION_SIZE = box.compact ? 24 : 28;      // the button at the end of a row
@@ -432,7 +438,7 @@ const LeftMenu = function(params = {}) {
             const titleWidth = box.expandedWidth - COMPACT_HEADER_LEFT - COMPACT_HEADER_RIGHT;
             headerBox.title = Label(COMPACT_HEADER_LEFT, 0, titleWidth, HEADER_HEIGHT, {
                 fontFamily: "opensans-bold",
-                fontSize: 12,
+                fontSize: HEADER_TEXT_SIZE,
                 textColor: box.titleColor,
                 lineHeight: HEADER_HEIGHT + "px",
                 ellipsis: 1,
@@ -467,7 +473,7 @@ const LeftMenu = function(params = {}) {
                 // Header text
                 const headerText = Label({
                     textColor: box.titleColor,
-                    fontSize: 12,
+                    fontSize: HEADER_TEXT_SIZE,
                     color: box.backgroundColor,
                     padding: [12, 0],
                 });
