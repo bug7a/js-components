@@ -204,9 +204,13 @@ const isDoneIn = async function (promise, time) {
 const endInTime = function (browser) {
     const close = browser.close.bind(browser);
     browser.close = async function () {
+        const program = browser.process(); // before the close: after it puppeteer may give none
         const closing = close();
-        if (await isDoneIn(closing, LONGEST_CLOSE)) return;
-        const program = browser.process();
+        if (await isDoneIn(closing, LONGEST_CLOSE)) {
+            // WHY: the updater that Chrome starts now and then keeps its error stream open for minutes, and node with it.
+            program?.stdio.forEach(function (stream) { stream?.destroy(); });
+            return;
+        }
         if (!program) return;
         program.kill("SIGKILL");
         // WHY: puppeteer deletes the temporary profile of Chrome (about 10 MB) only after Chrome has ended. Node ended
