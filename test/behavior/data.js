@@ -1475,6 +1475,45 @@ test("MarkdownView: the blocks of a text: headings, lists, check marks, a quote,
     view.remove();
 });
 
+test("MarkdownView: clickableTasks: a click or a key on the box of a task changes only its mark in the text; without it the boxes are only drawn", async function () {
+    const text = "# List\r\n\r\n- [x] Bread\r\n- [ ] Milk [ ] \"two\"\r\n  more words\r\n   * [ ] In it\r\n\r\n> Quote\r\n>\r\n> 1. [X] In a quote\r\n\r\nThe end";
+    const changes = [];
+    const view = MarkdownView({ width: 400, height: 260, markdownText: text, clickableTasks: 1, onChange: function (self) { changes.push(self.getMarkdownText()); } });
+    await wait(30);
+    const area = view.blockGroup.elem;
+    const boxes = function () { return Array.from(area.querySelectorAll('[role="checkbox"]')); };
+    const marks = function () { return boxes().map(function (check) { return check.getAttribute("aria-checked") === "true" ? 1 : 0; }).join(""); };
+    const names = boxes().map(function (check) { return check.getAttribute("aria-label"); }).join("/");
+    const atFirst = marks();
+    const milk = boxes()[1];
+    const heading = area.querySelector('[role="heading"]');
+    milk.click();
+    const afterClick = marks();
+    const isMilkChanged = (changes[0] === text.replace("- [ ] Milk", "- [x] Milk"));
+    const isDrawnOn = milk.classList.contains("markdown-view-check-on");
+    // (the keys: Space and Enter, not a held one)
+    const press = function (check, key, repeat) {
+        const event = new KeyboardEvent("keydown", { key: key, bubbles: true, cancelable: true, repeat: repeat });
+        check.dispatchEvent(event);
+        return event.defaultPrevented;
+    };
+    const isKept = press(boxes()[2], " ", false) && press(boxes()[2], " ", true) && press(boxes()[3], "Enter", false) && !press(boxes()[3], "a", false);
+    const isWhole = (view.getMarkdownText() === text.replace("- [ ] Milk", "- [x] Milk").replace("* [ ] In it", "* [x] In it").replace("1. [X] In", "1. [ ] In"));
+    const afterKeys = marks();
+    // The same objects: the text is not drawn again, also when the page gives it back
+    view.setMarkdownText(view.getMarkdownText());
+    const isSame = (boxes()[1] === milk && area.querySelector('[role="heading"]') === heading);
+    view.setClickableTasks(0);
+    const drawn = area.querySelector(".markdown-view-check");
+    drawn.click();
+    const isClosed = (boxes().length === 0 && drawn.getAttribute("tabindex") === null && changes.length === 3);
+    check("MarkdownView: clickableTasks: a click or a key on the box of a task changes only its mark in the text; without it the boxes are only drawn",
+        names === "Bread/Milk [ ] \"two\" more words/In it/In a quote" && atFirst === "1001" && afterClick === "1101" && isMilkChanged && isDrawnOn &&
+        isKept && isWhole && afterKeys === "1110" && isSame && isClosed,
+        [names, atFirst, afterClick, isMilkChanged, isDrawnOn, isKept, isWhole, afterKeys, isSame, isClosed].join(" | "));
+    view.remove();
+});
+
 test("MarkdownView: the words of a line; what is inside a code or an address is not read again", async function () {
     const inline = function (text) { return MarkdownView.inlineHtml(text, { remotePictures: true }); };
     const words = inline("**b** *i* __s__ _e_ ~~d~~ `c`");

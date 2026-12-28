@@ -25,6 +25,7 @@
 
         // MarkdownView (comp/markdown-view.js): a text written in Markdown, drawn on the page.
         // 1. A report, in the two themes: headings, a table, a picture, lists, a quote, code with a button that copies it.
+        //    clickableTasks: the boxes of its tasks are ticked with a click, the mark changes in the text.
         // 2. A text that comes piece by piece (the answer of an AI): appendText().
         // 3. A text is never read as HTML: the addresses that are not safe stay a text.
 
@@ -162,7 +163,7 @@
 
             startCard(titleText, noteText);
 
-                MarkdownView({ height: REPORT_HEIGHT, styleName: styleName, markdownText: REPORT, onLinkClick: showLink, round: CARD_ROUND });
+                MarkdownView({ height: REPORT_HEIGHT, styleName: styleName, markdownText: REPORT, clickableTasks: 1, onLinkClick: showLink, round: CARD_ROUND });
                 if (styleName === "light") lblLink = Label({ text: "A click on a link: onLinkClick", fontSize: 13, textColor: SOFT_TEXT });
 
             endGroup();

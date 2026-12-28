@@ -21,6 +21,8 @@ UI COMPONENT
   "json", "html", "css", "sql", "bash" (and "py", "js", "rb", "sh"...).
 - height: a number or "100%": the text scrolls inside it (basic/scroll-bar.js when it is loaded). "auto": it grows with its text.
 - A click on a link: onLinkClick when it is given, else a new tab. A link to "#a-heading" goes to that heading of the text.
+- Tasks ("- [ ] milk"): with clickableTasks: 1 the reader ticks their boxes (a click, Space or Enter). The mark changes in the text,
+  the rest of it stays letter by letter, then onChange comes: getMarkdownText() is the new text, to be saved. Without it they are only drawn.
 - Beside an editor: followEditor(editor) keeps the part of the text that the CodeEditor shows on the page too, line by line
   (a heading, a table and a code are not as high on the page as in the text), while it scrolls and while the text changes.
 - Style packages: "light" (default), "dark", "minimal", "minimalDark". Select with styleName (MarkdownView.styles), or later with setTheme().
@@ -41,6 +43,8 @@ view.followEditor(editor);              // a CodeEditor with the same text: the 
 // The pictures written next to the document, from an address of the page; the others as always
 MarkdownView({ markdownText: "![A plant](plant.png)", pictureAddress: function (address) { return ownPictures[address]; } });
 view.setTheme("dark");
+// A list the reader ticks
+MarkdownView({ markdownText: "- [x] Bread\n- [ ] Milk", clickableTasks: 1, onChange: function (self) { save(self.getMarkdownText()); } });
 
 MarkdownView.parse("# Hi").title;       // "Hi": the text without a view
 
@@ -71,7 +75,9 @@ const MarkdownViewDefaults = {
     ariaLabel: "Document",
     copyText: "Copy", // The button of a code
     copiedText: "Copied",
+    clickableTasks: 0, // 1: a click on the box of a task ("- [ ] milk") changes the text, then onChange comes. setClickableTasks()
     onLinkClick: null, // function (self, address) {}: a link comes to you, not to the browser. null: it opens in a new tab.
+    onChange: null, // function (self) {}: the reader ticked a task. Not for setMarkdownText() and appendText()
     styleName: "light", // "light", "dark" or a name added to MarkdownView.styles
     style: { // Light style package (default)
         box: { color: "white" },
@@ -150,7 +156,7 @@ const MarkdownView = function (params = {}) {
     };
 
     const parseText = function () {
-        return MarkdownView.parse(box.markdownText, { remotePictures: box.remotePictures, pictureAddress: box.pictureAddress });
+        return MarkdownView.parse(box.markdownText, { remotePictures: box.remotePictures, pictureAddress: box.pictureAddress, clickableTasks: box.clickableTasks });
     };
 
     // BLOCKS: each kind of block as objects
@@ -376,7 +382,42 @@ const MarkdownView = function (params = {}) {
         box.scrollToLine(reading.line, reading.place);
     };
 
+    // TASKS: the box changes its own mark in the text ("[ ]", "[x]"). WHY not drawn again: the box keeps the focus of the keyboard.
+    const toggleTask = function (check) {
+        const isChecked = (check.getAttribute("aria-checked") !== "true");
+        // WHY the ends of the lines too: the text keeps the ones it has.
+        const pieces = box.markdownText.split(/(\r\n?|\n)/);
+        const index = (Number(check.dataset.line) - 1) * 2;
+        pieces[index] = pieces[index].replace(MarkdownView.RE.taskMark, function (all, before, mark, after) {
+            return before + ((isChecked) ? "x" : " ") + after;
+        });
+        box.markdownText = pieces.join("");
+        check.setAttribute("aria-checked", String(isChecked));
+        check.classList.toggle("markdown-view-check-on", isChecked);
+        const place = entries.findIndex(function (entry) { return entry.object.elem.contains(check); });
+        entries[place].key = JSON.stringify(parseText().blocks[place]);
+        if (typeof box.onChange === "function") box.onChange(box);
+    };
+
+    // The box of a task an event is on (null: none, or they are only drawn)
+    const findTask = function (event) {
+        return event.target.closest(".markdown-view-check[data-line]");
+    };
+
+    const onBlockKeyDown = function (self, event) {
+        const check = findTask(event);
+        if (!check || (event.key !== " " && event.key !== "Enter")) return;
+        event.preventDefault(); // WHY: Space scrolls the text.
+        event.stopPropagation();
+        if (!event.repeat) toggleTask(check);
+    };
+
     const onBlockClick = function (self, event) {
+        const check = findTask(event);
+        if (check) {
+            toggleTask(check);
+            return;
+        }
         const link = event.target.closest("a");
         if (!link) return;
         const address = link.getAttribute("href");
@@ -529,6 +570,13 @@ const MarkdownView = function (params = {}) {
     };
     // USAGE: view.setPictureAddress(function (address) { return ownPictures[address]; })
 
+    // 1: the reader ticks the tasks of the text; 0: they are only drawn.
+    box.setClickableTasks = function (value) {
+        box.clickableTasks = basic.isOn(value) ? 1 : 0;
+        drawAgain();
+    };
+    // USAGE: get: view.clickableTasks, set: view.setClickableTasks(1)
+
     // Another style package while it is on the page. A style given by the page stays over it.
     box.setTheme = function (styleName) {
         box.styleName = styleName;
@@ -571,6 +619,7 @@ const MarkdownView = function (params = {}) {
     MarkdownView.addCss();
     applyLook();
     box.listenTo(box.blockGroup.elem, "click", onBlockClick);
+    box.listenTo(box.blockGroup.elem, "keydown", onBlockKeyDown);
     if (box.scrollArea) {
         box.scrollArea.on("scroll", onScroll);
         box.blockGroup.onResize(function () {
@@ -609,6 +658,12 @@ MarkdownView.addCss = function () {
         // WHY a turned corner: a check mark with no icon file, in the color of the package.
         ".markdown-view-check-on::after { content: ''; position: absolute; left: 3.5px; top: 0.5px; width: 3px; height: 7px;" +
         " border: solid var(--markdown-view-check-mark); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }" +
+        // A box to press: its room is larger than what is seen (a finger).
+        ".markdown-view-check[data-line] { position: relative; cursor: pointer; }" +
+        ".markdown-view-check[data-line]::before { content: ''; position: absolute; inset: -7px; }" +
+        ".markdown-view-check[data-line]:focus { outline: none; }" +
+        ".markdown-view-check[data-line]:focus-visible { outline: 2px solid var(--markdown-view-ring); outline-offset: 2px; }" +
+        "@media (hover: hover) { .markdown-view-check[data-line]:hover { border-color: var(--markdown-view-check-on); } }" +
         ".markdown-view-table { overflow-x: auto; }" +
         ".markdown-view-table table { border-collapse: collapse; font-size: 0.93em; }" +
         ".markdown-view-table th, .markdown-view-table td { border: 1px solid var(--markdown-view-table-line); padding: 7px 10px; text-align: left; vertical-align: top; }" +
@@ -691,7 +746,7 @@ MarkdownView.codeHtml = function (code, language) {
 // a line added over a block does not change it, and it is not drawn again.
 MarkdownView.parse = function (text, options = {}) {
     const context = { usedIds: Object.create(null), remotePictures: basic.isOn(options.remotePictures), // WHY null: a heading can be named "constructor".
-        pictureAddress: (typeof options.pictureAddress === "function") ? options.pictureAddress : null };
+        pictureAddress: (typeof options.pictureAddress === "function") ? options.pictureAddress : null, clickableTasks: basic.isOn(options.clickableTasks) };
     const lines = String((text === null || text === undefined) ? "" : text).replace(/\r\n?/g, "\n").split("\n");
     const lineRanges = [];
     const blocks = MarkdownView.parseBlocks(lines, context, lineRanges);
@@ -717,12 +772,14 @@ MarkdownView.RE = {
     listItem: /^(\s*)([-*+]|\d+[.)])\s+(.*)$/,
     listNextLine: /^\s{2,}\S/,
     task: /^\[( |x|X)\]\s+(.*)$/,
+    taskMark: /^((?:\s*>)*\s*(?:[-*+]|\d+[.)])\s+\[)( |x|X)(\])/, // In a line of the text (also of a quote): before the mark, the mark, after it
     tableDivider: /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/,
     hardBreak: / {2,}$|\\$/,
 };
 
-MarkdownView.parseBlocks = function (lines, context, lineRanges = []) {
-    const reader = { lines: lines, at: 0, blocks: [], context: context };
+// linesBefore: the lines of the text over these ones (a quote reads its own lines)
+MarkdownView.parseBlocks = function (lines, context, lineRanges = [], linesBefore = 0) {
+    const reader = { lines: lines, at: 0, blocks: [], context: context, linesBefore: linesBefore };
     while (reader.at < lines.length) {
         if (lines[reader.at].trim()) {
             const firstLine = reader.at + 1;
@@ -808,11 +865,12 @@ MarkdownView.readQuote = function (reader) {
     const RE = MarkdownView.RE;
     if (!RE.quote.test(reader.lines[reader.at])) return false;
     const inner = [];
+    const linesBefore = reader.linesBefore + reader.at;
     while (reader.at < reader.lines.length && RE.quote.test(reader.lines[reader.at])) {
         inner.push(reader.lines[reader.at].replace(/^\s*>\s?/, ""));
         reader.at++;
     }
-    reader.blocks.push({ type: "quote", blocks: MarkdownView.parseBlocks(inner, reader.context) });
+    reader.blocks.push({ type: "quote", blocks: MarkdownView.parseBlocks(inner, reader.context, [], linesBefore) });
     return true;
 };
 
@@ -825,11 +883,12 @@ MarkdownView.isLineOfList = function (line) {
 MarkdownView.readList = function (reader) {
     if (!MarkdownView.RE.listItem.test(reader.lines[reader.at])) return false;
     const lines = [];
+    const firstLine = reader.linesBefore + reader.at + 1;
     while (reader.at < reader.lines.length && MarkdownView.isLineOfList(reader.lines[reader.at])) {
         lines.push(reader.lines[reader.at]);
         reader.at++;
     }
-    reader.blocks.push({ type: "list", html: MarkdownView.listHtml(lines, reader.context) });
+    reader.blocks.push({ type: "list", html: MarkdownView.listHtml(lines, reader.context, firstLine) });
     return true;
 };
 
@@ -877,13 +936,13 @@ MarkdownView.BLOCK_READERS = [
 
 // *** A LIST:
 
-MarkdownView.readListItems = function (lines) {
+MarkdownView.readListItems = function (lines, firstLine) {
     const items = [];
-    lines.forEach(function (line) {
+    lines.forEach(function (line, index) {
         const match = MarkdownView.RE.listItem.exec(line);
         if (match) {
             const isOrdered = /\d/.test(match[2]);
-            items.push({ indent: match[1].replace(/\t/g, "    ").length, isOrdered: isOrdered, start: parseInt(match[2], 10), text: match[3] });
+            items.push({ indent: match[1].replace(/\t/g, "    ").length, isOrdered: isOrdered, start: parseInt(match[2], 10), text: match[3], line: firstLine + index });
         } else if (items.length) {
             items[items.length - 1].text += " " + line.trim();
         }
@@ -894,8 +953,12 @@ MarkdownView.readListItems = function (lines) {
 MarkdownView.listItemHtml = function (item, context) {
     const task = MarkdownView.RE.task.exec(item.text);
     if (!task) return "<li>" + MarkdownView.inlineHtml(item.text, context);
-    const checkClass = (task[1] === " ") ? "markdown-view-check" : "markdown-view-check markdown-view-check-on";
-    return '<li class="markdown-view-task"><span class="' + checkClass + '"></span>' + MarkdownView.inlineHtml(task[2], context);
+    const isChecked = (task[1] !== " ");
+    const checkClass = (isChecked) ? "markdown-view-check markdown-view-check-on" : "markdown-view-check";
+    // (line: the box finds its mark in the text by it)
+    const control = (!context.clickableTasks) ? "" : ' role="checkbox" tabindex="0" aria-checked="' + isChecked + '" aria-label="' +
+        basic.escapeHtml(MarkdownView.plainText(task[2])) + '" data-line="' + item.line + '"';
+    return '<li class="markdown-view-task"><span class="' + checkClass + '"' + control + "></span>" + MarkdownView.inlineHtml(task[2], context);
 };
 
 // WHY start: a text between the items of a list makes two lists, and the numbers must go on.
@@ -905,8 +968,8 @@ MarkdownView.listStartHtml = function (item) {
 };
 
 // By the spaces in front of the items: further in is a list in the item above.
-MarkdownView.listHtml = function (lines, context) {
-    const items = MarkdownView.readListItems(lines);
+MarkdownView.listHtml = function (lines, context, firstLine = 1) {
+    const items = MarkdownView.readListItems(lines, firstLine);
     let position = 0;
     const drawLevel = function (indent) {
         const first = items[position];
