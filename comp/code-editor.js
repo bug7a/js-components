@@ -574,6 +574,16 @@ const CodeEditor = function (params = {}) {
     };
 
     // The line and the column of the cursor, and what shows them
+    // WHY: a double-click takes the space after the word too on Windows, and what is typed over it joins two words
+    const leaveSpaceAfterWord = function () {
+        const { selectionStart, selectionEnd } = textarea();
+        const selected = box.value.slice(selectionStart, selectionEnd);
+        const word = selected.replace(/[ \t]+$/, "");
+        if (!word || word === selected) return;
+        textarea().setSelectionRange(selectionStart, selectionStart + word.length);
+        readCursor();
+    };
+
     const readCursor = function () {
         const cursor = textarea().selectionStart;
         let line = 1;
@@ -2462,6 +2472,7 @@ const CodeEditor = function (params = {}) {
     box.listenTo(box.elem, "keydown", onFindKey); // WHY after onKeyDown: Escape closes an open completion list first
     box.listenTo(textarea(), "keyup", readCursor);
     box.listenTo(textarea(), "mouseup", readCursor);
+    box.listenTo(textarea(), "dblclick", leaveSpaceAfterWord);
     box.listenTo(textarea(), "focus", readCursor);
     box.listenTo(textarea(), "blur", function () {
         closeCompletion();

@@ -1638,6 +1638,21 @@ const editorKey = function (editor, name, extra) {
     return event;
 };
 
+test("CodeEditor: a double-click chooses the word without the space after it (Windows takes the space too)", async function () {
+    const editor = CodeEditor({ left: 0, top: 0, width: 500, height: 200, language: "markdown", value: "- Latte: 95 lira\n   \n" });
+    const area = editor.textareaElem;
+    const chooseByDoubleClick = function (start, end) {
+        area.focus();
+        area.setSelectionRange(start, end); // (as the browser leaves it before the event)
+        area.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+        return editor.value.slice(area.selectionStart, area.selectionEnd);
+    };
+    const chosen = [chooseByDoubleClick(9, 12), chooseByDoubleClick(9, 11), chooseByDoubleClick(17, 20), chooseByDoubleClick(9, 17)];
+    check("CodeEditor: a double-click chooses the word without the space after it, spaces alone and a line stay as they are",
+        JSON.stringify(chosen) === JSON.stringify(["95", "95", "   ", "95 lira\n"]), JSON.stringify(chosen));
+    editor.remove();
+});
+
 test("CodeEditor: Go is a language: its words, a call, a comment, and a raw string of many lines", async function () {
     const line = kindsOf("go", 'func add(a int) string { return name(nil) } // sum');
     const isLine = line === "keyword:func function:add builtin:int builtin:string keyword:return function:name keyword:nil comment:// sum";
