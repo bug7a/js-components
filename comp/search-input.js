@@ -503,7 +503,15 @@ const SearchInput = function(params = {}) {
     box.value = (box.value === null || box.value === undefined) ? "" : String(box.value);
     box.txtSearch.text = box.value;
     box.onResize(refreshLayout);
-    box.imgClearIcon.onClick(clearText);
+    // The caret stays in the field after its clear icon, or comes to it: the next word is typed now.
+    // WHY not for a finger: the keyboard of a phone would open for who only clears (one that is open stays)
+    let isFinger = false;
+    box.imgClearIcon.on("pointerdown", function(self, event) { isFinger = (event.pointerType === "touch"); });
+    box.imgClearIcon.on("mousedown", function(self, event) { event.preventDefault(); }); // the focus stays where it is
+    box.imgClearIcon.onClick(function() {
+        if (!isFinger) box.txtSearch.inputElement.focus({ preventScroll: true });
+        clearText();
+    });
     box.imgClearIcon.onHoverChange(function(self, isOver) {
         isClearHovered = isOver;
         paintMotion();

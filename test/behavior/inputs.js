@@ -1174,6 +1174,24 @@ test("SearchInput: a pasted text is searched", async function () {
     search.remove();
 });
 
+test("SearchInput: after its clear icon the field has the caret, so the next word is typed; a finger opens no keyboard", async function () {
+    const search = SearchInput({ width: 220, height: 40 });
+    const input = search.txtSearch.inputElement;
+    const press = function (pointerType) {
+        search.setValue("wifi", 1);
+        const icon = search.imgClearIcon.elem;
+        icon.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: pointerType }));
+        const isKept = !icon.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+        icon.click();
+        return [isKept, search.value, document.activeElement === input].join();
+    };
+    input.blur();
+    const seen = [press("touch"), press("mouse"), press("touch")];
+    check("SearchInput: after its clear icon the field has the caret, so the next word is typed; a finger opens no keyboard",
+        seen.join(" | ") === "true,,false | true,,true | true,,true", seen.join(" | "));
+    search.remove();
+});
+
 test("SearchInput: a cut text fades out where it goes on; while typing only the far side of a caret at the end", async function () {
     const search = SearchInput({ width: 220, height: 40 });
     const input = search.txtSearch.inputElement;
