@@ -1650,7 +1650,61 @@ test("CodeEditor: a double-click chooses the word without the space after it (Wi
     const chosen = [chooseByDoubleClick(9, 12), chooseByDoubleClick(9, 11), chooseByDoubleClick(17, 20), chooseByDoubleClick(9, 17)];
     check("CodeEditor: a double-click chooses the word without the space after it, spaces alone and a line stay as they are",
         JSON.stringify(chosen) === JSON.stringify(["95", "95", "   ", "95 lira\n"]), JSON.stringify(chosen));
+    // The right half of the last letter: the browser chooses the space alone, the mouse is still over the word
+    const rect = area.getBoundingClientRect();
+    const y = rect.top + 14;
+    const placesOver = function (column) {
+        const places = [];
+        for (let x = Math.ceil(rect.left); x < rect.right; x++) if (editor.getPositionAt(x, y)?.column === column) places.push(x);
+        return places;
+    };
+    const chooseSpaceAt = function (x) {
+        area.setSelectionRange(11, 12);
+        area.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, clientX: x, clientY: y }));
+        return editor.value.slice(area.selectionStart, area.selectionEnd);
+    };
+    const halves = [chooseSpaceAt(placesOver(11).at(-1)), chooseSpaceAt(placesOver(12)[0])];
+    check("CodeEditor: a double-click on the right half of the last letter chooses the word, on the space itself the space",
+        JSON.stringify(halves) === JSON.stringify(["95", " "]), JSON.stringify(halves));
     editor.remove();
+});
+
+test("CodeEditor: Enter, Tab and insertText() at the lower edge scroll to the row of the caret, by no more than it needs", async function () {
+    for (const wrapLines of [0, 1]) {
+        const text = Array.from({ length: 30 }, function (_, i) { return "line " + (i + 1); }).join("\n");
+        const editor = CodeEditor({ left: 0, top: 0, width: 300, height: 120, language: "markdown", wrapLines: wrapLines, value: text });
+        const area = editor.textareaElem;
+        const isSeen = function () {
+            const place = editor.getPlaceOf(editor.cursorLine, editor.cursorColumn);
+            return place.top >= area.scrollTop - 1 && place.top + place.height + 8 <= area.scrollTop + area.clientHeight + 1;
+        };
+        area.focus();
+        area.setSelectionRange(text.length, text.length);
+        area.scrollTop = area.scrollHeight;
+        await wait(30);
+        const before = area.scrollTop;
+        const seen = [];
+        editorKey(editor, "Enter");
+        seen.push(isSeen());
+        const step = area.scrollTop - before;
+        editorKey(editor, "Enter");
+        editor.insertText("\n- ");
+        seen.push(isSeen());
+        area.scrollTop = 0;
+        editorKey(editor, "Tab");
+        seen.push(isSeen());
+        const height = editor.getPlaceOf(1).height;
+        const middle = Math.round(area.scrollTop / 2);
+        area.scrollTop = middle;
+        const line = Math.ceil(middle / height) + 2;
+        const place = editor.value.split("\n").slice(0, line).join("\n").length;
+        area.setSelectionRange(place, place);
+        editorKey(editor, "Enter");
+        const isStill = area.scrollTop === middle;
+        check("CodeEditor: the row of the caret is seen after Enter, insertText() and Tab (wrapLines " + wrapLines + "), a text that shows it does not move",
+            seen.every(Boolean) && step > 0 && step <= height + 1 && isStill, JSON.stringify([seen, step, height, middle, area.scrollTop]));
+        editor.remove();
+    }
 });
 
 test("CodeEditor: Go is a language: its words, a call, a comment, and a raw string of many lines", async function () {

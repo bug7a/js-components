@@ -574,14 +574,26 @@ const CodeEditor = function (params = {}) {
     };
 
     // The line and the column of the cursor, and what shows them
-    // WHY: a double-click takes the space after the word too on Windows, and what is typed over it joins two words
-    const leaveSpaceAfterWord = function () {
+    // WHY: a double-click takes the space after the word too on Windows, and what is typed over it joins two words. On the
+    // right half of the last letter it takes the space alone: the browser counts that half as after the word
+    const leaveSpaceAfterWord = function (self, event) {
         const { selectionStart, selectionEnd } = textarea();
         const selected = box.value.slice(selectionStart, selectionEnd);
-        const word = selected.replace(/[ \t]+$/, "");
+        const word = selected.replace(/[ \t]+$/, "") || wordUnderMouse(event, selectionStart);
         if (!word || word === selected) return;
-        textarea().setSelectionRange(selectionStart, selectionStart + word.length);
+        const start = (selected.startsWith(word)) ? selectionStart : selectionStart - word.length;
+        textarea().setSelectionRange(start, start + word.length);
         readCursor();
+    };
+
+    // The word that ends at a place of the text, when the mouse is over its last letter; "": it is not
+    const wordUnderMouse = function (event, end) {
+        const letter = box.getPositionAt(event.clientX, event.clientY);
+        const before = box.value.slice(0, end);
+        const lineStart = before.lastIndexOf("\n") + 1;
+        const isOverLast = !!letter && letter.line === before.split("\n").length && letter.column === end - lineStart;
+        const found = (isOverLast) ? /[\p{L}\p{N}_]+$/u.exec(before.slice(lineStart)) : null;
+        return (found) ? found[0] : "";
     };
 
     const readCursor = function () {
@@ -651,6 +663,20 @@ const CodeEditor = function (params = {}) {
         }
     };
 
+    // The row of the caret is seen as a whole, with the least scroll.
+    // WHY: only what the browser types itself scrolls to the caret, a text of execCommand does not: after Enter at the lower
+    // edge the new line stood out of sight until a letter was typed.
+    const showCaretRow = function () {
+        const elem = textarea();
+        readCursor();
+        const place = box.getPlaceOf(box.cursorLine, box.cursorColumn);
+        const rowEnd = place.top + place.height + 2 * _s.text.paddingY;
+        if (place.top < elem.scrollTop) elem.scrollTop = place.top;
+        else if (rowEnd > elem.scrollTop + elem.clientHeight) elem.scrollTop = rowEnd - elem.clientHeight;
+        else return;
+        drawVisibleLines(0);
+    };
+
     // The start and the end of the whole lines of the selection, as places in the text
     const selectedLineRange = function () {
         const elem = textarea();
@@ -716,6 +742,7 @@ const CodeEditor = function (params = {}) {
         const lineStart = elem.value.lastIndexOf("\n", elem.selectionStart - 1) + 1;
         const column = elem.selectionStart - lineStart;
         insertAtSelection(" ".repeat(box.tabSize - (column % box.tabSize)));
+        showCaretRow();
     };
 
     const onShiftTabKey = function () {
@@ -732,6 +759,7 @@ const CodeEditor = function (params = {}) {
         const indent = beforeCursor.match(/^[ \t]*/)[0];
         const opensLevel = (languageDefinition().indentAfter || "").includes(beforeCursor.trimEnd().slice(-1) || " ");
         insertAtSelection("\n" + indent + ((opensLevel) ? indentOne() : ""));
+        showCaretRow();
     };
 
     // In the indent, Backspace goes back to the level before. Returns 1 when it did.
@@ -2142,6 +2170,7 @@ const CodeEditor = function (params = {}) {
     // At the cursor, over the selected text. Undo takes it back.
     box.insertText = function (text) {
         insertAtSelection(String(text));
+        showCaretRow();
     };
     // USAGE: editor.insertText("print(x)")
 
