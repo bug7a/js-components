@@ -1,4 +1,5 @@
 {
+    "workingFolders.startPage": "__projects/_page-list/index.htm",
     "liveServer.settings.port": 5505,
     "liveServer.settings.ignoreFiles": [
         ".vscode/**",
