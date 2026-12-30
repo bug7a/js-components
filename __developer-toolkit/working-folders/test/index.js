@@ -162,6 +162,37 @@ const testAll = async function (rootPath) {
     check("a name with odd letters", await (await fetch(await pageServers.urlOf({ uri: odd, rootUri: site.uri }))).text() === "odd");
     fs.rmSync(odd.fsPath);
 
+    // The list of a folder
+    const folderList = await (await fetch(origin + "/projects/game")).text();
+    const listedNames = Array.from(folderList.matchAll(/title="([^"]*)"/g)).map((match) => match[1]).join();
+    check("a folder without an index page gives its list, without the hidden files", listedNames === "B.md,file10.js,file2.js,node", listedNames);
+    const listedDate = (/title="B\.md".*?class="date">([^<]*)/.exec(folderList) || [])[1];
+    check("the list has the time of a file", new Date(listedDate).getTime() === Math.floor(fs.statSync(at("projects", "game", "B.md").fsPath).mtimeMs), listedDate);
+    make("projects", "odd", "a&b #1.txt");
+    const oddList = await (await fetch(origin + "/projects/odd/")).text();
+    const oddLink = (/href="([^"]*)"/.exec(oddList) || [])[1];
+    check("a name with odd letters in the list opens", oddList.includes("a&#38;b #1.txt") && (await fetch(new URL(oddLink, origin + "/projects/odd/"))).status === 200, oddLink);
+    fs.rmSync(at("projects", "odd").fsPath, { recursive: true });
+
+    // The start page
+    let openedUrl = "";
+    let errorText = "";
+    vscode.env.openExternal = async (uri) => { openedUrl = uri.toString(true); return true; };
+    const showErrorMessage = vscode.window.showErrorMessage;
+    vscode.window.showErrorMessage = async (text) => { errorText = text; };
+    const setStartPage = (value) => vscode.workspace.getConfiguration("workingFolders").update("startPage", value, vscode.ConfigurationTarget.Workspace);
+    await run("openStartPage");
+    check("no start page in the settings: it says so", openedUrl === "" && errorText.includes("workingFolders.startPage"), errorText);
+    await setStartPage("projects/site/index.htm");
+    await run("openStartPage");
+    check("the home button opens the page of the setting, on the server without reload", openedUrl === pageUrl, openedUrl);
+    openedUrl = "";
+    await setStartPage("projects/site/gone.htm");
+    await run("openStartPage");
+    check("a start page that is not there: it says so", openedUrl === "" && errorText.includes("No such page: projects/site/gone.htm"), errorText);
+    await setStartPage("projects/site/index.htm"); // WHY left on: the button is seen in the picture of the window
+    vscode.window.showErrorMessage = showErrorMessage;
+
     // The pictures
     const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
     const makePicture = function (minutesAgo, ...names) {

@@ -12,6 +12,10 @@ everything inside them: the projects you work on now, without the long list of t
   as it is while its files change, until you reload it yourself. A game can be played while it is being worked on. The
   address is `http://127.0.0.1:5515/...` until the window of VS Code is closed. A file the page loads later (a picture of
   the next level) is read from the disk at that moment.
+  A folder without an `index.htm` shows the list of its files.
+- **Your start page**, the house at the top of the list: a page of your own (links to your projects, a report) opens in the
+  browser, on the same address without auto reload. Write its path into the setting `workingFolders.startPage`
+  (`.vscode/settings.json`: `"workingFolders.startPage": "__projects/_page-list/index.htm"`). No setting: no button.
 - **Browse Screenshots**, the camera at the end of a row or the right click of any folder (in the Explorer too): the
   pictures of the `_screenshots` folders in it, at any depth, in one tab. The newest is shown first.
   - Older: left, down, space or the wheel (hold the key to go fast). Newer: right, up or the wheel. Home: the newest.
@@ -27,7 +31,7 @@ everything inside them: the projects you work on now, without the long list of t
 ## Install
 
 ```
-code --install-extension working-folders-0.3.0.vsix
+code --install-extension working-folders-0.4.0.vsix
 ```
 
 ## Build and test

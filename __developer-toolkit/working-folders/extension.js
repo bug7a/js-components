@@ -2,7 +2,7 @@
 
 /*
 
-Working Folders - VS Code extension - v0.3.0
+Working Folders - VS Code extension - v0.4.0
 
 - An icon in the activity bar opens a list like the Explorer, with only the folders the user added to it.
 - "+" asks for a folder: a pasted path, a row of the folders found, or a window (or right click a folder in the
@@ -10,6 +10,7 @@ Working Folders - VS Code extension - v0.3.0
 - The list is kept in the workspace state of VS Code: one list for each workspace, not written into the project.
 - The added folders are put in order by dragging them.
 - "Open in Browser (No Auto Reload)" on a page: lib/server.js gives the files until the window of VS Code is closed.
+- The home button at the top opens the page of the setting workingFolders.startPage in the same way (no setting: no button).
 - "Browse Screenshots" on a folder: a tab with the pictures of its _screenshots folders, the newest first
   (lib/picture-viewer.js).
 - The files are read when a folder is opened; a watcher for each added folder reads again only what changed.
@@ -445,6 +446,19 @@ class PageServers {
     }
 }
 
+const openInBrowser = async function (pageServers, node) {
+    await vscode.env.openExternal(vscode.Uri.parse(await pageServers.urlOf(node)));
+};
+
+// The page of the setting, for the home button
+const openStartPage = async function (pageServers) {
+    const pagePath = vscode.workspace.getConfiguration("workingFolders").get("startPage", "").trim();
+    if (!pagePath) throw new Error("Write the path of a page into the setting workingFolders.startPage.");
+    const uri = vscode.Uri.file(fullPathOf(pagePath));
+    if (!(await exists(uri))) throw new Error("No such page: " + pagePath + " (the setting workingFolders.startPage).");
+    await openInBrowser(pageServers, { uri, rootUri: parentOf(uri) });
+};
+
 // *** START
 
 const activate = function (context) {
@@ -477,9 +491,8 @@ const activate = function (context) {
     addCommand("addFromExplorer", (uri, selectedUris) => addFromExplorer(list, uri, selectedUris));
     addCommand("remove", (node) => list.remove(node));
     addCommand("refresh", () => list.refresh());
-    addCommand("openInBrowser", async function (node) {
-        await vscode.env.openExternal(vscode.Uri.parse(await pageServers.urlOf(node)));
-    });
+    addCommand("openInBrowser", (node) => openInBrowser(pageServers, node));
+    addCommand("openStartPage", () => openStartPage(pageServers));
     // From a row of the list (a node) or from the Explorer (a uri)
     addCommand("browsePictures", async function (nodeOrUri) {
         const uri = nodeOrUri.uri || nodeOrUri;

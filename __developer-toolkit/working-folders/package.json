@@ -2,7 +2,7 @@
     "name": "working-folders",
     "displayName": "Working Folders",
     "description": "A second explorer in the activity bar that shows only the folders you add to it: the projects you work on now.",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "publisher": "bugraozden",
     "license": "Apache-2.0",
     "repository": {
@@ -18,6 +18,16 @@
     "main": "./extension.js",
     "activationEvents": [],
     "contributes": {
+        "configuration": {
+            "title": "Working Folders",
+            "properties": {
+                "workingFolders.startPage": {
+                    "type": "string",
+                    "default": "",
+                    "markdownDescription": "A page of your own (Ex: `__projects/_page-list/index.htm`): the home button at the top of the list opens it in the browser, without auto reload. From the root of the workspace, a full path or `~/...`. Empty: no button."
+                }
+            }
+        },
         "viewsContainers": {
             "activitybar": [
                 {
@@ -45,6 +55,7 @@
         "commands": [
             { "command": "workingFolders.add", "title": "Add Folder...", "category": "Working Folders", "icon": "$(add)" },
             { "command": "workingFolders.refresh", "title": "Refresh", "category": "Working Folders", "icon": "$(refresh)" },
+            { "command": "workingFolders.openStartPage", "title": "Open Start Page (No Auto Reload)", "category": "Working Folders", "icon": "$(home)" },
             { "command": "workingFolders.addFromExplorer", "title": "Add to Working Folders" },
             { "command": "workingFolders.remove", "title": "Remove from Working Folders", "icon": "$(close)" },
             { "command": "workingFolders.openInBrowser", "title": "Open in Browser (No Auto Reload)" },
@@ -61,6 +72,7 @@
         ],
         "menus": {
             "view/title": [
+                { "command": "workingFolders.openStartPage", "when": "view == workingFolders.tree && config.workingFolders.startPage", "group": "navigation@0" },
                 { "command": "workingFolders.add", "when": "view == workingFolders.tree", "group": "navigation@1" },
                 { "command": "workingFolders.refresh", "when": "view == workingFolders.tree", "group": "navigation@2" }
             ],
@@ -85,6 +97,7 @@
                 { "command": "workingFolders.remove", "when": "view == workingFolders.tree && viewItem =~ /^(root|missing)$/", "group": "5_remove@1" }
             ],
             "commandPalette": [
+                { "command": "workingFolders.openStartPage", "when": "config.workingFolders.startPage" },
                 { "command": "workingFolders.addFromExplorer", "when": "false" },
                 { "command": "workingFolders.remove", "when": "false" },
                 { "command": "workingFolders.openInBrowser", "when": "false" },

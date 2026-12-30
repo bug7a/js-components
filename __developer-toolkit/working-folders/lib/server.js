@@ -6,6 +6,8 @@ Working Folders - a small static file server, for "Open in Browser (No Auto Relo
 
 - WHY not Live Server: it reloads the page at every change of a file, and a game can not be tried while its files are
   being worked on. This one only gives the files: the page stays as it was opened until the person reloads it.
+- A folder without an index page gives the list of its files, as Live Server does: a page can read which pictures are in
+  a folder.
 - Only 127.0.0.1, only GET / HEAD, only files under the root.
 
 Started Date: December 2026
@@ -106,6 +108,32 @@ const sendFile = function (request, response, filePath, size) {
     stream.pipe(response);
 };
 
+const escapeHtml = function (text) {
+    return text.replace(/[&<>"]/g, (letter) => "&#" + letter.charCodeAt(0) + ";");
+};
+
+const folderRow = async function (folderPath, name) {
+    try {
+        const stats = await fs.promises.stat(path.join(folderPath, name));
+        const endSlash = stats.isDirectory() ? "/" : "";
+        const size = stats.isDirectory() ? "" : stats.size;
+        return `<li><a href="./${encodeURIComponent(name)}${endSlash}" title="${escapeHtml(name)}"><span class="name">${escapeHtml(name)}${endSlash}</span>`
+            + ` <span class="size">${size}</span> <span class="date">${stats.mtime.toISOString()}</span></a></li>`;
+    } catch (error) {
+        return ""; // deleted a moment ago, or a link to nothing
+    }
+};
+
+// WHY #files, .name, .size and .date: the list of Live Server has them, so a page that reads its list reads this one too
+const sendFolderList = async function (response, folderPath, pathname) {
+    const names = (await fs.promises.readdir(folderPath)).filter((name) => !name.startsWith(".")).sort();
+    const rows = await Promise.all(names.map((name) => folderRow(folderPath, name)));
+    const title = escapeHtml(pathname);
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title}</title></head>`
+        + `<body><h1>${title}</h1><ul id="files">${rows.join("\n")}</ul></body></html>`;
+    sendText(response, 200, html, { "Content-Type": CONTENT_TYPES[".html"] });
+};
+
 const answer = async function (rootPath, request, response) {
     if (request.method !== "GET" && request.method !== "HEAD") return sendText(response, 405, "Only GET");
     // WHY: a web page whose own address was turned to 127.0.0.1 must not read the files
@@ -121,7 +149,7 @@ const answer = async function (rootPath, request, response) {
         // WHY: without the slash the page would look for its files one folder above
         if (!pathname.endsWith("/")) return sendText(response, 302, "", { Location: encodeURI(pathname).replace(/^\/+/, "/") + "/" });
         const indexPath = INDEX_FILES.map((name) => path.join(filePath, name)).find(fs.existsSync);
-        if (!indexPath) return sendText(response, 404, "Not found");
+        if (!indexPath) return await sendFolderList(response, filePath, pathname);
         sendFile(request, response, indexPath, (await fs.promises.stat(indexPath)).size);
     } catch (error) {
         sendText(response, 404, "Not found");
