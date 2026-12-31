@@ -488,32 +488,26 @@ const ContextMenu = function (params = {}) {
         box.css.minWidth = Math.max(box.minWidth, width) + "px";
     };
 
-    // Put the menu at the point. If there is no space, open it to the left and/or up.
+    // Put the menu at the point. No room at the right: it opens to the left. No room under the point: it goes up only as
+    // far as it has to. WHY not over the point, as to the left: a long menu then had its first item far from the mouse.
     const positionMenu = function (x, y) {
 
         const menuWidth = box.elem.offsetWidth;
         const menuHeight = box.elem.offsetHeight;
 
         let left = x;
-        let top = y;
         let originX = "left";
-        let originY = "top";
 
         if (left + menuWidth > page.width - PAGE_SIDE_SPACE) {
             left = x - menuWidth;
             originX = "right";
         }
-        if (top + menuHeight > page.height - PAGE_SIDE_SPACE) {
-            top = y - menuHeight;
-            originY = "bottom";
-        }
 
-        left = Math.max(PAGE_SIDE_SPACE, Math.min(left, page.width - menuWidth - PAGE_SIDE_SPACE));
-        top = Math.max(PAGE_SIDE_SPACE, Math.min(top, page.height - menuHeight - PAGE_SIDE_SPACE));
+        const top = Math.max(PAGE_SIDE_SPACE, Math.min(y, page.height - menuHeight - PAGE_SIDE_SPACE));
 
-        box.left = left;
+        box.left = Math.max(PAGE_SIDE_SPACE, Math.min(left, page.width - menuWidth - PAGE_SIDE_SPACE));
         box.top = top;
-        box.css.transformOrigin = originX + " " + originY;
+        box.css.transformOrigin = originX + " " + (y > top ? y - top + "px" : "top");
 
     };
 

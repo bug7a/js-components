@@ -19,6 +19,8 @@ Tooltip - v26.12
 - POPOVER: trigger: "click" (or Tooltip.openPopover()): a click on the target opens the bubble and it
   stays; its content can be clicked (buttons, fields). A click outside, Escape or a second click on the target closes
   it. One popover at a time (Tooltip.closePopover()).
+- hideHint() takes the hint of an object away until the mouse comes on it again (a key was pressed, a menu opened);
+  showHint(event) brings it back at the place of a mouse event (the mouse moved on the target).
 - SCALE: scale (the param of Tooltip(), look.scale of Tooltip.show() / openPopover()) multiplies every
   size of the bubble: its text, padding, round corners, edge, shadow, arrow and its gaps. null (default):
   basic.uiScale when the bubble opens (1; a page fitted with page.fit() sets 1 / page.zoom: the bubble keeps its
@@ -151,6 +153,16 @@ const Tooltip = function(params = {}) {
         Tooltip.place(window.lblHint, { left: box.mouseX, top: box.mouseY, width: 0, height: 0 }, box.hintPosition);
     }
 
+    // The bubble at the place of a mouse event, as when the mouse comes on the target (after hideHint(): it is wanted again).
+    box.showHint = function(event) {
+        if (isClick() || window.lblHint) return;
+        window.lblHint = Tooltip.createBubble(box.hintText, getLook(), box.content);
+        window.lblHint.owner = box;
+        // WHY here too: a target that comes under a mouse that stands still (a dialog closes, the window grows) gets no
+        // mousemove, and the bubble stayed in the corner of the page
+        refreshPosition(event);
+    }
+
     // The bubble goes away until the mouse comes on the target again.
     box.hideHint = function() {
         // WHY owner: one bubble is shared; a late call must not remove the bubble of another object.
@@ -172,12 +184,7 @@ const Tooltip = function(params = {}) {
     };
 
     removeMouseOver = box.target.on("mouseover", function(self, event) {
-        if (isClick() || window.lblHint) return;
-        window.lblHint = Tooltip.createBubble(box.hintText, getLook(), box.content);
-        window.lblHint.owner = box;
-        // WHY here too: a target that comes under a mouse that stands still (a dialog closes, the window grows) gets no
-        // mousemove, and the bubble stayed in the corner of the page
-        refreshPosition(event);
+        box.showHint(event);
     });
 
     removeMouseMove = box.target.on("mousemove", function(self, event) {

@@ -41,7 +41,9 @@ inside a text: comp/tiny-table.js (TinyTable).
   when it is made (also a row the scroll makes later) and when its value changes; paintCells() paints them again.
 - Rows ordered by a server (a page of many): sortRows: 0, a click on a title shows its arrow and calls onSort, and the
   rows keep the order of their data.
-- updateRows() adds, changes and removes rows by their id: the sorting, the search and the selection stay.
+- updateRows() adds, changes and removes rows by their id: the sorting, the search and the selection stay. A list that is
+  read again and again: updateRows(rows, 1) draws only the rows whose data is another object (keep the old object of what
+  did not change), so a double click on a row goes on while the list is read.
 - Your own cell: column.createView(cell, value, row, self) makes objects in the cell (a chart, a button). It runs
   again when the value of the row changes (updateRows, updateRow).
 - The rows scroll with the ScrollBar of basic.js (basic/scroll-bar.js, load it first; useScrollBar: 0 turns it off).
@@ -75,6 +77,7 @@ A COLUMN:
     hideBelow: 0,         // px: hidden while the table is narrower than this (0: always shown)
     align: "left",        // "left" (default), "center", "right"
     sortable: 1,          // a click on the title sorts the rows (default 0: a click does nothing)
+    firstDirection: "asc", // the direction of the first click: "asc" (default) or "desc" (a date, a size: the newest, the largest first)
     resizable: 1,         // a drag of the edge at the right of the title changes the width, not under its title (default 0)
     iconFile: "",         // a small icon before the title
     cellColor: "",        // the color of the cells of the column ("": the color of the row)
@@ -442,11 +445,11 @@ const DataTable = function (params = {}) {
 
     };
 
-    // The same title again changes the direction; another title starts with "asc".
+    // The same title again changes the direction; another title starts with the first direction of its column.
     const toggleSort = function (column) {
         const isSameColumn = (box.sortKey == column.key);
-        const direction = (isSameColumn && box.sortDirection == "asc") ? "desc" : "asc";
-        box.sortBy(column.key, direction);
+        const otherDirection = (box.sortDirection == "asc") ? "desc" : "asc";
+        box.sortBy(column.key, isSameColumn ? otherDirection : column.firstDirection);
         box.onSort(box);
     };
 
@@ -1312,7 +1315,9 @@ const DataTable = function (params = {}) {
     // USAGE: table.setRows([[1, "John"], [2, "Jane"]])
 
     // Adds, changes and removes rows by their id. The objects of the rows that stay are kept.
-    box.updateRows = function (rows) {
+    // skipSame: 1 -> a row whose data is the same object is not drawn again. WHY not always: a page may change its data in
+    // place and call this.
+    box.updateRows = function (rows, skipSame = 0) {
 
         // WHY a list for each id: rows with the same id (object rows with no id, a first column that repeats) kept
         //     only the last one in the map. The others stayed on the screen out of box.rowList, so clearRows() and
@@ -1333,7 +1338,7 @@ const DataTable = function (params = {}) {
                 addItem(data);
                 return;
             }
-            refreshItem(item, data);
+            if (skipSame != 1 || item.data !== data) refreshItem(item, data);
             items.push(item);
         });
 

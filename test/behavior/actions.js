@@ -68,6 +68,25 @@ test("ContextMenu: hovering an item with items opens its submenu at its side, a 
     ui.menu.remove();
 });
 
+test("ContextMenu: with no room under the point the menu goes up only as far as it has to", async function () {
+    const items = Array.from({ length: 8 }, function (_, index) { return "Item " + index; });
+    const menu = ContextMenu({ items: items });
+    menu.openAt(100, 20);
+    await wait(30);
+    const height = menu.elem.offsetHeight;
+    const topWithRoom = menu.top;
+    menu.close();
+    const y = page.height - height + 30; // (38 px of the menu do not fit)
+    menu.openAt(100, y);
+    await wait(30);
+    const top = menu.top;
+    const bottomSpace = page.height - top - height;
+    menu.remove();
+    check("ContextMenu: with no room under the point the menu goes up only as far as it has to",
+        topWithRoom == 20 && y - top == 38 && bottomSpace == 8,
+        "with room: " + topWithRoom + ", up: " + (y - top) + ", under the menu: " + bottomSpace);
+});
+
 test("ContextMenu: ArrowRight opens a submenu with its first item active, ArrowLeft closes only the submenu", async function () {
     const clicks = [];
     const ui = await openSubmenuTestMenu(clicks);

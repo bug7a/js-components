@@ -3464,6 +3464,41 @@ test("DataTable: a column with hideBelow is hidden while the table is narrower, 
         result === "111 111 fits 328 ; 101 101 fits 158 ; 101 101 fits 168 ; size ; 111 111 fits 328", result); // (the old code: 111 at every width, "scrolls" at 250)
 });
 
+test("DataTable: a column with firstDirection desc starts with it, the next click turns it round", async function () {
+    const columns = [{ key: "name", title: "Name", sortable: 1 }, { key: "size", title: "Size", type: "number", width: 60, sortable: 1, firstDirection: "desc" }];
+    const table = DataTable({ left: 0, top: 0, width: 300, height: 200, idKey: "name", columns: columns, rows: [{ name: "a", size: 2 }, { name: "b", size: 9 }, { name: "c", size: 5 }] });
+    await wait(30);
+    const orders = [1, 1, 0, 1].map(function (index) {
+        table.titleCells[index].elem.click();
+        return table.sortDirection + " " + table.shownRows.map(function (shown) { return shown.id; }).join("");
+    });
+    table.remove();
+    check("DataTable: a column with firstDirection desc starts with it, the next click turns it round",
+        orders.join(", ") === "desc bca, asc acb, asc abc, desc bca", orders.join(", "));
+});
+
+test("DataTable: updateRows(rows, 1) keeps the cells of a row whose data is the same object, and draws the changed ones", async function () {
+    const views = [];
+    const columns = [{ key: "name", title: "Name", createView: function (cell, value) { views.push(value); Label({ text: value }); } }];
+    const [first, second, third] = [{ id: 1, name: "a" }, { id: 2, name: "b" }, { id: 3, name: "c" }];
+    const table = DataTable({ left: 0, top: 0, width: 300, height: 200, idKey: "id", columns: columns, rows: [first, second] });
+    await wait(30);
+    table.select(1);
+    const label = table.getRow(1).cells[0].elem.lastElementChild;
+    views.length = 0;
+    table.updateRows([third, first, { id: 2, name: "B" }], 1);
+    const isKept = label.isConnected && table.getRow(1).elem.contains(label);
+    const order = table.shownRows.map(function (shown) { return shown.data.name; }).join("");
+    const drawn = views.join("");
+    const selected = table.getSelectedId();
+    table.updateRows([first]);
+    const isDrawnAgain = views.join("") === drawn + "a";
+    table.remove();
+    check("DataTable: updateRows(rows, 1) keeps the cells of a row whose data is the same object, and draws the changed ones",
+        isKept && order === "caB" && [...drawn].sort().join("") === "Bc" && selected === 1 && isDrawnAgain,
+        "kept: " + isKept + ", order: " + order + ", drawn: " + drawn + ", selected: " + selected + ", without it: " + isDrawnAgain);
+});
+
 test("DataTable: sortRows: 0 shows the arrow of a sort and calls onSort, and the rows keep the order of their data (a server orders them)", async function () {
     let sorts = 0;
     const columns = [{ key: "id", title: "#", type: "number", width: 60, sortable: 1 }, { key: "name", title: "Name", sortable: 1 }];

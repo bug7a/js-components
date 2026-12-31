@@ -255,6 +255,24 @@ test("Tooltip: the color of look stays while the mouse moves", async function ()
 });
 
 // A target that comes under a mouse that stands still gets a mouseover and no mousemove
+test("Tooltip: after hideHint() the hint stays away while the mouse moves on its target, showHint(event) brings it back", async function () {
+    const target = Box(200, 200, 60, 30);
+    const tip = Tooltip({ target: target, hintText: "Save" });
+    const move = function (type) { target.elem.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: 220, clientY: 210 })); };
+    move("mouseover");
+    const isShown = !!window.lblHint;
+    tip.hideHint();
+    move("mousemove");
+    const isAway = !window.lblHint;
+    tip.showHint({ clientX: 220, clientY: 210 });
+    const isBack = !!window.lblHint && window.lblHint.owner === tip;
+    move("mouseout");
+    const isGone = !window.lblHint;
+    target.remove();
+    check("Tooltip: after hideHint() the hint stays away while the mouse moves on its target, showHint(event) brings it back",
+        isShown && isAway && isBack && isGone, [isShown, isAway, isBack, isGone].join());
+});
+
 test("Tooltip: the hint is at the mouse before the mouse moves", async function () {
     const target = Box({ left: 300, top: 200, width: 60, height: 30 });
     const tip = Tooltip({ target: target, hintText: "Close the window", hintPosition: "bottom" });
