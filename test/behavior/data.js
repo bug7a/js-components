@@ -1517,6 +1517,7 @@ test("MarkdownView: clickableTasks: a click or a key on the box of a task change
 test("MarkdownView: the words of a line; what is inside a code or an address is not read again", async function () {
     const inline = function (text) { return MarkdownView.inlineHtml(text, { remotePictures: true }); };
     const words = inline("**b** *i* __s__ _e_ ~~d~~ `c`");
+    const oneLetter = inline("**1** to **two**, *a* and *b*, __1__ to __2__, _a_ and _b_, ~~x~~ or ~~y~~");
     const plainWords = inline("a snake_case_name and 2*3*4");
     const escaped = inline("\\*not\\* \\_it\\_");
     const inCode = inline("`**a** <b>`");
@@ -1530,10 +1531,11 @@ test("MarkdownView: the words of a line; what is inside a code or an address is 
     const nul = inline("a\u00000\u0000b `c`");
     const escapedAddress = inline("[x](https://a.com/a\\_b)");
     const escapedLabel = inline("[a\\]b](https://a.com)");
-    const results = [words, plainWords, escaped, inCode, address, inBold, withCode, pictureLink, round, titled, lineBreak, nul, escapedAddress, escapedLabel];
+    const results = [words, oneLetter, plainWords, escaped, inCode, address, inBold, withCode, pictureLink, round, titled, lineBreak, nul, escapedAddress, escapedLabel];
     const blank = ' target="_blank" rel="noopener noreferrer"';
     const expected = [
         "<strong>b</strong> <em>i</em> <strong>s</strong> <em>e</em> <del>d</del> <code>c</code>",
+        "<strong>1</strong> to <strong>two</strong>, <em>a</em> and <em>b</em>, <strong>1</strong> to <strong>2</strong>, <em>a</em> and <em>b</em>, <del>x</del> or <del>y</del>",
         "a snake_case_name and 2*3*4",
         "*not* _it_",
         "<code>**a** &lt;b&gt;</code>",

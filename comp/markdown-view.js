@@ -1029,6 +1029,7 @@ MarkdownView.tableHtml = function (head, divider, rows, context) {
 
 MarkdownView.KEEP_MARK = "\u0000"; // Around the number of a part that is ready
 
+// WHY "??": a mark around one letter ends at the first mark after it, else "*a* and *b*" is one long part in italics
 MarkdownView.INLINE_RE = {
     code: /(`+)\s?([^`]|[^`].*?[^`])\s?\1(?!`)/g,
     letter: /\\([!-/:-@[-`{-~])/g, // A "\" before any mark of ASCII
@@ -1036,11 +1037,11 @@ MarkdownView.INLINE_RE = {
     link: /\[((?:\\.|[^[\]\\]|\[[^\]]*\])*)\]\(\s*<?((?:[^()\s<>]|\([^()\s]*\))+)>?(?:\s+"[^"]*")?\s*\)/g,
     bareAddress: /(^|[\s(*_~])(https?:\/\/[^\s<>]+[^\s<>.,;:)!?'"*_~])/g,
     lineBreak: /&lt;br\s*\/?&gt;/gi,
-    strong: /\*\*([^\s*](?:.*?[^\s*])?)\*\*/g,
-    strongLine: /(^|[^\w])__([^\s_](?:.*?[^\s_])?)__(?!\w)/g,
-    emphasis: /(^|[^*\w])\*([^\s*](?:.*?[^\s*])?)\*(?!\*)/g,
-    emphasisLine: /(^|[^\w])_([^\s_](?:.*?[^\s_])?)_(?!\w)/g,
-    deleted: /~~([^\s~](?:.*?[^\s~])?)~~/g,
+    strong: /\*\*([^\s*](?:.*?[^\s*])??)\*\*/g,
+    strongLine: /(^|[^\w])__([^\s_](?:.*?[^\s_])??)__(?!\w)/g,
+    emphasis: /(^|[^*\w])\*([^\s*](?:.*?[^\s*])??)\*(?!\*)/g,
+    emphasisLine: /(^|[^\w])_([^\s_](?:.*?[^\s_])??)_(?!\w)/g,
+    deleted: /~~([^\s~](?:.*?[^\s~])??)~~/g,
 };
 
 // A text of a line as safe HTML. WHY the kept parts: what is inside a code or an address is not read as Markdown again.
