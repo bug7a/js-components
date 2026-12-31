@@ -82,7 +82,7 @@ editor.setReadOnly(1);
 editor.setShowLineNumbers(0);
 editor.setWrapLines(1);            // a long line goes on in the next row
 editor.setTabSize(2);
-editor.goToLine(120);              // the cursor goes there too
+editor.goToLine(120);              // the cursor goes there too; goToLine(120, 0): the keyboard stays where it is
 editor.scrollToLine(120);          // only the view (editor.getTopLine(): the line at its top)
 markdownView.followEditor(editor); // the finished page of a Markdown text scrolls with the text (comp/markdown-view.js)
 editor.focusEditor();
@@ -2298,13 +2298,14 @@ const CodeEditor = function (params = {}) {
     };
     // USAGE: editor.setTabSize(2)
 
-    // Puts the cursor at the start of a line (from 1) and shows it.
-    box.goToLine = function (lineNumber) {
+    // Puts the cursor at the start of a line (from 1) and shows it. takeFocus: 0 -> the keyboard stays where it is (a list
+    // whose chosen row this text shows).
+    box.goToLine = function (lineNumber, takeFocus = 1) {
         const elem = textarea();
         const line = basic.clamp(Math.round(lineNumber), 1, lines.length);
         let place = 0;
         for (let i = 0; i < line - 1; i++) place += lines[i].length + 1;
-        elem.focus({ preventScroll: true });
+        if (takeFocus == 1) elem.focus({ preventScroll: true });
         elem.setSelectionRange(place, place);
         showRowAt(rowOfLine(line - 1) * lineHeight());
         drawVisibleLines(0);

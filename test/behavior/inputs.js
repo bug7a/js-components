@@ -2246,6 +2246,25 @@ const editorRowsOf = function (editor) {
     return editor.gutterLayer.elem.textContent.replace(/\n/g, ".").replace(/\.(?=\d)/g, " ");
 };
 
+test("CodeEditor: goToLine(line, 0) shows the line and leaves the keyboard where it is", async function () {
+    const other = Input({ left: 0, top: 0, width: 100, height: 30 });
+    const editor = CodeEditor({ left: 0, top: 40, width: 400, height: 200, value: Array.from({ length: 300 }, function (_, i) { return "line " + (i + 1); }).join("\n") });
+    await wait(50);
+    other.inputElement.focus();
+    editor.goToLine(200, 0);
+    await wait(50);
+    const isLeft = (document.activeElement == other.inputElement);
+    const topLine = editor.getTopLine();
+    const line = editor.cursorLine;
+    editor.goToLine(10);
+    const isTaken = (document.activeElement == editor.textareaElem);
+    editor.remove();
+    other.remove();
+    check("CodeEditor: goToLine(line, 0) shows the line and leaves the keyboard where it is",
+        isLeft && isTaken && line == 200 && topLine > 185 && topLine < 200,
+        "left: " + isLeft + ", taken: " + isTaken + ", line: " + line + ", top: " + topLine);
+});
+
 test("CodeEditor wrapLines: a long line goes on in the next row under one number, its rows are the rows of the textarea at every width; typing, goToLine, a new width, a hidden editor", async function () {
     const LONG_LINE = "Thin leaves, silver-green on both sides; the first flowers opened a week earlier. ";
     const text = ["short", LONG_LINE.repeat(3), "", "\tşğü 😀 " + LONG_LINE, "x".repeat(150), "a    b    ".repeat(30), "last"].join("\n");
