@@ -2,7 +2,7 @@
 
 /*
 
-CodeEditor - v26.12
+CodeEditor - v27.01
 
 UI COMPONENT
 - A text editor for code: line numbers, colors by language, the line of the cursor. A long line does not wrap: the
@@ -22,6 +22,7 @@ UI COMPONENT
 - ownUndo: 1: the editor keeps its own undo, not the browser. For a page that opens or closes an <iframe> while the person
   writes (a page that runs beside its code): Safari and the windows of macOS apps (WebKit) forget the undo of the whole page
   then. Typed letters go back word by word. undo() and redo() are for the buttons of a page, with ownUndo or without it.
+  With it the page also knows when they have work: canUndo(), canRedo(), and onUndoChange(self) when one of them changes.
 - startRename(places, length, onEnd) (with ownUndo: 1): a name that stands in several places is written once (Ex: the name
   in a code the page has just added). It is selected in the first of the places, each letter goes to the others too, and
   all of it is one step of undo. Only the letters, the numbers, _ and $ are taken. Enter, Tab, Escape, a click outside the
@@ -52,12 +53,15 @@ UI COMPONENT
   forgotten (a browser needs seconds to insert many lines, so the text is written as a new value). A read only editor
   has no replace. The texts of the bar: findTexts. With comp/tooltip.js on the page its buttons show their names in a
   bubble. The bar is made the first time it opens. Its look: findBar, findField, findButton, findCount, found.
+  onFindToggle(self): it opened or closed, however it was done (a button of the page that looks pressed meanwhile).
 - The objects of a page over the code (a mark on a number, a note under a line): createOverCode(function) makes them on a
   layer that goes with the scroll. getPlaceOf(line, column) says where a letter is on that layer, getPositionAt(x, y)
   which letter is under the mouse. They take no room: the code goes on behind them. The page removes them itself.
 - Style packages: "light" (default), "dark", "minimal", "minimalDark" (the minimal theme, _designs/minimal-theme.htm).
   Select with styleName (CodeEditor.styles), or later with setTheme(). The size of the code: style.text.fontSize and
   lineHeight, or later with setTextSize().
+- Markdown has colors of its own in style.kinds: mark (the signs at the start of a line, a fence), heading, quote, bold,
+  italic, code and link. The text of a list is plain, with the parts in it in their colors.
 - CodeEditor.colorHtml(text, language, styleName): the same colors without an editor, as HTML for a Label (its parts
   escaped): a short code that is only read and must wrap (an editor keeps a long line on one line and has a height of
   its own). The text without a kind takes the color of the Label.
@@ -74,7 +78,7 @@ editor.setValue("x = 1\n");        // onChange is called; setValue(text, 1): sil
 editor.getValue();                 // the text now (self.value too)
 editor.flushChange();              // with changeDelay: a waiting onChange comes now
 editor.insertText("print(x)");     // at the cursor; undo takes it back
-editor.undo();                     // as Ctrl + Z. editor.redo()
+editor.undo();                     // as Ctrl + Z. editor.redo(). With ownUndo: 1: editor.canUndo(), editor.canRedo()
 editor.startRename([{ line: 8, column: 5 }, { line: 1, column: 5 }], "btnName".length); // the first one is written in; endRename(), isRenaming()
 editor.getSelectedText();
 editor.setLanguage("javascript");
@@ -112,7 +116,7 @@ ignoreCase: 1, callWords: 1 (a word before "(" is a function), propertyWords: 1 
 propertyStrings: 1 (a string before ":" is a property), decorators: "@", variables: "$", indentAfter: ":" (the letters
 at the end of a line that open one more level). tokenize: function (text, state): your own, instead of all of them:
 returns { parts: [[kind, text], ...], state }. kind: "keyword", "string", "number", "comment", "builtin", "function",
-"property", "tag", "attribute", "variable", "" (plain). state goes to the next line.
+"property", "tag", "attribute", "variable", a kind of Markdown, "" (plain). state goes to the next line.
 
 Started Date: November 2026
 Webpage: https://bug7a.github.io/js-components/
@@ -164,6 +168,8 @@ const CodeEditorDefaults = {
     },
     onChange: function (self) { }, // self.value changed. (Not at create time, not with silent: 1)
     onCursorChange: function (self) { }, // self.cursorLine, self.cursorColumn (from 1)
+    onFindToggle: function (self) { }, // The bar of find opened or closed: self.isFindOpen()
+    onUndoChange: function (self) { }, // (ownUndo: 1) self.canUndo() or self.canRedo() changed
     styleName: "light", // "light", "dark", "minimal", "minimalDark" or a name added to CodeEditor.styles
     style: { // Light style package (default)
         box: { color: "white", border: 1, borderColor: Black(0.14), round: 8 },
@@ -233,6 +239,14 @@ const CodeEditorDefaults = {
             tag: "#A32A4B",
             attribute: "#A85A00",
             variable: "#00717A",
+            // Markdown
+            mark: "#8A2F8E",
+            heading: "#00717A",
+            quote: "#00717A",
+            bold: "#1F7A3D",
+            italic: "#1F7A3D",
+            code: "#1F7A3D",
+            link: "#2467B8",
         },
     },
 };
@@ -302,6 +316,7 @@ const CodeEditor = function (params = {}) {
     let ownChanges = []; // [{ place, removed, added, kind, time }]: only the part that changed
     let undoneOwnChanges = [];
     let isTakingBack = 0;
+    let toldUndo = "00"; // canUndo() and canRedo() as onUndoChange told them last
     let textBeforeComposing = null; // An input method writes a letter in more than one change: they are one step
     // The name that is written in several places (startRename): { places, main, word, firstWord, text, textBefore, change,
     // marks, onEnd }. places: where it starts in the whole text, in their order; main: the one that is written in
@@ -643,6 +658,7 @@ const CodeEditor = function (params = {}) {
         readCursor();
         drawRenameMarks();
         refreshFoundSoon();
+        if (box.ownUndo == 1) tellUndo();
         tellChange();
     };
 
@@ -1443,6 +1459,13 @@ const CodeEditor = function (params = {}) {
         if (ownChanges.length > MAX_OWN_CHANGES) ownChanges.shift();
     };
 
+    const tellUndo = function () {
+        const now = String(box.canUndo()) + box.canRedo();
+        if (now === toldUndo) return;
+        toldUndo = now;
+        box.onUndoChange(box);
+    };
+
     // "typed" and "erased": one letter at a time, which can go on in the same step
     const kindOfChange = function (change) {
         if (isCodeEdit) return "";
@@ -1916,6 +1939,7 @@ const CodeEditor = function (params = {}) {
     };
 
     const openFindBar = function (withReplace) {
+        const wasOpen = isFindOpen;
         const chosen = box.getSelectedText();
         const canFindChosen = (chosen !== "" && !chosen.includes("\n") && chosen.length <= MAX_CHOSEN_FIND_LETTERS);
         closeCompletion();
@@ -1929,6 +1953,7 @@ const CodeEditor = function (params = {}) {
         showFindBar();
         box.findField.inputElement.focus({ preventScroll: true });
         box.findField.inputElement.select();
+        if (!wasOpen) box.onFindToggle(box);
     };
 
     const closeFindBar = function () {
@@ -1942,6 +1967,7 @@ const CodeEditor = function (params = {}) {
         box.foundLayer.visible = 0;
         placeFindBar();
         if (hasFocus) box.focusEditor(); // (the found text stays selected)
+        box.onFindToggle(box);
     };
 
     const setFindOption = function (name, isOn) {
@@ -2072,6 +2098,7 @@ const CodeEditor = function (params = {}) {
         undoneOwnChanges = [];
         textBeforeComposing = null;
         if (isFindOpen) refreshFound();
+        if (box.ownUndo == 1) tellUndo();
     };
 
     // LAYOUT: a row that is not seen comes to the middle of the view
@@ -2188,6 +2215,16 @@ const CodeEditor = function (params = {}) {
         if (box.readOnly == 1) return;
         if (box.ownUndo == 1) stepOwnChange(0);
         else if (!redoWholeChange()) document.execCommand("redo");
+    };
+
+    // 1: there is a step to take back. Only with ownUndo: 1: a browser does not say it of its own undo (always 1 then).
+    box.canUndo = function () {
+        return (box.ownUndo != 1 || ownChanges.length > 0) ? 1 : 0;
+    };
+    // USAGE: CodeEditor({ ownUndo: 1, onUndoChange: function (self) { btnUndo.setEnabled(self.canUndo()); } })
+
+    box.canRedo = function () {
+        return (box.ownUndo != 1 || undoneOwnChanges.length > 0) ? 1 : 0;
     };
 
     // One name in several places is written once: places: [{ line, column }] where it stands (from 1), the first one is
@@ -2491,7 +2528,10 @@ const CodeEditor = function (params = {}) {
     box.listenTo(textarea(), "beforeinput", onBeforeInput);
     box.listenTo(textarea(), "compositionend", function () {
         if (renaming) onInput();
-        else if (textBeforeComposing !== null) keepChange(textBeforeComposing);
+        else if (textBeforeComposing !== null) {
+            keepChange(textBeforeComposing);
+            if (box.ownUndo == 1) tellUndo();
+        }
     });
     box.listenTo(textarea(), "input", function (self, event) { onCompletionInput(event); }); // after onInput: it reads the new text
     box.listenTo(textarea(), "scroll", function () {
@@ -2540,7 +2580,8 @@ const CodeEditor = function (params = {}) {
 
 // *** STATIC VARIABLES AND FUNCTIONS:
 
-CodeEditor.KIND_NAMES = ["keyword", "string", "number", "comment", "builtin", "function", "property", "tag", "attribute", "variable"];
+CodeEditor.KIND_NAMES = ["keyword", "string", "number", "comment", "builtin", "function", "property", "tag", "attribute", "variable",
+    "mark", "heading", "quote", "bold", "italic", "code", "link"]; // (the second line: Markdown)
 
 // *** COLORED HTML (no editor):
 
@@ -3230,13 +3271,43 @@ CodeEditor.languages.typescript = {
 CodeEditor.languages.xml = { tokenize: CodeEditor.tokenizeHtml };
 CodeEditor.languages.markdown = {
     tokenize: function (line, state) {
-        if (/^\s*(```|~~~)/.test(line)) return { parts: [["keyword", line]], state: state ? null : "code" };
-        if (state) return { parts: [["string", line]], state };
-        const marker = /^(\s*(?:#{1,6}|>|[-+*]|\d+\.)\s+)(.*)$/.exec(line);
-        if (marker) return { parts: [["keyword", marker[1]], ["builtin", marker[2]]], state: null };
-        const tokens = line.split(/(`[^`]*`|\*\*[^*]+\*\*)/g);
-        return { parts: tokens.map((word, i) => [i % 2 ? "string" : "", word]), state: null };
+        if (/^\s*(```|~~~)/.test(line)) return { parts: [["mark", line]], state: state ? null : "code" };
+        if (state) return { parts: [["code", line]], state };
+        if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) return { parts: [["mark", line]], state: null }; // a line across the page
+        const heading = /^(\s*#{1,6}\s+)(.*)$/.exec(line);
+        if (heading) return { parts: [["mark", heading[1]], ["heading", heading[2]]], state: null };
+        const quote = /^(\s*>\s?)(.*)$/.exec(line);
+        if (quote) return { parts: [["mark", quote[1]], ...CodeEditor.markdownParts(quote[2], "quote")], state: null };
+        const item = /^(\s*(?:[-+*]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)(.*)$/.exec(line);
+        if (item) return { parts: [["mark", item[1]], ...CodeEditor.markdownParts(item[2])], state: null };
+        return { parts: CodeEditor.markdownParts(line), state: null };
     },
+};
+// The parts in a line of text, in the order they are looked for. WHY code first: the signs in it are letters.
+CodeEditor.MARKDOWN_PARTS = {
+    code: "`[^`]+`",
+    link: "!?\\[[^\\]]*\\]\\([^)]*\\)|<https?:[^>\\s]+>|https?://[^\\s<>()]+",
+    bold: "\\*\\*[^*]+\\*\\*|__[^_]+__",
+    italic: "\\*[^*\\s][^*]*\\*|_[^_\\s][^_]*_",
+};
+CodeEditor.MARKDOWN_PATTERN = new RegExp(Object.values(CodeEditor.MARKDOWN_PARTS).map(function (part) { return "(" + part + ")"; }).join("|"), "g");
+// A line of text as [[kind, text], ...]. plainKind: what is between the parts
+CodeEditor.markdownParts = function (text, plainKind = "") {
+    const isLetter = function (letter) { return letter !== undefined && CodeEditor.COMPLETION_LETTER.test(letter); };
+    const kindNames = Object.keys(CodeEditor.MARKDOWN_PARTS);
+    const parts = [];
+    let end = 0;
+    for (const found of text.matchAll(CodeEditor.MARKDOWN_PATTERN)) {
+        const word = found[0];
+        // (the _ of a name, as in my_file_name, are letters of it)
+        const isInWord = (word[0] === "_" && (isLetter(text[found.index - 1]) || isLetter(text[found.index + word.length])));
+        if (isInWord) continue;
+        const kind = kindNames.find(function (name, i) { return found[i + 1] !== undefined; });
+        parts.push([plainKind, text.slice(end, found.index)], [kind, word]);
+        end = found.index + word.length;
+    }
+    parts.push([plainKind, text.slice(end)]);
+    return parts.filter(function (part) { return part[1] !== ""; });
 };
 CodeEditor.languages.yaml = {
     lineComment: "#", strings: ['"', "'"], keywords: ["true", "false", "null", "yes", "no"], propertyWords: 1, indentAfter: ":",
@@ -3298,6 +3369,13 @@ CodeEditor.styles = {
             tag: "#F08FA8",
             attribute: "#F0B56A",
             variable: "#6FC6CD",
+            mark: "#D7A2E8",
+            heading: "#6FC6CD",
+            quote: "#6FC6CD",
+            bold: "#8FD694",
+            italic: "#8FD694",
+            code: "#8FD694",
+            link: "#8CC4EE",
         },
     },
 

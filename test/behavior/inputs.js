@@ -1782,6 +1782,34 @@ test("CodeEditor: the colors of a line by its language; a string or a comment of
         [isPython, python, isUnicode, words, isMultiLine, isJs, isJson, json, isSql, sql, isCss, css, isHtml, htmlKinds, isText, isBash, bash].join(" | "));
 });
 
+test("CodeEditor: a Markdown text has a color for each of its parts, in a list and a quote too; a code keeps its signs, a name its _", async function () {
+    const { tokenize } = CodeEditor.languages.markdown;
+    const partsOf = function (line, state = null) {
+        return tokenize(line, state).parts.map(function (part) { return part[0] + "=" + part[1]; }).join("|");
+    };
+    const lines = [
+        ["# A **big** name", "mark=# |heading=A **big** name"],
+        ["> said *so*", "mark=> |quote=said |italic=*so*"],
+        ["- [ ] buy **bread** at https://a.com/x", "mark=- [ ] |=buy |bold=**bread**|= at |link=https://a.com/x"],
+        ["2. `a*b*c` and [the page](b.md)!", "mark=2. |code=`a*b*c`|= and |link=[the page](b.md)|=!"],
+        ["my_file_name and _so_ __very__", "=my_file_name and |italic=_so_|= |bold=__very__"],
+        ["2 * 3 * 4", "=2 * 3 * 4"],
+        ["---", "mark=---"],
+        ["```js", "mark=```js"],
+    ];
+    const wrong = lines.filter(function ([line, wanted]) { return partsOf(line) !== wanted; }).map(function ([line]) { return partsOf(line); });
+    const isCode = partsOf("# no name", "code") === "code=# no name" && tokenize("```js", null).state === "code" && tokenize("```", "code").state === null;
+    // The text is the same, and a page can give every part its own color
+    const text = lines.map(function ([line]) { return line; }).join("\n");
+    const editor = makeEditor({ language: "markdown", value: text, style: { kinds: { heading: "rgb(1, 2, 3)" } } });
+    await wait(50);
+    const heading = editor.codeLayer.elem.querySelector(".code-editor-heading");
+    const isOwn = getComputedStyle(heading).color === "rgb(1, 2, 3)" && editor.codeLayer.elem.textContent.trimEnd() === text;
+    check("CodeEditor: a Markdown text has a color for each of its parts, in a list and a quote too; a code keeps its signs, a name its _",
+        wrong.length === 0 && isCode && isOwn, wrong.join(" ") + [isCode, isOwn].join());
+    editor.remove();
+});
+
 test("CodeEditor.colorHtml: a code as HTML in the colors of a package, escaped, a comment of many lines goes on; no editor", async function () {
     const html = CodeEditor.colorHtml("ALTER TABLE `<b>x</b>` ADD note text DEFAULT 'a&b' /* one\ntwo */ -- 5", "sql", "minimalDark");
     const keyword = CodeEditor.styles.minimalDark.kinds.keyword;
@@ -1920,6 +1948,29 @@ test("CodeEditor ownUndo: the editor keeps its undo by itself: words, erased let
     const facts = [wasStopped, isWordByWord, isBack, isOfMenu, isNewWay, isOneLetter, tellsChange, startsAgain, isOfBrowser, isAgain];
     check("CodeEditor ownUndo: the editor keeps its undo by itself: words, erased letters, its own keys, an input method; redo, a menu of the system and a closed iframe",
         facts.every(Boolean), facts.join(" ") + " " + JSON.stringify(steps));
+    editor.remove();
+    plain.remove();
+});
+
+test("CodeEditor ownUndo: canUndo() and canRedo() say what the buttons of a page can do, onUndoChange tells only a change of them", async function () {
+    const told = [];
+    const editor = makeEditor({ value: "one", ownUndo: 1, onUndoChange: function (self) { told.push(self.canUndo() + "" + self.canRedo()); } });
+    const isNothing = editor.canUndo() === 0 && editor.canRedo() === 0;
+    editor.focusEditor();
+    editor.textareaElem.setSelectionRange(3, 3);
+    for (const letter of "two three") document.execCommand("insertText", false, letter);
+    const isToldOnce = told.join() === "10"; // (two words: two steps)
+    editor.undo();
+    editor.undo();
+    editor.redo();
+    editor.redo();
+    const isToldAtTheEnds = told.join() === "10,11,01,11,10";
+    editor.setValue("new");
+    const isOver = told.at(-1) === "00" && told.length === 6;
+    const plain = makeEditor({ value: "a" });
+    const isUnknown = plain.canUndo() === 1 && plain.canRedo() === 1;
+    check("CodeEditor ownUndo: canUndo() and canRedo() say what the buttons of a page can do, onUndoChange tells only a change of them",
+        isNothing && isToldOnce && isToldAtTheEnds && isOver && isUnknown, told.join(" "));
     editor.remove();
     plain.remove();
 });
@@ -2096,6 +2147,25 @@ test("CodeEditor find: Ctrl (Cmd) + F opens the bar with the selected word, the 
     check("CodeEditor find: Ctrl (Cmd) + F opens the bar with the selected word, the page does not get the key; Escape closes it",
         hasNoBar && isOpened && isMarked && isUnder && isClosed && isQuiet && isLeft,
         [hasNoBar, isOpened, isMarked, marksOf(editor), editor.lblFindCount.plainText, isUnder, isClosed, isQuiet, isLeft].join(" | "));
+    editor.remove();
+});
+
+test("CodeEditor find: onFindToggle tells every opening and closing once (a key, a button of the page, Escape), not a new look", async function () {
+    const told = [];
+    const editor = makeEditor({ value: "one two", language: "text", onFindToggle: function (self) { told.push((self === editor) + ":" + self.isFindOpen()); } });
+    editor.focusEditor();
+    editorKey(editor, "f", { ctrlKey: true, metaKey: true });
+    if (!editor.isFindOpen()) editor.openFind(); // (the other system)
+    editor.openFind();
+    editor.setTheme("dark");
+    const isOpenOnce = told.join() === "true:1";
+    editor.findField.inputElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    editor.closeFind();
+    const isClosedOnce = told.join() === "true:1,true:0";
+    editor.openFind();
+    editor.setSearchable(0);
+    check("CodeEditor find: onFindToggle tells every opening and closing once (a key, a button of the page, Escape), not a new look",
+        isOpenOnce && isClosedOnce && told.join() === "true:1,true:0,true:1,true:0", told.join(" "));
     editor.remove();
 });
 
