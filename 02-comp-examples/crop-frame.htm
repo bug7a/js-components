@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+
+        <title>CropFrame</title>
+
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+        <!-- LIBRARY FILES -->
+        <link rel="stylesheet" type="text/css" href="../basic/basic.min.css">
+        <script src="../basic/basic.min.js" type="text/javascript" charset="utf-8"></script>
+        <script src="../basic/scroll-bar.min.js" type="text/javascript" charset="utf-8"></script>
+
+        <!-- COMPONENT FILES -->
+        <script src="../comp/smart-button.js" type="text/javascript" charset="utf-8"></script>
+        <script src="../comp/crop-frame.js" type="text/javascript" charset="utf-8"></script>
+        <script src="../comp/scroll-area.js" type="text/javascript" charset="utf-8"></script>
+
+        <script>
+
+        /* Bismillah */
+
+        // CropFrame (comp/crop-frame.js): the frame that chooses a part of a picture, over a picture of the page.
+        // Drag a corner or a side, drag the frame, or drag outside of it to draw a new one. Keys: the arrows move the frame,
+        // with Shift they change its size. The chosen part is drawn on the canvas beside it at every change.
+
+        // *** VARIABLES:
+        const PAGE_COLOR = "#ECEBE8";
+        const SOFT_TEXT = "#6F6E6B";
+        const PICTURE_FILE = "../assets/cards/olives.png";
+        const PICTURE_MAX_WIDTH = 440; // (the picture is a square)
+        const PAGE_EDGE = 32; // px: both sides of the page together
+        const RESULT_SIZE = 200;
+        const FIRST_FRAME = { left: 0.14, top: 0.16, width: 0.62, height: 0.56 };
+        const WHOLE_PICTURE = { left: 0, top: 0, width: 1, height: 1 };
+        const RATIOS = [
+            { label: "Free", ratio: 0 },
+            { label: "1:1", ratio: 1 },
+            { label: "4:3", ratio: 4 / 3 },
+            { label: "16:9", ratio: 16 / 9 },
+            { label: "3:4", ratio: 3 / 4 },
+        ];
+        // The size the picture is shown at
+        const PICTURE_SIZE = Math.min(PICTURE_MAX_WIDTH, window.innerWidth - PAGE_EDGE);
+
+        let picture = null;
+        let cropFrame = null;
+        let resultCanvas = null;
+        let lblResult = null;
+        let ratioButtons = [];
+
+        // First running function. (basic.js calls it when the page is ready)
+        const start = function () {
+
+            page.color = PAGE_COLOR;
+
+            // SCROLL AREA: Page (it scrolls when the window is lower than the sample)
+            ScrollArea({ align: "center top", gap: 16, padding: [16, 28] });
+
+                Label({ text: "CropFrame", fontSize: 24, bold: 1, textColor: Black(0.8) });
+
+                // GROUP: The ratios
+                HGroup({ width: "100%", height: "auto", align: "center center", gap: 8, wrap: 1 });
+                    ratioButtons = RATIOS.map(createRatioButton);
+                    SmartButton({ labelText: "Whole picture", onClick: chooseWholePicture });
+                endGroup();
+
+                // GROUP: The picture and the chosen part of it (one under the other on a narrow screen)
+                HGroup({ width: "100%", height: "auto", align: "center top", gap: 28, wrap: 1, clipContent: 0 });
+                    createPicture();
+                    createResult();
+                endGroup();
+
+            endGroup();
+
+            paintRatios();
+
+        };
+
+        // *** OTHER FUNCTIONS:
+
+        const createRatioButton = function (item) {
+            const button = SmartButton({ labelText: item.label, onClick: function () { chooseRatio(item.ratio); } });
+            button.ratio = item.ratio;
+            return button;
+        };
+
+        // BOX: The picture with the frame over it
+        // WHY clipContent: 0: the handles of the frame stand a little out of the picture
+        const createPicture = function () {
+            const box = startBox({ width: PICTURE_SIZE, height: PICTURE_SIZE, color: "transparent", clipContent: 0 });
+
+                picture = Icon({ left: 0, top: 0, width: "100%", height: "100%" });
+                picture.alt = "An olive branch";
+                picture.onLoad(drawResult);
+                picture.load(PICTURE_FILE);
+
+                cropFrame = CropFrame({
+                    left: 0,
+                    top: 0,
+                    width: "100%",
+                    height: "100%",
+                    value: FIRST_FRAME,
+                    onChange: drawResult,
+                });
+
+            endBox();
+            return box;
+        };
+
+        // GROUP: The chosen part on a canvas, and its size in px of the picture
+        const createResult = function () {
+            VGroup({ width: RESULT_SIZE, height: "auto", align: "left top", gap: 8 });
+                Label({ text: "The chosen part", fontSize: 15, bold: 1, textColor: Black(0.75) });
+                lblResult = Label({ text: "-", fontSize: 13, textColor: SOFT_TEXT });
+                const box = Box({ width: RESULT_SIZE, height: RESULT_SIZE, color: "transparent" });
+                resultCanvas = document.createElement("canvas");
+                resultCanvas.style.maxWidth = "100%";
+                resultCanvas.style.maxHeight = "100%";
+                box.elem.appendChild(resultCanvas);
+            endGroup();
+        };
+
+        const drawResult = function () {
+            const image = picture.elem;
+            if (!cropFrame || !image.naturalWidth) return;
+            const part = cropFrame.getRectOf(image.naturalWidth, image.naturalHeight);
+            resultCanvas.width = part.width;
+            resultCanvas.height = part.height;
+            resultCanvas.getContext("2d").drawImage(image, part.left, part.top, part.width, part.height, 0, 0, part.width, part.height);
+            lblResult.text = part.width + " x " + part.height + " px of " + image.naturalWidth + " x " + image.naturalHeight;
+        };
+
+        const chooseRatio = function (ratio) {
+            cropFrame.setRatio(ratio);
+            paintRatios();
+        };
+
+        const chooseWholePicture = function () {
+            cropFrame.setRatio(0);
+            cropFrame.setValue(WHOLE_PICTURE);
+            paintRatios();
+        };
+
+        const paintRatios = function () {
+            ratioButtons.forEach(function (button) {
+                button.setTone((button.ratio === cropFrame.ratio) ? "cyan" : "");
+            });
+        };
+
+        </script>
+
+    </head>
+    <body>
+    </body>
+</html>

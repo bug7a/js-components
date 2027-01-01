@@ -426,6 +426,12 @@ CATALOG.COMPONENTS = [
         tr: "Resim ya da grafiğe bakma alanı: tekerlek ya da iki parmakla yakınlaştırma, sürükleyerek kaydırma, küçük araç çubuğu. Yeniden çizilen grafik yanıp sönmez. Aydınlık, karanlık ve minimal tema.",
     },
     {
+        key: "crop-frame", name: "CropFrame", cat: "pages",
+        source: "comp/crop-frame.js", samples: ["02-comp-examples/crop-frame.htm"],
+        en: "The frame that chooses a part of a picture: drag a corner, a side or the frame, or draw a new one. Free or with a ratio, with the keyboard too; it gives the part in px. Light, dark and minimal themes.",
+        tr: "Resmin bir parçasını seçen kırpma çerçevesi: köşesini, kenarını ya da kendisini sürükleyin, ya da yenisini çizin. Serbest veya oranlı, klavyeyle de; parçayı px olarak verir. Aydınlık, karanlık ve minimal tema.",
+    },
+    {
         key: "web-view", name: "WebView", cat: "pages",
         source: "comp/web-view.js", samples: ["02-comp-examples/web-view.htm", { file: "02-comp-examples/gallery-styled.htm", title: "Gallery" }],
         en: "An iframe box with a loading spinner, errors, messages, scaled previews and a toolbar. The previews on this site use it.",

@@ -2,8 +2,8 @@
 
 /*
 BEHAVIOR TESTS: PAGES
-The tests of test/behavior-test.htm for pages and parts of a page (Form, LoginPage, ImageView, Splitter, GridGroup, ScrollArea,
-Accordion).
+The tests of test/behavior-test.htm for pages and parts of a page (Form, LoginPage, ImageView, CropFrame, Splitter, GridGroup,
+ScrollArea, Accordion).
 Every check is a bug that was found and fixed, written as its repro. A new test of a component goes into the
 file of its group (the category of the component in index/catalog.js). The page loads every file, then runs
 the tests in this order; its helpers (test, check, wait, key, pointer, findByText...) are there.
@@ -353,6 +353,153 @@ test("ImageView: setShowToolbar hides its toolbar, a press on the toolbar does n
     pointer(view.elem, "pointerup", 50, 100);
     check("ImageView: setShowToolbar hides its toolbar, a press on the toolbar does not drag", isHidden && isBack && view.image.left === leftBefore, [isHidden, isBack, view.image.left, leftBefore].join(" "));
     view.remove();
+});
+
+// *** CROP FRAME (comp/crop-frame.js)
+
+// A frame over a picture of 400 x 200 at the corner of the page, so a px of the page is a px of the picture.
+// The frame at first: 100, 50 to 300, 150.
+const makeCropFrame = function (params) {
+    return CropFrame(Object.assign({ left: 0, top: 0, width: 400, height: 200, value: { left: 0.25, top: 0.25, width: 0.5, height: 0.5 } }, params || {}));
+};
+
+// The frame in px: "left,top,width,height"
+const cropText = function (frame) {
+    const part = frame.getRectOf(400, 200);
+    return [part.left, part.top, part.width, part.height].join(",");
+};
+
+// A drag on what is under the first point. isHeld: 1: the button is not let go
+const dragCrop = function (frame, fromX, fromY, toX, toY, isHeld) {
+    const target = document.elementFromPoint(fromX, fromY);
+    pointer(target, "pointerdown", fromX, fromY);
+    pointer(frame.elem, "pointermove", (fromX + toX) / 2, (fromY + toY) / 2);
+    pointer(frame.elem, "pointermove", toX, toY);
+    if (!isHeld) pointer(frame.elem, "pointerup", toX, toY);
+};
+
+test("CropFrame: a corner, a side and the frame itself are dragged; it stays in the picture and is never under minFrameSize", async function () {
+    const calls = [];
+    const frame = makeCropFrame({
+        onChangeStart: function () { calls.push("start"); },
+        onChange: function (self) { if (calls[calls.length - 1] !== "change") calls.push("change"); },
+        onChangeEnd: function () { calls.push("end"); },
+    });
+    const texts = [];
+    const dragAndRead = function (...points) { dragCrop(frame, ...points); texts.push(cropText(frame)); };
+    dragAndRead(100, 50, 60, 20);     // the left top corner
+    dragAndRead(300, 90, 350, 190);   // the right side: only its x counts
+    dragAndRead(200, 80, 900, 900);   // the frame, out of the picture: it stops at the edge
+    dragAndRead(400, 200, 0, 0);      // the right bottom corner, over the other one: the smallest frame
+    check("CropFrame: a corner, a side and the frame itself are dragged; it stays in the picture and is never under minFrameSize",
+        texts.join(" ") === "60,20,240,130 60,20,290,130 110,70,290,130 110,70,24,24" && calls.slice(0, 3).join() === "start,change,end" && calls.length === 12,
+        texts.join(" ") + " | " + calls.join());
+    frame.remove();
+});
+
+test("CropFrame: a ratio holds at a corner and at a side; one ratio after another begins with the frame the person made; 0 leaves it", async function () {
+    const frame = makeCropFrame({});
+    frame.setRatio(1);
+    const square = cropText(frame);       // as much of the picture as 200 x 100, the same middle
+    frame.setRatio(4);
+    const wide = cropText(frame);
+    frame.setRatio(2);
+    const first = cropText(frame);        // the ratio of the frame itself: not smaller after the two others
+    dragCrop(frame, 300, 150, 340, 150);  // a corner: the height comes with the width
+    const corner = cropText(frame);
+    dragCrop(frame, 340, 100, 300, 100);  // a side: the other two come closer by the same amount
+    const side = cropText(frame);
+    frame.setRatio(0);
+    const isLeft = (cropText(frame) === side);
+    check("CropFrame: a ratio holds at a corner and at a side; one ratio after another begins with the frame the person made; 0 leaves it",
+        square === "129,29,141,141" && wide === "59,65,283,71" && first === "100,50,200,100" && corner === "100,50,240,120" && side === "100,60,200,100" && isLeft,
+        [square, wide, first, corner, side, isLeft].join(" "));
+    frame.remove();
+});
+
+test("CropFrame: a drag outside of the frame draws a new one, and so does one in a frame as large as the picture; a click does not", async function () {
+    const frame = makeCropFrame({});
+    dragCrop(frame, 20, 20, 23, 21);      // a click whose hand shook
+    const afterClick = cropText(frame);
+    dragCrop(frame, 80, 180, 20, 20);     // to the left and up
+    const drawn = cropText(frame);
+    frame.setValue({ left: 0, top: 0, width: 1, height: 1 });
+    dragCrop(frame, 150, 60, 250, 160);
+    const inWhole = cropText(frame);
+    check("CropFrame: a drag outside of the frame draws a new one, and so does one in a frame as large as the picture; a click does not",
+        afterClick === "100,50,200,100" && drawn === "20,20,60,160" && inWhole === "150,60,100,100", [afterClick, drawn, inWhole].join(" "));
+    frame.remove();
+});
+
+test("CropFrame: Escape gives back the frame of before the drag and stays in it; the arrows move the frame, with Shift they change its size", async function () {
+    let isHeardOutside = 0;
+    const onOutsideKey = function (event) { if (event.key === "Escape") isHeardOutside = 1; };
+    document.addEventListener("keydown", onOutsideKey);
+    const frame = makeCropFrame({});
+    dragCrop(frame, 200, 100, 260, 120, 1);
+    const moved = cropText(frame);
+    const isCursorKept = (frame.elem.style.cursor === "move");
+    const isGridShown = (frame.grid.elem.getClientRects().length > 0 && getComputedStyle(frame.grid.elem).visibility === "visible");
+    key(frame.elem, "keydown", "Escape");
+    const back = cropText(frame);
+    pointer(frame.elem, "pointermove", 10, 10); // (the button is still down)
+    const isOver = (cropText(frame) === back);
+    const wasHeard = isHeardOutside;
+    key(frame.elem, "keydown", "ArrowRight");
+    key(frame.elem, "keydown", "ArrowUp");
+    const byKeys = cropText(frame);
+    key(frame.elem, "keydown", "ArrowLeft", { shiftKey: true });
+    const smaller = cropText(frame);
+    frame.setRatio(2);
+    const before = frame.getRectOf(4000, 2000);
+    key(frame.elem, "keydown", "ArrowDown", { shiftKey: true });
+    const after = frame.getRectOf(4000, 2000);
+    const hasRatio = (after.width > before.width && Math.abs(after.width / after.height - 2) < 0.01);
+    document.removeEventListener("keydown", onOutsideKey);
+    check("CropFrame: Escape gives back the frame of before the drag and stays in it; the arrows move the frame, with Shift they change its size",
+        moved === "160,70,200,100" && back === "100,50,200,100" && isOver && !wasHeard && isCursorKept && isGridShown
+        && byKeys === "104,46,200,100" && smaller === "104,46,196,100" && hasRatio,
+        [moved, back, isOver, wasHeard, isCursorKept, isGridShown, byKeys, smaller, hasRatio].join(" "));
+    frame.remove();
+});
+
+test("CropFrame: getRectOf gives whole px in the picture; a value out of it comes in; silent calls nothing; enabled: 0 takes no press", async function () {
+    let changes = 0;
+    const frame = makeCropFrame({ onChange: function () { changes++; } });
+    frame.setValue({ left: 0.9, top: -1, width: 0.5, height: 3 });
+    const isInside = (cropText(frame) === "200,0,200,200" && changes === 1);
+    frame.setValue({ left: 0.999, top: 0.999, width: 0.0001, height: 0.0001 }, 1);
+    const tiny = frame.getRectOf(3, 3);
+    const isTiny = ([tiny.left, tiny.top, tiny.width, tiny.height].join() === "2,2,1,1" && changes === 1);
+    frame.setValue({ left: 0.25, top: 0.25, width: 0.5, height: 0.5 }, 1);
+    frame.setEnabled(0);
+    dragCrop(frame, 200, 100, 260, 120);
+    key(frame.elem, "keydown", "ArrowRight");
+    const isStill = (cropText(frame) === "100,50,200,100" && changes === 1 && frame.elem.tabIndex === -1);
+    frame.setEnabled(1);
+    dragCrop(frame, 200, 100, 260, 120);
+    check("CropFrame: getRectOf gives whole px in the picture; a value out of it comes in; silent calls nothing; enabled: 0 takes no press",
+        isInside && isTiny && isStill && cropText(frame) === "160,70,200,100", [isInside, isTiny, isStill, cropText(frame), changes].join(" "));
+    frame.remove();
+});
+
+test("CropFrame: a ratio of a frame that is made hidden waits for its size; the frame follows the size of the picture", async function () {
+    const holder = startBox({ left: 0, top: 0, width: 400, height: 200, color: "transparent" });
+        holder.elem.style.display = "none";
+        const frame = CropFrame({ left: 0, top: 0, width: "100%", height: "100%", ratio: 1 });
+    endBox();
+    await waitForFrames(30);
+    holder.elem.style.display = "";
+    await waitForFrames(60);
+    const text = cropText(frame);
+    holder.width = 800;
+    holder.height = 400;
+    await waitForFrames(60);
+    const rect = frame.frame.elem.getBoundingClientRect();
+    const isFollowing = (Math.round(rect.width) === 400 && Math.round(rect.left - holder.elem.getBoundingClientRect().left) === 200);
+    check("CropFrame: a ratio of a frame that is made hidden waits for its size; the frame follows the size of the picture",
+        text === "100,0,200,200" && isFollowing, text + " " + [rect.left, rect.width].join());
+    holder.remove();
 });
 
 // *** SPLITTER (comp/splitter.js)

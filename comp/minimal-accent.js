@@ -94,6 +94,7 @@ MinimalAccent.COMPONENTS = {
     SearchInput: () => ((typeof SearchInput !== "undefined") ? SearchInput : null),
     SelectBox: () => ((typeof SelectBox !== "undefined") ? SelectBox : null),
     ColorPicker: () => ((typeof ColorPicker !== "undefined") ? ColorPicker : null),
+    CropFrame: () => ((typeof CropFrame !== "undefined") ? CropFrame : null),
     DatePicker: () => ((typeof DatePicker !== "undefined") ? DatePicker : null),
     FilePicker: () => ((typeof FilePicker !== "undefined") ? FilePicker : null),
     TimePicker: () => ((typeof TimePicker !== "undefined") ? TimePicker : null),
