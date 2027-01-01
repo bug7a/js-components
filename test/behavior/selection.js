@@ -1144,3 +1144,31 @@ test("TinySelect: an index that is not in the list shows emptyText (no error, no
         errorText === "" && shown.join() === "None:null,None:null,None:null,None:null" && chosen === "B" && changes.join() === "1",
         "error: " + errorText + " | shown: " + shown.join() + " | then b: " + chosen + " | onChange: " + changes.join());
 });
+
+// *** COLOR PICKER (comp/color-picker.js)
+
+test("ColorPicker: a color with a name writes it in the field and on its swatch, the value stays the color; a color without one as before", async function () {
+    const changes = [];
+    const picker = ColorPicker({
+        left: 0, top: 0,
+        colors: [{ value: "#D64545", label: "Red" }, "#3871E0"],
+        selectedColor: "#D64545",
+        ariaLabel: "Color of the titles",
+        onChange: function (self) { changes.push(self.value); },
+    });
+    const named = picker.fieldText.elem.textContent + " " + picker.value;
+    picker.open();
+    const swatches = Array.from(picker.panel.elem.querySelectorAll("[role='option']"));
+    const read = function (name) { return swatches.map(function (swatch) { return swatch.getAttribute(name); }).join(); };
+    const labels = [read("aria-label"), read("title"), read("aria-selected")].join(" ");
+    swatches[1].dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    const plain = picker.fieldText.elem.textContent + " " + read("aria-selected");
+    const ariaLabels = [picker.elem, picker.panel.elem].map(function (elem) { return elem.getAttribute("aria-label"); });
+    picker.setColors([{ value: "#3871E0", label: "Blue" }]);
+    const renamed = picker.fieldText.elem.textContent + " " + picker.value;
+    check("ColorPicker: a color with a name writes it in the field and on its swatch, the value stays the color; a color without one as before",
+        named === "Red #D64545" && labels === "Red,#3871E0 Red,#3871E0 true,false" && plain === "#3871E0 false,true" && renamed === "Blue #3871E0"
+        && changes.join() === "#3871E0" && ariaLabels.every(function (label) { return label === "Color of the titles"; }),
+        [named, labels, plain, renamed, changes.join(), ariaLabels.join()].join(" | "));
+    picker.remove();
+});

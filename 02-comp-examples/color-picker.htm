@@ -23,7 +23,7 @@
 
         // *** VARIABLES:
         let colorFunctions;
-        let lblDefault, lblOwn, lblInline, lblFunctions;
+        let lblDefault, lblOwn, lblInline, lblFunctions, lblNamed;
         let boxPreview;
 
         const start = function () {
@@ -149,6 +149,26 @@
                     endGroup();
 
                     lblFunctions = infoLabel("Keyboard: Tab to the field, Enter to open, ← → ↑ ↓ select, Enter to close.");
+
+                endCard();
+
+                // SAMPLE 5: Colors with names
+                startCard("5. Colors with names ({ value, label })");
+
+                    ColorPicker({
+                        columns: 4,
+                        selectedColor: "#2467B8",
+                        colors: [
+                            { value: "#2467B8", label: "Blue" }, { value: "#1F7A3D", label: "Green" },
+                            { value: "#9A5200", label: "Orange" }, { value: "#8A2F8E", label: "Purple" },
+                        ],
+                        ariaLabel: "Color of the titles",
+                        onChange: function (self) {
+                            lblNamed.text = "value: \"" + self.value + "\"";
+                        },
+                    });
+
+                    lblNamed = infoLabel("value: \"#2467B8\"");
 
                 endCard();
 

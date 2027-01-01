@@ -170,8 +170,8 @@ CATALOG.COMPONENTS = [
     {
         key: "color-picker", name: "ColorPicker", cat: "selection",
         source: "comp/color-picker.js", samples: ["02-comp-examples/color-picker.htm", "02-comp-examples/minimal-theme.htm", { file: "02-comp-examples/gallery-styled.htm", title: "Gallery" }],
-        en: "Color picker: a field that opens a palette, or an always visible palette.",
-        tr: "Renk seçici: palet açan bir alan veya sayfada sabit bir palet.",
+        en: "Color picker: a field that opens a palette, or an always visible palette. The colors may have names.",
+        tr: "Renk seçici: palet açan bir alan veya sayfada sabit bir palet. Renklerin adı olabilir.",
     },
     {
         key: "period-bar", name: "PeriodBar", cat: "selection",

@@ -2,7 +2,7 @@
 
 /*
 
-Color Picker - v26.11
+Color Picker - v27.01
 
 UI COMPONENT TEMPLATE
 - A color picker: a field that opens a palette (popup), or an always visible palette (inline: 1).
@@ -10,6 +10,8 @@ UI COMPONENT TEMPLATE
 - The selected color has a mark (a dot) in a color that can be seen on it (light or dark).
 - Everything is drawn with code (no image files needed).
 - Value: the color text. (Ex: "#3871E0")
+- A color may have a name: colors: [{ value: "#D64545", label: "Red" }]. The name is written in the field and is the hint of
+  the color (a screen reader reads it too); the value stays the color text. ariaLabel: what the color is for.
 - Style packages: "light" (default; the old name "classic" works too), "dark", "minimal", "minimalDark" (a package of
   params: its height too). Select with styleName. (ColorPicker.styles)
 
@@ -27,6 +29,7 @@ const picker = ColorPicker({
 });
 picker.setColor("#D64545");
 picker.setColors(["#000000", "#FFFFFF"]);   // Your own palette
+ColorPicker({ colors: [{ value: "#D64545", label: "Red" }, { value: "#3871E0", label: "Blue" }], ariaLabel: "Color of the titles" });
 
 Started Date: September 2026
 Webpage: https://bug7a.github.io/js-components/
@@ -45,7 +48,7 @@ const ColorPickerDefaults = {
     width: 170, // Field width (not used if inline: 1)
     height: 44, // Field height (not used if inline: 1)
     selectedColor: "", // "#3871E0" or "" (nothing is selected). WHY: not "color", Box.color is the background.
-    colors: [ // The palette. Any CSS color text is accepted. ("red", "rgb(0, 0, 0)"...)
+    colors: [ // The palette. Any CSS color text is accepted ("red", "rgb(0, 0, 0)"...), or { value, label }: a color with a name
         "#141414", "#5A5A5A", "#9A9A9A", "#D0D0D0", "#FFFFFF",
         "#D64545", "#E0A038", "#E8D44D", "#5DB182", "#3E8E62",
         "#3871E0", "#5AA9E6", "#7B61D9", "#B45FC0", "#E06AA0",
@@ -54,6 +57,7 @@ const ColorPickerDefaults = {
     columns: 5,
     showText: 1, // 1: The color text is written in the field.
     placeholder: "Select color",
+    ariaLabel: "", // The name a screen reader says (Ex: "Color of the titles"). "": none
     inline: 0, // 1: The palette is always visible, no field.
     enabled: 1,
     closeOnSelect: 1,
@@ -176,6 +180,18 @@ const ColorPicker = function (params = {}) {
         box.panel.boxShadow = shadows.filter(function (shadow) { return shadow && shadow !== "none"; }).join(", ");
     };
 
+    // A color of the palette as { value, label }. Without a name its own text is its name.
+    const optionOf = function (color) {
+        const isNamed = (color !== null && typeof color === "object");
+        const value = ColorPicker.normalize(isNamed ? color.value : color);
+        return { value: value, label: (isNamed && color.label) ? String(color.label) : value };
+    };
+
+    const labelOfColor = function (colorText) {
+        const option = box.colors.map(optionOf).find(function (option) { return option.value === colorText; });
+        return option ? option.label : colorText;
+    };
+
     const updateField = function () {
 
         if (box.inline == 1) return;
@@ -185,7 +201,7 @@ const ColorPicker = function (params = {}) {
         box.fieldSwatch.color = (hasValue) ? box.value : "transparent";
 
         box.fieldText.visible = (box.showText == 1) ? 1 : 0;
-        box.fieldText.plainText = (hasValue) ? box.value : box.placeholder;
+        box.fieldText.plainText = (hasValue) ? labelOfColor(box.value) : box.placeholder;
         box.fieldText.textColor = (hasValue) ? _s.fieldText.textColor : _s.placeholder.textColor;
 
         let borderColor = _s.field.borderColor;
@@ -209,7 +225,9 @@ const ColorPicker = function (params = {}) {
     const renderPanel = function () {
 
         swatches.forEach(function (swatch) {
-            swatch.mark.visible = (swatch.colorText == box.value && box.value !== "") ? 1 : 0;
+            const isSelected = (swatch.colorText == box.value && box.value !== "");
+            swatch.mark.visible = (isSelected) ? 1 : 0;
+            swatch.aria = { selected: (isSelected) ? "true" : "false" };
         });
 
         if (box.inline == 1) {
@@ -219,7 +237,9 @@ const ColorPicker = function (params = {}) {
 
     };
 
-    const createSwatch = function (colorText) {
+    const createSwatch = function (option) {
+
+        const colorText = option.value;
 
         // BOX: One color
         const swatch = startBox({
@@ -234,8 +254,9 @@ const ColorPicker = function (params = {}) {
             css: { flexShrink: "0" },
         });
         swatch.colorText = colorText;
-        swatch.elem.title = colorText;
+        swatch.elem.title = option.label;
         swatch.role = "option";
+        swatch.aria = { label: option.label };
 
             // BOX: Selected mark
             swatch.mark = Box({
@@ -268,8 +289,8 @@ const ColorPicker = function (params = {}) {
         swatches = [];
 
         // WHY: One createIn() for each swatch: the mark inside a swatch changes the default container.
-        swatches = box.colors.map(function (colorText) {
-            return createIn(box.grid, function () { return createSwatch(ColorPicker.normalize(colorText)); });
+        swatches = box.colors.map(function (color) {
+            return createIn(box.grid, function () { return createSwatch(optionOf(color)); });
         });
 
         renderPanel();
@@ -365,8 +386,9 @@ const ColorPicker = function (params = {}) {
     box.setColors = function (colors) {
         box.colors = (colors || []).slice();
         renderSwatches();
+        updateField(); // (the name of the selected color)
     };
-    // USAGE: picker.setColors(["#000000", "#FFFFFF", "red"])
+    // USAGE: picker.setColors(["#000000", "#FFFFFF", { value: "#D64545", label: "Red" }])
 
     box.open = function () {
 
@@ -434,6 +456,7 @@ const ColorPicker = function (params = {}) {
 
         box.clickable = 1;
         box.role = "combobox";
+        if (box.ariaLabel) box.aria = { label: box.ariaLabel };
 
         // GROUP: Field (swatch + text)
         box.field = HGroup({
@@ -507,6 +530,7 @@ const ColorPicker = function (params = {}) {
     box.panel.tabIndex = -1;
     box.panel.clickable = 1;
     box.panel.role = "listbox";
+    if (box.ariaLabel) box.panel.aria = { label: box.ariaLabel };
 
         // GROUP: Color grid (the swatches are created by renderSwatches)
         box.grid = HGroup({
