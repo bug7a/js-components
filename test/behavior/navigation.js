@@ -615,6 +615,32 @@ test("StepBar: setSteps(), showTitles: 0, setTheme()", async function () {
     check("StepBar: setSteps(), showTitles: 0, setTheme()", after === "2,2" && dark === "true,36" && titles === 0, [after, dark, titles].join(" | "));
 });
 
+test("Tabs: a bar that opens with a tab out of its view keeps it in view until the person scrolls; also one that is shown later", async function () {
+    const tabs = Array.from({ length: 20 }, function (empty, index) { return "Tab number " + index; });
+    const isSeen = function (bar) {
+        const strip = bar.strip.elem.getBoundingClientRect();
+        const tab = bar.elem.querySelector("[aria-selected=true]").getBoundingClientRect();
+        return tab.left >= strip.left - 1 && tab.right <= strip.right + 1;
+    };
+    const create = function (value) { return Tabs({ left: 0, top: 0, width: 400, tabs: tabs, value: value }); };
+    const first = create("Tab number 0");
+    const last = create("Tab number 19");
+    const closed = startBox(0, 0, 420, 60, { visible: 0 });
+    const hidden = create("Tab number 12");
+    endBox();
+    await waitForFrames(60);
+    const seen = [first.strip.elem.scrollLeft === 0, isSeen(last)];
+    // What the person scrolled stays at a new size
+    last.strip.elem.dispatchEvent(new WheelEvent("wheel", { deltaX: -5000, cancelable: true }));
+    last.strip.elem.scrollTo({ left: 0, behavior: "instant" });
+    last.width = 380;
+    closed.visible = 1;
+    await waitForFrames(60);
+    const result = [...seen, last.strip.elem.scrollLeft === 0, isSeen(hidden)].join(" ");
+    [first, last, closed].forEach(function (object) { object.remove(); });
+    check("Tabs: a bar that opens with a tab out of its view keeps it in view until the person scrolls; also one that is shown later", result === "true true true true", result);
+});
+
 test("Tabs: every package has a ring for the keyboard focus that is seen (not transparent), gone at blur", async function () {
     const faults = [];
     Object.keys(Tabs.styles).forEach(function (styleName) {

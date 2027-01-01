@@ -2,7 +2,7 @@
 
 /*
 
-Tabs - v26.12
+Tabs - v27.01
 
 UI COMPONENT TEMPLATE
 - THE CONTENT OF THE TABS (new pages): Tabs is the bar; the pages under it are a PageControl (comp/page-control.js),
@@ -245,6 +245,7 @@ const Tabs = function (params = {}) {
     let panelStack = []; // startPanel() / endPanel()
     let indicatorMotions = []; // a change of the tab: the slide of the indicator (Web Animations)
     let isFirstViewDone = 0; // the bar has been drawn once
+    let isFirstTabKept = 1; // until the person scrolls the bar or another tab is chosen (keepFirstTabSeen)
     let shownValue = null; // the tab the indicator shows
     const scale = box.scale; // The px of the code below are multiplied by it, like the style.
     const SCROLL_SPACE_X = 24 * scale; // Space next to the active tab when the strip scrolls to it.
@@ -471,6 +472,13 @@ const Tabs = function (params = {}) {
     // The indicator and the arrows after a size change (texts, fonts, window, the bar shown again): at once.
     const refreshLayout = function () {
         placeIndicator(false);
+        keepFirstTabSeen();
+    };
+
+    // WHY: the tab a page opens with may be the last one of a long bar, and nobody would see which one is active. A font
+    // that comes late makes the tabs wider, so it is kept in view until the person does something with the bar.
+    const keepFirstTabSeen = function () {
+        if (isFirstTabKept && box.strip.elem.clientWidth) scrollToActiveTab("instant"); // (no motion at the first view)
     };
 
     const showActivePanel = function () {
@@ -527,7 +535,8 @@ const Tabs = function (params = {}) {
     // SCROLL:
 
     // Scrolls the strip only as much as needed to show the active tab, with a little space next to it.
-    const scrollToActiveTab = function () {
+    // behavior: of scrollTo ("auto": the one of the CSS, smooth)
+    const scrollToActiveTab = function (behavior = "auto") {
 
         const item = findItem(box.value);
         if (!item) return;
@@ -539,20 +548,21 @@ const Tabs = function (params = {}) {
             const tabTop = tabElement.offsetTop;
             const tabBottom = tabTop + tabElement.offsetHeight;
             const viewBottom = strip.scrollTop + strip.clientHeight;
-            if (tabTop < strip.scrollTop) strip.scrollTop = tabTop - SCROLL_SPACE_Y;
-            else if (tabBottom > viewBottom) strip.scrollTop = tabBottom - strip.clientHeight + SCROLL_SPACE_Y;
+            if (tabTop < strip.scrollTop) strip.scrollTo({ top: tabTop - SCROLL_SPACE_Y, behavior: behavior });
+            else if (tabBottom > viewBottom) strip.scrollTo({ top: tabBottom - strip.clientHeight + SCROLL_SPACE_Y, behavior: behavior });
             return;
         }
 
         const tabLeft = tabElement.offsetLeft;
         const tabRight = tabLeft + tabElement.offsetWidth;
         const viewRight = strip.scrollLeft + strip.clientWidth;
-        if (tabLeft < strip.scrollLeft) strip.scrollLeft = tabLeft - SCROLL_SPACE_X;
-        else if (tabRight > viewRight) strip.scrollLeft = tabRight - strip.clientWidth + SCROLL_SPACE_X;
+        if (tabLeft < strip.scrollLeft) strip.scrollTo({ left: tabLeft - SCROLL_SPACE_X, behavior: behavior });
+        else if (tabRight > viewRight) strip.scrollTo({ left: tabRight - strip.clientWidth + SCROLL_SPACE_X, behavior: behavior });
 
     };
 
     const scrollStrip = function (direction) {
+        isFirstTabKept = 0;
         const strip = box.strip.elem;
         const step = Math.max(MIN_SCROLL_STEP, Math.round(strip.clientWidth * SCROLL_STEP_RATIO));
         const amount = step * direction;
@@ -881,6 +891,7 @@ const Tabs = function (params = {}) {
         if (box.value === value) return 1;
         box.previousValue = box.value;
         box.value = value;
+        isFirstTabKept = 0;
         showActiveTab();
         scrollToActiveTab();
         if (!silent) box.onChange(box);
@@ -1247,8 +1258,10 @@ const Tabs = function (params = {}) {
     box.leftArrow.on("click", function () { scrollStrip(-1); });
     box.rightArrow.on("click", function () { scrollStrip(1); });
     box.strip.on("scroll", paintArrows);
+    box.strip.on("pointerdown", function () { isFirstTabKept = 0; });
     // Mouse wheel: vertical wheel scrolls the strip sideways.
     box.strip.on("wheel", function (self, event) {
+        isFirstTabKept = 0;
         if (isVertical) return;
         const strip = box.strip.elem;
         if (strip.scrollWidth <= strip.clientWidth + 1) return;
@@ -1282,6 +1295,7 @@ const Tabs = function (params = {}) {
     box.value = resolveActiveKey(initialValue);
     box.setEnabled(box.enabled);
     showActiveTab();
+    keepFirstTabSeen();
     requestAnimationFrame(function () {
         isFirstViewDone = 1; // (a change of the tab before it is not a slide: placeIndicator)
     });
