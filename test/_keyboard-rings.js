@@ -46,7 +46,13 @@ const createFocusBox = function (top, name, role, ringColor) {
     return box;
 };
 const start = function () {
-    createFocusBox(40, "SHOWN", "button", "#141414");
+    const firstBox = createFocusBox(40, "SHOWN", "button", "#141414");
+    // As a Dialog does: a Tab from nowhere goes to its first object
+    window.addEventListener("keydown", function (event) {
+        if (event.key !== "Tab" || document.activeElement !== document.body) return;
+        event.preventDefault();
+        firstBox.elem.focus();
+    });
     createFocusBox(120, "WEAK", "link", "#DDDDDD");
     const coveredBox = createFocusBox(200, "NONE", "switch", "#141414");
     createIn(coveredBox, function () { Box(0, 0, 160, 40, { color: "white" }); });
@@ -142,7 +148,12 @@ const readFocusedPlace = function (textFields) {
 };
 
 const blurFocused = function () {
-    document.activeElement.blur();
+    window.focusRingMeasured = document.activeElement;
+    window.focusRingMeasured.blur();
+};
+// WHY: a Dialog takes a Tab from nowhere to its first object, and only that one of its objects was measured
+const focusAgain = function () {
+    if (window.focusRingMeasured.isConnected) window.focusRingMeasured.focus({ preventScroll: true });
 };
 
 // In the tab of the tool: the pixels that differ between the two pictures, without the ones that move by themselves.
@@ -248,7 +259,7 @@ const getStatus = function (measure) {
     return (measure.hiddenSides.length > 0) ? "CUT" : "SHOWN";
 };
 
-// The mark of the object with the focus; after it nothing has the focus (the next Tab goes on from the same place).
+// The mark of the object with the focus; after it the object has the focus again (the next Tab goes on from it).
 const measureFocused = async function (page, toolPage) {
     await sleep(SETTLE_WAIT);
     const place = await page.evaluate(readFocusedPlace, TEXT_FIELDS);
@@ -260,6 +271,7 @@ const measureFocused = async function (page, toolPage) {
     const plain = await takePicture(page, clip);
     await sleep(MOVING_WAIT);
     const plainAgain = await takePicture(page, clip);
+    await page.evaluate(focusAgain);
     const limits = { seenContrast: SEEN_CONTRAST, smallestMark: SMALLEST_MARK, shortestSide: SHORTEST_SIDE };
     const measure = await toolPage.evaluate(comparePictures, [focused, plain, plainAgain], findRing(place, clip), limits);
     measure.hiddenSides = listHiddenSides(measure.sides);
