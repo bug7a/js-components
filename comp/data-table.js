@@ -2,7 +2,7 @@
 
 /*
 
-Data Table - v26.12
+Data Table - v27.01
 
 A table made from data: the columns from a list of objects, the rows from a list of arrays (or objects).
 WHEN TO USE IT: the better looking table (style packages, sorting, search, selection, your own
@@ -82,6 +82,8 @@ A COLUMN:
     iconFile: "",         // a small icon before the title
     cellColor: "",        // the color of the cells of the column ("": the color of the row)
     cellStyle: {},        // props of the labels of the column (Ex: { fontSize: 12, bold: 1 })
+    rowTitle: 0,          // 1 (the first column): what the rows are called, as the numbers of a sheet. It stays at the left
+                          // while the table scrolls to the side, and is no cell: the arrows and a copy pass over it
     createView: null,     // function (cell, value, row, self) {}: your objects in the cell (cell.label is hidden)
 }
 
@@ -286,6 +288,27 @@ const DataTable = function (params = {}) {
         return box.columns.filter(function (column) { return !isHiddenColumn(column); });
     };
 
+    // The columns with the values (not the one with the titles of the rows)
+    const findValueColumns = function () {
+        return box.columns.filter(function (column) { return column.rowTitle != 1; });
+    };
+    const findCellColumns = function () {
+        return findShownColumns().filter(function (column) { return column.rowTitle != 1; });
+    };
+    const hasRowTitles = function () {
+        return findValueColumns().length != box.columns.length;
+    };
+
+    // A title of a row, and the corner over them, stay where they are while the others go by under them
+    const pinToLeft = function (cell, color) {
+        cell.color = color;
+        cell.css = { position: "sticky", left: "0px", zIndex: 1 };
+    };
+    // WHY: what is pinned stays in the nearest box that clips, and would go to the side with that one
+    const letTitlesStay = function (group) {
+        if (hasRowTitles()) group.clipContent = 0;
+    };
+
     // The width the columns need: a narrower table scrolls to the side.
     const findColumnsWidth = function () {
         return findShownColumns().reduce(function (sum, column) {
@@ -354,6 +377,7 @@ const DataTable = function (params = {}) {
         applyColumnWidth(titleCell, column);
         if (!isLast) titleCell.css = { borderRight: "1px solid " + _s.titleCell.lineColor };
         titleCell.column = column;
+        if (column.rowTitle == 1) pinToLeft(titleCell, _s.titleRow.color);
 
             if (column.iconFile) {
                 // ICON: Title icon
@@ -563,6 +587,7 @@ const DataTable = function (params = {}) {
                 flex: "0 0 auto",
             },
         });
+        letTitlesStay(row);
         row.item = item;
         row.data = item.data;
         row.id = item.id;
@@ -597,11 +622,12 @@ const DataTable = function (params = {}) {
             align: DataTable.toAlign(column.align),
             padding: _s.row.padding,
             color: column.cellColor || "transparent",
-            role: "cell",
+            role: (column.rowTitle == 1) ? "rowheader" : "cell",
             css: { alignSelf: "stretch" },
         });
         applyColumnWidth(cell, column);
         cell.column = column;
+        if (column.rowTitle == 1) pinToLeft(cell, column.cellColor || _s.titleRow.color);
 
             // LABEL: Value
             cell.label = Label({
@@ -978,7 +1004,7 @@ const DataTable = function (params = {}) {
         const oldColumn = box.selectedColumn;
         const isItemsChanged = (box.multiple == 1) ? applyWay(item, way) : 0;
         if (box.canSelectCell == 1 && column) box.selectedColumn = column;
-        if (box.canSelectCell == 1 && !box.selectedColumn) box.selectedColumn = box.columns[0] || null;
+        if (box.canSelectCell == 1 && !box.selectedColumn) box.selectedColumn = findValueColumns()[0] || null;
         box.selectedRow = item.row;
         if (oldRow && oldRow != box.selectedRow) paintRow(oldRow);
         paintRow(box.selectedRow);
@@ -1007,7 +1033,7 @@ const DataTable = function (params = {}) {
     const findColumnAt = function (row, event) {
         if (box.canSelectCell != 1 || !event) return undefined;
         const cell = findCellAt(row, event.clientX);
-        return cell ? cell.column : undefined;
+        return (cell && cell.column.rowTitle != 1) ? cell.column : undefined;
     };
 
     const onDoubleClick = function (self, event) {
@@ -1063,7 +1089,7 @@ const DataTable = function (params = {}) {
     // canSelectCell: Left / Right move the selected cell in its row, Tab (isWrapping) goes on to the next row.
     // Returns 0 when Tab is at the end (or the start) of the table: the focus leaves the table.
     const moveCell = function (step, isWrapping) {
-        const columns = findShownColumns();
+        const columns = findCellColumns();
         if (!columns.length || !box.shownRows.length) return 0;
         if (!box.selectedRow || box.selectedRow.item.shownIndex == -1) {
             moveSelection(-Infinity, "only");
@@ -1094,7 +1120,11 @@ const DataTable = function (params = {}) {
         const area = box.scrollBox.elem;
         const cellLeft = cell.elem.offsetLeft;
         const cellRight = cellLeft + cell.elem.offsetWidth;
-        if (cellLeft < area.scrollLeft) area.scrollLeft = cellLeft;
+        // (the titles of the rows stand over the left edge)
+        const covered = box.columns.reduce(function (sum, item, index) {
+            return sum + ((item.rowTitle == 1) ? box.titleCells[index].elem.offsetWidth : 0);
+        }, 0);
+        if (cellLeft < area.scrollLeft + covered) area.scrollLeft = cellLeft - covered;
         else if (cellRight > area.scrollLeft + area.clientWidth) area.scrollLeft = cellRight - area.clientWidth;
     };
 
@@ -1507,10 +1537,11 @@ const DataTable = function (params = {}) {
     box.getSelectedText = function (withTitles = 0) {
         const selected = findSelectedItems();
         if (!selected.length) return "";
+        const columns = findValueColumns();
         const lines = selected.map(function (item) {
-            return box.columns.map(function (column) { return DataTable.toTsvValue(getValue(item.data, column)); }).join("\t");
+            return columns.map(function (column) { return DataTable.toTsvValue(getValue(item.data, column)); }).join("\t");
         });
-        if (withTitles) lines.unshift(box.columns.map(function (column) { return DataTable.toTsvValue(column.title); }).join("\t"));
+        if (withTitles) lines.unshift(columns.map(function (column) { return DataTable.toTsvValue(column.title); }).join("\t"));
         return lines.join("\n");
     };
 
@@ -1612,7 +1643,13 @@ const DataTable = function (params = {}) {
     box.scrollBox.on("focus", function () { box.elem.focus({ preventScroll: true }); });
 
         // GROUP: Rows (the order: their CSS order, showRows)
-        box.rowsGroup = VGroup({ width: "100%", height: "auto", align: "left top", css: { minWidth: findColumnsWidth() + "px" } });
+        box.rowsGroup = VGroup({
+            width: "100%",
+            height: "auto",
+            align: "left top",
+            css: { minWidth: findColumnsWidth() + "px" },
+        });
+        letTitlesStay(box.rowsGroup);
         endGroup();
 
     endBox();
@@ -1683,6 +1720,7 @@ DataTable.fitColumns = function (columns) {
             iconFile: "",
             cellColor: "",
             cellStyle: {},
+            rowTitle: 0,
             createView: null,
         }, column);
         fitted.title = DataTable.toText(fitted.title);

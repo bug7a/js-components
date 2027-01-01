@@ -3027,7 +3027,8 @@ const createBigDataTable = function (count) {
 
 test("DataTable: of 10 000 rows only the rows near the scroll are made, the scroll is as long as all of them, the far ones go", async function () {
     const table = createBigDataTable(10000);
-    await wait(30);
+    await document.fonts.ready; // (a font that comes late has every row measured again)
+    await waitForFrames(30);
     const area = table.scrollBox.elem;
     const madeAtStart = table.rowList.length;
     const rowHeight = table.rowList[0].elem.getBoundingClientRect().height;
@@ -3464,6 +3465,37 @@ test("DataTable: a column with hideBelow is hidden while the table is narrower, 
     // (the box has a line of 1 px at each side)
     check("DataTable: a column with hideBelow is hidden while the table is narrower, in the rows made later too; the keys pass over it and it comes back",
         result === "111 111 fits 328 ; 101 101 fits 158 ; 101 101 fits 168 ; size ; 111 111 fits 328", result); // (the old code: 111 at every width, "scrolls" at 250)
+});
+
+test("DataTable: a column with rowTitle stays at the left while the rows scroll to the side, over the cells; the arrows, a click and a copy pass over it", async function () {
+    const columns = [{ key: "number", title: "", width: 40, rowTitle: 1 }].concat(["a", "b", "c", "d"].map(function (key) { return { key: key, title: key, width: 150 }; }));
+    const rows = [1, 2, 3].map(function (number) { return { id: number, number: number, a: "a" + number, b: "b" + number, c: "c" + number, d: "d" + number }; });
+    const table = DataTable({ left: 0, top: 0, width: 300, height: 200, rowHeight: 30, multiple: 1, canSelectCell: 1, columns: columns, rows: rows });
+    await wait(60);
+    const press = function (key) {
+        table.elem.dispatchEvent(new KeyboardEvent("keydown", { key: key, bubbles: true, cancelable: true }));
+        return table.selectedColumn.key;
+    };
+    const edgeOf = function (cell) { return Math.round(cell.elem.getBoundingClientRect().left - table.elem.getBoundingClientRect().left); };
+    const title = function () { return table.rowList[0].cells[0]; };
+    table.scrollBox.elem.scrollLeft = 200;
+    await wait(60);
+    const box = title().elem.getBoundingClientRect();
+    // (an opaque ground over the cells: the mouse goes through a cell to its row, so what is seen can not be asked)
+    const ground = getComputedStyle(title().elem);
+    const isOver = ground.zIndex === "1" && ground.backgroundColor.startsWith("rgb(");
+    const pinned = [edgeOf(title()), edgeOf(table.titleCells[0]), isOver ? "over" : "under"].join(" ");
+    // A click on a title of a row: the row, and the first cell; then to the end and back: the cell is not under the titles
+    title().elem.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: box.left + 10, clientY: box.top + 10 }));
+    const moved = [table.selectedColumn.key, press("ArrowRight"), press("ArrowRight"), press("ArrowRight"), press("ArrowLeft"), press("ArrowLeft"), press("ArrowLeft"), press("ArrowLeft")].join("");
+    const first = edgeOf(table.rowList[0].cells[1]);
+    table.selectIds([1, 2]);
+    const text = table.getSelectedText(1).replace(/\t/g, "|").replace(/\n/g, "/");
+    table.remove();
+    const result = [pinned, moved, first, text].join(" ; ");
+    // (the box has a line of 1 px at each side)
+    check("DataTable: a column with rowTitle stays at the left while the rows scroll to the side, over the cells; the arrows, a click and a copy pass over it",
+        result === "1 1 over ; abcdcbaa ; 41 ; a|b|c|d/a1|b1|c1|d1/a2|b2|c2|d2", result);
 });
 
 test("DataTable: a column with firstDirection desc starts with it, the next click turns it round", async function () {
