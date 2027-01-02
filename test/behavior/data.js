@@ -1374,6 +1374,27 @@ test("LogView: the lines that come at once are drawn together, and only the last
     log.remove();
 });
 
+test("LogView: setLastLine() gives the last line another text, drawn or not, and follows it; with no line it adds one", async function () {
+    const log = LogView({ left: 0, top: 0, width: 400, height: 120, showTime: 0, showLevel: 0 });
+    log.setLastLine("first");
+    log.setLastLine("first, not drawn yet");
+    await wait(60);
+    const isOne = log.lines.length === 1 && log.lines[0].row.elem.textContent === "first, not drawn yet";
+    for (let i = 0; i < 30; i++) log.addLine("line " + i);
+    log.addLine("Reading", "debug");
+    await wait(60);
+    log.setLastLine("Reading <b>" + "a long line that goes on in more rows ".repeat(12));
+    const last = log.lines[log.lines.length - 1];
+    const isChanged = last.row.elem.textContent.startsWith("Reading <b>") && last.level === "debug" && !last.row.elem.querySelector("b");
+    const area = log.scrollArea.elem;
+    const isAtEnd = area.scrollHeight - area.scrollTop - area.clientHeight <= 1;
+    log.setLastLine("Failed", "error");
+    const isOfLevel = last.level === "error" && log.lines.length === 32;
+    check("LogView: setLastLine() gives the last line another text, drawn or not, and follows it; with no line it adds one",
+        isOne && isChanged && isAtEnd && isOfLevel, [isOne, isChanged, isAtEnd, isOfLevel].join(" "));
+    log.remove();
+});
+
 test("LogView: a selected text holds the view; setLevels shows only those levels; clearLines shows the empty text", async function () {
     const log = LogView({ left: 0, top: 0, width: 400, height: 120 });
     const isEmptyAtFirst = log.lblEmpty.elem.getClientRects().length > 0;

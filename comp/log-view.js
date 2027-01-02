@@ -2,7 +2,7 @@
 
 /*
 
-LogView - v26.11
+LogView - v27.01
 
 UI COMPONENT
 - The output of a program: one line for each message, colored by its level (info, success, warn, error, debug),
@@ -26,6 +26,7 @@ log.warn("photo.jpg is very large");
 log.error("disk.bin can not be read");
 log.debug("cache: 31 items");
 log.addLine("A line of a level of your own", "myLevel");  // its look: style.levels.myLevel (or info)
+log.setLastLine("Downloading 42 %");                      // the last line again: a program that writes a line in parts
 log.clearLines();
 log.getText();                                            // all the lines that are shown, as a text
 log.setLevels(["warn", "error"]);  log.setLevels([]);     // [] : all of them
@@ -346,6 +347,21 @@ const LogView = function (params = {}) {
         scheduleDraw();
     };
     // USAGE: log.addLine("Reading config.json") / log.addLine("Hello", "success")
+
+    // The last line with another text: a program that writes one line in parts, a progress. Its level and its time stay, when
+    // they are not given. With no line yet it is added.
+    box.setLastLine = function (text, level = "", time = "") {
+        const line = box.lines[box.lines.length - 1];
+        if (!line) return box.addLine(text, level || "info", time);
+        line.text = String(text);
+        line.level = level || line.level;
+        line.time = time || line.time;
+        if (!line.row) return; // It is drawn in a moment, with its new text.
+        paintRow(line);
+        paintNotes();
+        followLastLine();
+    };
+    // USAGE: log.setLastLine("Downloading 42 %")
 
     box.info = function (text) { box.addLine(text, "info"); };
     box.success = function (text) { box.addLine(text, "success"); };
