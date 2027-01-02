@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <title>Video oynatıcı taslağı</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="../basic/basic.css">
+    <script src="../basic/basic.js"></script>
+    <script>
+        /* Bismillah */
+        /*
+        DRAFT DESIGN of comp/media-view.js (MediaView): a video. Its sound has a draft of its own, audio-player.htm, with the
+        same bar.
+        One idea: the line between the picture and the bar IS the timeline. Nothing stands over the picture while it plays,
+        the bar has one row, and the two range inputs of today (drawn by the browser, another one on each system) go.
+        Still frames for basic.js Designer, with no components.
+        http://127.0.0.1:5505/_basic-designer/index.htm?page=_designs/video-player.htm
+
+        Started Date: January 2027
+        Webpage: https://bug7a.github.io/
+        Copyright 2027 Bugra Ozden <bugra.ozden@gmail.com> (https://bug7a.github.io/)
+        Licensed under the Apache License, Version 2.0
+        SPDX-License-Identifier: Apache-2.0
+        */
+
+        "use strict";
+
+        // *** THE STYLE PACKAGES: ground, ink, text, soft, line, focus, danger are MediaView.styles (comp/media-view.js).
+        // New: stage (beside a picture that does not fill its room), hover, plate (a menu, a bubble), round
+        const LOOKS = {
+            light: {
+                ground: "#F6F7F8", stage: "#E8EAEC", ink: "#202020", onInk: "#FFFFFF", text: Black(0.85), soft: Black(0.6), line: Black(0.2),
+                focus: "#3D7A6B", danger: "#B93226", hover: Black(0.06), plate: "#FFFFFF", plateLine: Black(0.12), round: 8,
+            },
+            dark: {
+                ground: "#232423", stage: "#181918", ink: "#EDEDEB", onInk: "#232423", text: White(0.88), soft: White(0.6), line: White(0.18),
+                focus: "#7FB6DE", danger: "#FF9F93", hover: White(0.08), plate: "#2F302F", plateLine: White(0.14), round: 8,
+            },
+            minimal: {
+                ground: "#FFFFFF", stage: "#F3F3F1", ink: "#1F1F1F", onInk: "#FFFFFF", text: Black(0.85), soft: Black(0.55), line: Black(0.2),
+                focus: "#3D8BD9", danger: "#C24A36", hover: Black(0.06), plate: "#FFFFFF", plateLine: Black(0.2), round: 0,
+            },
+            minimalDark: {
+                ground: "#1A1A19", stage: "#111110", ink: "#EDEDEB", onInk: "#1A1A19", text: White(0.88), soft: White(0.55), line: White(0.18),
+                focus: "#7FB6DE", danger: "#FF9F93", hover: White(0.08), plate: "#232423", plateLine: White(0.18), round: 0,
+            },
+        };
+        // The bar over the picture (the whole screen): the same in every package, as it stands on the film
+        const OVER_FILM = {
+            ink: "#FFFFFF", text: White(0.95), soft: White(0.7), line: White(0.35), hover: White(0.16), focus: "#FFFFFF",
+            plate: "rgba(20, 20, 19, 0.92)", plateLine: White(0.16), danger: "#FF9F93",
+        };
+        const BOARD = { ground: "#E3E4E2", text: Black(0.85), soft: Black(0.58) };
+
+        // *** SIZES
+        const CELL = { width: 440, picture: 248, shortPicture: 104 };
+        const LABEL_WIDTH = 210;
+        const BAR = { height: 44, padding: 8 };
+        const KEY = { width: 32, height: 28, icon: 18, round: 6 };
+        // tall: under the mouse, dragged, with the keyboard. The line is the upper edge of the bar, on its ground. WHY not half
+        // over the film: a dark line of the light packages was lost on a dark picture
+        const TIMELINE = { height: 3, tallHeight: 5, knob: 13 };
+        const VOLUME_WIDTH = 64;
+        const GLIMPSE = { width: 112, height: 63 };                 // the small picture over the timeline
+        const FONT = { normal: "opensans", bold: "opensans-bold" };
+        const TIME_FONT = { fontVariantNumeric: "tabular-nums" };   // WHY: the numbers do not push each other while they run
+
+        // *** THE ICONS, on a paper of 24 x 24. A line of 1.8; play and pause are full, as they are looked for first
+        const ICONS = {
+            play: { fill: "M8 5.2v13.6q0 1 .9.5l10.6-6.5q.8-.8 0-1.5L8.900 4.700q-.9-.5-.9.5z" },
+            pause: { fill: "M7 5h3.400v14H7zM13.600 5H17v14h-3.400z" },
+            again: { line: "M5 12a7 7 0 1 0 2.200-5.100M5 3.500V7.500h4" },
+            back: { line: "M5 12a7 7 0 1 0 2.200-5.100M5 3.500V7.500h4", word: "10" },
+            forward: { line: "M19 12a7 7 0 1 1-2.200-5.100M19 3.500V7.500h-4", word: "10" },
+            volume: { line: "M4 9.500h3.500L12 5.500v13L7.500 14.500H4zM15.500 9q2 3 0 6M18.200 6.800q3.600 5.200 0 10.400" },
+            muted: { line: "M4 9.500h3.500L12 5.500v13L7.500 14.500H4zM16 9.500l5 5M21 9.500l-5 5" },
+            subtitles: { line: "M3.500 5.500h17v13h-17zM7 14.500h5M14.500 14.500H17" },
+            full: { line: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" },
+            small: { line: "M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" },
+            more: { fill: "M6.800 12a1.600 1.600 0 1 1-3.200 0 1.600 1.600 0 1 1 3.200 0zM13.600 12a1.600 1.600 0 1 1-3.200 0 1.600 1.600 0 1 1 3.200 0zM20.400 12a1.600 1.600 0 1 1-3.200 0 1.600 1.600 0 1 1 3.200 0z" },
+            film: { line: "M3.500 5.500h17v13h-17zM3.500 9.800h17M3.500 14.200h17M8 5.500v4.300M8 14.200v4.300M16 5.500v4.300M16 14.200v4.300" },
+            check: { line: "M5.500 12.500l4.300 4.300L18.500 7.500" },
+        };
+        const svgIcon = (name, color) => {
+            const { line = "", fill = "", word = "" } = ICONS[name];
+            return "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">' +
+                (line && '<path d="' + line + '" stroke="' + color + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>') +
+                (fill && '<path d="' + fill + '" fill="' + color + '"/>') +
+                (word && '<text x="12" y="15.200" text-anchor="middle" font-family="sans-serif" font-size="8.500" font-weight="700" fill="' + color + '">' + word + "<\/text>") +
+                "<\/svg>");
+        };
+
+        // A frame of a film: a field at dusk. (No picture file: the draft stands alone.)
+        const FILM = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">' +
+            '<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#33476B"/><stop offset=".55" stop-color="#C98B76"/><stop offset="1" stop-color="#F2C98C"/></linearGradient><\/defs>' +
+            '<path fill="url(#s)" d="M0 0h1600v640H0z"/><circle cx="1040" cy="455" r="74" fill="#FBE3B0"/>' +
+            '<path fill="#6F6178" d="M0 470 260 330 520 480 760 380 1080 520 1330 400 1600 500V660H0z"/>' +
+            '<path fill="#4E5A4A" d="M0 560Q420 470 860 575T1600 540V900H0z"/><path fill="#35432F" d="M0 690Q500 590 980 700T1600 670V900H0z"/>' +
+            '<g fill="#D1533F"><circle cx="210" cy="770" r="26"/><circle cx="420" cy="826" r="34"/><circle cx="655" cy="760" r="22"/><circle cx="905" cy="836" r="36"/><circle cx="1180" cy="776" r="26"/><circle cx="1420" cy="838" r="32"/><\/g><\/svg>');
+
+        // *** THE STATES, a row each. played, loaded, pointed: shares of the film. on: the key under the mouse, pressed or with
+        // the keyboard ({ key, as }). short: only the lower part of the picture, where the picture has nothing to say
+        const TIMES = { now: "12:45", all: "48:12" };
+        const STATES = [
+            { name: "Açıldı, daha oynamadı", note: "Bir basış resme ya da düğmeye: oynar.", play: "play", played: 0, loaded: 0.06, times: { now: "0:00", all: "48:12" }, isFresh: 1 },
+            { name: "Oynuyor", note: "Resmin üstünde hiçbir şey yok.", play: "pause", played: 0.26, loaded: 0.42 },
+            { name: "Duraklatıldı", note: "Resim açık kalır: duran kareye bakılıyor.", play: "play", played: 0.26, loaded: 0.42 },
+            { name: "Zaman çizgisi, fare üstünde", note: "Çizgi kalınlaşır; o anın karesi ve zamanı.", play: "pause", played: 0.26, loaded: 0.42, pointed: 0.62, glimpse: "29:53" },
+            { name: "Zaman çizgisi, sürüklerken", note: "Büyük resim de o ana gider; bırakınca oynar.", play: "pause", played: 0.62, loaded: 0.7, isTall: 1, glimpse: "29:53", times: { now: "29:53", all: "48:12" } },
+            { name: "Zaman çizgisi, klavye odağı", note: "Oklar 5 sn, Page Up / Down 1 dk.", play: "play", played: 0.26, loaded: 0.42, isTall: 1, hasFocus: 1, short: 1 },
+            { name: "Düğme, fare üstünde", play: "pause", played: 0.26, loaded: 0.42, on: { key: "forward", as: "hover" }, short: 1 },
+            { name: "Düğme, basılı", play: "pause", played: 0.26, loaded: 0.42, on: { key: "play", as: "pressed" }, short: 1 },
+            { name: "Düğme, klavye odağı", play: "pause", played: 0.26, loaded: 0.42, on: { key: "play", as: "focus" }, short: 1 },
+            { name: "Ses, fare üstünde", note: "Ray sola, boş yere açılır: hiçbir düğme kaymaz.", play: "pause", played: 0.26, loaded: 0.42, volume: 0.7, on: { key: "volume", as: "hover" }, short: 1 },
+            { name: "Ses kapalı", note: "Bir basış kapatır, bir basış eski düzeyine açar.", play: "pause", played: 0.26, loaded: 0.42, isMuted: 1, short: 1 },
+            { name: "Hız listesi açık", note: "Bugün her basış bir sonrakine geçiyor; burada seçilir.", play: "pause", played: 0.26, loaded: 0.42, on: { key: "speed", as: "hover" }, menu: "speed" },
+            { name: "1,5 kat hızda", note: "Olağan hız değilse vurgulu.", play: "pause", played: 0.26, loaded: 0.42, speed: "1,5×", short: 1 },
+            { name: "Altyazı açık", note: "Düğmesi yalnız yanında .srt ya da .vtt dosyası varsa.", play: "pause", played: 0.26, loaded: 0.42, subtitles: "Kuzey yamacı hâlâ sessizdi.", hasSubtitles: 1 },
+            { name: "Uzun film (saatli)", note: "Bugün 72:45 yazıyor.", play: "play", played: 0.58, loaded: 0.66, times: { now: "1:12:45", all: "2:04:10" }, short: 1 },
+            { name: "Dik video", note: "Yanları sahnenin rengi, siyah değil.", play: "play", played: 0.4, loaded: 1, isUpright: 1, times: { now: "0:12", all: "0:31" } },
+            { name: "Bekliyor", note: "Dönen işaret yok: geçen süre yazıyla, bir saniyeden sonra.", play: "pause", played: 0.43, loaded: 0.43, waiting: "Yükleniyor… 3 sn" },
+            { name: "Bitti", note: "Aynı düğme baştan oynatır.", play: "again", played: 1, loaded: 1, times: { now: "48:12", all: "48:12" }, short: 1 },
+            { name: "Oynatılamıyor", note: "Nedeni ve çıkış yolu.", play: "play", isOff: 1, problem: "Bu biçim burada oynamıyor.", reason: "HEVC · 10 bit", hasOpen: 1 },
+            { name: "Dosya yok", play: "play", isOff: 1, problem: "Video yok" },
+            { name: "Dar (240 px)", note: "Sığmayanlar üç noktanın listesinde; en son ses ve tam ekran gider.", play: "pause", played: 0.26, loaded: 0.42, width: 240, picture: 135 },
+        ];
+
+        // *** SMALL PARTS
+
+        function write(words, props = {}) {
+            return Label({ width: "auto", height: "auto", plainText: words, fontSize: 13, fontFamily: FONT.normal, lineHeight: "18px", css: { whiteSpace: "nowrap" }, ...props });
+        }
+
+        function drawIcon(name, color, size, left, top) {
+            const icon = Icon({ left: left, top: top, width: size, height: size });
+            icon.load(svgIcon(name, color));
+            return icon;
+        }
+
+        // A key of the bar. as: "", "hover", "pressed", "focus"
+        function drawKey(look, name, left, as = "", props = {}) {
+            const { isOff = 0, word = "", color = look.text, width = KEY.width } = props;
+            const key = startBox(left, (BAR.height - KEY.height) / 2, width, KEY.height, {
+                color: (as === "hover" || as === "pressed") ? look.hover : "transparent", round: KEY.round, opacity: isOff ? 0.35 : 1, clipContent: 0,
+            });
+                if (word) write(word, { left: 0, top: 5, width: width, textAlign: "center", fontSize: 12, fontFamily: FONT.bold, textColor: color });
+                else drawIcon(name, color, KEY.icon, (width - KEY.icon) / 2, (KEY.height - KEY.icon) / 2);
+            endBox();
+            if (as === "pressed") key.css = { transform: "scale(0.92)" };
+            if (as === "focus") key.css = { outline: "2px solid " + look.focus, outlineOffset: "0px" };
+            return key;
+        }
+
+        // The timeline: what is over, what is loaded, the rest
+        function drawTimeline(look, state, left, top, width) {
+            const isTall = !!(state.isTall || state.pointed);
+            const height = isTall ? TIMELINE.tallHeight : TIMELINE.height;
+            if (look.ground) Box(left, top, width, height, { color: look.ground });
+            Box(left, top, width, height, { color: look.line });
+            Box(left, top, width * (state.loaded || 0), height, { color: look.line });
+            if (state.pointed) Box(left, top, width * state.pointed, height, { color: look.soft, opacity: 0.5 });
+            Box(left, top, width * (state.played || 0), height, { color: look.ink });
+            if (!isTall) return;
+            const knob = Box(left + width * state.played - TIMELINE.knob / 2, top + (height - TIMELINE.knob) / 2, TIMELINE.knob, TIMELINE.knob, { color: look.ink, round: TIMELINE.knob / 2 });
+            if (state.hasFocus) knob.css = { boxShadow: "0 0 0 2px " + look.ground + ", 0 0 0 4px " + look.focus };
+        }
+
+        // The picture of a moment, over the timeline
+        function drawGlimpse(look, words, center, bottom) {
+            const width = GLIMPSE.width + 8;
+            const height = GLIMPSE.height + 28;
+            const plate = startBox(center - width / 2, bottom - height, width, height, { color: look.plate, border: 1, borderColor: look.plateLine, round: 6 });
+                startBox(3, 3, GLIMPSE.width, GLIMPSE.height, { color: look.stage, round: 3 });
+                    drawFilm(0, 0, GLIMPSE.width, GLIMPSE.height);
+                endBox();
+                write(words, { left: 0, top: GLIMPSE.height + 5, width: width - 2, textAlign: "center", fontSize: 12, textColor: look.text, css: TIME_FONT });
+            endBox();
+            plate.css = { boxShadow: "0 4px 14px rgba(0, 0, 0, 0.18)" };
+        }
+
+        function drawFilm(left, top, width, height) {
+            const film = Icon({ left: left, top: top, width: width, height: height });
+            film.load(FILM);
+            film.css = { objectFit: "cover" };
+            return film;
+        }
+
+        // A list that hangs over its key: the chosen row has the mark
+        function drawMenu(look, rows, right, bottom, width) {
+            const ROW = 28;
+            const height = rows.length * ROW + 10;
+            const plate = startBox(right - width, bottom - height, width, height, { color: look.plate, border: 1, borderColor: look.plateLine, round: 8 });
+                rows.forEach(({ text, isChosen, isPointed }, index) => {
+                    const top = 4 + index * ROW;
+                    if (isPointed) Box(4, top, width - 10, ROW, { color: look.hover, round: 5 });
+                    if (isChosen) drawIcon("check", look.ink, 14, 11, top + 7);
+                    write(text, { left: 32, top: top + 5, textColor: look.text, fontFamily: isChosen ? FONT.bold : FONT.normal });
+                });
+            endBox();
+            plate.css = { boxShadow: "0 6px 20px rgba(0, 0, 0, 0.2)" };
+        }
+        const SPEED_ROWS = ["0,5×", "0,75×", "1×", "1,25×", "1,5×", "2×"].map(text => ({ text, isChosen: text === "1×", isPointed: text === "1,25×" }));
+
+        // *** THE PLAYER
+
+        // The keys of the bar, from both ends. It gives the right edge of the speed, over which its list opens
+        function drawBar(look, state, width) {
+            const isNarrow = width < 320;
+            const keyState = name => state.on?.key === name ? state.on.as : "";
+            const { isOff } = state;
+            const { now, all } = state.times || TIMES;
+            let left = BAR.padding;
+            const fromLeft = (name, props) => { drawKey(look, name, left, keyState(name), { isOff, ...props }); left += KEY.width; };
+            drawKey(look, state.play, left, keyState("play"), { isOff, color: look.ink });
+            left += KEY.width;
+            if (!isNarrow) {
+                fromLeft("back");
+                fromLeft("forward");
+            }
+            if (!isOff) {
+                write(now, { left: left + 8, top: 13, textColor: look.text, css: TIME_FONT });
+                if (!isNarrow) write("/ " + all, { left: left + 12 + now.length * 7, top: 13, textColor: look.soft, css: TIME_FONT });
+            }
+
+            let right = width - BAR.padding;
+            const fromRight = (name, props = {}) => { right -= props.width || KEY.width; drawKey(look, name, right, keyState(name), { isOff, ...props }); };
+            fromRight(state.isFull ? "small" : "full");
+            if (isNarrow) fromRight("more");
+            else {
+                if (state.hasSubtitles) {
+                    fromRight("subtitles", { color: look.ink });
+                    Box(right + 8, BAR.height - 8, KEY.width - 16, 2, { color: look.ink });
+                }
+                const speed = state.speed || "1×";
+                fromRight("speed", { word: speed, width: 44, color: state.speed ? look.focus : look.text });
+            }
+            fromRight(state.isMuted ? "muted" : "volume");
+            if (state.volume) drawVolume(look, state.volume, right - VOLUME_WIDTH - 8);
+            return { speedRight: width - BAR.padding - KEY.width };
+        }
+
+        function drawVolume(look, share, left) {
+            const middle = BAR.height / 2;
+            Box(left, middle - 1, VOLUME_WIDTH, 2, { color: look.line });
+            Box(left, middle - 1, VOLUME_WIDTH * share, 2, { color: look.ink });
+            Box(left + VOLUME_WIDTH * share - 5, middle - 5, 10, 10, { color: look.ink, round: 5 });
+        }
+
+        // What stands on the stage: the film, or why there is none
+        function drawStage(look, state, width, height) {
+            startBox(0, 0, width, height, { color: look.stage });
+                if (state.problem) drawProblem(look, state, width, height);
+                else if (state.isUpright) drawFilm((width - height * 9 / 16) / 2, 0, height * 9 / 16, height);
+                else if (state.short) drawFilm(0, height - CELL.picture, width, CELL.picture);
+                else drawFilm(0, 0, width, height);
+                if (state.isFresh) drawStart(width, height);
+                if (state.waiting) drawWord(state.waiting, width, height / 2 - 15);
+                if (state.subtitles) drawWord(state.subtitles, width, height - 48, 15);
+            endBox();
+        }
+
+        // The large key of a film that did not begin. WHY only then: over a paused film it would cover what is looked at
+        function drawStart(width, height) {
+            const size = 56;
+            startBox((width - size) / 2, (height - size) / 2, size, size, { color: "rgba(20, 20, 19, 0.72)", round: size / 2 });
+                drawIcon("play", "#FFFFFF", 26, 16, 15);
+            endBox();
+        }
+
+        // A word on a dark plate over the film
+        function drawWord(words, width, top, fontSize = 13) {
+            HGroup({ left: 0, top: top, width: width, height: 30, align: "center center" });
+                write(words, { fontSize: fontSize, textColor: "#FFFFFF", color: "rgba(20, 20, 19, 0.72)", round: 5, padding: [10, 5] });
+            endGroup();
+        }
+
+        function drawProblem(look, state, width, height) {
+            VGroup({ left: 0, top: 0, width: width, height: height, align: "center center", gap: 6 });
+                drawIcon("film", look.soft, 32, 0, 0);
+                write(state.problem, { fontSize: 14, textColor: state.reason ? look.text : look.soft });
+                if (state.reason) write(state.reason, { fontSize: 12, textColor: look.soft });
+                if (state.hasOpen) write("Programında aç", { fontSize: 13, fontFamily: FONT.bold, textColor: look.onInk, color: look.ink, round: KEY.round, padding: [12, 5], css: { marginTop: "6px", whiteSpace: "nowrap" } });
+            endGroup();
+        }
+
+        function drawPlayer(look, state) {
+            const width = state.width || CELL.width;
+            const pictureHeight = state.picture || (state.short ? CELL.shortPicture : CELL.picture);
+            const player = startBox(0, 0, width, pictureHeight + BAR.height, { color: look.ground, round: look.round, clipContent: 0, position: "relative" });
+                const clip = startBox(0, 0, width, pictureHeight, { color: "transparent" });
+                clip.css = { borderRadius: look.round + "px " + look.round + "px 0 0" };
+                    drawStage(look, state, width, pictureHeight);
+                endBox();
+                const bar = startBox(0, pictureHeight, width, BAR.height, { color: "transparent", clipContent: 0 });
+                    const places = drawBar(look, state, width);
+                endBox();
+                drawTimeline(look, state, 0, pictureHeight, width);
+                if (state.glimpse) drawGlimpse(look, state.glimpse, width * (state.pointed || state.played), pictureHeight - 12);
+                if (state.menu) drawMenu(look, SPEED_ROWS, places.speedRight, pictureHeight + 4, 110);
+            endBox();
+            return player;
+        }
+
+        // *** THE WHOLE SCREEN: the bar lies over the film while the mouse moves, then only the film is left
+        function drawFullScreen(isQuiet) {
+            const SCREEN = { width: 900, height: 506, side: 24 };
+            const screen = startBox(0, 0, SCREEN.width, SCREEN.height, { color: "#000000", position: "relative" });
+                drawFilm(0, 0, SCREEN.width, SCREEN.height);
+                if (!isQuiet) {
+                    const shade = Box(0, SCREEN.height - 150, SCREEN.width, 150);
+                    shade.css = { background: "linear-gradient(to bottom, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.66))" };
+                    const upper = Box(0, 0, SCREEN.width, 90);
+                    upper.css = { background: "linear-gradient(to top, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.45))" };
+                    write("Kuzey yamacı, akşam.mp4", { left: SCREEN.side, top: 18, fontSize: 15, textColor: OVER_FILM.text });
+                    const top = SCREEN.height - BAR.height - 12;
+                    startBox(SCREEN.side - BAR.padding, top, SCREEN.width - (SCREEN.side - BAR.padding) * 2, BAR.height, { color: "transparent", clipContent: 0 });
+                        drawBar(OVER_FILM, { play: "pause", isFull: 1, hasSubtitles: 1 }, SCREEN.width - (SCREEN.side - BAR.padding) * 2);
+                    endBox();
+                    drawTimeline(OVER_FILM, { played: 0.26, loaded: 0.42 }, SCREEN.side, top - 4, SCREEN.width - SCREEN.side * 2);
+                }
+            endBox();
+            return screen;
+        }
+
+        // *** THE PAGE
+
+        function drawRow(state) {
+            HGroup({ hug: 1, align: "left top", gap: 24, clipContent: 0 });
+                VGroup({ width: LABEL_WIDTH, height: "auto", align: "left top", gap: 3 });
+                    write(state.name, { width: LABEL_WIDTH, fontSize: 14, fontFamily: FONT.bold, textColor: BOARD.text, css: { whiteSpace: "normal" } });
+                    if (state.note) write(state.note, { width: LABEL_WIDTH, fontSize: 12, textColor: BOARD.soft, css: { whiteSpace: "normal" } });
+                endGroup();
+                for (const name of Object.keys(LOOKS)) {
+                    startBox(0, 0, CELL.width, "auto", { color: "transparent", clipContent: 0, position: "relative" });
+                        const player = drawPlayer(LOOKS[name], state);
+                    endBox();
+                    player.containerBox.height = player.height;
+                }
+            endGroup();
+        }
+
+        function drawTitle(words, note) {
+            VGroup({ hug: 1, align: "left top", gap: 4 });
+                write(words, { fontSize: 18, lineHeight: "26px", fontFamily: FONT.bold, textColor: BOARD.text });
+                if (note) write(note, { width: 900, fontSize: 13, textColor: BOARD.soft, css: { whiteSpace: "normal" } });
+            endGroup();
+        }
+
+        function start() {
+            page.color = BOARD.ground;
+            startBox(0, 0, "100%", "100%", { color: "transparent", scrollY: 1, scrollX: 1 });
+                VGroup({ width: "max-content", height: "auto", align: "left top", gap: 34, padding: 40, clipContent: 0 });
+                    drawTitle("Video oynatıcı · taslak (MediaView)", "Resimle çubuğun arasındaki çizgi zaman çizgisinin kendisidir. Çubuk tek satır (bugün iki), " +
+                        "oynarken resmin üstünde hiçbir şey durmaz. Soldaki düğmeler zamanın, sağdakiler görüntünün ve sesin.");
+                    HGroup({ hug: 1, align: "left top", gap: 24, clipContent: 0 });
+                        write("", { width: LABEL_WIDTH });
+                        for (const name of Object.keys(LOOKS)) write(name, { width: CELL.width, fontSize: 13, fontFamily: FONT.bold, textColor: BOARD.soft });
+                    endGroup();
+                    STATES.forEach(drawRow);
+                    drawTitle("Tam ekran", "Çubuk filmin üstünde, bütün temalarda aynı. Fare iki saniye durunca imleçle birlikte gider; duraklatılmışken kalır.");
+                    HGroup({ hug: 1, align: "left top", gap: 24, clipContent: 0 });
+                        drawFullScreen(false);
+                        drawFullScreen(true);
+                    endGroup();
+                endGroup();
+            endBox();
+        }
+    </script>
+</head>
+<body></body>
+</html>

@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <title>Ses oynatıcı taslağı</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="../basic/basic.css">
+    <script src="../basic/basic.js"></script>
+    <script>
+        /* Bismillah */
+        /*
+        DRAFT DESIGN of comp/media-view.js (MediaView) with audio: 1: a sound. A video has a draft of its own,
+        video-player.htm, with the same bar.
+        One idea: the sound itself is the picture, and its wave IS the timeline. Today the room is empty but for a note sign:
+        where a recording is silent, where a song gets loud and where it ends is seen here before it is heard.
+        Still frames for basic.js Designer, with no components. A wave is three boxes of one color with the shape of the wave
+        as their mask (rest, pointed, played), so its colors and its room are changed as the ones of any box.
+        http://127.0.0.1:5505/_basic-designer/index.htm?page=_designs/audio-player.htm
+
+        Started Date: January 2027
+        Webpage: https://bug7a.github.io/
+        Copyright 2027 Bugra Ozden <bugra.ozden@gmail.com> (https://bug7a.github.io/)
+        Licensed under the Apache License, Version 2.0
+        SPDX-License-Identifier: Apache-2.0
+        */
+
+        "use strict";
+
+        // *** THE STYLE PACKAGES: ground, ink, text, soft, line, focus, danger are MediaView.styles (comp/media-view.js).
+        // New: stage (the ground of the wave), wave (what is not played yet), hover, plate (a menu, a bubble), round
+        const LOOKS = {
+            light: {
+                ground: "#F6F7F8", stage: "#E8EAEC", wave: Black(0.26), ink: "#202020", onInk: "#FFFFFF", text: Black(0.85), soft: Black(0.6), line: Black(0.2),
+                focus: "#3D7A6B", danger: "#B93226", hover: Black(0.06), plate: "#FFFFFF", plateLine: Black(0.12), round: 8,
+            },
+            dark: {
+                ground: "#232423", stage: "#181918", wave: White(0.28), ink: "#EDEDEB", onInk: "#232423", text: White(0.88), soft: White(0.6), line: White(0.18),
+                focus: "#7FB6DE", danger: "#FF9F93", hover: White(0.08), plate: "#2F302F", plateLine: White(0.14), round: 8,
+            },
+            minimal: {
+                ground: "#FFFFFF", stage: "#F3F3F1", wave: Black(0.24), ink: "#1F1F1F", onInk: "#FFFFFF", text: Black(0.85), soft: Black(0.55), line: Black(0.2),
+                focus: "#3D8BD9", danger: "#C24A36", hover: Black(0.06), plate: "#FFFFFF", plateLine: Black(0.2), round: 0,
+            },
+            minimalDark: {
+                ground: "#1A1A19", stage: "#111110", wave: White(0.26), ink: "#EDEDEB", onInk: "#1A1A19", text: White(0.88), soft: White(0.55), line: White(0.18),
+                focus: "#7FB6DE", danger: "#FF9F93", hover: White(0.08), plate: "#232423", plateLine: White(0.18), round: 0,
+            },
+        };
+        const BOARD = { ground: "#E3E4E2", text: Black(0.85), soft: Black(0.58) };
+
+        // *** SIZES
+        const CELL = { width: 440, stage: 172 };
+        const LABEL_WIDTH = 210;
+        const BAR = { height: 44, padding: 8 };
+        const KEY = { width: 32, height: 28, icon: 18, round: 6 };
+        const SIDE = 16;                                            // beside the head and the wave
+        const HEAD = { top: 14, cover: 44, gap: 12, round: 4 };     // the picture and the name that are in the file
+        const WAVE = { bar: 3, gap: 2, least: 3, top: 76, height: 76, aloneTop: 30, aloneHeight: 112 };
+        const ROW = { height: 44, wave: 28 };                       // the whole player in one row
+        const VOLUME_WIDTH = 64;
+        const FONT = { normal: "opensans", bold: "opensans-bold" };
+        const TIME_FONT = { fontVariantNumeric: "tabular-nums" };   // WHY: the numbers do not push each other while they run
+
+        // *** THE ICONS, on a paper of 24 x 24. A line of 1.8; play and pause are full, as they are looked for first
+        const ICONS = {
+            play: { fill: "M8 5.2v13.6q0 1 .9.5l10.6-6.5q.8-.8 0-1.5L8.900 4.700q-.9-.5-.9.5z" },
+            pause: { fill: "M7 5h3.400v14H7zM13.600 5H17v14h-3.400z" },
+            again: { line: "M5 12a7 7 0 1 0 2.200-5.100M5 3.500V7.500h4" },
+            back: { line: "M5 12a7 7 0 1 0 2.200-5.100M5 3.500V7.500h4", word: "10" },
+            forward: { line: "M19 12a7 7 0 1 1-2.200-5.100M19 3.500V7.500h-4", word: "10" },
+            volume: { line: "M4 9.500h3.500L12 5.500v13L7.500 14.500H4zM15.500 9q2 3 0 6M18.200 6.800q3.600 5.200 0 10.400" },
+            muted: { line: "M4 9.500h3.500L12 5.500v13L7.500 14.500H4zM16 9.500l5 5M21 9.500l-5 5" },
+            more: { fill: "M6.800 12a1.600 1.600 0 1 1-3.200 0 1.600 1.600 0 1 1 3.200 0zM13.600 12a1.600 1.600 0 1 1-3.200 0 1.600 1.600 0 1 1 3.200 0zM20.400 12a1.600 1.600 0 1 1-3.200 0 1.600 1.600 0 1 1 3.200 0z" },
+            sound: { line: "M9 17.500V6l10-2.500v11.500M9 17.500a2.800 2.800 0 1 1-5.600 0 2.800 2.800 0 1 1 5.600 0M19 15a2.800 2.800 0 1 1-5.600 0 2.800 2.800 0 1 1 5.600 0" },
+            repeat: { line: "M5 11V9.500q0-2.500 2.500-2.500H19M16 4l3 3-3 3M19 13v1.500q0 2.500-2.500 2.500H5M8 20l-3-3 3-3" },
+            check: { line: "M5.500 12.500l4.300 4.300L18.500 7.500" },
+        };
+        const svgIcon = (name, color) => {
+            const { line = "", fill = "", word = "" } = ICONS[name];
+            return "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">' +
+                (line && '<path d="' + line + '" stroke="' + color + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>') +
+                (fill && '<path d="' + fill + '" fill="' + color + '"/>') +
+                (word && '<text x="12" y="15.200" text-anchor="middle" font-family="sans-serif" font-size="8.500" font-weight="700" fill="' + color + '">' + word + "<\/text>") +
+                "<\/svg>");
+        };
+
+        // The picture of an album. (No picture file: the draft stands alone.)
+        const COVER = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 88"><path fill="#4E5A4A" d="M0 0h88v88H0z"/>' +
+            '<circle cx="56" cy="32" r="17" fill="#F2C98C"/><path fill="#35432F" d="M0 58q26-14 50 0t38-4v34H0z"/><g fill="#D1533F"><circle cx="20" cy="72" r="5"/><circle cx="42" cy="76" r="6"/><circle cx="66" cy="70" r="5"/><\/g><\/svg>');
+
+        // *** THE WAVES: how loud each bar is, 0 to 1. Made up, always the same
+        const WAVES = {
+            song: at => (at < 0.08 ? 0.2 + at * 3 : at < 0.34 ? 0.5 : at < 0.52 ? 0.88 : at < 0.62 ? 0.36 : at < 0.92 ? 0.94 : 0.94 - (at - 0.92) * 10) * (0.62 + 0.38 * noise(at * 97)),
+            speech: at => Math.sin(at * 46) + Math.sin(at * 19) > -0.35 ? 0.16 + 0.66 * noise(at * 131) : 0.02,
+            short: at => Math.exp(-at * 4.200) * (0.7 + 0.3 * noise(at * 71)),
+            flat: () => 0,
+        };
+        const noise = seed => Math.abs(Math.sin(seed * 12.9898) * 43758.5453) % 1;
+
+        // *** THE STATES, a row each. wave: one of WAVES. played, pointed, read: shares of the sound. tags: what the file says of
+        // itself (cover, title, by). on: the key under the mouse, pressed or with the keyboard ({ key, as })
+        const TIMES = { now: "1:24", all: "3:35" };
+        const SONG = { hasCover: 1, title: "Kuzey Yamacı", by: "Gelincik Dörtlüsü · Herbaryum" };
+        const STATES = [
+            { name: "Açıldı, daha oynamadı", note: "Dosyanın içindeki kapak ve ad; dalga sesin tamamı.", play: "play", played: 0, tags: SONG, times: { now: "0:00", all: "3:35" } },
+            { name: "Oynuyor", note: "Geçen bölüm koyu, ince çizgi şu an.", play: "pause", played: 0.39, tags: SONG },
+            { name: "Duraklatıldı", play: "play", played: 0.39, tags: SONG },
+            { name: "Dalga, fare üstünde", note: "Basılırsa gidilecek an ve zamanı; aradaki bölüm orta tonda.", play: "pause", played: 0.39, pointed: 0.68, bubble: "2:26", tags: SONG },
+            { name: "Dalga, sürüklerken", note: "Çizgi fareyle gider, ses o andan sürer.", play: "pause", played: 0.68, bubble: "2:26", tags: SONG, times: { now: "2:26", all: "3:35" } },
+            { name: "Dalga, klavye odağı", note: "Oklar 5 sn, Page Up / Down 1 dk, Home başa.", play: "play", played: 0.39, hasFocus: 1, tags: SONG },
+            { name: "Düğme, fare üstünde", play: "pause", played: 0.39, tags: SONG, on: { key: "back", as: "hover" } },
+            { name: "Düğme, basılı", play: "pause", played: 0.39, tags: SONG, on: { key: "play", as: "pressed" } },
+            { name: "Düğme, klavye odağı", play: "pause", played: 0.39, tags: SONG, on: { key: "play", as: "focus" } },
+            { name: "Etiketsiz dosya", note: "Ad önizlemenin başlığında zaten yazıyor; bütün yer dalganın.", play: "pause", played: 0.39 },
+            { name: "Konuşma kaydı, 1,5 kat hızda", note: "Sessiz yerler görünür: aranan cümle bulunur. Olağan olmayan hız vurgulu.", play: "pause", played: 0.22, wave: "speech", speed: "1,5×", times: { now: "4:06", all: "18:40" } },
+            { name: "Kısa ses", note: "Bir saniyenin altında onda birler de yazılır.", play: "play", played: 0, wave: "short", times: { now: "0:00,0", all: "0:00,8" } },
+            { name: "Uzun ad", play: "pause", played: 0.39, tags: { hasCover: 1, title: "Kuzey Yamacında Bir Akşamın Bütün Sesleri, Birinci Bölüm (Canlı)", by: "Gelincik Dörtlüsü ve Herbaryum Oda Orkestrası · Seçme Kayıtlar 2019–2026" } },
+            { name: "Dalga hazırlanıyor", note: "Oynatmak onu beklemez: okunan bölüm dalga, kalanı nokta.", play: "pause", played: 0.08, read: 0.35, tags: SONG, times: { now: "0:17", all: "3:35" } },
+            { name: "Çok uzun kayıt", note: "Dalga için bütün dosyanın belleğe açılması gerekir; burada yerinde bir cetvel var.", play: "play", played: 0.37, isRuler: 1, times: { now: "0:42:10", all: "1:53:20" } },
+            { name: "Ses, fare üstünde", note: "Ray sola, boş yere açılır: hiçbir düğme kaymaz.", play: "pause", played: 0.39, tags: SONG, volume: 0.7, on: { key: "volume", as: "hover" } },
+            { name: "Ses kapalı", play: "pause", played: 0.39, tags: SONG, isMuted: 1 },
+            { name: "Yinele açık, hız listesi açık", note: "Açık olanın altında bir çizgi var.", play: "pause", played: 0.39, tags: SONG, isRepeated: 1, menu: "speed", on: { key: "speed", as: "hover" } },
+            { name: "Bitti", note: "Aynı düğme baştan oynatır.", play: "again", played: 1, tags: SONG, times: { now: "3:35", all: "3:35" } },
+            { name: "Oynatılamıyor", note: "Nedeni ve çıkış yolu.", play: "play", isOff: 1, problem: "Bu biçim burada oynamıyor.", reason: "AMR · 8 kHz", hasOpen: 1 },
+            { name: "Dosya yok", play: "play", isOff: 1, problem: "Ses yok" },
+            { name: "Dar (240 px)", note: "Sığmayanlar üç noktanın listesinde.", play: "pause", played: 0.39, width: 240, tags: SONG },
+            { name: "Tek satır (44 px)", note: "Bir listede, bir notun ya da mesajın içinde: aynı nesne, yüksekliği 44.", play: "pause", played: 0.39, isRow: 1 },
+            { name: "Tek satır, oynatılamıyor", play: "play", isRow: 1, isOff: 1, problem: "Bu biçim burada oynamıyor." },
+        ];
+
+        // *** SMALL PARTS
+
+        function write(words, props = {}) {
+            return Label({ width: "auto", height: "auto", plainText: words, fontSize: 13, fontFamily: FONT.normal, lineHeight: "18px", css: { whiteSpace: "nowrap" }, ...props });
+        }
+
+        function drawIcon(name, color, size, left, top) {
+            const icon = Icon({ left: left, top: top, width: size, height: size });
+            icon.load(svgIcon(name, color));
+            return icon;
+        }
+
+        // A key of the bar. as: "", "hover", "pressed", "focus"
+        function drawKey(look, name, left, as = "", props = {}) {
+            const { isOff = 0, word = "", color = look.text, width = KEY.width } = props;
+            const key = startBox(left, (BAR.height - KEY.height) / 2, width, KEY.height, {
+                color: (as === "hover" || as === "pressed") ? look.hover : "transparent", round: KEY.round, opacity: isOff ? 0.35 : 1, clipContent: 0,
+            });
+                if (word) write(word, { left: 0, top: 5, width: width, textAlign: "center", fontSize: 12, fontFamily: FONT.bold, textColor: color });
+                else drawIcon(name, color, KEY.icon, (width - KEY.icon) / 2, (KEY.height - KEY.icon) / 2);
+            endBox();
+            if (as === "pressed") key.css = { transform: "scale(0.92)" };
+            if (as === "focus") key.css = { outline: "2px solid " + look.focus, outlineOffset: "0px" };
+            return key;
+        }
+
+        // A list that hangs over its key: the chosen row has the mark
+        function drawMenu(look, rows, right, bottom, width) {
+            const ROW = 28;
+            const height = rows.length * ROW + 10;
+            const plate = startBox(right - width, bottom - height, width, height, { color: look.plate, border: 1, borderColor: look.plateLine, round: 8 });
+                rows.forEach(({ text, isChosen, isPointed }, index) => {
+                    const top = 4 + index * ROW;
+                    if (isPointed) Box(4, top, width - 10, ROW, { color: look.hover, round: 5 });
+                    if (isChosen) drawIcon("check", look.ink, 14, 11, top + 7);
+                    write(text, { left: 32, top: top + 5, textColor: look.text, fontFamily: isChosen ? FONT.bold : FONT.normal });
+                });
+            endBox();
+            plate.css = { boxShadow: "0 6px 20px rgba(0, 0, 0, 0.2)" };
+        }
+        const SPEED_ROWS = ["0,5×", "0,75×", "1×", "1,25×", "1,5×", "2×"].map(text => ({ text, isChosen: text === "1×", isPointed: text === "1,25×" }));
+
+        // *** THE WAVE
+
+        // Its shape, as a picture that lets a color through: a bar of 3 px, a gap of 2, round ends, the same up and down
+        function waveMask(name, width, height) {
+            const step = WAVE.bar + WAVE.gap;
+            const count = Math.floor((width + WAVE.gap) / step);
+            let bars = "";
+            for (let index = 0; index < count; index++) {
+                const high = Math.max(WAVE.least, Math.round(WAVES[name](index / count) * height));
+                bars += '<rect x="' + index * step + '" y="' + (height - high) / 2 + '" width="' + WAVE.bar + '" height="' + high + '" rx="' + WAVE.bar / 2 + '"/>';
+            }
+            return 'url("data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '">' + bars + "<\/svg>") + '")';
+        }
+
+        // A part of the wave in one color, from one share of it to another
+        function drawWavePart(mask, color, from, to, width, height) {
+            const left = Math.round(width * from);
+            const part = Box(left, 0, Math.round(width * to) - left, height, { color: color });
+            part.css = { maskImage: mask, webkitMaskImage: mask, maskSize: width + "px " + height + "px", webkitMaskSize: width + "px " + height + "px",
+                maskPosition: -left + "px 0", webkitMaskPosition: -left + "px 0", maskRepeat: "no-repeat", webkitMaskRepeat: "no-repeat" };
+        }
+
+        function drawWave(look, state, left, top, width, height) {
+            const { pointed = 0, read = 1 } = state;
+            // (now stands between two bars, never on one)
+            const step = WAVE.bar + WAVE.gap;
+            const played = state.played === 1 ? 1 : Math.round(width * (state.played || 0) / step) * step / width;
+            const wave = startBox(left, top, width, height, { color: "transparent", clipContent: 0 });
+                const mask = waveMask(state.wave || "song", width, height);
+                drawWavePart(mask, look.wave, 0, read, width, height);
+                if (read < 1) drawWavePart(waveMask("flat", width, height), look.wave, read, 1, width, height);
+                if (pointed) drawWavePart(mask, look.soft, played, pointed, width, height);
+                drawWavePart(mask, look.ink, 0, played, width, height);
+                if (played > 0 && played < 1) Box(width * played - 2, -5, 2, height + 10, { color: look.ink, round: 1 });
+                if (pointed) Box(width * pointed - 0.5, -5, 1, height + 10, { color: look.soft });
+                if (state.bubble) drawBubble(look, state.bubble, width * (pointed || played));
+            endBox();
+            if (state.hasFocus) wave.css = { outline: "2px solid " + look.focus, outlineOffset: "6px", borderRadius: "2px" };
+        }
+
+        // The time of a moment, over its line
+        function drawBubble(look, words, center) {
+            const width = 48;
+            const bubble = startBox(center - width / 2, -33, width, 24, { color: look.plate, border: 1, borderColor: look.plateLine, round: 6 });
+                write(words, { left: 0, top: 2, width: width - 2, textAlign: "center", fontSize: 12, textColor: look.text, css: TIME_FONT });
+            endBox();
+            bubble.css = { boxShadow: "0 3px 10px rgba(0, 0, 0, 0.16)" };
+        }
+
+        // A recording with no wave: a line with a mark every 20 minutes
+        function drawRuler(look, state, left, top, width) {
+            const MINUTES = 113.33;
+            startBox(left, top, width, 60, { color: "transparent", clipContent: 0 });
+                Box(0, 20, width, 3, { color: look.line });
+                Box(0, 20, width * state.played, 3, { color: look.ink });
+                for (let minute = 0; minute < MINUTES; minute += 20) {
+                    const at = width * minute / MINUTES;
+                    Box(at, 28, 1, 6, { color: look.soft });
+                    write(minute ? minute + " dk" : "0", { left: at ? at - 20 : 0, top: 38, width: 40, textAlign: at ? "center" : "left", fontSize: 11, textColor: look.soft });
+                }
+                Box(width * state.played - 6, 15, 13, 13, { color: look.ink, round: 7 });
+            endBox();
+        }
+
+        // *** THE PLAYER
+
+        // What the file says of itself
+        function drawHead(look, tags, width) {
+            const left = SIDE + HEAD.cover + HEAD.gap;
+            const cover = Icon({ left: SIDE, top: HEAD.top, width: HEAD.cover, height: HEAD.cover, round: HEAD.round });
+            cover.load(COVER);
+            write(tags.title, { left: left, top: HEAD.top + 2, width: width - left - SIDE, fontSize: 15, fontFamily: FONT.bold, lineHeight: "21px", textColor: look.text, ellipsis: 1 });
+            write(tags.by, { left: left, top: HEAD.top + 23, width: width - left - SIDE, fontSize: 12, textColor: look.soft, ellipsis: 1 });
+        }
+
+        function drawProblem(look, state, width, height) {
+            VGroup({ left: 0, top: 0, width: width, height: height, align: "center center", gap: 6 });
+                drawIcon("sound", look.soft, 32, 0, 0);
+                write(state.problem, { fontSize: 14, textColor: state.reason ? look.text : look.soft });
+                if (state.reason) write(state.reason, { fontSize: 12, textColor: look.soft });
+                if (state.hasOpen) write("Programında aç", { fontSize: 13, fontFamily: FONT.bold, textColor: look.onInk, color: look.ink, round: KEY.round, padding: [12, 5], css: { marginTop: "6px", whiteSpace: "nowrap" } });
+            endGroup();
+        }
+
+        function drawStage(look, state, width) {
+            const waveWidth = width - SIDE * 2;
+            if (state.problem) return drawProblem(look, state, width, CELL.stage);
+            if (state.isRuler) return drawRuler(look, state, SIDE, 56, waveWidth);
+            if (!state.tags) return drawWave(look, state, SIDE, WAVE.aloneTop, waveWidth, WAVE.aloneHeight);
+            drawHead(look, state.tags, width);
+            drawWave(look, state, SIDE, WAVE.top, waveWidth, WAVE.height);
+        }
+
+        // The keys of the bar, from both ends. It gives the right edge of the speed, over which its list opens
+        function drawBar(look, state, width) {
+            const isNarrow = width < 320;
+            const keyState = name => state.on?.key === name ? state.on.as : "";
+            const { isOff } = state;
+            const { now, all } = state.times || TIMES;
+            let left = BAR.padding;
+            const fromLeft = (name, props) => { drawKey(look, name, left, keyState(name), { isOff, ...props }); left += KEY.width; };
+            drawKey(look, state.play, left, keyState("play"), { isOff, color: look.ink });
+            left += KEY.width;
+            if (!isNarrow) {
+                fromLeft("back");
+                fromLeft("forward");
+            }
+            if (!isOff) {
+                write(now, { left: left + 8, top: 13, textColor: look.text, css: TIME_FONT });
+                write("/ " + all, { left: left + 12 + now.length * 7, top: 13, textColor: look.soft, css: TIME_FONT });
+            }
+
+            let right = width - BAR.padding;
+            const fromRight = (name, props = {}) => { right -= props.width || KEY.width; drawKey(look, name, right, keyState(name), { isOff, ...props }); };
+            if (isNarrow) {
+                fromRight("more");
+                fromRight("volume");
+                return { speedRight: right };
+            }
+            fromRight("repeat", { color: state.isRepeated ? look.ink : look.text });
+            if (state.isRepeated) Box(right + 8, BAR.height - 8, KEY.width - 16, 2, { color: look.ink });
+            const speedRight = right;
+            fromRight("speed", { word: state.speed || "1×", width: 44, color: state.speed ? look.focus : look.text });
+            fromRight(state.isMuted ? "muted" : "volume");
+            if (state.volume) drawVolume(look, state.volume, right - VOLUME_WIDTH - 8);
+            return { speedRight };
+        }
+
+        function drawVolume(look, share, left) {
+            const middle = BAR.height / 2;
+            Box(left, middle - 1, VOLUME_WIDTH, 2, { color: look.line });
+            Box(left, middle - 1, VOLUME_WIDTH * share, 2, { color: look.ink });
+            Box(left + VOLUME_WIDTH * share - 5, middle - 5, 10, 10, { color: look.ink, round: 5 });
+        }
+
+        function drawPlayer(look, state) {
+            if (state.isRow) return drawRowPlayer(look, state);
+            const width = state.width || CELL.width;
+            const player = startBox(0, 0, width, CELL.stage + BAR.height, { color: look.ground, round: look.round, clipContent: 0, position: "relative" });
+                const stage = startBox(0, 0, width, CELL.stage, { color: look.stage, clipContent: 0 });
+                stage.css = { borderRadius: look.round + "px " + look.round + "px 0 0" };
+                    drawStage(look, state, width);
+                endBox();
+                startBox(0, CELL.stage, width, BAR.height, { color: "transparent", clipContent: 0 });
+                    const places = drawBar(look, state, width);
+                endBox();
+                if (state.menu) drawMenu(look, SPEED_ROWS, places.speedRight, CELL.stage + 4, 110);
+            endBox();
+            return player;
+        }
+
+        // The same in one row: play, the wave, the time
+        function drawRowPlayer(look, state) {
+            const TIME_WIDTH = 84;
+            const width = CELL.width;
+            const player = startBox(0, 0, width, ROW.height, { color: look.ground, round: look.round, clipContent: 0, position: "relative" });
+                drawKey(look, state.play, BAR.padding, "", { isOff: state.isOff, color: look.ink });
+                const left = BAR.padding + KEY.width + 10;
+                if (state.problem) write(state.problem, { left: left, top: 13, textColor: look.soft });
+                else {
+                    drawWave(look, state, left, (ROW.height - ROW.wave) / 2, width - left - TIME_WIDTH, ROW.wave);
+                    write(TIMES.now + " / " + TIMES.all, { left: width - TIME_WIDTH, top: 13, width: TIME_WIDTH - 12, textAlign: "right", fontSize: 12, textColor: look.soft, css: TIME_FONT });
+                }
+            endBox();
+            return player;
+        }
+
+        // *** THE PAGE
+
+        function drawRow(state) {
+            HGroup({ hug: 1, align: "left top", gap: 24, clipContent: 0 });
+                VGroup({ width: LABEL_WIDTH, height: "auto", align: "left top", gap: 3 });
+                    write(state.name, { width: LABEL_WIDTH, fontSize: 14, fontFamily: FONT.bold, textColor: BOARD.text, css: { whiteSpace: "normal" } });
+                    if (state.note) write(state.note, { width: LABEL_WIDTH, fontSize: 12, textColor: BOARD.soft, css: { whiteSpace: "normal" } });
+                endGroup();
+                for (const name of Object.keys(LOOKS)) {
+                    startBox(0, 0, CELL.width, "auto", { color: "transparent", clipContent: 0, position: "relative" });
+                        const player = drawPlayer(LOOKS[name], state);
+                    endBox();
+                    player.containerBox.height = player.height;
+                }
+            endGroup();
+        }
+
+        function drawTitle(words, note) {
+            VGroup({ hug: 1, align: "left top", gap: 4 });
+                write(words, { fontSize: 18, lineHeight: "26px", fontFamily: FONT.bold, textColor: BOARD.text });
+                if (note) write(note, { width: 900, fontSize: 13, textColor: BOARD.soft, css: { whiteSpace: "normal" } });
+            endGroup();
+        }
+
+        function start() {
+            page.color = BOARD.ground;
+            startBox(0, 0, "100%", "100%", { color: "transparent", scrollY: 1, scrollX: 1 });
+                VGroup({ width: "max-content", height: "auto", align: "left top", gap: 34, padding: 40, clipContent: 0 });
+                    drawTitle("Ses oynatıcı · taslak (MediaView, audio: 1)", "Resim sesin kendisidir: dalga hem ne olduğunu gösterir hem zaman çizgisidir, basılan yere gider. " +
+                        "Bugün bu yerde yalnız bir nota işareti var. Çubuk video oynatıcınınki; tam ekranın yerinde Yinele durur.");
+                    HGroup({ hug: 1, align: "left top", gap: 24, clipContent: 0 });
+                        write("", { width: LABEL_WIDTH });
+                        for (const name of Object.keys(LOOKS)) write(name, { width: CELL.width, fontSize: 13, fontFamily: FONT.bold, textColor: BOARD.soft });
+                    endGroup();
+                    STATES.forEach(drawRow);
+                endGroup();
+            endBox();
+        }
+    </script>
+</head>
+<body></body>
+</html>
