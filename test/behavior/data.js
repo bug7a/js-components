@@ -2702,6 +2702,42 @@ test("JsonEditor: the keys it uses do not go on to the page; a letter writes in 
     editor.remove();
 });
 
+test("JsonEditor: Enter in the last row makes a new one, which stays only when something is written in it: Enter in it ends the list, one undo takes a written one away", async function () {
+    const changes = [];
+    const editor = JsonEditor({ width: 600, height: 260, value: [{ name: "A", price: 1 }], onChange: function (self, value) { changes.push(value.length); } });
+    await wait(20);
+    const field = jsonFieldOf(editor);
+    const content = jsonContentOf(editor);
+    const textNow = function () { return editor.getValue().map(function (item) { return item.name + " " + item.price; }).join(); };
+    clickJsonCell(editor, 0, "price");
+    writeJsonCell(editor, "2");
+    const isNewOpen = (document.activeElement === field && field.value === "");
+    key(field, "keydown", "Enter");
+    const isEnd = (document.activeElement === content && textNow() === "A 2" && changes.join() === "1");
+    clickJsonCell(editor, 0, "price");
+    writeJsonCell(editor, "2"); // (nothing changed in the last row: a new one comes all the same)
+    writeJsonCell(editor, "B", "Tab");
+    writeJsonCell(editor, "3");
+    writeJsonCell(editor, "", "Tab"); // the first cell stays empty, the row stays while the keyboard is in it
+    writeJsonCell(editor, "4");
+    key(field, "keydown", "Escape");
+    const written = textNow();
+    editor.undo();
+    const undone = textNow();
+    const pairs = JsonEditor({ width: 600, height: 260, top: 300, value: { a: 1 } });
+    await wait(20);
+    clickJsonCell(pairs, 0, "value");
+    writeJsonCell(pairs, "5");
+    writeJsonCell(pairs, "b", "Tab");
+    writeJsonCell(pairs, "6");
+    const object = JSON.stringify(pairs.getValue());
+    const row = [isNewOpen, isEnd, written, undone, object].join(" | ");
+    check("JsonEditor: Enter in the last row makes a new one, which stays only when something is written in it: Enter in it ends the list, one undo takes a written one away",
+        row === 'true | true | A 2,B 3,undefined 4 | A 2,B 3 | {"a":5,"b":6}', row);
+    editor.remove();
+    pairs.remove();
+});
+
 test("JsonEditor.open: Apply gives the value only after a change; Escape asks first when something was changed; Cmd/Ctrl+Enter applies", async function () {
     const applied = [];
     let canceled = 0;

@@ -2,7 +2,7 @@
 
 /*
 
-JsonEditor - v26.12
+JsonEditor - v27.01
 
 UI COMPONENT
 - A list or an object of JSON written in a table: the items of a menu, the products of a shop, the settings of a
@@ -68,6 +68,7 @@ A CELL (onPickColor, onPickPicture): { value, key, title, x, y, rect, setValue(v
 
 KEYS:
 - A cell: a click or a letter writes in it. Tab: the next cell. Enter: the next row. Shift+Enter: a new line in it.
+  Enter in the last row: a new row, which stays only when something is written in it (Enter again: the end).
   ↑ ↓: the next row. Esc: gives up. Delete: empties it. Enter on a list or an object opens it.
 - The rows: a click on a number chooses it (Shift: up to it, Cmd/Ctrl: one more). Delete deletes them,
   Cmd/Ctrl+D duplicates them, Alt+↑ ↓ moves them. Right click: the menu of a row.
@@ -151,7 +152,7 @@ const JsonEditorDefaults = {
         shownRows: "{shown} of {count} rows",
         columns: "{count} columns",
         oneColumn: "1 column",
-        hint: "Tab: next cell · Enter: next row · Cmd/Ctrl+V: rows from a spreadsheet or JSON",
+        hint: "Tab: next cell · Enter: next or new row · Cmd/Ctrl+V: rows from a spreadsheet or JSON",
         columnExists: "The column \"{name}\" is already there.",
         lastColumn: "A table keeps one column at least.",
         clearSearch: "Clear the search to move a row.",
@@ -287,6 +288,7 @@ const JsonEditor = function (params = {}) {
     let viewRows = []; // The rows of the level after the search
     let searchText = "";
     let editing = null; // The cell being written: { rowId, columnKey, startText }
+    let freshRowId = ""; // The row Enter made after the last one, while nothing is written in it
     let isJsonView = false;
     let jsonStartText = "";
     let hoveredRowId = null;
@@ -561,6 +563,53 @@ const JsonEditor = function (params = {}) {
         scrollToActive();
         startEdit(row, column);
         reportChange();
+    };
+
+    // The row Enter makes after the last one. WHY it is not a change yet: Enter is also how a person ends the last
+    // row, so a row with nothing in it goes again, and neither the undo nor the page hears of it.
+    const addFreshRow = function () {
+        const row = newRow();
+        const column = level.columns[0];
+        level.rows.push(row);
+        freshRowId = row.id;
+        afterRowsChange();
+        setActive(row.id, column.key);
+        scrollToActive();
+        startEdit(row, column);
+    };
+
+    const isFreshRow = function (row) {
+        return !!row && row.id === freshRowId;
+    };
+
+    // It is a row as the others from now on: one step of the undo takes it away with what is written in it.
+    const keepFreshRow = function () {
+        const row = rowById(freshRowId);
+        freshRowId = "";
+        level.rows = level.rows.filter(function (other) { return other !== row; });
+        remember();
+        level.rows.push(row);
+    };
+
+    const dropFreshRow = function () {
+        if (!freshRowId) return;
+        const isActive = (level.active && level.active.rowId === freshRowId);
+        level.rows = level.rows.filter(function (row) { return !isFreshRow(row); });
+        freshRowId = "";
+        const lastRow = level.rows[level.rows.length - 1];
+        if (isActive) level.active = (lastRow) ? { rowId: lastRow.id, columnKey: level.active.columnKey } : null;
+        afterRowsChange();
+    };
+
+    const isEmptyRow = function (row) {
+        return Object.keys(row.cells).every(function (key) { return JsonEditor.textOfValue(row.cells[key]) === ""; });
+    };
+
+    // WHY not while the rows are searched: the new row would not be among them
+    const canAddFreshRow = function () {
+        const row = level.active && rowById(level.active.rowId);
+        const isLast = (row === level.rows[level.rows.length - 1]);
+        return !!row && isLast && !searchText.trim() && !isEmptyRow(row);
     };
 
     const selectedRows = function () {
@@ -1255,7 +1304,14 @@ const JsonEditor = function (params = {}) {
     };
 
     // Returns true: the cell is not being written any more.
-    const commitEdit = function () {
+    // staysInRow: the next cell that is written is one of the same row, so a fresh row stays without a word in it.
+    const commitEdit = function (staysInRow) {
+        const isWritten = writeEdit();
+        if (!staysInRow) dropFreshRow();
+        return isWritten;
+    };
+
+    const writeEdit = function () {
         if (!editing) return true;
         const row = rowById(editing.rowId);
         const column = columnByKey(editing.columnKey);
@@ -1266,7 +1322,8 @@ const JsonEditor = function (params = {}) {
         if (!row || !column || text === startText) return true;
         const value = valueOfCellText(text, row, column);
         if (isRefused(text, value)) return true;
-        remember();
+        if (isFreshRow(row)) keepFreshRow();
+        else remember();
         setCell(row, column.key, value);
         level.sort = null;
         column.kindNow = kindOfColumn(column);
@@ -1278,6 +1335,7 @@ const JsonEditor = function (params = {}) {
     const cancelEdit = function () {
         editing = null;
         editorBox.visible = 0;
+        dropFreshRow();
         content.elem.focus({ preventScroll: true });
     };
 
@@ -1453,16 +1511,26 @@ const JsonEditor = function (params = {}) {
         if (dragRow) return;
         if (event.target === editorArea) return;
         const hit = hitOf(event);
+        const isKept = (isFreshRow(hit.row) && hit.part !== "delete");
+        if (isKept) keepFreshRow();
         commitEdit();
         if (hit.part === "add") {
             if (!searchText.trim()) addRow();
             return;
         }
-        if (!hit.row) return;
+        const isThere = (hit.row && level.rows.includes(hit.row));
+        if (!isThere) return;
         if (hit.part === "number") selectRowByNumber(hit.row, event);
         if (hit.part === "delete") deleteRows([hit.row]);
         if (hit.part === "cell") pressCell(hit, event);
         if (hit.part !== "cell") content.elem.focus({ preventScroll: true });
+        if (isKept) reportChange();
+    };
+
+    // WHY: a press takes the focus from the field, an empty fresh row would go at once, and the click would fall on
+    // what comes into its place
+    const onContentDown = function (self, event) {
+        if (freshRowId && event.target !== editorArea) event.preventDefault();
     };
 
     // WHY pointermove: a finger is not a mouse (after a tap a phone sends mousemove too, and the row stayed colored)
@@ -2163,16 +2231,21 @@ const JsonEditor = function (params = {}) {
         }
         if (event.key === "Enter") {
             event.preventDefault();
-            commitEdit();
-            const hasNextRow = moveActive(1, 0);
-            if (hasNextRow) startEditActive();
+            const wasFresh = !!freshRowId;
+            commitEdit(true);
+            const isEnd = (wasFresh && !!freshRowId);
+            dropFreshRow();
+            if (!isEnd && moveActive(1, 0)) startEditActive();
+            else if (!isEnd && canAddFreshRow()) addFreshRow();
             else content.elem.focus({ preventScroll: true });
             return true;
         }
         if (event.key === "Tab") {
             event.preventDefault();
-            commitEdit();
+            commitEdit(true);
             const hasNextCell = moveActive(0, (event.shiftKey) ? -1 : 1);
+            const hasLeft = (!hasNextCell || level.active.rowId !== freshRowId);
+            if (hasLeft) dropFreshRow();
             if (hasNextCell) startEditActive();
             else content.elem.focus({ preventScroll: true });
             return true;
@@ -2185,8 +2258,10 @@ const JsonEditor = function (params = {}) {
         const isOneLine = (editorArea.value.indexOf("\n") === -1);
         if ((event.key === "ArrowUp" || event.key === "ArrowDown") && isOneLine) {
             event.preventDefault();
+            const rowsBefore = level.rows.length;
             commitEdit();
-            moveActive((event.key === "ArrowUp") ? -1 : 1, 0);
+            const hasDropped = (level.rows.length < rowsBefore); // (a fresh row with nothing in it: the last one is next)
+            if (!hasDropped) moveActive((event.key === "ArrowUp") ? -1 : 1, 0);
             startEditActive();
             return true;
         }
@@ -2314,6 +2389,7 @@ const JsonEditor = function (params = {}) {
     // A new value: a list or an object (or its JSON text). Its undo starts again; onChange is not called.
     box.setValue = function (value) {
         editing = null;
+        freshRowId = "";
         editorBox.visible = 0;
         if (isJsonView) closeJsonView();
         box.value = JsonEditor.rootValueOf(value);
@@ -2443,6 +2519,7 @@ const JsonEditor = function (params = {}) {
     });
     Object.keys(barVariables).forEach(function (name) { box.elem.style.setProperty(name, barVariables[name]); });
 
+    content.on("mousedown", onContentDown);
     content.on("click", onContentClick);
     content.on("pointermove", onContentMove);
     content.on("mouseleave", function () {
