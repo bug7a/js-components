@@ -88,7 +88,7 @@ repo_files = git_files(".", "ls-tree", "-r", "--name-only", "HEAD")
 site_files = git_files(target, "ls-files") - set(site_only)
 
 # A path in quotes ("../comp/x.js", 'assets/a.png') or after src= / href=.
-REF = re.compile(r'''(?:src|href)\s*=\s*["']([^"'#?]+)["']|["']((?:\.\.?/)?[\w./-]+\.(?:js|css|png|jpg|jpeg|svg|webp|gif|json|htm|html|woff2|ttf|mp3|wav|txt|csv))["']''')
+REF = re.compile(r'''(?:src|href)\s*=\s*["']([^"'#?]+)["']|["']((?:\.\.?/)?[\w./-]+\.(?:js|css|png|jpg|jpeg|svg|webp|gif|json|htm|html|woff2|ttf|mp3|mp4|wav|txt|csv))["']''')
 TEXT_FILES = (".htm", ".html", ".js", ".css")
 
 def refs_of(name):

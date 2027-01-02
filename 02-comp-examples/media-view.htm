@@ -1,96 +1,140 @@
-<!-- Bismillah
-MediaView · Local preview
-Started Date: December 2026
-Webpage: https://bug7a.github.io/js-components/
-Copyright 2020-2026 Bugra Ozden <bugra.ozden@gmail.com> (https://bug7a.github.io/)
-Licensed under the Apache License, Version 2.0
-SPDX-License-Identifier: Apache-2.0 -->
 <!DOCTYPE html>
 <html lang="en">
-<head>
-    <title>MediaView · Local preview</title>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="../basic/basic.min.css">
-    <script src="../basic/basic.min.js"></script>
-    <script src="../basic/scroll-bar.js"></script>
-    <script src="../comp/smart-button.js"></script>
-    <script src="../comp/breadcrumbs.js"></script>
-    <script src="../comp/left-menu.js"></script>
-    <script src="../comp/code-editor.js"></script>
-    <script src="../comp/markdown-view.js"></script>
-    <script src="../comp/context-menu.js"></script>
-    <script src="../comp/tree-view.js"></script>
-    <script src="../comp/json-view.js"></script>
-    <script src="../comp/media-view.js"></script>
-    <script src="../comp/image-view.js"></script>
-    <script>
-        "use strict";
+    <head>
 
+        <title>MediaView</title>
+
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+        <!-- LIBRARY FILES -->
+        <link rel="stylesheet" type="text/css" href="../basic/basic.min.css">
+        <script src="../basic/basic.min.js" type="text/javascript" charset="utf-8"></script>
+        <script src="../basic/scroll-bar.min.js" type="text/javascript" charset="utf-8"></script>
+
+        <!-- COMPONENT FILES -->
+        <script src="../comp/smart-button.js" type="text/javascript" charset="utf-8"></script>
+        <script src="../comp/context-menu.js" type="text/javascript" charset="utf-8"></script>
+        <script src="../comp/media-view.js" type="text/javascript" charset="utf-8"></script>
+        <script src="../comp/scroll-area.js" type="text/javascript" charset="utf-8"></script>
+
+        <script>
+
+        /* Bismillah */
+
+        // MediaView (comp/media-view.js): a player for a video or a sound, in the two themes: a film with subtitles, a sound
+        // with its wave, and the same sound in one row (a low player draws itself so).
+        // The line between the picture and the bar is the time: move the mouse over it, press it, drag it. A double click on
+        // the picture is the full screen. Keys: Space, the arrows, Page Up / Down, Home.
+
+        // *** VARIABLES:
+        const PAGE_COLOR = "#ECEBE8";
+        const PANEL_MIN_WIDTH = 340;
+        const PANEL_MAX_WIDTH = 480;
+        const FILM_FILE = "../assets/media/evening-field.mp4";
+        const SONG_FILE = "../assets/media/north-slope.mp3";
+        const COVER_FILE = "../assets/cards/poppy.png";
+        const BROKEN_FILE = "../assets/there-is-no-such-film.mp4";
+
+        // The text of an .srt file (a page reads the file itself: fetch(), a file of the person)
+        const FILM_SUBTITLES = [
+            "1\n00:00:00,500 --> 00:00:05,000\nThe wind came first.",
+            "2\n00:00:06,000 --> 00:00:12,000\nThen the field went quiet,\none poppy after the other.",
+            "3\n00:00:15,000 --> 00:00:22,000\nNobody saw the sun go.",
+        ].join("\n\n");
+
+        let films = [];
+        let songs = [];
+
+        // First running function. (basic.js calls it when the page is ready)
         const start = function () {
-            const styles = ["light", "dark", "minimal", "minimalDark"];
-            const styleName = styles.includes(location.hash.slice(1)) ? location.hash.slice(1) : "minimal";
-            const dark = styleName.toLowerCase().includes("dark");
-            page.color = dark ? "#1A1A19" : "#FFFFFF";
-            const width = Math.min(660, page.width - 32);
-            const x = Math.floor((page.width - width) / 2);
-            const file = document.createElement("input");
-            file.type = "file";
-            file.accept = "audio/*,video/*";
-            let url, player;
-            const play = function () {
-                const source = file.files[0];
-                if (player) player.remove();
-                if (url) URL.revokeObjectURL(url);
-                url = source ? URL.createObjectURL(source) : "";
-                player = MediaView({
-                    left: x, top: 106, width, height: 266, styleName, mediaFile: url,
-                    audio: source && source.type.startsWith("audio") ? 1 : 0,
-                    emptyText: "Choose a local video or audio file.",
-                });
-            };
-            styles.forEach(function (name, i) {
-                SmartButton({
-                    left: x + i * width / 4, top: 12, width: width / 4 - 3, height: 32,
-                    styleName: dark ? "minimalDark" : "minimal", labelText: name === "minimalDark" ? "Min. dark" : name,
-                    style: { label: { fontSize: 12 } },
-                    onClick: function () {
-                        location.hash = name;
-                        location.reload();
-                    },
-                });
-            });
-            Breadcrumbs({ left: x, top: 56, width: width - 126, styleName, items: ["Home", "Studio"] });
-            SmartButton({
-                left: x + width - 124, top: 56, width: 124, height: 34, labelText: "Choose file",
-                styleName: dark ? "minimalDark" : "minimal", onClick: () => file.click(),
-            });
-            file.onchange = play;
-            play();
-            const filesStyle = dark ? "minimalDark" : "minimal";
-            startBox(x, 386, 144, 168);
-            LeftMenu({
-                expandedWidth: 144, topBarHeight: 0, pinned: 1,
-                invertIconColor: 0, // (the icons are pictures in color, not black icon files)
-                styleName: filesStyle, items: [
-                    { type: "header", key: "heading", text: "Favorites" },
-                    { type: "button", iconFile: "../assets/cards/lavender.png", text: "Studio", key: "studio", reorderable: 1 },
-                    { type: "button", iconFile: "../assets/cards/lavender.png", text: "Archive", key: "archive", reorderable: 1 },
-                ],
-                onReorder: function (self, item, before) {
-                    const items = self.items.filter(entry => entry !== item);
-                    items.splice(before ? items.indexOf(before) : items.length, 0, item);
-                    self.setItems(items);
-                },
-            });
-            endBox();
-            ImageView({ left: x + 154, top: 386, width: width - 154, height: 168,
-                styleName: filesStyle, imageFile: "../assets/cards/lavender.png" });
-            MarkdownView({ left: x, top: 562, width, height: 148, styleName: filesStyle,
-                markdownText: "### Studio\n\n```rust\nfn main() {}\n```" });
-            JsonView({ left: x, top: 720, width, height: 90, styleName: filesStyle }).setJsonText('{"name":"Studio","tracks":3}');
+
+            page.color = PAGE_COLOR;
+
+            // SCROLL AREA: Page (it scrolls when the window is lower than the samples)
+            ScrollArea({ align: "center top", gap: 16, padding: [16, 28] });
+
+                Label({ text: "MediaView", fontSize: 24, bold: 1, textColor: Black(0.8) });
+
+                // GROUP: The buttons
+                HGroup({ width: "100%", height: "auto", align: "center center", gap: 8, wrap: 1 });
+                    SmartButton({ labelText: "Choose a file…", tone: "cyan", onClick: chooseFile });
+                    SmartButton({ labelText: "The samples", onClick: showSamples });
+                    SmartButton({ labelText: "A file that can not play", onClick: function () { showFilm(BROKEN_FILE, ""); } });
+                    SmartButton({ labelText: "Empty", onClick: function () { showFilm("", ""); } });
+                endGroup();
+
+                // GROUP: The two themes side by side (one under the other on a narrow screen)
+                HGroup({ width: "100%", height: "auto", align: "center top", gap: 20, wrap: 1 });
+                    createPanel("Light", "light");
+                    createPanel("Dark", "dark");
+                endGroup();
+
+            endGroup();
+
+            showSamples();
+
         };
-    </script>
-</head>
-<body></body>
+
+        // *** OTHER FUNCTIONS:
+
+        const showSamples = function () {
+            showFilm(FILM_FILE, "Evening field", FILM_SUBTITLES);
+            showSong(SONG_FILE, "North Slope", "Poppy Quartet", COVER_FILE);
+        };
+
+        const showFilm = function (file, titleText, subtitles = "") {
+            films.forEach(function (film) {
+                film.setMediaFile(file);
+                film.setTitleText(titleText);
+                film.setSubtitles(subtitles);
+            });
+        };
+
+        const showSong = function (file, titleText, descriptionText = "", coverFile = "") {
+            songs.forEach(function (song) {
+                song.setMediaFile(file);
+                song.setTitleText(titleText);
+                song.setDescriptionText(descriptionText);
+                song.setCoverFile(coverFile);
+            });
+        };
+
+        // A video or a sound of the computer: it is played from there, nothing is sent
+        const chooseFile = function () {
+            const input = document.createElement("input");
+            input.type = "file";
+            input.accept = "video/*,audio/*";
+            input.onchange = function () {
+                const file = input.files[0];
+                if (!file) return;
+                const isSound = file.type.startsWith("audio/");
+                const showFile = (isSound) ? showSong : showFilm;
+                showFile(URL.createObjectURL(file), file.name);
+            };
+            input.click();
+        };
+
+        // GROUP: A film, a sound and the same sound in one row
+        const createPanel = function (titleText, styleName) {
+            VGroup({
+                width: "calc(50% - 10px)",
+                height: "auto",
+                align: "left top",
+                gap: 12,
+                css: { minWidth: "min(" + PANEL_MIN_WIDTH + "px, 100%)", maxWidth: PANEL_MAX_WIDTH + "px" },
+            });
+                Label({ text: titleText, fontSize: 15, bold: 1, textColor: Black(0.7) });
+                films.push(MediaView({ height: 314, styleName: styleName }));
+                songs.push(MediaView({ audio: 1, height: 210, styleName: styleName }));
+                songs.push(MediaView({ audio: 1, height: 44, styleName: styleName }));
+            endGroup();
+        };
+
+        </script>
+
+    </head>
+    <body>
+        <!-- HTML content -->
+    </body>
 </html>

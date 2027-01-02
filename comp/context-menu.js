@@ -2,7 +2,7 @@
 
 /*
 
-ContextMenu - v26.12
+ContextMenu - v27.01
 
 UI COMPONENT TEMPLATE
 - A simple menu that opens at the mouse point. (Like the right click menu of Windows, but simpler.)
@@ -21,7 +21,9 @@ UI COMPONENT TEMPLATE
   (self: the menu of the click, item: the item of the submenu). Submenus can have submenus.
 - For a menu of a program (MenuBar uses them): an item with shortcut has a soft text at its end (only
   a text: the page runs it, or MenuBar), an item with checked (0 / 1) has a check mark in the icon place
-  (setItemChecked), and openBelow(obj) opens the menu under an object (over it when there is no room).
+  (setItemChecked), and openBelow(obj) opens the menu under an object (over it when there is no room). openAbove(obj):
+  over it first (the keys at the bottom of a player), under it when there is no room.
+- While a part of the page is in full screen, the menu opens in that part (the browser shows nothing else).
 - An item that needs two clicks: confirmText ("Close 10 tabs?"). The first click only asks: the menu stays, the item shows
   this text in the color of a warning (style.confirm). The second click is the click. A double-click counts as one, and
   leaving the item or closing the menu takes the question back. For an action that is easy to press by mistake.
@@ -47,6 +49,7 @@ menu.attachTo(myBox);                 // Right click on myBox opens the menu.
 menu.attachTo(myButton, "click");     // Left click on myButton opens the menu.
 menu.openAt(event.clientX, event.clientY);
 menu.openBelow(myButton);             // Under the object, at its left edge.
+menu.openAbove(myButton);             // Over the object, at its left edge.
 menu.setItemChecked("wrap", 1);
 const menu3 = ContextMenu({ items: [{ text: "Close all", confirmText: "Close 10 tabs?", onClick: closeAll }] }); // two clicks
 
@@ -572,7 +575,8 @@ const ContextMenu = function (params = {}) {
     };
 
     // Under the object at its left edge; over it when there is no room under it and there is room over it.
-    const positionBelow = function (rect) {
+    // isAboveFirst: over the object, when there is room
+    const positionUnderOrOver = function (rect, isAboveFirst) {
 
         const menuWidth = box.elem.offsetWidth;
         const menuHeight = box.elem.offsetHeight;
@@ -581,7 +585,7 @@ const ContextMenu = function (params = {}) {
         const top = withPageZoom(rect.top);
         const hasRoomBelow = (bottom + menuHeight <= page.height - PAGE_SIDE_SPACE);
         const hasRoomAbove = (top - menuHeight >= PAGE_SIDE_SPACE);
-        const opensAbove = (!hasRoomBelow && hasRoomAbove);
+        const opensAbove = (hasRoomAbove && (isAboveFirst || !hasRoomBelow));
 
         box.left = Math.max(PAGE_SIDE_SPACE, Math.min(left, page.width - menuWidth - PAGE_SIDE_SPACE));
         box.top = (opensAbove) ? (top - menuHeight) : Math.max(PAGE_SIDE_SPACE, Math.min(bottom, page.height - menuHeight - PAGE_SIDE_SPACE));
@@ -720,10 +724,19 @@ const ContextMenu = function (params = {}) {
         openerElement.focus({ preventScroll: true });
     };
 
+    // WHY: while a part of the page is in full screen the browser shows only what is inside that part.
+    const moveIntoSight = function () {
+        const fullElement = document.fullscreenElement || document.webkitFullscreenElement;
+        const isPageHidden = !!(fullElement && !fullElement.contains(page.elem));
+        const home = (isPageHidden) ? fullElement : page.elem;
+        if (box.elem.parentElement !== home) home.appendChild(box.elem);
+    };
+
     // Shows the menu: place() puts it. (A submenu has no events of its own: its first menu has them.)
     const showMenu = function (place) {
 
         isOpen = 1;
+        moveIntoSight();
         openPageSize = page.width + "x" + page.height;
 
         // WHY: a menu of a row in a Dialog or a SidePanel opens over them (under them it is invisible but holds
@@ -779,10 +792,22 @@ const ContextMenu = function (params = {}) {
         if (isOpen) box.close();
 
         box.source = obj;
-        showMenu(function () { positionBelow(obj.elem.getBoundingClientRect()); });
+        showMenu(function () { positionUnderOrOver(obj.elem.getBoundingClientRect(), false); });
 
     };
     // USAGE: menu.openBelow(myButton)
+
+    // Opens the menu over an object (under it when there is no room above).
+    box.openAbove = function (obj) {
+
+        if (box.enabled != 1 || box.items.length == 0) return;
+        if (isOpen) box.close();
+
+        box.source = obj;
+        showMenu(function () { positionUnderOrOver(obj.elem.getBoundingClientRect(), true); });
+
+    };
+    // USAGE: menu.openAbove(myButton)
 
     box.close = function () {
 

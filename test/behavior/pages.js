@@ -1408,30 +1408,205 @@ test("Splitter: setTheme changes the line, and the sizes and a style of the page
     split.remove();
 });
 
+// A sound of so many seconds, 8 bit at 8000 Hz: quiet in its first half, loud in the other one
+const makeTestSound = function (seconds) {
+    const RATE = 8000;
+    const count = RATE * seconds;
+    const bytes = new DataView(new ArrayBuffer(44 + count));
+    const write = function (at, text) { for (let i = 0; i < text.length; i++) bytes.setUint8(at + i, text.charCodeAt(i)); };
+    write(0, "RIFF");
+    bytes.setUint32(4, 36 + count, true);
+    write(8, "WAVEfmt ");
+    bytes.setUint32(16, 16, true);
+    bytes.setUint16(20, 1, true);
+    bytes.setUint16(22, 1, true);
+    bytes.setUint32(24, RATE, true);
+    bytes.setUint32(28, RATE, true);
+    bytes.setUint16(32, 1, true);
+    bytes.setUint16(34, 8, true);
+    write(36, "data");
+    bytes.setUint32(40, count, true);
+    for (let i = 0; i < count; i++) bytes.setUint8(44 + i, 128 + Math.sin(i / 4) * ((i < count / 2) ? 20 : 100));
+    return URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+};
+
+// Waits until it is true, two seconds at most
+const until = async function (isReady) {
+    for (let i = 0; i < 100 && !isReady(); i++) await wait(20);
+};
+
+const pressOn = function (object, type, share) {
+    const rect = object.elem.getBoundingClientRect();
+    pointer(object.elem, type, rect.left + rect.width * share, rect.top + rect.height / 2, "mouse");
+};
+
 test("MediaView: the source is released at remove; the speed stays with the next file; a refused full screen is no error", async function () {
     // A WAV of no samples: its address is what is tested, not its sound
     const SOUND = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
-    const player = MediaView({ width: 360, height: 210, styleName: "minimalDark", mediaFile: SOUND });
+    const player = MediaView({ width: 440, height: 210, styleName: "minimalDark", mediaFile: SOUND });
     const video = player.media;
-    check("MediaView: a video has controls", video.tagName === "VIDEO" && player.seek.type === "range");
+    check("MediaView: a video has its keys", video.tagName === "VIDEO" && player.btnFullscreen.visible == 1 && player.btnRepeat.visible == 0);
     const hadSource = video.hasAttribute("src");
-    player.speed.elem.click();
+    player.setSpeed(1.25);
     player.setMediaFile(SOUND);
-    const speedShown = player.speed.elem.textContent;
+    const speedShown = player.btnSpeed.elem.textContent;
     check("MediaView: the speed chosen stays with the next file, and its button says it",
         video.playbackRate === 1.25 && speedShown === "1.25×", video.playbackRate + " " + speedShown);
     player.remove();
     check("MediaView: the source is released", hadSource && video.paused && !video.hasAttribute("src"), String(hadSource));
     let errors = 0;
-    const empty = MediaView({ width: 360, height: 210, onError: function () { errors++; } });
-    const fullScreen = empty.elem.querySelector('[aria-label="Full screen"]');
+    const silent = MediaView({ width: 440, height: 210, mediaFile: SOUND, onError: function () { errors++; } });
     // WHY a refusal of our own: the headless browser may allow it, an iframe without allow="fullscreen" refuses it
-    empty.elem.requestFullscreen = function () { return Promise.reject(new TypeError("Permissions check failed")); };
-    fullScreen.click();
+    silent.elem.requestFullscreen = function () { return Promise.reject(new TypeError("Permissions check failed")); };
+    silent.btnFullscreen.elem.click();
     await wait(20);
-    check("MediaView: a refused full screen shows no error", errors === 0 && empty.message.elem.textContent !== empty.errorText, String(errors));
-    empty.remove();
+    check("MediaView: a refused full screen shows no error", errors === 0 && !findByText(silent.errorText, silent.elem), String(errors));
+    silent.remove();
     const audio = MediaView({ audio: 1, styleName: "minimal" });
-    check("MediaView: audio", audio.media.tagName === "AUDIO");
+    check("MediaView: audio", audio.media.tagName === "AUDIO" && audio.btnFullscreen.visible == 0);
     audio.remove();
+});
+
+test("MediaView: a press on the time line goes there, a drag waits with the sound and plays on after it; the keys step, and they do not go on to the page", async function () {
+    const file = makeTestSound(100);
+    let pageKeys = 0;
+    const countKey = function () { pageKeys++; };
+    document.addEventListener("keydown", countKey);
+    const player = MediaView({ left: 0, top: 0, width: 440, height: 260, mediaFile: file, muted: 1 });
+    const media = player.media;
+    await until(function () { return media.duration > 0; });
+    pressOn(player.track, "pointerdown", 0.5);
+    pressOn(player.track, "pointerup", 0.5);
+    await until(function () { return !media.seeking; });
+    const pressed = Math.round(media.currentTime);
+    player.play();
+    await until(function () { return !media.paused; });
+    pressOn(player.track, "pointerdown", 0.2);
+    const isHeld = media.paused;
+    pressOn(player.track, "pointermove", 0.4);
+    pressOn(player.track, "pointerup", 0.4);
+    await until(function () { return !media.paused && !media.seeking; });
+    const dragged = Math.round(media.currentTime);
+    const goesOn = !media.paused;
+    player.pause();
+    player.seekTo(50);
+    await until(function () { return !media.seeking; });
+    const steps = [];
+    for (const keyName of ["ArrowRight", "ArrowLeft", "PageUp", "Home"]) {
+        key(player.track.elem, "keydown", keyName);
+        await until(function () { return !media.seeking; });
+        steps.push(Math.round(media.currentTime));
+    }
+    document.removeEventListener("keydown", countKey);
+    const row = [pressed, isHeld, dragged, goesOn, steps.join(), pageKeys].join(" | ");
+    check("MediaView: a press on the time line goes there, a drag waits with the sound and plays on after it; the keys step, and they do not go on to the page",
+        pressed === 50 && isHeld && dragged >= 40 && dragged <= 42 && goesOn && steps.join() === "55,50,100,0" && pageKeys === 0, row);
+    player.remove();
+    URL.revokeObjectURL(file);
+});
+
+test("MediaView: a press on the volume key mutes, the line at its side sets it and turns the sound on, onVolumeChange tells both; the list of the speeds opens at its key", async function () {
+    const file = makeTestSound(10);
+    const told = [];
+    const player = MediaView({ left: 0, top: 0, width: 440, height: 260, mediaFile: file, onVolumeChange: function (self) { told.push(self.volume + "/" + self.muted); } });
+    await until(function () { return player.media.duration > 0; });
+    player.btnVolume.elem.click();
+    const isMuted = player.media.muted;
+    const line = player.volumeLine.elem.getBoundingClientRect();
+    pointer(player.volumeTrack.elem, "pointerdown", line.left + line.width / 2, line.top, "mouse");
+    pointer(player.volumeTrack.elem, "pointerup", line.left + line.width / 2, line.top, "mouse");
+    const isBack = (!player.media.muted && player.media.volume === 0.5);
+    player.btnSpeed.elem.click();
+    await wait(30);
+    const speeds = Array.from(document.querySelectorAll("[role^=menuitem]")).filter(function (elem) { return elem.offsetParent; });
+    const fast = speeds.find(function (elem) { return elem.textContent === "1.5×"; });
+    fast.click();
+    const row = [isMuted, isBack, told.join(), speeds.length, player.media.playbackRate, player.btnSpeed.elem.textContent].join(" | ");
+    check("MediaView: a press on the volume key mutes, the line at its side sets it and turns the sound on, onVolumeChange tells both; the list of the speeds opens at its key",
+        row === ["true", "true", "1/1,0.5/0", MediaView.SPEEDS.length, 1.5, "1.5×"].join(" | "), row);
+    player.remove();
+    URL.revokeObjectURL(file);
+});
+
+test("MediaView: a sound shows its wave from its file or from the page (onReadWave), with no levels a plain line; 64 px or less is one row", async function () {
+    const file = makeTestSound(8);
+    const own = MediaView({ audio: 1, width: 440, height: 210, mediaFile: file });
+    await until(function () { return own.waveShape.visible == 1; });
+    const isRead = (own.waveShape.visible == 1 && own.timeLine.visible == 0);
+    let asked = 0;
+    const byPage = MediaView({ audio: 1, width: 440, height: 210, mediaFile: file, onReadWave: function () { asked++; } });
+    await until(function () { return asked > 0; });
+    const hasDots = (byPage.waveShape.visible == 1 && !byPage.waveLevels); // (its room, while the page reads)
+    byPage.setWaveLevels([0.1, 0.9, 0.4]);
+    const isGiven = (byPage.waveShape.visible == 1);
+    byPage.setWaveLevels(null);
+    const isPlain = (byPage.waveShape.visible == 0 && byPage.timeLine.visible == 1);
+    const levels = await MediaView.readLevels(file);
+    const isLouder = (levels[Math.floor(levels.length * 0.75)] > levels[Math.floor(levels.length * 0.25)] * 3);
+    const row44 = MediaView({ audio: 1, width: 440, height: 44, mediaFile: file });
+    await until(function () { return row44.media.duration > 0; });
+    const isRow = (row44.lblRowTime.visible == 1 && row44.btnPlay.visible == 1 && row44.btnSpeed.visible == 0 && row44.lblRowTime.elem.textContent === "0:00 / 0:08");
+    const row = [isRead, asked, hasDots, isGiven, isPlain, isLouder, isRow].join(" | ");
+    check("MediaView: a sound shows its wave from its file or from the page (onReadWave), with no levels a plain line; 64 px or less is one row", row === "true | 1 | true | true | true | true | true", row);
+    for (const player of [own, byPage, row44]) player.remove();
+    URL.revokeObjectURL(file);
+});
+
+test("MediaView: the subtitles of an .srt or a .vtt are shown at their time, as text, and a key hides them; the next file has none", async function () {
+    const file = makeTestSound(20);
+    const SRT = "\uFEFF1\r\n00:00:02,000 --> 00:00:04,000\r\n<i>One</i> & <b>two</b>\r\nnext\r\n\r\n2\r\n00:00:06,500 --> 00:00:08,000\r\nLater";
+    const VTT = "WEBVTT\n\nNOTE a word\n\n00:02.000 --> 00:04.000 align:start\n<v Ada>Short time";
+    const player = MediaView({ width: 440, height: 260, mediaFile: file, subtitles: SRT });
+    await until(function () { return player.media.duration > 0; });
+    const textAt = async function (seconds) {
+        player.seekTo(seconds);
+        await until(function () { return !player.media.seeking; });
+        await wait(10);
+        return (player.subtitlePlate.visible == 1) ? player.lblSubtitles.elem.textContent : "-";
+    };
+    const seen = [await textAt(1), await textAt(3), await textAt(7)];
+    player.btnSubtitles.elem.click();
+    seen.push((player.subtitlePlate.visible == 1) ? "seen" : "hidden");
+    player.btnSubtitles.elem.click();
+    player.setSubtitles(VTT);
+    seen.push(await textAt(3));
+    player.setMediaFile(file);
+    const hasKey = (player.btnSubtitles.visible == 1);
+    // (words from the first moment on: not over the large key of a film that has not started)
+    player.setSubtitles("WEBVTT\n\n00:00.000 --> 00:09.000\nFirst");
+    await until(function () { return player.media.duration > 0; });
+    await wait(10);
+    seen.push((player.startPlate.visible == 1 && player.subtitlePlate.visible == 0) ? "waits" : "over the key");
+    seen.push(await textAt(1));
+    const row = JSON.stringify(seen) + " " + hasKey;
+    check("MediaView: the subtitles of an .srt or a .vtt are shown at their time, as text, and a key hides them; the next file has none",
+        row === JSON.stringify(["-", "One & two\nnext", "Later", "hidden", "Short time", "waits", "First"]) + " false", row);
+    player.remove();
+    URL.revokeObjectURL(file);
+});
+
+test("MediaView: a file that can not play says so with its detail, and its button calls onOpen; in a narrow player the list of the three dots has the rest", async function () {
+    let errors = 0;
+    const opened = [];
+    const broken = MediaView({
+        width: 440, height: 260, mediaFile: "data:video/mp4;base64,AAAA", errorDetailText: "HEVC <b>10</b> bit",
+        onError: function () { errors++; }, onOpen: function (self) { opened.push(self.mediaFile.slice(0, 10)); },
+    });
+    await until(function () { return errors > 0; });
+    const isSaid = (!!findByText(broken.errorText, broken.elem) && !!findByText("HEVC <b>10</b> bit", broken.elem));
+    broken.btnOpen.elem.click();
+    const isOpened = (opened.join() === "data:video");
+    const file = makeTestSound(30);
+    const narrow = MediaView({ audio: 1, width: 240, height: 200, mediaFile: file });
+    await until(function () { return narrow.media.duration > 0; });
+    const isShort = (narrow.btnSpeed.visible == 0 && narrow.btnForward.visible == 0 && narrow.btnMore.visible == 1);
+    narrow.btnMore.elem.click();
+    await wait(30);
+    findByText(narrow.forwardText).click();
+    await until(function () { return narrow.media.currentTime > 0; });
+    const row = [errors, isSaid, isOpened, isShort, narrow.media.currentTime].join(" | ");
+    check("MediaView: a file that can not play says so with its detail, and its button calls onOpen; in a narrow player the list of the three dots has the rest", row === "1 | true | true | true | 10", row);
+    broken.remove();
+    narrow.remove();
+    URL.revokeObjectURL(file);
 });

@@ -2,6 +2,7 @@
   plants of cards/ on 2026-11-10); they are not from flaticon.
 - The pictures of plants/ were drawn for the kit with the Gemini API (2026-11-24): candidates for the logos of the
   OzdenUI family (Python, Ruby, Rust / Tauri, Go, Game UI, ESP32, Jupyter), each in the color of its product.
+- The film and the tune of media/ were made for the kit by a script (2027-01-02).
 
 
 - Icons used in this project are downloaded from the flaticon site.

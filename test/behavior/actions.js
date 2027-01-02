@@ -87,6 +87,25 @@ test("ContextMenu: with no room under the point the menu goes up only as far as 
         "with room: " + topWithRoom + ", up: " + (y - top) + ", under the menu: " + bottomSpace);
 });
 
+test("ContextMenu: openAbove() stands over its object, and under it where there is no room over it", async function () {
+    const menu = ContextMenu({ items: ["One", "Two"] });
+    const low = Box(40, 300, 60, 30);
+    const high = Box(40, 4, 60, 30);
+    const placeOf = function (object) {
+        menu.openAbove(object);
+        const rect = document.querySelector("[role=menu]").getBoundingClientRect();
+        const target = object.elem.getBoundingClientRect();
+        menu.close();
+        if (rect.bottom <= target.top) return "over";
+        return (rect.top >= target.bottom) ? "under" : "on it";
+    };
+    const row = placeOf(low) + " | " + placeOf(high);
+    check("ContextMenu: openAbove() stands over its object, and under it where there is no room over it", row === "over | under", row);
+    menu.remove();
+    low.remove();
+    high.remove();
+});
+
 test("ContextMenu: ArrowRight opens a submenu with its first item active, ArrowLeft closes only the submenu", async function () {
     const clicks = [];
     const ui = await openSubmenuTestMenu(clicks);
